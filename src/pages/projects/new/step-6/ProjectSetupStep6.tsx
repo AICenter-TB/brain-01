@@ -28,26 +28,6 @@ const ProjectSetupStep6 = () => {
     navigate("/projects/new/step-5");
   };
 
-  const handleSaveDraft = () => {
-    const payload = buildProjectPayload(store, "draft");
-    // Save to localStorage as draft
-    localStorage.setItem('project-draft', JSON.stringify(payload));
-    
-    toast({
-      title: "Rascunho salvo",
-      description: "Suas informações foram salvas localmente."
-    });
-  };
-
-  const handleExportJson = () => {
-    const payload = buildProjectPayload(store, "draft");
-    downloadJson(payload, `projeto-draft.json`);
-    
-    toast({
-      title: "JSON exportado",
-      description: "O arquivo foi baixado com sucesso."
-    });
-  };
 
   const handleFinalize = async () => {
     if (!canFinalize) {
@@ -241,32 +221,13 @@ const ProjectSetupStep6 = () => {
             Anterior
           </Button>
 
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-            <Button
-              variant="ghost"
-              onClick={handleSaveDraft}
-              className="w-full sm:w-auto"
-            >
-              Salvar Rascunho
-            </Button>
-            
-            <Button
-              variant="outline"
-              onClick={handleExportJson}
-              className="flex items-center gap-2 w-full sm:w-auto"
-            >
-              <Download className="w-4 h-4" />
-              Exportar JSON
-            </Button>
-            
-            <Button
-              onClick={handleFinalize}
-              disabled={!canFinalize || isSubmitting}
-              className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40 w-full sm:w-auto"
-            >
-              {isSubmitting ? "Criando..." : "Finalizar & Criar Projeto"}
-            </Button>
-          </div>
+          <Button
+            onClick={handleFinalize}
+            disabled={!canFinalize || isSubmitting}
+            className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40 w-full sm:w-auto"
+          >
+            {isSubmitting ? "Criando..." : "Finalizar & Criar Projeto"}
+          </Button>
         </div>
       </main>
     </div>
