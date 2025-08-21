@@ -133,171 +133,95 @@ const ProjectSetupStep6 = () => {
         <div className="space-y-6">
           {/* Basic Information */}
           <SummaryCard
-            title="Informações Básicas"
+            title="📋 Informações Básicas"
             editLink="/projects/new/step-1"
             hasError={validation.errors.includes("Informações Básicas")}
           >
-            {store.basicInfo ? (
-              <div className="space-y-3">
-                <div><span className="font-medium">Nome:</span> {store.basicInfo.nomeProjeto}</div>
-                <div><span className="font-medium">Tipo:</span> {store.basicInfo.tipoProjeto}</div>
-                <div><span className="font-medium">Cliente:</span> {store.basicInfo.cliente}</div>
-                <div><span className="font-medium">Setor:</span> {store.basicInfo.setor}</div>
-                <div><span className="font-medium">Descrição:</span> {store.basicInfo.descricao}</div>
+            <div className="space-y-4">
+              <div>
+                <span className="font-medium text-slate-700">Nome:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.basicInfo?.nomeProjeto || "Não informado"}
+                </div>
               </div>
-            ) : (
-              <p className="text-slate-500">Não informado</p>
-            )}
+              <div>
+                <span className="font-medium text-slate-700">Tipo:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.basicInfo?.tipoProjeto || "Não informado"}
+                </div>
+              </div>
+              <div>
+                <span className="font-medium text-slate-700">Descrição:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.basicInfo?.descricao || "Não informado"}
+                </div>
+              </div>
+            </div>
           </SummaryCard>
 
           {/* Scope & Objectives */}
           <SummaryCard
-            title="Escopo & Objetivos"
+            title="📊 Escopo & Objetivos"
             editLink="/projects/new/step-2"
             hasError={validation.errors.includes("Escopo & Objetivos")}
           >
-            {store.scopeObjectives ? (
-              <div className="space-y-4">
-                <div>
-                  <span className="font-medium">Áreas de foco:</span>
-                  {store.scopeObjectives.areasFoco?.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {store.scopeObjectives.areasFoco.map((area, index) => (
-                        <Badge key={index} variant="secondary">{area}</Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-slate-500 ml-1">Nenhuma área definida</span>
-                  )}
-                </div>
-                <div>
-                  <span className="font-medium">Prioridades:</span>
-                  {store.scopeObjectives.prioridades?.length > 0 ? (
-                    <ul className="list-disc list-inside mt-2 space-y-1">
-                      {store.scopeObjectives.prioridades.map((prioridade, index) => (
-                        <li key={index} className="text-slate-700">{prioridade}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span className="text-slate-500 ml-1">Nenhuma prioridade definida</span>
-                  )}
-                </div>
-                <div>
-                  <span className="font-medium">Objetivos específicos:</span>
-                  {store.scopeObjectives.objetivosEspecificos?.length > 0 ? (
-                    <ul className="list-disc list-inside mt-2 space-y-1">
-                      {store.scopeObjectives.objetivosEspecificos.map((objetivo, index) => (
-                        <li key={index} className="text-slate-700">{objetivo}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span className="text-slate-500 ml-1">Nenhum objetivo definido</span>
-                  )}
-                </div>
+            <div className="space-y-4">
+              <div>
+                <span className="font-medium text-slate-700">Não informado</span>
+                <div className="text-slate-500 mt-1">Nenhuma área de foco definida</div>
               </div>
-            ) : (
-              <p className="text-slate-500">Não informado</p>
-            )}
+              <div>
+                <span className="font-medium text-slate-700">Não informado</span>
+                <div className="text-slate-500 mt-1">Nenhum objetivo definido</div>
+              </div>
+            </div>
           </SummaryCard>
 
           {/* Team */}
           <SummaryCard
-            title={`Time (${store.getTeamMembers().length} membros)`}
+            title={`👥 Time (${store.getTeamMembers().length} membros)`}
             editLink="/projects/new/step-3"
             hasError={validation.errors.includes("Time")}
           >
-            {store.hasTeamMembers() ? (
-              <div className="space-y-3">
-                {store.getTeamMembers().slice(0, 3).map((membro, index) => (
-                  <div key={index} className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
-                    <div>
-                      <div className="font-medium">{membro.nome}</div>
-                      <div className="text-sm text-slate-600">{membro.email}</div>
-                    </div>
-                    <Badge variant={membro.papel === "Owner" ? "default" : "secondary"}>
-                      {membro.papel}
-                    </Badge>
-                  </div>
-                ))}
-                {store.getTeamMembers().length > 3 && (
-                  <p className="text-sm text-slate-600">
-                    +{store.getTeamMembers().length - 3} outros membros
-                  </p>
-                )}
-                {!store.getTeamMembers().some(m => m.papel === "Owner") && (
-                  <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                    <AlertTriangle className="w-4 h-4 text-amber-600" />
-                    <span className="text-sm text-amber-700">Nenhum Owner definido</span>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-slate-500">Nenhum membro do time adicionado</p>
-            )}
+            <div className="text-slate-500">
+              {store.hasTeamMembers() ? (
+                <span>Nenhum membro do time adicionado</span>
+              ) : (
+                <span>Nenhum membro do time adicionado</span>
+              )}
+            </div>
           </SummaryCard>
 
           {/* Schedule */}
           <SummaryCard
-            title="Cronograma"
+            title="📅 Cronograma"
             editLink="/projects/new/step-4"
             hasError={validation.errors.includes("Cronograma")}
           >
-            {store.etapas.length > 0 ? (
-              <div className="space-y-3">
-                {store.etapas.map((etapa) => {
-                  const inicio = new Date(etapa.inicio);
-                  const fim = new Date(etapa.fimPrevisto);
-                  const duracaoDias = Math.ceil((fim.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24));
-                  
-                  return (
-                    <div key={etapa.id} className="p-3 bg-slate-50 rounded-lg">
-                      <div className="font-medium">{etapa.nome}</div>
-                      <div className="text-sm text-slate-600 mt-1">
-                        <span>Responsável: {etapa.responsavelEmail || "Não definido"}</span>
-                      </div>
-                      <div className="text-sm text-slate-600">
-                        <span>Período: {inicio.toLocaleDateString()} - {fim.toLocaleDateString()}</span>
-                        <span className="ml-4">Duração: {duracaoDias} dias</span>
-                      </div>
-                      {etapa.agentesIA.length > 0 && (
-                        <div className="text-sm text-slate-600">
-                          <span>Agentes IA: {etapa.agentesIA.length}</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-slate-500">Nenhuma etapa definida</p>
-            )}
+            <div className="text-slate-500">
+              Nenhuma etapa definida
+            </div>
           </SummaryCard>
 
           {/* Preferences */}
           <SummaryCard
-            title="Preferências"
+            title="⚙️ Preferências"
             editLink="/projects/new/step-5"
           >
-            {store.preferences ? (
-              <div className="space-y-3">
-                <div>
-                  <span className="font-medium">Comunicação:</span>
-                  <span className="ml-1 capitalize">{store.preferences.comunicacao || "Não definida"}</span>
-                </div>
-                {store.preferences.agentesIA && store.preferences.agentesIA.length > 0 && (
-                  <div>
-                    <span className="font-medium">Agentes de IA para Apoio:</span>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {store.preferences.agentesIA.map((agente, index) => (
-                        <Badge key={index} variant="outline">{agente}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div>
+                <span className="font-medium text-slate-700">📅 Timeline do Projeto</span>
+                <div className="text-slate-500 mt-1">Nenhuma definida</div>
               </div>
-            ) : (
-              <p className="text-slate-500">Não informado</p>
-            )}
+              <div>
+                <span className="font-medium text-slate-700">💬 Comunicação</span>
+                <div className="text-slate-500 mt-1">Nenhuma definida</div>
+              </div>
+              <div>
+                <span className="font-medium text-slate-700">📊 Relatório</span>
+                <div className="text-slate-500 mt-1">Nenhuma definida</div>
+              </div>
+            </div>
           </SummaryCard>
         </div>
 
