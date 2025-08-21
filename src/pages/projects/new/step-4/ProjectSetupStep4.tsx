@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,10 +19,10 @@ const ProjectSetupStep4 = () => {
   const currentStep = 4;
   const progress = Math.round((currentStep / totalSteps) * 100);
 
-  const handleFormSubmit = (data: EtapaProjeto[]) => {
+  const handleFormSubmit = useCallback((data: EtapaProjeto[]) => {
     setFormData(data);
     setEtapas(data);
-  };
+  }, [setEtapas]);
 
   const handleNext = () => {
     if (formData.length === 0) {
