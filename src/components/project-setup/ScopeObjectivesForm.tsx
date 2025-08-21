@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload, Info, Plus, X, Trash2 } from "lucide-react";
+import DocumentationSupport from "./DocumentationSupport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -348,40 +349,7 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
         </div>
 
         {/* Documentation Support */}
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-          <h3 className="text-lg font-semibold text-slate-800 mb-2">Support Documentation</h3>
-          <p className="text-sm text-slate-600 mb-4">
-            To help define scope and objectives, download our reference materials
-          </p>
-          
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-start"
-              asChild
-            >
-              <a href="/docs/template-escopo.pdf" target="_blank" rel="noopener noreferrer">
-                <Upload className="w-4 h-4 mr-2" />
-                Scope Template
-                <span className="text-xs text-slate-500 ml-2">Basic structure for definition</span>
-              </a>
-            </Button>
-            
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-start"
-              asChild
-            >
-              <a href="/docs/guia-escopo.pdf" target="_blank" rel="noopener noreferrer">
-                <Info className="w-4 h-4 mr-2" />
-                Scope Guide
-                <span className="text-xs text-slate-500 ml-2">How to define basic project information</span>
-              </a>
-            </Button>
-          </div>
-        </div>
+        <DocumentationSupport />
 
         {/* Hint */}
         <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
