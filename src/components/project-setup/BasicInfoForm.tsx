@@ -111,86 +111,92 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
 
       {/* Form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {/* Nome do Projeto */}
-        <div className="space-y-2">
-          <Label htmlFor="nomeProjeto" className="text-sm font-medium text-slate-700">
-            Nome do Projeto *
-          </Label>
-          <Input
-            id="nomeProjeto"
-            {...register("nomeProjeto")}
-            placeholder="Ex: Diagnóstico Digital Empresa ABC"
-            className={errors.nomeProjeto ? "border-red-500" : ""}
-          />
-          {errors.nomeProjeto && (
-            <p className="text-red-500 text-sm">{errors.nomeProjeto.message}</p>
-          )}
+        {/* First Row: Nome do Projeto e Tipo de Projeto */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Nome do Projeto */}
+          <div className="space-y-2">
+            <Label htmlFor="nomeProjeto" className="text-sm font-medium text-slate-700">
+              Nome do Projeto *
+            </Label>
+            <Input
+              id="nomeProjeto"
+              {...register("nomeProjeto")}
+              placeholder="Ex: Diagnóstico Digital Empresa ABC"
+              className={errors.nomeProjeto ? "border-red-500" : ""}
+            />
+            {errors.nomeProjeto && (
+              <p className="text-red-500 text-sm">{errors.nomeProjeto.message}</p>
+            )}
+          </div>
+
+          {/* Tipo de Projeto */}
+          <div className="space-y-2">
+            <Label htmlFor="tipoProjeto" className="text-sm font-medium text-slate-700">
+              Tipo de Projeto *
+            </Label>
+            <Select value={watchedValues.tipoProjeto} onValueChange={(value) => setValue("tipoProjeto", value)}>
+              <SelectTrigger className={errors.tipoProjeto ? "border-red-500" : ""}>
+                <SelectValue placeholder="Selecione o tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                {PROJECT_TYPES.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.tipoProjeto && (
+              <p className="text-red-500 text-sm">{errors.tipoProjeto.message}</p>
+            )}
+          </div>
         </div>
 
-        {/* Tipo de Projeto */}
-        <div className="space-y-2">
-          <Label htmlFor="tipoProjeto" className="text-sm font-medium text-slate-700">
-            Tipo de Projeto *
-          </Label>
-          <Select value={watchedValues.tipoProjeto} onValueChange={(value) => setValue("tipoProjeto", value)}>
-            <SelectTrigger className={errors.tipoProjeto ? "border-red-500" : ""}>
-              <SelectValue placeholder="Selecione o tipo" />
-            </SelectTrigger>
-            <SelectContent>
-              {PROJECT_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {type}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.tipoProjeto && (
-            <p className="text-red-500 text-sm">{errors.tipoProjeto.message}</p>
-          )}
-        </div>
+        {/* Second Row: Cliente e Setor/Indústria */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Cliente */}
+          <div className="space-y-2">
+            <Label htmlFor="cliente" className="text-sm font-medium text-slate-700">
+              Cliente *
+            </Label>
+            <Select value={watchedValues.cliente} onValueChange={(value) => setValue("cliente", value)}>
+              <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
+                <SelectValue placeholder="Selecione um cliente" />
+              </SelectTrigger>
+              <SelectContent>
+                {CLIENTS.map((client) => (
+                  <SelectItem key={client} value={client}>
+                    {client}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.cliente && (
+              <p className="text-red-500 text-sm">{errors.cliente.message}</p>
+            )}
+          </div>
 
-        {/* Cliente */}
-        <div className="space-y-2">
-          <Label htmlFor="cliente" className="text-sm font-medium text-slate-700">
-            Cliente *
-          </Label>
-          <Select value={watchedValues.cliente} onValueChange={(value) => setValue("cliente", value)}>
-            <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
-              <SelectValue placeholder="Selecione um cliente" />
-            </SelectTrigger>
-            <SelectContent>
-              {CLIENTS.map((client) => (
-                <SelectItem key={client} value={client}>
-                  {client}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.cliente && (
-            <p className="text-red-500 text-sm">{errors.cliente.message}</p>
-          )}
-        </div>
-
-        {/* Setor/Indústria */}
-        <div className="space-y-2">
-          <Label htmlFor="setor" className="text-sm font-medium text-slate-700">
-            Setor/Indústria *
-          </Label>
-          <Select value={watchedValues.setor} onValueChange={(value) => setValue("setor", value)}>
-            <SelectTrigger className={errors.setor ? "border-red-500" : ""}>
-              <SelectValue placeholder="Selecione o setor" />
-            </SelectTrigger>
-            <SelectContent>
-              {SECTORS.map((sector) => (
-                <SelectItem key={sector} value={sector}>
-                  {sector}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.setor && (
-            <p className="text-red-500 text-sm">{errors.setor.message}</p>
-          )}
+          {/* Setor/Indústria */}
+          <div className="space-y-2">
+            <Label htmlFor="setor" className="text-sm font-medium text-slate-700">
+              Setor/Indústria *
+            </Label>
+            <Select value={watchedValues.setor} onValueChange={(value) => setValue("setor", value)}>
+              <SelectTrigger className={errors.setor ? "border-red-500" : ""}>
+                <SelectValue placeholder="Selecione o setor" />
+              </SelectTrigger>
+              <SelectContent>
+                {SECTORS.map((sector) => (
+                  <SelectItem key={sector} value={sector}>
+                    {sector}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.setor && (
+              <p className="text-red-500 text-sm">{errors.setor.message}</p>
+            )}
+          </div>
         </div>
 
         {/* Descrição do Projeto */}
