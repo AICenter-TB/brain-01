@@ -72,13 +72,6 @@ const ProjectSetupStep4 = () => {
           <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
         </div>
 
-        {/* Progress indicator */}
-        <div className="mb-6">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-sm font-medium text-slate-600">Etapa {currentStep} de {totalSteps}</span>
-            <span className="text-sm text-slate-500">{progress}% concluído</span>
-          </div>
-        </div>
 
         {/* Form */}
         <ScheduleForm 
