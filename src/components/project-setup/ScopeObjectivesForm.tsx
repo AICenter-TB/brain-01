@@ -1,4 +1,4 @@
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload, Info, Plus, X, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,37 +19,72 @@ interface ScopeObjectivesFormProps {
 const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormProps) => {
   const { toast } = useToast();
   const [focusAreaInput, setFocusAreaInput] = useState("");
+  const [prioridades, setPrioridades] = useState<string[]>(defaultValues?.prioridades || [""]);
+  const [objetivos, setObjetivos] = useState<string[]>(defaultValues?.objetivosEspecificos || [""]);
   
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    control,
-    formState: { errors }
-  } = useForm<ScopeObjectivesFormData>({
+  const form = useForm<ScopeObjectivesFormData>({
     resolver: zodResolver(scopeObjectivesSchema),
     defaultValues: {
       areasFoco: defaultValues?.areasFoco || [],
-      prioridades: defaultValues?.prioridades?.length ? defaultValues.prioridades : [""],
-      objetivosEspecificos: defaultValues?.objetivosEspecificos?.length ? defaultValues.objetivosEspecificos : [""],
+      prioridades: defaultValues?.prioridades || [],
+      objetivosEspecificos: defaultValues?.objetivosEspecificos || [],
       dataInicio: defaultValues?.dataInicio || "",
       dataFimPrevista: defaultValues?.dataFimPrevista || "",
     },
     mode: "onChange"
   });
 
-  const { fields: prioridadesFields, append: appendPrioridade, remove: removePrioridade } = useFieldArray({
-    control,
-    name: "prioridades" as const
-  });
-
-  const { fields: objetivosFields, append: appendObjetivo, remove: removeObjetivo } = useFieldArray({
-    control,
-    name: "objetivosEspecificos" as const
-  });
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = form;
 
   const watchedValues = watch();
+
+  const handleFormSubmit = (data: ScopeObjectivesFormData) => {
+    // Update form data with current state values
+    const formDataWithArrays = {
+      ...data,
+      prioridades: prioridades.filter(p => p.trim() !== ""),
+      objetivosEspecificos: objetivos.filter(o => o.trim() !== "")
+    };
+    onSubmit(formDataWithArrays);
+  };
+
+  const addPrioridade = () => {
+    setPrioridades([...prioridades, ""]);
+  };
+
+  const removePrioridade = (index: number) => {
+    if (prioridades.length > 1) {
+      const newPrioridades = prioridades.filter((_, i) => i !== index);
+      setPrioridades(newPrioridades);
+      setValue("prioridades", newPrioridades);
+    }
+  };
+
+  const updatePrioridade = (index: number, value: string) => {
+    const newPrioridades = [...prioridades];
+    newPrioridades[index] = value;
+    setPrioridades(newPrioridades);
+    setValue("prioridades", newPrioridades);
+  };
+
+  const addObjetivo = () => {
+    setObjetivos([...objetivos, ""]);
+  };
+
+  const removeObjetivo = (index: number) => {
+    if (objetivos.length > 1) {
+      const newObjetivos = objetivos.filter((_, i) => i !== index);
+      setObjetivos(newObjetivos);
+      setValue("objetivosEspecificos", newObjetivos);
+    }
+  };
+
+  const updateObjetivo = (index: number, value: string) => {
+    const newObjetivos = [...objetivos];
+    newObjetivos[index] = value;
+    setObjetivos(newObjetivos);
+    setValue("objetivosEspecificos", newObjetivos);
+  };
 
   const addFocusArea = () => {
     if (focusAreaInput.trim()) {
@@ -83,8 +118,14 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
         const jsonData = JSON.parse(e.target?.result as string);
         
         if (jsonData.areasDeFoco) setValue("areasFoco", jsonData.areasDeFoco);
-        if (jsonData.prioridades) setValue("prioridades", jsonData.prioridades);
-        if (jsonData.objetivosEspecificos) setValue("objetivosEspecificos", jsonData.objetivosEspecificos);
+        if (jsonData.prioridades) {
+          setPrioridades(jsonData.prioridades);
+          setValue("prioridades", jsonData.prioridades);
+        }
+        if (jsonData.objetivosEspecificos) {
+          setObjetivos(jsonData.objetivosEspecificos);
+          setValue("objetivosEspecificos", jsonData.objetivosEspecificos);
+        }
         if (jsonData.inicio) setValue("dataInicio", jsonData.inicio);
         if (jsonData.fimPrevisto) setValue("dataFimPrevista", jsonData.fimPrevisto);
 
@@ -133,7 +174,7 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
       </div>
 
       {/* Form */}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
         {/* Áreas de Foco */}
         <div className="space-y-2">
           <Label className="text-sm font-medium text-slate-700">
@@ -194,13 +235,14 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
             Main Priorities
           </Label>
           <div className="space-y-2">
-            {prioridadesFields.map((field, index) => (
-              <div key={field.id} className="flex gap-2">
+            {prioridades.map((prioridade, index) => (
+              <div key={index} className="flex gap-2">
                 <Input
-                  {...register(`prioridades.${index}` as const)}
+                  value={prioridade}
+                  onChange={(e) => updatePrioridade(index, e.target.value)}
                   placeholder={index === 0 ? "Ex: Reduce operational costs. Improve customer experience" : "Add another priority..."}
                 />
-                {prioridadesFields.length > 1 && (
+                {prioridades.length > 1 && (
                   <Button
                     type="button"
                     variant="outline"
@@ -211,10 +253,10 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
                     <Trash2 className="w-4 h-4" />
                   </Button>
                 )}
-                {index === prioridadesFields.length - 1 && (
+                {index === prioridades.length - 1 && (
                   <Button
                     type="button"
-                    onClick={() => appendPrioridade("")}
+                    onClick={addPrioridade}
                     className="text-white bg-[#E74266] hover:bg-[#cf3c5c] px-4"
                   >
                     <Plus className="w-4 h-4" />
@@ -231,14 +273,14 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
             Specific Objectives *
           </Label>
           <div className="space-y-2">
-            {objetivosFields.map((field, index) => (
-              <div key={field.id} className="flex gap-2">
+            {objetivos.map((objetivo, index) => (
+              <div key={index} className="flex gap-2">
                 <Input
-                  {...register(`objetivosEspecificos.${index}` as const)}
+                  value={objetivo}
+                  onChange={(e) => updateObjetivo(index, e.target.value)}
                   placeholder={index === 0 ? "Ex: Increase efficiency by 30% implementing new technology..." : "Add another objective..."}
-                  className={errors.objetivosEspecificos?.[index] ? "border-red-500" : ""}
                 />
-                {objetivosFields.length > 1 && (
+                {objetivos.length > 1 && (
                   <Button
                     type="button"
                     variant="outline"
@@ -249,10 +291,10 @@ const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormPro
                     <Trash2 className="w-4 h-4" />
                   </Button>
                 )}
-                {index === objetivosFields.length - 1 && (
+                {index === objetivos.length - 1 && (
                   <Button
                     type="button"
-                    onClick={() => appendObjetivo("")}
+                    onClick={addObjetivo}
                     className="text-white bg-[#E74266] hover:bg-[#cf3c5c] px-4"
                   >
                     <Plus className="w-4 h-4" />
