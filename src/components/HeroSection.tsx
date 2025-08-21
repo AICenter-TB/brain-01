@@ -3,12 +3,12 @@ const HeroSection = () => {
     <section className="py-16 px-6">
       <div className="container mx-auto text-center max-w-4xl">
         <h1 className="text-5xl md:text-6xl font-bold text-primary mb-6 leading-tight">
-          Acelere a inovação corporativa
+          Accelerate Corporate Innovation
         </h1>
         
         <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-          Conecte estratégia, novos modelos de negócio e startups para transformar
-          desafios complexos em soluções reais de negócio
+          Connect strategy, new business models and startups to transform
+          complex challenges into real business solutions
         </p>
       </div>
     </section>

@@ -4,18 +4,18 @@ const FeatureHighlights = () => {
   const features = [
     {
       icon: <Users className="w-6 h-6" />,
-      title: "19+ Agentes Especializados",
-      description: "Equipe de especialistas em IA e inovação"
+      title: "19+ Specialized Agents",
+      description: "Team of AI and innovation experts"
     },
     {
       icon: <Target className="w-6 h-6" />,
-      title: "Colaboração em equipe",
-      description: "Trabalhe de forma integrada e colaborativa"
+      title: "Team Collaboration",
+      description: "Work in an integrated and collaborative way"
     },
     {
       icon: <TrendingUp className="w-6 h-6" />,
-      title: "Resultados Mensuráveis",
-      description: "Acompanhe o impacto das inovações implementadas"
+      title: "Measurable Results",
+      description: "Track the impact of implemented innovations"
     }
   ];
 

@@ -18,6 +18,9 @@ export default {
 			}
 		},
 		extend: {
+			fontFamily: {
+				'sans': ['Arimo', 'system-ui', 'sans-serif'],
+			},
 			backgroundImage: {
 				'hero-gradient': 'var(--hero-gradient)',
 			},
