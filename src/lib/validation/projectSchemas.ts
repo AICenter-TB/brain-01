@@ -24,22 +24,24 @@ export type BasicInfoFormData = z.infer<typeof basicInfoSchema>;
 
 // Mock data for selects
 export const PROJECT_TYPES = [
-  "Diagnóstico",
-  "Inovação", 
-  "Pesquisa de Mercado",
-  "Desenvolvimento de Produto",
-  "Outro"
+  "Strategy & Foresight",
+  "Open Innovation", 
+  "Digital Transformation"
 ];
 
 export const CLIENTS = [
-  "Empresa ABC",
-  "Empresa XYZ"
+  "Company ABC",
+  "Company XYZ",
+  "Create new client"
 ];
 
 export const SECTORS = [
-  "Varejo",
-  "Manufatura", 
-  "Educação",
-  "Saúde",
-  "Serviços"
+  "Industry",
+  "Manufacture", 
+  "Services",
+  "Finances",
+  "Tech",
+  "Health",
+  "Logistic",
+  "R&D"
 ];
