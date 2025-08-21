@@ -1,12 +1,15 @@
 import { Plus, BarChart3, Briefcase } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import FeatureHighlights from "@/components/FeatureHighlights";
 import ActionCard from "@/components/ActionCard";
 
 const Index = () => {
+  const navigate = useNavigate();
+  
   const handleCreateProject = () => {
-    console.log("Create new project");
+    navigate("/projects/new/step-1");
   };
 
   const handleAccessDashboard = () => {
