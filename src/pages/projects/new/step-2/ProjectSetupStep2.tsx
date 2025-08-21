@@ -16,7 +16,7 @@ const ProjectSetupStep2 = () => {
   
   const [formData, setFormData] = useState<ScopeObjectivesFormData | null>(scopeObjectives);
   
-  const totalSteps = 7;
+  const totalSteps = 6;
   const currentStep = 2;
   const progress = Math.round((currentStep / totalSteps) * 100);
 

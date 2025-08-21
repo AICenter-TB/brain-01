@@ -16,7 +16,7 @@ const ProjectSetupStep5 = () => {
   
   const [formData, setFormData] = useState<Step5FormData | null>(preferences);
   
-  const totalSteps = 7;
+  const totalSteps = 6;
   const currentStep = 5;
   const progress = Math.round((currentStep / totalSteps) * 100);
 

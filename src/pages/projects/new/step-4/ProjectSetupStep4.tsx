@@ -15,7 +15,7 @@ const ProjectSetupStep4 = () => {
   const { etapas, setEtapas, hasTeamMembers } = useProjectSetupStore();
   const [formData, setFormData] = useState<EtapaProjeto[]>(etapas);
   
-  const totalSteps = 7;
+  const totalSteps = 6;
   const currentStep = 4;
   const progress = Math.round((currentStep / totalSteps) * 100);
 

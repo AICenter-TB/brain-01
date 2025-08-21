@@ -39,11 +39,6 @@ const STEPS: Step[] = [
   },
   {
     number: 6,
-    title: "Similar Projects",
-    description: "Select projects to include insights"
-  },
-  {
-    number: 7,
     title: "Summary",
     description: "Review and finalize configuration"
   }

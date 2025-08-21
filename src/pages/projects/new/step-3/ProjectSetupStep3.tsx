@@ -16,7 +16,7 @@ const ProjectSetupStep3 = () => {
   
   const [formData, setFormData] = useState<TeamConfigFormData | null>(teamConfig);
   
-  const totalSteps = 7;
+  const totalSteps = 6;
   const currentStep = 3;
   const progress = Math.round((currentStep / totalSteps) * 100);
 
