@@ -23,7 +23,7 @@ const ActionCard = ({
   return (
     <Card className="group transition-all duration-300 ease-out cursor-pointer h-full hover:scale-[1.015] hover:shadow-xl hover:border-slate-300 will-change-transform border border-border bg-card">
       <CardContent className="p-8 flex flex-col items-center text-center h-full">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mb-6 text-slate-400 transition-all duration-300 group-hover:text-[#110039] group-hover:scale-110 bg-secondary">
+        <div className="w-16 h-16 rounded-full flex items-center justify-center mb-6 text-slate-400 transition-all duration-300 group-hover:text-[#E74266] group-hover:scale-110 bg-secondary">
           {icon}
         </div>
         
@@ -37,11 +37,11 @@ const ActionCard = ({
         
         <Button 
           variant="outline"
-          className="w-full bg-white text-slate-700 border border-slate-300 group-hover:bg-[#110039] group-hover:text-white group-hover:border-[#110039] transition-all duration-200"
+          className="w-full bg-white text-slate-700 border border-slate-300 group-hover:bg-[#E74266] group-hover:text-white group-hover:border-[#E74266] transition-all duration-200"
           onClick={onClick}
         >
           {buttonText}
-          <span className="transition-transform group-hover:translate-x-1">
+          <span className="transition-transform group-hover:translate-x-1" aria-hidden="true">
             <ArrowRight className="w-4 h-4 ml-2" />
           </span>
         </Button>

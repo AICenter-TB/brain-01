@@ -1,5 +1,6 @@
 import { Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 
 
 const Header = () => {
@@ -8,13 +9,13 @@ const Header = () => {
       <div className="container mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-accent rounded-lg flex items-center justify-center">
-              <span className="text-accent-foreground font-bold text-sm">B</span>
-            </div>
-            <span className="text-xl font-bold text-foreground">BRAIN</span>
-            <span className="text-xs text-muted-foreground ml-1">BUSINESS DEVELOPMENT & AI</span>
-          </div>
+          <Link to="/" aria-label="BRAIN — Bakery's repository for AI Network" className="flex items-center gap-2">
+            <img
+              src="/brand/brain-logo.png"
+              alt="BRAIN — Bakery's repository for AI Network"
+              className="h-7 sm:h-8 w-auto"
+            />
+          </Link>
 
 
           {/* Navigation */}
