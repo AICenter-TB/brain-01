@@ -98,3 +98,28 @@ export const teamConfigSchema = z.object({
 
 export type TeamMemberFormData = z.infer<typeof teamMemberSchema>;
 export type TeamConfigFormData = z.infer<typeof teamConfigSchema>;
+
+// ============= Project Schedule Schema (Step 4) =============
+export const etapaSchema = z.object({
+  nome: z.string().min(3, "Informe o nome da etapa"),
+  descricao: z.string().max(1000).optional().default(""),
+  inicio: z.string().min(1, "Informe a data de início"),
+  fimPrevisto: z.string().min(1, "Informe a data de conclusão"),
+  responsavelEmail: z.string().email().optional(),
+  agentesIA: z.array(z.string()).optional().default([])
+}).refine(data => {
+  if (data.inicio && data.fimPrevisto) {
+    return new Date(data.inicio) < new Date(data.fimPrevisto);
+  }
+  return true;
+}, {
+  message: "A data de início deve ser anterior à data de conclusão",
+  path: ["fimPrevisto"]
+});
+
+export const step4Schema = z.object({
+  etapas: z.array(etapaSchema).min(1, "Adicione ao menos 1 etapa")
+});
+
+export type EtapaFormData = z.infer<typeof etapaSchema>;
+export type Step4FormData = z.infer<typeof step4Schema>;

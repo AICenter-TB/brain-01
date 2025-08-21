@@ -7,12 +7,14 @@ import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm";
 import { type ScopeObjectivesFormData } from "@/lib/validation/projectSchemas";
 import { useToast } from "@/hooks/use-toast";
+import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
 
 const ProjectSetupStep2 = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { scopeObjectives, setScopeObjectives } = useProjectSetupStore();
   
-  const [formData, setFormData] = useState<ScopeObjectivesFormData | null>(null);
+  const [formData, setFormData] = useState<ScopeObjectivesFormData | null>(scopeObjectives);
   
   const totalSteps = 7;
   const currentStep = 2;
@@ -32,8 +34,8 @@ const ProjectSetupStep2 = () => {
       return;
     }
 
-    // TODO: Save to context/localStorage for persistence
-    console.log("Step 2 form data to save:", formData);
+    // Save to store
+    setScopeObjectives(formData);
     
     // Navigate to step 3 (placeholder)
     toast({

@@ -7,12 +7,14 @@ import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import TeamForm from "@/components/project-setup/TeamForm";
 import { type TeamConfigFormData } from "@/lib/validation/projectSchemas";
 import { useToast } from "@/hooks/use-toast";
+import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
 
 const ProjectSetupStep3 = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { teamConfig, setTeamConfig } = useProjectSetupStore();
   
-  const [formData, setFormData] = useState<TeamConfigFormData | null>(null);
+  const [formData, setFormData] = useState<TeamConfigFormData | null>(teamConfig);
   
   const totalSteps = 7;
   const currentStep = 3;
@@ -43,17 +45,16 @@ const ProjectSetupStep3 = () => {
       return;
     }
 
-    // TODO: Save to context/localStorage for persistence
-    console.log("Step 3 team data to save:", formData);
+    // Save to store
+    setTeamConfig(formData);
     
     toast({
       title: "Progresso salvo", 
       description: "Configuração do time salva com sucesso!"
     });
     
-    // Navigate to step 4 (placeholder for now)
-    // navigate("/projects/new/step-4");
-    console.log("Would navigate to step 4");
+    // Navigate to step 4
+    navigate("/projects/new/step-4");
   };
 
   const handlePrevious = () => {

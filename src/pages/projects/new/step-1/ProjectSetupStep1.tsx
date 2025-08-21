@@ -8,12 +8,14 @@ import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
 import { type BasicInfoFormData } from "@/lib/validation/projectSchemas";
 import { useToast } from "@/hooks/use-toast";
+import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
 
 const ProjectSetupStep1 = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { basicInfo, setBasicInfo } = useProjectSetupStore();
   
-  const [formData, setFormData] = useState<BasicInfoFormData | null>(null);
+  const [formData, setFormData] = useState<BasicInfoFormData | null>(basicInfo);
   
   const totalSteps = 7;
   const currentStep = 1;
@@ -33,8 +35,8 @@ const ProjectSetupStep1 = () => {
       return;
     }
 
-    // TODO: Save to context/localStorage for persistence
-    console.log("Form data to save:", formData);
+    // Save to store
+    setBasicInfo(formData);
     
     // Navigate to step 2 (placeholder)
     toast({
