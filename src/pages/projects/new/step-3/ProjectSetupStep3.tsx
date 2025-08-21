@@ -82,21 +82,16 @@ const ProjectSetupStep3 = () => {
           </div>
         </div>
 
-        {/* Stepper and Progress */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center mb-8">
-          <div>
-            <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
-          </div>
-          
-          <div className="lg:justify-self-end">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-slate-600">
-                Step {currentStep} of {totalSteps}
-              </span>
-              <span className="text-sm text-slate-500">
-                {progress}% completed
-              </span>
-            </div>
+        {/* Stepper */}
+        <div className="mt-4 mb-8">
+          <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
+        </div>
+
+        {/* Progress indicator */}
+        <div className="mb-6">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-sm font-medium text-slate-600">Step {currentStep} of {totalSteps}</span>
+            <span className="text-sm text-slate-500">{progress}% completed</span>
           </div>
         </div>
 
