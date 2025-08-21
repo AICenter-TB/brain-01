@@ -67,28 +67,9 @@ const ProjectSetupStep1 = () => {
           </div>
         </div>
 
-        {/* Stepper and Progress */}
-        <div className="grid grid-cols-[1fr_auto] items-center gap-6 mt-4 mb-8">
+        {/* Stepper */}
+        <div className="mt-4 mb-8">
           <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
-          
-          {/* Progress indicator */}
-          <div className="min-w-[200px]">
-            <div className="flex items-center gap-3">
-              <div className="flex-1">
-                <Progress 
-                  value={progress} 
-                  className="h-2" 
-                  role="progressbar"
-                  aria-valuenow={progress}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                />
-              </div>
-              <span className="text-sm font-medium text-slate-600 whitespace-nowrap">
-                {progress}% concluído
-              </span>
-            </div>
-          </div>
         </div>
 
         {/* Form */}
