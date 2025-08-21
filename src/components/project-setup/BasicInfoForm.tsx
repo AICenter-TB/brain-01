@@ -1,12 +1,13 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Info } from "lucide-react";
+import { Upload, Info, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 import { 
   basicInfoSchema, 
   type BasicInfoFormData, 
@@ -23,6 +24,9 @@ interface BasicInfoFormProps {
 
 const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
   const { toast } = useToast();
+  const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
+  const [newClientName, setNewClientName] = useState("");
+  const [clientList, setClientList] = useState(CLIENTS);
   
   const {
     register,
@@ -38,6 +42,30 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
   });
 
   const watchedValues = watch();
+
+  const handleCreateNewClient = () => {
+    if (newClientName.trim()) {
+      const updatedClientList = [...clientList.filter(c => c !== "Create new client"), newClientName.trim(), "Create new client"];
+      setClientList(updatedClientList);
+      setValue("cliente", newClientName.trim());
+      setIsCreatingNewClient(false);
+      setNewClientName("");
+      
+      toast({
+        title: "Success",
+        description: "New client created successfully."
+      });
+    }
+  };
+
+  const handleClientChange = (value: string) => {
+    if (value === "Create new client") {
+      setIsCreatingNewClient(true);
+    } else {
+      setValue("cliente", value);
+      setIsCreatingNewClient(false);
+    }
+  };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -159,18 +187,55 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
             <Label htmlFor="cliente" className="text-sm font-medium text-slate-700">
               Client *
             </Label>
-            <Select value={watchedValues.cliente} onValueChange={(value) => setValue("cliente", value)}>
-              <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
-                <SelectValue placeholder="Select a client" />
-              </SelectTrigger>
-              <SelectContent>
-                {CLIENTS.map((client) => (
-                  <SelectItem key={client} value={client}>
-                    {client}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {!isCreatingNewClient ? (
+              <Select value={watchedValues.cliente} onValueChange={handleClientChange}>
+                <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
+                  <SelectValue placeholder="Select a client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {clientList.map((client) => (
+                    <SelectItem key={client} value={client}>
+                      {client}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={newClientName}
+                  onChange={(e) => setNewClientName(e.target.value)}
+                  placeholder="Enter new client name"
+                  className={errors.cliente ? "border-red-500" : ""}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCreateNewClient();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={handleCreateNewClient}
+                  disabled={!newClientName.trim()}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setIsCreatingNewClient(false);
+                    setNewClientName("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
             {errors.cliente && (
               <p className="text-red-500 text-sm">{errors.cliente.message}</p>
             )}
