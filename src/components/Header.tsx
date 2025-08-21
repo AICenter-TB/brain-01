@@ -1,11 +1,17 @@
-import { Moon } from "lucide-react";
+import { Moon, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-
+import { useAuth } from "@/hooks/useAuth";
 
 const Header = () => {
+  const { user, signOut } = useAuth();
+
+  const handleSignOut = () => {
+    signOut();
+  };
+
   return (
-    <header className="w-full border-b border-border bg-white shadow-sm">
+    <header className="w-full border-b border-border bg-background shadow-sm">
       <div className="container mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
@@ -17,15 +23,37 @@ const Header = () => {
             />
           </Link>
 
-
           {/* Navigation */}
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm">
               <Moon className="w-4 h-4" />
             </Button>
-            <Button variant="outline" size="sm" className="border-border text-foreground hover:bg-accent hover:text-white hover:border-accent transition-all duration-200">
-              Login
-            </Button>
+            
+            {user ? (
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-muted-foreground">
+                  Olá {user.email}
+                </span>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleSignOut}
+                  className="border-border text-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200"
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sair
+                </Button>
+              </div>
+            ) : (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                asChild
+                className="border-border text-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200"
+              >
+                <Link to="/auth">Login</Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>
