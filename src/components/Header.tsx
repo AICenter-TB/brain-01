@@ -1,6 +1,6 @@
-import { Search, Moon } from "lucide-react";
+import { Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 
 const Header = () => {
   return (
@@ -16,16 +16,6 @@ const Header = () => {
             <span className="text-xs text-muted-foreground ml-1">BUSINESS DEVELOPMENT & AI</span>
           </div>
 
-          {/* Search Bar */}
-          <div className="flex-1 max-w-md mx-8">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-              <Input 
-                placeholder="Search..." 
-                className="pl-10 bg-background border-border"
-              />
-            </div>
-          </div>
 
           {/* Navigation */}
           <div className="flex items-center gap-3">
