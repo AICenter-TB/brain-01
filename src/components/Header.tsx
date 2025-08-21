@@ -11,7 +11,7 @@ const Header = () => {
           {/* Logo */}
           <Link to="/" aria-label="BRAIN — Bakery's repository for AI Network" className="flex items-center gap-2">
             <img
-              src="/brand/brain-logo.png"
+              src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
               alt="BRAIN — Bakery's repository for AI Network"
               className="h-10 sm:h-12 w-auto"
             />
