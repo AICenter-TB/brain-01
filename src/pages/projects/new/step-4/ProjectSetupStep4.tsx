@@ -39,9 +39,8 @@ const ProjectSetupStep4 = () => {
       description: "Cronograma do projeto salvo com sucesso!"
     });
     
-    // Navigate to step 5 (placeholder for now)
-    console.log("Would navigate to step 5");
-    // navigate("/projects/new/step-5");
+    // Navigate to step 5
+    navigate("/projects/new/step-5");
   };
 
   const handlePrevious = () => {

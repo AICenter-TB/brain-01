@@ -4,7 +4,8 @@ import {
   BasicInfoFormData, 
   ScopeObjectivesFormData, 
   TeamConfigFormData, 
-  TeamMemberFormData 
+  TeamMemberFormData,
+  Step5FormData 
 } from '@/lib/validation/projectSchemas';
 
 export interface EtapaProjeto {
@@ -37,6 +38,10 @@ interface ProjectSetupStore {
   updateEtapa: (id: string, etapa: Partial<EtapaProjeto>) => void;
   removeEtapa: (id: string) => void;
   
+  // Step 5 - Preferences
+  preferences: Step5FormData | null;
+  setPreferences: (data: Step5FormData) => void;
+  
   // Helpers
   getTeamMembers: () => TeamMemberFormData[];
   hasTeamMembers: () => boolean;
@@ -52,10 +57,12 @@ export const useProjectSetupStore = create<ProjectSetupStore>()(
       scopeObjectives: null,
       teamConfig: null,
       etapas: [],
+      preferences: null,
       
       setBasicInfo: (data) => set({ basicInfo: data }),
       setScopeObjectives: (data) => set({ scopeObjectives: data }),
       setTeamConfig: (data) => set({ teamConfig: data }),
+      setPreferences: (data) => set({ preferences: data }),
       
       setEtapas: (etapas) => set({ etapas }),
       addEtapa: (etapa) => set((state) => ({ etapas: [...state.etapas, etapa] })),
@@ -82,7 +89,8 @@ export const useProjectSetupStore = create<ProjectSetupStore>()(
         basicInfo: null,
         scopeObjectives: null,
         teamConfig: null,
-        etapas: []
+        etapas: [],
+        preferences: null
       })
     }),
     {

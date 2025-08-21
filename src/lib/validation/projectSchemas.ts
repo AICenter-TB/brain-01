@@ -123,3 +123,13 @@ export const step4Schema = z.object({
 
 export type EtapaFormData = z.infer<typeof etapaSchema>;
 export type Step4FormData = z.infer<typeof step4Schema>;
+
+// ============= Preferences Schema (Step 5) =============
+export const step5Schema = z.object({
+  comunicacao: z.enum(["formal","informal","mista"], { 
+    required_error: "Selecione o estilo de comunicação" 
+  }),
+  agentesIA: z.array(z.string()).optional().default([])
+});
+
+export type Step5FormData = z.infer<typeof step5Schema>;
