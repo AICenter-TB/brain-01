@@ -7,6 +7,7 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import ProjectSetupStep1 from "./pages/projects/new/step-1/ProjectSetupStep1";
 import ProjectSetupStep2 from "./pages/projects/new/step-2/ProjectSetupStep2";
+import ProjectSetupStep3 from "./pages/projects/new/step-3/ProjectSetupStep3";
 
 const queryClient = new QueryClient();
 
@@ -20,6 +21,7 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/projects/new/step-1" element={<ProjectSetupStep1 />} />
           <Route path="/projects/new/step-2" element={<ProjectSetupStep2 />} />
+          <Route path="/projects/new/step-3" element={<ProjectSetupStep3 />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

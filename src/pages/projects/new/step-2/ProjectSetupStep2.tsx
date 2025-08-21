@@ -41,8 +41,8 @@ const ProjectSetupStep2 = () => {
       description: "Scope and objectives saved successfully!"
     });
     
-    // For now, just show success since step 3 doesn't exist yet
-    // navigate("/projects/new/step-3");
+    // Navigate to step 3
+    navigate("/projects/new/step-3");
   };
 
   const handlePrevious = () => {

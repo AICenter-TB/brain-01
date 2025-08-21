@@ -1,0 +1,180 @@
+import { Pencil, Trash2, User, Mail, Shield, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { type TeamMemberFormData } from "@/lib/validation/projectSchemas";
+
+interface TeamListProps {
+  members: TeamMemberFormData[];
+  onEdit: (index: number) => void;
+  onRemove: (index: number) => void;
+}
+
+const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
+  if (members.length === 0) {
+    return (
+      <div className="text-center py-12 px-6 bg-slate-50 rounded-lg border-2 border-dashed border-slate-200">
+        <Users className="w-12 h-12 text-slate-400 mx-auto mb-4" />
+        <h4 className="text-lg font-medium text-slate-600 mb-2">
+          Nenhum membro adicionado
+        </h4>
+        <p className="text-slate-500">
+          Adicione pelo menos um membro para continuar
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Desktop Table View */}
+      <div className="hidden md:block">
+        <div className="bg-slate-50 rounded-lg p-4 grid grid-cols-12 gap-4 text-sm font-medium text-slate-600 border border-slate-200">
+          <div className="col-span-3">Nome</div>
+          <div className="col-span-3">Email</div>
+          <div className="col-span-2">Papel</div>
+          <div className="col-span-3">Permissões</div>
+          <div className="col-span-1 text-center">Ações</div>
+        </div>
+        
+        <div className="space-y-2 mt-2">
+          {members.map((member, index) => (
+            <div
+              key={index}
+              className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-12 gap-4 items-center hover:bg-slate-50 transition-colors"
+            >
+              <div className="col-span-3">
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4 text-slate-400" />
+                  <span className="font-medium text-slate-900">{member.nome}</span>
+                </div>
+              </div>
+              
+              <div className="col-span-3">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-600">{member.email}</span>
+                </div>
+              </div>
+              
+              <div className="col-span-2">
+                <Badge 
+                  variant={member.papel === "Owner" ? "default" : "secondary"}
+                  className={member.papel === "Owner" ? "bg-[#E74266] hover:bg-[#cf3c5c]" : ""}
+                >
+                  {member.papel}
+                </Badge>
+              </div>
+              
+              <div className="col-span-3">
+                <div className="flex flex-wrap gap-1">
+                  {member.permissoes.slice(0, 2).map((permission) => (
+                    <Badge key={permission} variant="outline" className="text-xs">
+                      {permission}
+                    </Badge>
+                  ))}
+                  {member.permissoes.length > 2 && (
+                    <Badge variant="outline" className="text-xs">
+                      +{member.permissoes.length - 2}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              
+              <div className="col-span-1 flex justify-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onEdit(index)}
+                  className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600"
+                  aria-label={`Editar ${member.nome}`}
+                >
+                  <Pencil className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onRemove(index)}
+                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600"
+                  aria-label={`Remover ${member.nome}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Mobile Card View */}
+      <div className="md:hidden space-y-4">
+        {members.map((member, index) => (
+          <div
+            key={index}
+            className="bg-white border border-slate-200 rounded-lg p-4 space-y-3"
+          >
+            <div className="flex items-start justify-between">
+              <div className="space-y-1 flex-1">
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4 text-slate-400" />
+                  <h4 className="font-medium text-slate-900">{member.nome}</h4>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-600 text-sm">{member.email}</span>
+                </div>
+              </div>
+              
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onEdit(index)}
+                  className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600"
+                  aria-label={`Editar ${member.nome}`}
+                >
+                  <Pencil className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onRemove(index)}
+                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600"
+                  aria-label={`Remover ${member.nome}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-slate-400" />
+                <Badge 
+                  variant={member.papel === "Owner" ? "default" : "secondary"}
+                  className={member.papel === "Owner" ? "bg-[#E74266] hover:bg-[#cf3c5c]" : ""}
+                >
+                  {member.papel}
+                </Badge>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-slate-600 uppercase tracking-wide">
+                Permissões
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {member.permissoes.map((permission) => (
+                  <Badge key={permission} variant="outline" className="text-xs">
+                    {permission}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default TeamList;

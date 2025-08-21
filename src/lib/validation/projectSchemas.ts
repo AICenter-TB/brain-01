@@ -74,3 +74,27 @@ export const SECTORS = [
   "Logistic",
   "R&D"
 ];
+
+// Step 3 - Team Configuration Schema
+export const teamMemberSchema = z.object({
+  nome: z.string().min(3, "Informe o nome completo"),
+  email: z.string().email("E-mail inválido"),
+  papel: z.string().min(2, "Selecione o papel"),
+  permissoes: z.array(z.enum([
+    "Visualizar","Editar","Comentar","Aprovar","Gerenciar Time","Configurar Projeto"
+  ])).min(1, "Selecione ao menos 1 permissão")
+});
+
+export const teamConfigSchema = z.object({
+  membros: z.array(teamMemberSchema).min(1, "Adicione ao menos 1 membro")
+}).refine((data) => {
+  // Check if there's at least one Owner
+  const owners = data.membros.filter(m => m.papel === "Owner");
+  return owners.length >= 1;
+}, {
+  message: "Deve existir pelo menos 1 membro com papel de Owner",
+  path: ["membros"]
+});
+
+export type TeamMemberFormData = z.infer<typeof teamMemberSchema>;
+export type TeamConfigFormData = z.infer<typeof teamConfigSchema>;
