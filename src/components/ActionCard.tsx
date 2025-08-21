@@ -21,13 +21,13 @@ const ActionCard = ({
   onClick 
 }: ActionCardProps) => {
   return (
-    <Card className="group transition-all duration-300 ease-out cursor-pointer h-full hover:scale-[1.015] hover:shadow-xl border border-border bg-card">
+    <Card className="group transition-all duration-300 ease-out cursor-pointer h-full hover:scale-[1.015] hover:shadow-xl hover:border-slate-300 will-change-transform border border-border bg-card">
       <CardContent className="p-8 flex flex-col items-center text-center h-full">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mb-6 transition-transform group-hover:scale-110 bg-secondary text-secondary-foreground">
+        <div className="w-16 h-16 rounded-full flex items-center justify-center mb-6 text-slate-400 transition-all duration-300 group-hover:text-[#110039] group-hover:scale-110 bg-secondary">
           {icon}
         </div>
         
-        <h3 className="text-xl font-bold text-foreground mb-3">
+        <h3 className="text-xl font-bold text-[#110039] mb-3">
           {title}
         </h3>
         
@@ -37,11 +37,7 @@ const ActionCard = ({
         
         <Button 
           variant="outline"
-          className={`w-full group border-border text-foreground bg-background hover:bg-accent hover:text-accent-foreground hover:border-accent transition-all duration-200 ${
-            variant === "primary" 
-              ? "group-hover:bg-accent group-hover:text-accent-foreground group-hover:border-accent" 
-              : ""
-          }`}
+          className="w-full bg-white text-slate-700 border border-slate-300 group-hover:bg-[#110039] group-hover:text-white group-hover:border-[#110039] transition-all duration-200"
           onClick={onClick}
         >
           {buttonText}
