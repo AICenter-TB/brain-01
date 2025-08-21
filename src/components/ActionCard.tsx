@@ -31,7 +31,7 @@ const ActionCard = ({
           {icon}
         </div>
         
-        <h3 className="text-xl font-semibold text-foreground mb-3">
+        <h3 className="text-xl font-bold text-foreground mb-3">
           {title}
         </h3>
         
