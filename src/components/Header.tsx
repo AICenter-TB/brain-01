@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 
 const Header = () => {
   return (
-    <header className="w-full border-b border-border bg-card">
+    <header className="w-full border-b border-border bg-white">
       <div className="container mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
@@ -32,8 +32,8 @@ const Header = () => {
             <Button variant="ghost" size="sm">
               <Moon className="w-4 h-4" />
             </Button>
-            <Button variant="accent" size="sm">
-              Botão
+            <Button variant="outline" size="sm" className="hover:bg-accent hover:text-accent-foreground">
+              Login
             </Button>
           </div>
         </div>
