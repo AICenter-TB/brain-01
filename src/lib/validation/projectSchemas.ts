@@ -22,6 +22,35 @@ export const basicInfoSchema = z.object({
 
 export type BasicInfoFormData = z.infer<typeof basicInfoSchema>;
 
+// Step 2 - Scope & Objectives Schema
+export const scopeObjectivesSchema = z.object({
+  areasFoco: z
+    .array(z.string().min(2, "Each focus area must have at least 2 characters"))
+    .min(1, "Inform at least 1 focus area"),
+  prioridades: z
+    .array(z.string())
+    .default([]),
+  objetivosEspecificos: z
+    .array(z.string().min(5, "Each objective must have at least 5 characters"))
+    .min(1, "Inform at least 1 specific objective"),
+  dataInicio: z
+    .string()
+    .min(1, "Start date is required"),
+  dataFimPrevista: z
+    .string()
+    .min(1, "Expected end date is required"),
+}).refine((data) => {
+  if (data.dataInicio && data.dataFimPrevista) {
+    return new Date(data.dataInicio) < new Date(data.dataFimPrevista);
+  }
+  return true;
+}, {
+  message: "Start date must be earlier than end date",
+  path: ["dataFimPrevista"]
+});
+
+export type ScopeObjectivesFormData = z.infer<typeof scopeObjectivesSchema>;
+
 // Mock data for selects
 export const PROJECT_TYPES = [
   "Strategy & Foresight",

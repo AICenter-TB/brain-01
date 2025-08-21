@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import ProjectSetupStep1 from "./pages/projects/new/step-1/ProjectSetupStep1";
+import ProjectSetupStep2 from "./pages/projects/new/step-2/ProjectSetupStep2";
 
 const queryClient = new QueryClient();
 
@@ -18,6 +19,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/projects/new/step-1" element={<ProjectSetupStep1 />} />
+          <Route path="/projects/new/step-2" element={<ProjectSetupStep2 />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

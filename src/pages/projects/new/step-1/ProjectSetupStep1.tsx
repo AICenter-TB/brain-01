@@ -42,8 +42,8 @@ const ProjectSetupStep1 = () => {
       description: "Basic information saved successfully!"
     });
     
-    // For now, just show success since step 2 doesn't exist yet
-    // navigate("/projects/new/step-2");
+    // Navigate to step 2
+    navigate("/projects/new/step-2");
   };
 
   const handlePrevious = () => {
