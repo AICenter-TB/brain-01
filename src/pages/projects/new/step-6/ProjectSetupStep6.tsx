@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Download, CheckCircle, AlertTriangle } from "lucide-react";
+import { ChevronLeft, Download, CheckCircle, AlertTriangle, FileText, Target, Users, Calendar, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Header from "@/components/Header";
@@ -133,7 +133,8 @@ const ProjectSetupStep6 = () => {
         <div className="space-y-6">
           {/* Basic Information */}
           <SummaryCard
-            title="📋 Informações Básicas"
+            title="Informações Básicas"
+            icon={FileText}
             editLink="/projects/new/step-1"
             hasError={validation.errors.includes("Informações Básicas")}
           >
@@ -161,7 +162,8 @@ const ProjectSetupStep6 = () => {
 
           {/* Scope & Objectives */}
           <SummaryCard
-            title="📊 Escopo & Objetivos"
+            title="Escopo & Objetivos"
+            icon={Target}
             editLink="/projects/new/step-2"
             hasError={validation.errors.includes("Escopo & Objetivos")}
           >
@@ -179,7 +181,8 @@ const ProjectSetupStep6 = () => {
 
           {/* Team */}
           <SummaryCard
-            title={`👥 Time (${store.getTeamMembers().length} membros)`}
+            title={`Time (${store.getTeamMembers().length} membros)`}
+            icon={Users}
             editLink="/projects/new/step-3"
             hasError={validation.errors.includes("Time")}
           >
@@ -194,7 +197,8 @@ const ProjectSetupStep6 = () => {
 
           {/* Schedule */}
           <SummaryCard
-            title="📅 Cronograma"
+            title="Cronograma"
+            icon={Calendar}
             editLink="/projects/new/step-4"
             hasError={validation.errors.includes("Cronograma")}
           >
@@ -205,20 +209,21 @@ const ProjectSetupStep6 = () => {
 
           {/* Preferences */}
           <SummaryCard
-            title="⚙️ Preferências"
+            title="Preferências"
+            icon={Settings}
             editLink="/projects/new/step-5"
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
-                <span className="font-medium text-slate-700">📅 Timeline do Projeto</span>
+                <span className="font-medium text-slate-700">Timeline do Projeto</span>
                 <div className="text-slate-500 mt-1">Nenhuma definida</div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">💬 Comunicação</span>
+                <span className="font-medium text-slate-700">Comunicação</span>
                 <div className="text-slate-500 mt-1">Nenhuma definida</div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">📊 Relatório</span>
+                <span className="font-medium text-slate-700">Relatório</span>
                 <div className="text-slate-500 mt-1">Nenhuma definida</div>
               </div>
             </div>

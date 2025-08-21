@@ -1,17 +1,18 @@
 import { ReactNode } from "react";
-import { ExternalLink, AlertTriangle } from "lucide-react";
+import { ExternalLink, AlertTriangle, LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 interface SummaryCardProps {
   title: string;
+  icon?: LucideIcon;
   editLink: string;
   hasError?: boolean;
   children: ReactNode;
 }
 
-const SummaryCard = ({ title, editLink, hasError = false, children }: SummaryCardProps) => {
+const SummaryCard = ({ title, icon: Icon, editLink, hasError = false, children }: SummaryCardProps) => {
   const handleEdit = () => {
     window.location.href = editLink;
   };
@@ -21,6 +22,7 @@ const SummaryCard = ({ title, editLink, hasError = false, children }: SummaryCar
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
+            {Icon && <Icon className="w-5 h-5 text-slate-600" />}
             <h3 className="text-lg font-semibold text-[#110039]">{title}</h3>
             {hasError && (
               <div className="flex items-center gap-2">
