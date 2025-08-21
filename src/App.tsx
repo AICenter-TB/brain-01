@@ -3,7 +3,10 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "@/hooks/useAuth";
+import ProtectedRoute from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
+import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import ProjectSetupStep1 from "./pages/projects/new/step-1/ProjectSetupStep1";
 import ProjectSetupStep2 from "./pages/projects/new/step-2/ProjectSetupStep2";
@@ -16,23 +19,26 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/projects/new/step-1" element={<ProjectSetupStep1 />} />
-          <Route path="/projects/new/step-2" element={<ProjectSetupStep2 />} />
-          <Route path="/projects/new/step-3" element={<ProjectSetupStep3 />} />
-          <Route path="/projects/new/step-4" element={<ProjectSetupStep4 />} />
-          <Route path="/projects/new/step-5" element={<ProjectSetupStep5 />} />
-          <Route path="/projects/new/step-6" element={<ProjectSetupStep6 />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
+    <AuthProvider>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+            <Route path="/projects/new/step-1" element={<ProtectedRoute><ProjectSetupStep1 /></ProtectedRoute>} />
+            <Route path="/projects/new/step-2" element={<ProtectedRoute><ProjectSetupStep2 /></ProtectedRoute>} />
+            <Route path="/projects/new/step-3" element={<ProtectedRoute><ProjectSetupStep3 /></ProtectedRoute>} />
+            <Route path="/projects/new/step-4" element={<ProtectedRoute><ProjectSetupStep4 /></ProtectedRoute>} />
+            <Route path="/projects/new/step-5" element={<ProtectedRoute><ProjectSetupStep5 /></ProtectedRoute>} />
+            <Route path="/projects/new/step-6" element={<ProtectedRoute><ProjectSetupStep6 /></ProtectedRoute>} />
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 
