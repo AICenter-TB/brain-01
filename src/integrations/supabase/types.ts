@@ -14,7 +14,267 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          email: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      project_objectives: {
+        Row: {
+          created_at: string
+          id: string
+          objetivo: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          objetivo: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          objetivo?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_objectives_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_preferences: {
+        Row: {
+          created_at: string
+          estilo_comunicacao: string
+          id: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          estilo_comunicacao: string
+          id?: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          estilo_comunicacao?: string
+          id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_preferences_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_priorities: {
+        Row: {
+          created_at: string
+          id: string
+          prioridade: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          prioridade: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          prioridade?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_priorities_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_scope_areas: {
+        Row: {
+          area: string
+          created_at: string
+          id: string
+          project_id: string
+        }
+        Insert: {
+          area: string
+          created_at?: string
+          id?: string
+          project_id: string
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_scope_areas_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_stages: {
+        Row: {
+          agentes_ia: string[] | null
+          created_at: string
+          descricao: string | null
+          fim_previsto: string
+          id: string
+          inicio: string
+          nome: string
+          ordem: number
+          project_id: string
+          responsavel_email: string | null
+        }
+        Insert: {
+          agentes_ia?: string[] | null
+          created_at?: string
+          descricao?: string | null
+          fim_previsto: string
+          id?: string
+          inicio: string
+          nome: string
+          ordem?: number
+          project_id: string
+          responsavel_email?: string | null
+        }
+        Update: {
+          agentes_ia?: string[] | null
+          created_at?: string
+          descricao?: string | null
+          fim_previsto?: string
+          id?: string
+          inicio?: string
+          nome?: string
+          ordem?: number
+          project_id?: string
+          responsavel_email?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_stages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_team_members: {
+        Row: {
+          cargo: string
+          created_at: string
+          email: string
+          id: string
+          nome: string
+          papel: string
+          project_id: string
+        }
+        Insert: {
+          cargo: string
+          created_at?: string
+          email: string
+          id?: string
+          nome: string
+          papel: string
+          project_id: string
+        }
+        Update: {
+          cargo?: string
+          created_at?: string
+          email?: string
+          id?: string
+          nome?: string
+          papel?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_team_members_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          cliente: string | null
+          created_at: string
+          descricao: string | null
+          id: string
+          nome: string
+          status: string
+          tipo_projeto: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cliente?: string | null
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome: string
+          status?: string
+          tipo_projeto?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cliente?: string | null
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          nome?: string
+          status?: string
+          tipo_projeto?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
