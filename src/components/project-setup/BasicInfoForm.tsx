@@ -46,8 +46,8 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
-        title: "Arquivo inválido",
-        description: "Por favor, selecione um arquivo JSON válido."
+        title: "Invalid file",
+        description: "Please select a valid JSON file."
       });
       return;
     }
@@ -65,14 +65,14 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
         if (jsonData.descricao) setValue("descricao", jsonData.descricao);
 
         toast({
-          title: "Sucesso",
-          description: "Informações carregadas com sucesso."
+          title: "Success",
+          description: "Information loaded successfully."
         });
       } catch (error) {
         toast({
           variant: "destructive", 
-          title: "Erro no arquivo",
-          description: "Arquivo inválido. Use um JSON no formato esperado."
+          title: "File error",
+          description: "Invalid file. Use a JSON in the expected format."
         });
       }
     };
@@ -87,7 +87,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
       {/* Card Header */}
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-semibold text-[#110039]">
-          1 – Informações Básicas
+          1 – Basic Information
         </h2>
         <div>
           <input
@@ -104,7 +104,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
             onClick={() => document.getElementById("upload-info")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
-            Upload Informações
+            Upload Information
           </Button>
         </div>
       </div>
@@ -116,12 +116,12 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
           {/* Nome do Projeto */}
           <div className="space-y-2">
             <Label htmlFor="nomeProjeto" className="text-sm font-medium text-slate-700">
-              Nome do Projeto *
+              Project Name *
             </Label>
             <Input
               id="nomeProjeto"
               {...register("nomeProjeto")}
-              placeholder="Ex: Diagnóstico Digital Empresa ABC"
+              placeholder="Ex: Digital Diagnosis Company ABC"
               className={errors.nomeProjeto ? "border-red-500" : ""}
             />
             {errors.nomeProjeto && (
@@ -132,11 +132,11 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
           {/* Tipo de Projeto */}
           <div className="space-y-2">
             <Label htmlFor="tipoProjeto" className="text-sm font-medium text-slate-700">
-              Tipo de Projeto *
+              Project Type *
             </Label>
             <Select value={watchedValues.tipoProjeto} onValueChange={(value) => setValue("tipoProjeto", value)}>
               <SelectTrigger className={errors.tipoProjeto ? "border-red-500" : ""}>
-                <SelectValue placeholder="Selecione o tipo" />
+                <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
                 {PROJECT_TYPES.map((type) => (
@@ -157,11 +157,11 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
           {/* Cliente */}
           <div className="space-y-2">
             <Label htmlFor="cliente" className="text-sm font-medium text-slate-700">
-              Cliente *
+              Client *
             </Label>
             <Select value={watchedValues.cliente} onValueChange={(value) => setValue("cliente", value)}>
               <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
-                <SelectValue placeholder="Selecione um cliente" />
+                <SelectValue placeholder="Select a client" />
               </SelectTrigger>
               <SelectContent>
                 {CLIENTS.map((client) => (
@@ -179,11 +179,11 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
           {/* Setor/Indústria */}
           <div className="space-y-2">
             <Label htmlFor="setor" className="text-sm font-medium text-slate-700">
-              Setor/Indústria *
+              Sector/Industry *
             </Label>
             <Select value={watchedValues.setor} onValueChange={(value) => setValue("setor", value)}>
               <SelectTrigger className={errors.setor ? "border-red-500" : ""}>
-                <SelectValue placeholder="Selecione o setor" />
+                <SelectValue placeholder="Select sector" />
               </SelectTrigger>
               <SelectContent>
                 {SECTORS.map((sector) => (
@@ -202,12 +202,12 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
         {/* Descrição do Projeto */}
         <div className="space-y-2">
           <Label htmlFor="descricao" className="text-sm font-medium text-slate-700">
-            Descrição do Projeto *
+            Project Description *
           </Label>
           <Textarea
             id="descricao"
             {...register("descricao")}
-            placeholder="Descreva os principais objetivos e contexto do projeto"
+            placeholder="Describe the main objectives and context of the project"
             className={`min-h-[150px] ${errors.descricao ? "border-red-500" : ""}`}
           />
           {errors.descricao && (
@@ -222,8 +222,8 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
         <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200 mt-6">
           <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
           <p className="text-sm text-slate-600 leading-relaxed">
-            Uma descrição clara ajudará nossos agentes a fornecer recomendações mais precisas 
-            e personalizadas para seu projeto.
+            A clear description will help our agents provide more accurate 
+            and personalized recommendations for your project.
           </p>
         </div>
 

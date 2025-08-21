@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 const DocumentationSupport = () => {
   const documents = [
     {
-      title: "Template de Projeto",
+      title: "Project Template",
       icon: <FileText className="w-5 h-5 text-slate-600" />,
       href: "/docs/template-projeto.pdf"
     },
     {
-      title: "Guia de Preenchimento", 
+      title: "Filling Guide", 
       icon: <BookOpen className="w-5 h-5 text-slate-600" />,
       href: "/docs/guia-preenchimento.pdf"
     }
@@ -18,10 +18,10 @@ const DocumentationSupport = () => {
   return (
     <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mt-6">
       <h3 className="text-lg font-semibold text-[#110039] mb-2">
-        Documentação de Apoio
+        Support Documentation
       </h3>
       <p className="text-slate-600 text-sm mb-4">
-        Para facilitar o preenchimento das informações básicas, baixe nossos templates e guias de referências:
+        To facilitate filling in the basic information, download our templates and reference guides:
       </p>
       
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

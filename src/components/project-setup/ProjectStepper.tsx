@@ -14,38 +14,38 @@ interface ProjectStepperProps {
 const STEPS: Step[] = [
   {
     number: 1,
-    title: "Informações Básicas",
-    description: "Nome, tipo e descrição do projeto"
+    title: "Basic Information",
+    description: "Project name, type and description"
   },
   {
     number: 2,
-    title: "Escopo & Objetivos", 
-    description: "Definir foco, prioridades e timeline"
+    title: "Scope & Objectives", 
+    description: "Define focus, priorities and timeline"
   },
   {
     number: 3,
-    title: "Configuração do Time",
-    description: "Definir papéis"
+    title: "Team Setup",
+    description: "Define roles"
   },
   {
     number: 4,
-    title: "Cronograma do Projeto",
-    description: "Definir etapas e responsabilidades"
+    title: "Project Schedule",
+    description: "Define phases and responsibilities"
   },
   {
     number: 5,
-    title: "Preferências",
-    description: "Metodologia e configurações avançadas"
+    title: "Preferences",
+    description: "Methodology and advanced settings"
   },
   {
     number: 6,
-    title: "Projetos Similares",
-    description: "Selecionar projetos para incluir insights"
+    title: "Similar Projects",
+    description: "Select projects to include insights"
   },
   {
     number: 7,
-    title: "Resumo",
-    description: "Revisar e finalizar configuração"
+    title: "Summary",
+    description: "Review and finalize configuration"
   }
 ];
 
@@ -56,7 +56,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
       <div className="block md:hidden">
         <div className="flex items-center justify-between mb-4">
           <span className="text-sm font-medium text-[#110039]">
-            Etapa {currentStep} de {totalSteps}
+            Step {currentStep} of {totalSteps}
           </span>
           <span className="text-xs text-slate-500">
             {STEPS[currentStep - 1]?.title}
