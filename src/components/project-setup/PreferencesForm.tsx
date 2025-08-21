@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Info, Download } from "lucide-react";
+import { Upload, Info, Download, BookOpen, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -290,33 +290,34 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
             </div>
 
             {/* Documentation Support */}
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-              <h3 className="font-medium text-blue-900 mb-2">Documentação de Apoio</h3>
-              <p className="text-sm text-blue-700 mb-3">
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+              <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-blue-600" />
+                Documentação de Apoio
+              </h3>
+              <p className="text-slate-600 text-sm mb-4">
                 Para auxiliar na definição de preferências, baixe nossos materiais de referência:
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex gap-3 flex-wrap">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  asChild
-                  className="text-blue-700 border-blue-200 hover:bg-blue-100"
+                  className="border-blue-300 text-blue-700 hover:bg-blue-100"
+                  onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
                 >
-                  <a href="/docs/template-preferencias.pdf" target="_blank" rel="noopener noreferrer">
-                    Template de Preferências
-                  </a>
+                  <FileText className="w-4 h-4 mr-2" />
+                  Template de Preferências
                 </Button>
                 <Button
                   type="button"
                   variant="outline" 
                   size="sm"
-                  asChild
-                  className="text-blue-700 border-blue-200 hover:bg-blue-100"
+                  className="border-blue-300 text-blue-700 hover:bg-blue-100"
+                  onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
                 >
-                  <a href="/docs/guia-preferencias.pdf" target="_blank" rel="noopener noreferrer">
-                    Guia de Preferências
-                  </a>
+                  <BookOpen className="w-4 h-4 mr-2" />
+                  Guia de Preferências
                 </Button>
               </div>
             </div>
