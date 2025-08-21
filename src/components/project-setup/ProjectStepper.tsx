@@ -72,57 +72,54 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
 
       {/* Desktop stepper */}
       <div className="hidden md:block">
-        <div className="flex items-center gap-6 sm:gap-8">
+        <div className="flex items-start justify-between">
           {STEPS.map((step, index) => {
             const isActive = step.number === currentStep;
             const isCompleted = step.number < currentStep;
             const isFuture = step.number > currentStep;
 
             return (
-              <div key={step.number} className="flex items-center">
+              <div key={step.number} className="flex flex-col items-center relative" style={{ width: `${100 / STEPS.length}%` }}>
                 {/* Step circle */}
-                <div className="flex flex-col items-center min-w-0 flex-1">
-                  <div
-                    className={`
-                      w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold
-                      ${isActive ? 'bg-[#E74266] text-white' : ''}
-                      ${isCompleted ? 'bg-green-500 text-white' : ''}
-                      ${isFuture ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}
-                      transition-all duration-200
-                    `}
-                    aria-current={isActive ? "step" : undefined}
+                <div
+                  className={`
+                    w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold mb-3 relative z-10
+                    ${isActive ? 'bg-[#E74266] text-white shadow-lg' : ''}
+                    ${isCompleted ? 'bg-green-500 text-white' : ''}
+                    ${isFuture ? 'bg-slate-200 text-slate-600 border-2 border-slate-300' : ''}
+                    transition-all duration-300 ease-in-out
+                  `}
+                  aria-current={isActive ? "step" : undefined}
+                >
+                  {isCompleted ? (
+                    <CheckCircle className="w-5 h-5" />
+                  ) : (
+                    step.number
+                  )}
+                </div>
+                
+                {/* Step info */}
+                <div className="text-center px-1">
+                  <div 
+                    className={`text-sm font-semibold mb-1 ${
+                      isActive ? 'text-[#E74266]' : isCompleted ? 'text-green-600' : 'text-slate-700'
+                    }`}
                   >
-                    {isCompleted ? (
-                      <CheckCircle className="w-5 h-5" />
-                    ) : (
-                      step.number
-                    )}
+                    {step.title}
                   </div>
-                  
-                  {/* Step info */}
-                  <div className="mt-2 text-center max-w-32">
-                    <div 
-                      className={`text-sm font-medium ${
-                        isActive ? 'text-[#110039]' : 'text-[#110039]'
-                      }`}
-                    >
-                      {step.title}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1 leading-tight">
-                      {step.description}
-                    </div>
+                  <div className="text-xs text-slate-500 leading-tight max-w-[120px]">
+                    {step.description}
                   </div>
                 </div>
 
                 {/* Connector line */}
                 {index < STEPS.length - 1 && (
-                  <div className="flex-1 mx-4">
-                    <div 
-                      className={`h-[2px] bg-slate-200/80 ${
-                        step.number < currentStep ? 'bg-green-500' : 'bg-slate-200/80'
-                      }`}
-                    />
-                  </div>
+                  <div 
+                    className={`absolute top-5 left-[60%] w-[80%] h-[3px] ${
+                      step.number < currentStep ? 'bg-green-500' : 'bg-slate-300'
+                    } transition-colors duration-300`}
+                    style={{ zIndex: 1 }}
+                  />
                 )}
               </div>
             );
