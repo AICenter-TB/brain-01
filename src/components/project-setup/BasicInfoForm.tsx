@@ -99,7 +99,8 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
           />
           <Button
             variant="ghost"
-            className="text-sm border border-slate-200 hover:bg-slate-50"
+            size="sm"
+            className="h-9 px-3 text-sm border border-slate-200 hover:bg-slate-50"
             onClick={() => document.getElementById("upload-info")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
@@ -109,7 +110,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
       </div>
 
       {/* Form */}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Nome do Projeto */}
         <div className="space-y-2">
           <Label htmlFor="nomeProjeto" className="text-sm font-medium text-slate-700">
@@ -200,9 +201,8 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
           <Textarea
             id="descricao"
             {...register("descricao")}
-            placeholder="Descreve os principais objetivos e contexto do projeto"
-            rows={4}
-            className={errors.descricao ? "border-red-500" : ""}
+            placeholder="Descreva os principais objetivos e contexto do projeto"
+            className={`min-h-[150px] ${errors.descricao ? "border-red-500" : ""}`}
           />
           {errors.descricao && (
             <p className="text-red-500 text-sm">{errors.descricao.message}</p>

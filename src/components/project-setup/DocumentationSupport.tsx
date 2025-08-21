@@ -16,7 +16,7 @@ const DocumentationSupport = () => {
   ];
 
   return (
-    <div className="bg-blue-50 border border-blue-100 rounded-xl p-6 mt-6">
+    <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mt-6">
       <h3 className="text-lg font-semibold text-[#110039] mb-2">
         Documentação de Apoio
       </h3>

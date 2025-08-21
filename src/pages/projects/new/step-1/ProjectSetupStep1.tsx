@@ -56,7 +56,7 @@ const ProjectSetupStep1 = () => {
       
       <main className="max-w-6xl mx-auto px-6 py-8">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+        <div className="mb-6">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-[#110039] mb-1">
               Configuração do Projeto
@@ -65,12 +65,24 @@ const ProjectSetupStep1 = () => {
               Configure seu projeto em poucos passos
             </p>
           </div>
+        </div>
+
+        {/* Stepper and Progress */}
+        <div className="grid grid-cols-[1fr_auto] items-center gap-6 mt-4 mb-8">
+          <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
           
           {/* Progress indicator */}
-          <div className="mt-4 sm:mt-0 sm:ml-8 min-w-[200px]">
+          <div className="min-w-[200px]">
             <div className="flex items-center gap-3">
               <div className="flex-1">
-                <Progress value={progress} className="h-2" />
+                <Progress 
+                  value={progress} 
+                  className="h-2" 
+                  role="progressbar"
+                  aria-valuenow={progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                />
               </div>
               <span className="text-sm font-medium text-slate-600 whitespace-nowrap">
                 {progress}% concluído
@@ -78,9 +90,6 @@ const ProjectSetupStep1 = () => {
             </div>
           </div>
         </div>
-
-        {/* Stepper */}
-        <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
 
         {/* Form */}
         <BasicInfoForm 
@@ -91,10 +100,11 @@ const ProjectSetupStep1 = () => {
         {/* Navigation */}
         <div className="flex items-center justify-between mt-8 pt-6 border-t border-slate-200">
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={handlePrevious}
             disabled={currentStep === 1}
-            className="flex items-center gap-2"
+            aria-disabled={currentStep === 1}
+            className="flex items-center gap-2 cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" />
             Anterior
@@ -102,7 +112,7 @@ const ProjectSetupStep1 = () => {
 
           <Button
             onClick={handleNext}
-            className="flex items-center gap-2 bg-[#E74266] hover:bg-[#cf3c5c] text-white"
+            className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
             disabled={!formData}
           >
             Próximo
