@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 
 const Header = () => {
   return (
-    <header className="w-full border-b border-border bg-white">
+    <header className="w-full border-b border-border bg-card">
       <div className="container mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
