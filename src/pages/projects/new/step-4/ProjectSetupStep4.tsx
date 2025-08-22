@@ -28,15 +28,15 @@ const ProjectSetupStep4 = () => {
     if (formData.length === 0) {
       toast({
         variant: "destructive", 
-        title: "Formulário incompleto",
-        description: "Adicione pelo menos uma etapa para continuar."
+        title: "Incomplete form",
+        description: "Add at least one stage to continue."
       });
       return;
     }
 
     toast({
-      title: "Progresso salvo", 
-      description: "Cronograma do projeto salvo com sucesso!"
+      title: "Progress saved", 
+      description: "Project schedule saved successfully!"
     });
     
     // Navigate to step 5
@@ -59,10 +59,10 @@ const ProjectSetupStep4 = () => {
         <div className="mb-6">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-[#110039] mb-1">
-              Configuração do Projeto
+              Project Setup
             </h1>
             <p className="text-slate-500">
-              Configure seu projeto em poucos passos
+              Set up your project in a few steps
             </p>
           </div>
         </div>
@@ -88,7 +88,7 @@ const ProjectSetupStep4 = () => {
             className="flex items-center gap-2"
           >
             <ChevronLeft className="w-4 h-4" />
-            Anterior
+            Previous
           </Button>
 
           <Button
@@ -96,7 +96,7 @@ const ProjectSetupStep4 = () => {
             className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
             disabled={!canProceed}
           >
-            Próximo
+            Next
             <ArrowRight className="w-4 h-4" />
           </Button>
         </div>

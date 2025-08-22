@@ -280,7 +280,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             onClick={() => document.getElementById("upload-schedule")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
-            Upload Informações
+            Upload Information
           </Button>
         </div>
       </div>
@@ -289,19 +289,19 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       <div className="mb-8">
         <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
           <Plus className="w-5 h-5 text-[#E74266]" />
-          {editingIndex !== null ? "Editar Etapa" : "Adicionar Etapa"}
+          {editingIndex !== null ? "Edit Stage" : "Add Stage"}
         </h3>
         
         <div className="space-y-4">
           {/* First Row: Nome da Etapa */}
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-700">
-              Nome da Etapa *
+              Stage Name *
             </Label>
             <Input
               value={nome}
               onChange={(e) => setNome(e.target.value)}
-              placeholder="Ex: Pesquisa e Análise"
+              placeholder="Ex: Research and Analysis"
               className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
             />
           </div>
@@ -309,12 +309,12 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
           {/* Second Row: Descrição */}
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-700">
-              Descrição
+              Description
             </Label>
             <Textarea
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Descreva os objetivos e atividades desta etapa"
+              placeholder="Describe the objectives and activities of this stage"
               className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
               rows={3}
             />
@@ -324,7 +324,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-sm font-medium text-slate-700">
-                Data de Início *
+                Start Date *
               </Label>
               <Input
                 type="date"
@@ -336,7 +336,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             
             <div className="space-y-2">
               <Label className="text-sm font-medium text-slate-700">
-                Data Prevista para conclusão *
+                Expected Completion Date *
               </Label>
               <Input
                 type="date"
@@ -351,28 +351,28 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-700 flex items-center gap-2">
               <User className="w-4 h-4" />
-              Responsável pela Etapa
+              Stage Responsible
             </Label>
             
             {!hasTeamMembers ? (
               <>
                 <Select disabled>
                   <SelectTrigger className="bg-slate-50 border-slate-200 text-slate-400">
-                    <SelectValue placeholder="Selecione um responsável" />
+                    <SelectValue placeholder="Select a responsible person" />
                   </SelectTrigger>
                 </Select>
                 
                 {/* Warning Banner */}
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-2">
                   <p className="text-blue-800 text-sm">
-                    Nenhum membro do time foi definido ainda. Volte para a etapa "Time" para adicionar membros antes de definir responsáveis pelas etapas.
+                    No team members have been defined yet. Go back to the "Team" step to add members before defining stage responsibilities.
                   </p>
                 </div>
               </>
             ) : (
               <Select value={responsavelEmail} onValueChange={setResponsavelEmail}>
                 <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40">
-                  <SelectValue placeholder="Selecione um responsável" />
+                  <SelectValue placeholder="Select a responsible person" />
                 </SelectTrigger>
                 <SelectContent>
                   {teamMembers.map((member) => (
@@ -389,7 +389,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
           <div className="space-y-4">
             <Label className="text-sm font-medium text-slate-700 flex items-center gap-2">
               <Brain className="w-4 h-4" />
-              Agentes de IA para Apoio
+              AI Agents for Support
             </Label>
             
             {Object.entries(AI_AGENTS_GROUPS).map(([groupName, agents]) => (
@@ -427,7 +427,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             size="lg"
           >
             <Plus className="w-4 h-4 mr-2" />
-            {editingIndex !== null ? "Salvar Alterações" : "+ Adicionar Etapa"}
+            {editingIndex !== null ? "Save Changes" : "+ Add Stage"}
           </Button>
 
           {editingIndex !== null && (
@@ -436,7 +436,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
               onClick={resetEtapaForm}
               className="w-full"
             >
-              Cancelar Edição
+              Cancel Edit
             </Button>
           )}
         </div>
@@ -457,10 +457,10 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
         <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
           <BookOpen className="w-5 h-5 text-blue-600" />
-          Documentação de Apoio
+          Support Documentation
         </h3>
         <p className="text-slate-600 text-sm mb-4">
-          Para auxiliar na definição do escopo e objetivos, baixe nossos materiais de referência:
+          To help define scope and objectives, download our reference materials:
         </p>
         <div className="flex gap-3 flex-wrap">
           <Button
@@ -470,7 +470,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             onClick={() => window.open("/docs/template-escopo.pdf", "_blank")}
           >
             <FileText className="w-4 h-4 mr-2" />
-            Template de Escopo
+            Scope Template
           </Button>
           <Button
             variant="outline"
@@ -479,7 +479,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             onClick={() => window.open("/docs/guia-escopo.pdf", "_blank")}
           >
             <BookOpen className="w-4 h-4 mr-2" />
-            Guia de Escopo
+            Scope Guide
           </Button>
         </div>
       </div>
@@ -488,7 +488,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
         <Info className="w-5 h-5 text-slate-500 mt-0.5 flex-shrink-0" />
         <p className="text-sm text-slate-600">
-          <strong>Dica:</strong> Defina objetivos específicos e mensuráveis para facilitar o acompanhamento e avaliação dos resultados.
+          <strong>Tip:</strong> Define specific and measurable objectives to facilitate tracking and evaluation of results.
         </p>
       </div>
     </div>
