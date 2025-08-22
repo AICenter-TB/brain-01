@@ -66,16 +66,16 @@ export default function Auth() {
 
         <Card>
           <CardHeader className="text-center">
-            <CardTitle>Bem-vindo</CardTitle>
+            <CardTitle>Welcome</CardTitle>
             <CardDescription>
-              Acesse sua conta ou crie uma nova para começar
+              Access your account or create a new one to get started
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="login">Entrar</TabsTrigger>
-                <TabsTrigger value="signup">Criar Conta</TabsTrigger>
+                <TabsTrigger value="login">Sign In</TabsTrigger>
+                <TabsTrigger value="signup">Sign Up</TabsTrigger>
               </TabsList>
               
               <TabsContent value="login">
@@ -85,14 +85,14 @@ export default function Auth() {
                     <Input
                       id="email"
                       type="email"
-                      placeholder="seu@email.com"
+                      placeholder="your@email.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="password">Senha</Label>
+                    <Label htmlFor="password">Password</Label>
                     <Input
                       id="password"
                       type="password"
@@ -104,16 +104,16 @@ export default function Auth() {
                   </div>
                   <Button 
                     type="submit" 
-                    className="w-full" 
+                    className="w-full bg-coral hover:bg-coral/90" 
                     disabled={isLoading || !email || !password}
                   >
                     {isLoading ? (
                       <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Entrando...
+                        Signing in...
                       </>
                     ) : (
-                      'Entrar'
+                      'Sign In'
                     )}
                   </Button>
                 </form>
@@ -122,11 +122,11 @@ export default function Auth() {
               <TabsContent value="signup">
                 <form onSubmit={handleSignUp} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="displayName">Nome</Label>
+                    <Label htmlFor="displayName">Name</Label>
                     <Input
                       id="displayName"
                       type="text"
-                      placeholder="Seu nome completo"
+                      placeholder="Your full name"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       required
@@ -137,18 +137,18 @@ export default function Auth() {
                     <Input
                       id="signup-email"
                       type="email"
-                      placeholder="seu@email.com"
+                      placeholder="your@email.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-password">Senha</Label>
+                    <Label htmlFor="signup-password">Password</Label>
                     <Input
                       id="signup-password"
                       type="password"
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="Minimum 6 characters"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -157,16 +157,16 @@ export default function Auth() {
                   </div>
                   <Button 
                     type="submit" 
-                    className="w-full" 
+                    className="w-full bg-coral hover:bg-coral/90" 
                     disabled={isLoading || !email || !password || !displayName}
                   >
                     {isLoading ? (
                       <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Criando conta...
+                        Creating account...
                       </>
                     ) : (
-                      'Criar Conta'
+                      'Create Account'
                     )}
                   </Button>
                 </form>
@@ -176,7 +176,7 @@ export default function Auth() {
         </Card>
 
         <div className="text-center mt-6 text-sm text-muted-foreground">
-          <p>Ao criar uma conta, você concorda com nossos termos de uso.</p>
+          <p>By creating an account, you agree to our terms of service.</p>
         </div>
       </div>
     </div>
