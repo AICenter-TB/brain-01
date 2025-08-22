@@ -80,8 +80,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (!nome.trim()) {
       toast({
         variant: "destructive",
-        title: "Nome obrigatório",
-        description: "Informe o nome completo do membro."
+        title: "Name required",
+        description: "Enter the full name of the member."
       });
       return false;
     }
@@ -89,8 +89,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
       toast({
         variant: "destructive",
-        title: "E-mail inválido", 
-        description: "Informe um e-mail válido."
+        title: "Invalid email", 
+        description: "Enter a valid email address."
       });
       return false;
     }
@@ -98,8 +98,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (!papel) {
       toast({
         variant: "destructive",
-        title: "Papel obrigatório",
-        description: "Selecione o papel do membro no projeto."
+        title: "Role required",
+        description: "Select the member's role in the project."
       });
       return false;
     }
@@ -107,8 +107,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (permissoes.length === 0) {
       toast({
         variant: "destructive",
-        title: "Permissões obrigatórias",
-        description: "Selecione pelo menos uma permissão."
+        title: "Permissions required",
+        description: "Select at least one permission."
       });
       return false;
     }
@@ -122,8 +122,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (isDuplicate) {
       toast({
         variant: "destructive",
-        title: "E-mail duplicado",
-        description: "Já existe um membro com este e-mail."
+        title: "Duplicate email",
+        description: "A member with this email already exists."
       });
       return false;
     }
@@ -148,16 +148,16 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       setTeamMembers(updatedMembers);
       
       toast({
-        title: "Membro atualizado",
-        description: "As informações foram salvas com sucesso."
+        title: "Member updated",
+        description: "Information saved successfully."
       });
     } else {
       // Add new member
       setTeamMembers([...teamMembers, newMember]);
       
       toast({
-        title: "Membro adicionado",
-        description: `${newMember.nome} foi adicionado ao time.`
+        title: "Member added",
+        description: `${newMember.nome} was added to the team.`
       });
     }
 
@@ -181,8 +181,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (member.papel === "Owner" && owners.length === 1) {
       toast({
         variant: "destructive",
-        title: "Não é possível remover",
-        description: "Deve existir pelo menos um membro com papel de Owner."
+        title: "Cannot remove",
+        description: "There must be at least one member with Owner role."
       });
       return;
     }
@@ -198,8 +198,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     }
 
     toast({
-      title: "Membro removido",
-      description: `${member.nome} foi removido do time.`
+      title: "Member removed",
+      description: `${member.nome} was removed from the team.`
     });
   };
 
@@ -218,8 +218,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
-        title: "Arquivo inválido",
-        description: "Selecione um arquivo JSON válido."
+        title: "Invalid file",
+        description: "Select a valid JSON file."
       });
       return;
     }
@@ -239,14 +239,14 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
         resetMemberForm();
         
         toast({
-          title: "Time carregado",
-          description: "Informações carregadas com sucesso."
+          title: "Team loaded",
+          description: "Information loaded successfully."
         });
       } catch (error) {
         toast({
           variant: "destructive",
-          title: "Arquivo inválido",
-          description: "Use o JSON no formato esperado."
+          title: "Invalid file",
+          description: "Use JSON in the expected format."
         });
       }
     };
@@ -266,11 +266,11 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
               3
             </div>
             <h2 className="text-xl font-semibold text-[#110039]">
-              Configuração do Time
+              Team Configuration
             </h2>
           </div>
           <p className="text-slate-500 ml-11">
-            Adicionar membros e definir papéis
+            Add members and define roles
           </p>
         </div>
         <div>
@@ -288,7 +288,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             onClick={() => document.getElementById("upload-team")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
-            Upload Informações
+            Upload Information
           </Button>
         </div>
       </div>
@@ -297,7 +297,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       <div className="mb-8">
         <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
           <Plus className="w-5 h-5 text-[#E74266]" />
-          {editingIndex !== null ? "Editar Membro do Time" : "Adicionar Membro do Time"}
+          {editingIndex !== null ? "Edit Team Member" : "Add Team Member"}
         </h3>
         
         <div className="space-y-4">
@@ -305,12 +305,12 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-sm font-medium text-slate-700">
-                Nome Completo *
+                Full Name *
               </Label>
               <Input
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
-                placeholder="Ex: João Silva"
+                placeholder="Ex: John Smith"
                 className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
               />
             </div>
@@ -323,7 +323,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Ex: joao.silva@empresa.com"
+                placeholder="Ex: john.smith@company.com"
                 className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
               />
             </div>
@@ -332,11 +332,11 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           {/* Second Row: Role */}
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-700">
-              Papel no Projeto *
+              Project Role *
             </Label>
             <Select value={papel} onValueChange={(value) => setPapel(value as ProjectRole)}>
               <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40">
-                <SelectValue placeholder="Selecione o papel" />
+                <SelectValue placeholder="Select role" />
               </SelectTrigger>
               <SelectContent>
                 {PROJECT_ROLES.map((role) => (
@@ -351,7 +351,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           {/* Third Row: Permissions */}
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-700">
-              Permissões *
+              Permissions *
             </Label>
             <div className="flex flex-wrap gap-2">
               {PERMISSIONS.map((permission) => (
@@ -377,7 +377,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             className="w-full bg-[#E74266] hover:bg-[#cf3c5c] text-white border border-[#E74266] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
           >
             <Plus className="w-4 h-4 mr-2" />
-            {editingIndex !== null ? "Salvar Alterações" : "Adicionar Membro"}
+            {editingIndex !== null ? "Save Changes" : "Add Member"}
           </Button>
 
           {editingIndex !== null && (
@@ -386,7 +386,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
               onClick={resetMemberForm}
               className="w-full"
             >
-              Cancelar Edição
+              Cancel Edit
             </Button>
           )}
         </div>
@@ -396,7 +396,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       <div className="border-t border-slate-200 pt-6">
         <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
           <Users className="w-5 h-5 text-slate-600" />
-          Membros do Time ({teamMembers.length})
+          Team Members ({teamMembers.length})
         </h3>
         
         <TeamList 

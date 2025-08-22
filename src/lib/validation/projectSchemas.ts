@@ -3,21 +3,21 @@ import { z } from "zod";
 export const basicInfoSchema = z.object({
   nomeProjeto: z
     .string()
-    .min(3, "Nome deve ter pelo menos 3 caracteres")
-    .max(120, "Nome deve ter no máximo 120 caracteres"),
+    .min(3, "Name must have at least 3 characters")
+    .max(120, "Name must have at most 120 characters"),
   tipoProjeto: z
     .string()
-    .min(1, "Tipo de projeto é obrigatório"),
+    .min(1, "Project type is required"),
   cliente: z
     .string()
-    .min(1, "Cliente é obrigatório"),
+    .min(1, "Client is required"),
   setor: z
     .string()
-    .min(1, "Setor é obrigatório"),
+    .min(1, "Sector is required"),
   descricao: z
     .string()
-    .min(20, "Descrição deve ter pelo menos 20 caracteres")
-    .max(1000, "Descrição deve ter no máximo 1000 caracteres"),
+    .min(20, "Description must have at least 20 characters")
+    .max(1000, "Description must have at most 1000 characters"),
 });
 
 export type BasicInfoFormData = z.infer<typeof basicInfoSchema>;
@@ -26,13 +26,13 @@ export type BasicInfoFormData = z.infer<typeof basicInfoSchema>;
 export const scopeObjectivesSchema = z.object({
   areasFoco: z
     .array(z.string().min(2, "Each focus area must have at least 2 characters"))
-    .min(1, "Inform at least 1 focus area"),
+    .min(1, "Add at least 1 focus area"),
   prioridades: z
     .array(z.string())
     .default([]),
   objetivosEspecificos: z
     .array(z.string().min(5, "Each objective must have at least 5 characters"))
-    .min(1, "Inform at least 1 specific objective"),
+    .min(1, "Add at least 1 specific objective"),
   dataInicio: z
     .string()
     .min(1, "Start date is required"),
@@ -77,22 +77,22 @@ export const SECTORS = [
 
 // Step 3 - Team Configuration Schema
 export const teamMemberSchema = z.object({
-  nome: z.string().min(3, "Informe o nome completo"),
-  email: z.string().email("E-mail inválido"),
-  papel: z.string().min(2, "Selecione o papel"),
+  nome: z.string().min(3, "Enter the full name"),
+  email: z.string().email("Invalid email"),
+  papel: z.string().min(2, "Select a role"),
   permissoes: z.array(z.enum([
-    "Visualizar","Editar","Comentar","Aprovar","Gerenciar Time","Configurar Projeto"
-  ])).min(1, "Selecione ao menos 1 permissão")
+    "View","Edit","Comment","Approve","Manage Team","Configure Project"
+  ])).min(1, "Select at least 1 permission")
 });
 
 export const teamConfigSchema = z.object({
-  membros: z.array(teamMemberSchema).min(1, "Adicione ao menos 1 membro")
+  membros: z.array(teamMemberSchema).min(1, "Add at least 1 member")
 }).refine((data) => {
   // Check if there's at least one Owner
   const owners = data.membros.filter(m => m.papel === "Owner");
   return owners.length >= 1;
 }, {
-  message: "Deve existir pelo menos 1 membro com papel de Owner",
+  message: "There must be at least 1 member with Owner role",
   path: ["membros"]
 });
 
@@ -101,10 +101,10 @@ export type TeamConfigFormData = z.infer<typeof teamConfigSchema>;
 
 // ============= Project Schedule Schema (Step 4) =============
 export const etapaSchema = z.object({
-  nome: z.string().min(3, "Informe o nome da etapa"),
+  nome: z.string().min(3, "Enter the stage name"),
   descricao: z.string().max(1000).optional().default(""),
-  inicio: z.string().min(1, "Informe a data de início"),
-  fimPrevisto: z.string().min(1, "Informe a data de conclusão"),
+  inicio: z.string().min(1, "Enter the start date"),
+  fimPrevisto: z.string().min(1, "Enter the completion date"),
   responsavelEmail: z.string().email().optional(),
   agentesIA: z.array(z.string()).optional().default([])
 }).refine(data => {
@@ -113,12 +113,12 @@ export const etapaSchema = z.object({
   }
   return true;
 }, {
-  message: "A data de início deve ser anterior à data de conclusão",
+  message: "Start date must be earlier than completion date",
   path: ["fimPrevisto"]
 });
 
 export const step4Schema = z.object({
-  etapas: z.array(etapaSchema).min(1, "Adicione ao menos 1 etapa")
+  etapas: z.array(etapaSchema).min(1, "Add at least 1 stage")
 });
 
 export type EtapaFormData = z.infer<typeof etapaSchema>;
@@ -127,7 +127,7 @@ export type Step4FormData = z.infer<typeof step4Schema>;
 // ============= Preferences Schema (Step 5) =============
 export const step5Schema = z.object({
   comunicacao: z.enum(["formal","informal","mista"], { 
-    required_error: "Selecione o estilo de comunicação" 
+    required_error: "Select the communication style" 
   }),
   agentesIA: z.array(z.string()).optional().default([])
 });

@@ -1,10 +1,10 @@
 export const PERMISSIONS = [
-  "Visualizar",
-  "Editar", 
-  "Comentar",
-  "Aprovar",
-  "Gerenciar Time",
-  "Configurar Projeto"
+  "View",
+  "Edit", 
+  "Comment",
+  "Approve",
+  "Manage Team",
+  "Configure Project"
 ] as const;
 
 export type Permission = typeof PERMISSIONS[number];
@@ -18,19 +18,19 @@ export const PROJECT_ROLES = [
   "Full-stack Dev",
   "Designer",
   "Stakeholder",
-  "Convidado"
+  "Guest"
 ] as const;
 
 export type ProjectRole = typeof PROJECT_ROLES[number];
 
 export const ROLE_TEMPLATES: Record<ProjectRole, Permission[]> = {
-  "Owner": ["Visualizar","Editar","Comentar","Aprovar","Gerenciar Time","Configurar Projeto"],
-  "Project Manager": ["Visualizar","Editar","Comentar","Aprovar","Gerenciar Time"],
-  "Product Owner": ["Visualizar","Editar","Comentar","Aprovar"],
-  "AI Architect": ["Visualizar","Editar","Comentar"],
-  "Data Engineer": ["Visualizar","Editar","Comentar"],
-  "Full-stack Dev": ["Visualizar","Editar","Comentar"],
-  "Designer": ["Visualizar","Comentar"],
-  "Stakeholder": ["Visualizar","Comentar","Aprovar"],
-  "Convidado": ["Visualizar"]
+  "Owner": ["View","Edit","Comment","Approve","Manage Team","Configure Project"],
+  "Project Manager": ["View","Edit","Comment","Approve","Manage Team"],
+  "Product Owner": ["View","Edit","Comment","Approve"],
+  "AI Architect": ["View","Edit","Comment"],
+  "Data Engineer": ["View","Edit","Comment"],
+  "Full-stack Dev": ["View","Edit","Comment"],
+  "Designer": ["View","Comment"],
+  "Stakeholder": ["View","Comment","Approve"],
+  "Guest": ["View"]
 } as const;

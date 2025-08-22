@@ -24,31 +24,31 @@ interface ScheduleFormProps {
 
 // AI Agents data structure
 const AI_AGENTS_GROUPS = {
-  "Diagnóstico Interno": [
+  "Internal Diagnosis": [
     "Interview Co-creator",
     "Interview Analysis", 
-    "Mapeamento de Competências",
-    "Desafios Estratégicos",
-    "Prontidão para Inovação",
-    "Diagnóstico final"
+    "Skills Mapping",
+    "Strategic Challenges",
+    "Innovation Readiness",
+    "Final Diagnosis"
   ],
   "Benchmark": [
-    "Benchmark de Concorrentes",
-    "Pesquisa de Mercado",
-    "Tendências",
-    "Mapeamento de Ecossistema",
-    "Diagnóstico de Benchmark"
+    "Competitor Benchmark",
+    "Market Research",
+    "Trends",
+    "Ecosystem Mapping",
+    "Benchmark Diagnosis"
   ],
-  "Sessão de Inspiração": [
-    "Ideação",
+  "Inspiration Session": [
+    "Ideation",
     "Workshop / Dynamic Creator"
   ],
   "Business": [
-    "Modelos de Negócios"
+    "Business Models"
   ],
-  "Transformação Digital": [
-    "Nível de maturidade",
-    "Design UX/UI"
+  "Digital Transformation": [
+    "Maturity Level",
+    "UX/UI Design"
   ]
 };
 
@@ -101,7 +101,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       const firstError = validation.error.errors[0];
       toast({
         variant: "destructive",
-        title: "Dados inválidos",
+        title: "Invalid data",
         description: firstError.message
       });
       return null;
@@ -131,16 +131,16 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       setEtapas(updatedEtapas);
       
       toast({
-        title: "Etapa atualizada",
-        description: "As informações foram salvas com sucesso."
+        title: "Stage updated",
+        description: "Information saved successfully."
       });
     } else {
       // Add new etapa
       setEtapas([...etapas, newEtapa]);
       
       toast({
-        title: "Etapa adicionada",
-        description: `${newEtapa.nome} foi adicionada ao cronograma.`
+        title: "Stage added",
+        description: `${newEtapa.nome} was added to the schedule.`
       });
     }
 
@@ -171,8 +171,8 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
     }
 
     toast({
-      title: "Etapa removida",
-      description: `${etapa.nome} foi removida do cronograma.`
+      title: "Stage removed",
+      description: `${etapa.nome} was removed from the schedule.`
     });
   };
 
@@ -191,8 +191,8 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
-        title: "Arquivo inválido",
-        description: "Selecione um arquivo JSON válido."
+        title: "Invalid file",
+        description: "Select a valid JSON file."
       });
       return;
     }
@@ -217,14 +217,14 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
         resetEtapaForm();
         
         toast({
-          title: "Cronograma carregado",
-          description: "Informações carregadas com sucesso."
+          title: "Schedule loaded",
+          description: "Information loaded successfully."
         });
       } catch (error) {
         toast({
           variant: "destructive",
-          title: "Arquivo inválido",
-          description: "Use o JSON no formato esperado."
+          title: "Invalid file",
+          description: "Use JSON in the expected format."
         });
       }
     };
@@ -258,11 +258,11 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
               4
             </div>
             <h2 className="text-xl font-semibold text-[#110039]">
-              Cronograma do Projeto
+              Project Schedule
             </h2>
           </div>
           <p className="text-slate-500 ml-11">
-            Definir etapas e responsabilidades
+            Define stages and responsibilities
           </p>
         </div>
         <div>
