@@ -34,8 +34,8 @@ const ProjectSetupStep6 = () => {
       const errors = validation.errors.join(" / ");
       toast({
         variant: "destructive",
-        title: "Formulários incompletos",
-        description: `Preencha: ${errors}`
+        title: "Incomplete forms",
+        description: `Please fill out: ${errors}`
       });
       return;
     }
@@ -52,8 +52,8 @@ const ProjectSetupStep6 = () => {
       store.reset();
       
       toast({
-        title: "Projeto criado com sucesso!",
-        description: "Redirecionando para o dashboard..."
+        title: "Project created successfully!",
+        description: "Redirecting to dashboard..."
       });
       
       // Mock redirect to project dashboard
@@ -64,8 +64,8 @@ const ProjectSetupStep6 = () => {
     } catch (error) {
       toast({
         variant: "destructive",
-        title: "Erro ao criar projeto",
-        description: "Tente novamente em alguns instantes."
+        title: "Error creating project",
+        description: "Please try again in a few moments."
       });
     } finally {
       setIsSubmitting(false);
@@ -102,10 +102,10 @@ const ProjectSetupStep6 = () => {
             </div>
           </div>
           <h2 className="text-2xl font-semibold text-[#110039] mb-2">
-            Configuração Concluída!
+            Setup Complete!
           </h2>
           <p className="text-slate-600">
-            Revise as informações do seu projeto antes de finalizar
+            Review your project information before finalizing
           </p>
         </div>
 
@@ -113,28 +113,28 @@ const ProjectSetupStep6 = () => {
         <div className="space-y-6">
           {/* Basic Information */}
           <SummaryCard
-            title="Informações Básicas"
+            title="Basic Information"
             icon={FileText}
             editLink="/projects/new/step-1"
-            hasError={validation.errors.includes("Informações Básicas")}
+            hasError={validation.errors.includes("Basic Information")}
           >
             <div className="space-y-4">
               <div>
-                <span className="font-medium text-slate-700">Nome:</span>
+                <span className="font-medium text-slate-700">Name:</span>
                 <div className="text-slate-600 mt-1">
-                  {store.basicInfo?.nomeProjeto || "Não informado"}
+                  {store.basicInfo?.nomeProjeto || "Not informed"}
                 </div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Tipo:</span>
+                <span className="font-medium text-slate-700">Type:</span>
                 <div className="text-slate-600 mt-1">
-                  {store.basicInfo?.tipoProjeto || "Não informado"}
+                  {store.basicInfo?.tipoProjeto || "Not informed"}
                 </div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Descrição:</span>
+                <span className="font-medium text-slate-700">Description:</span>
                 <div className="text-slate-600 mt-1">
-                  {store.basicInfo?.descricao || "Não informado"}
+                  {store.basicInfo?.descricao || "Not informed"}
                 </div>
               </div>
             </div>
@@ -142,69 +142,69 @@ const ProjectSetupStep6 = () => {
 
           {/* Scope & Objectives */}
           <SummaryCard
-            title="Escopo & Objetivos"
+            title="Scope & Objectives"
             icon={Target}
             editLink="/projects/new/step-2"
-            hasError={validation.errors.includes("Escopo & Objetivos")}
+            hasError={validation.errors.includes("Scope & Objectives")}
           >
             <div className="space-y-4">
               <div>
-                <span className="font-medium text-slate-700">Não informado</span>
-                <div className="text-slate-500 mt-1">Nenhuma área de foco definida</div>
+                <span className="font-medium text-slate-700">Not informed</span>
+                <div className="text-slate-500 mt-1">No focus area defined</div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Não informado</span>
-                <div className="text-slate-500 mt-1">Nenhum objetivo definido</div>
+                <span className="font-medium text-slate-700">Not informed</span>
+                <div className="text-slate-500 mt-1">No objectives defined</div>
               </div>
             </div>
           </SummaryCard>
 
           {/* Team */}
           <SummaryCard
-            title={`Time (${store.getTeamMembers().length} membros)`}
+            title={`Team (${store.getTeamMembers().length} members)`}
             icon={Users}
             editLink="/projects/new/step-3"
-            hasError={validation.errors.includes("Time")}
+            hasError={validation.errors.includes("Team")}
           >
             <div className="text-slate-500">
               {store.hasTeamMembers() ? (
-                <span>Nenhum membro do time adicionado</span>
+                <span>No team members added</span>
               ) : (
-                <span>Nenhum membro do time adicionado</span>
+                <span>No team members added</span>
               )}
             </div>
           </SummaryCard>
 
           {/* Schedule */}
           <SummaryCard
-            title="Cronograma"
+            title="Schedule"
             icon={Calendar}
             editLink="/projects/new/step-4"
-            hasError={validation.errors.includes("Cronograma")}
+            hasError={validation.errors.includes("Schedule")}
           >
             <div className="text-slate-500">
-              Nenhuma etapa definida
+              No stages defined
             </div>
           </SummaryCard>
 
           {/* Preferences */}
           <SummaryCard
-            title="Preferências"
+            title="Preferences"
             icon={Settings}
             editLink="/projects/new/step-5"
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
-                <span className="font-medium text-slate-700">Timeline do Projeto</span>
-                <div className="text-slate-500 mt-1">Nenhuma definida</div>
+                <span className="font-medium text-slate-700">Project Timeline</span>
+                <div className="text-slate-500 mt-1">None defined</div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Comunicação</span>
-                <div className="text-slate-500 mt-1">Nenhuma definida</div>
+                <span className="font-medium text-slate-700">Communication</span>
+                <div className="text-slate-500 mt-1">None defined</div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Relatório</span>
-                <div className="text-slate-500 mt-1">Nenhuma definida</div>
+                <span className="font-medium text-slate-700">Report</span>
+                <div className="text-slate-500 mt-1">None defined</div>
               </div>
             </div>
           </SummaryCard>
@@ -218,7 +218,7 @@ const ProjectSetupStep6 = () => {
             className="flex items-center gap-2 w-full sm:w-auto"
           >
             <ChevronLeft className="w-4 h-4" />
-            Anterior
+            Previous
           </Button>
 
           <Button
@@ -226,7 +226,7 @@ const ProjectSetupStep6 = () => {
             disabled={!canFinalize || isSubmitting}
             className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40 w-full sm:w-auto"
           >
-            {isSubmitting ? "Criando..." : "Finalizar & Criar Projeto"}
+            {isSubmitting ? "Creating..." : "Finalize & Create Project"}
           </Button>
         </div>
       </main>

@@ -28,7 +28,7 @@ const SummaryCard = ({ title, icon: Icon, editLink, hasError = false, children }
               <div className="flex items-center gap-2">
                 <Badge variant="destructive" className="bg-amber-100 text-amber-800 border-amber-300">
                   <AlertTriangle className="w-3 h-3 mr-1" />
-                  Incompleto
+                  Incomplete
                 </Badge>
               </div>
             )}
@@ -38,10 +38,10 @@ const SummaryCard = ({ title, icon: Icon, editLink, hasError = false, children }
             size="sm"
             onClick={handleEdit}
             className="flex items-center gap-2 border-blue-300 text-blue-600 hover:bg-blue-50"
-            aria-label={`Editar ${title}`}
+            aria-label={`Edit ${title}`}
           >
             <ExternalLink className="w-4 h-4" />
-            {hasError ? "Ir para etapa" : "Editar"}
+            {hasError ? "Go to step" : "Edit"}
           </Button>
         </div>
       </CardHeader>
