@@ -57,15 +57,11 @@ export default function Auth() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <div className="w-full max-w-md">
         <div className="flex items-center justify-center mb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-              <Brain className="w-6 h-6 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Project AI</h1>
-              <p className="text-sm text-muted-foreground">Gestão Inteligente de Projetos</p>
-            </div>
-          </div>
+          <img
+            src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
+            alt="BRAIN — Bakery's repository for AI Network"
+            className="h-16 w-auto"
+          />
         </div>
 
         <Card>
