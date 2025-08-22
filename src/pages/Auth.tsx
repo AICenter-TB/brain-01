@@ -104,7 +104,7 @@ export default function Auth() {
                   </div>
                   <Button 
                     type="submit" 
-                    className="w-full bg-coral hover:bg-coral/90" 
+                    className="w-full" 
                     disabled={isLoading || !email || !password}
                   >
                     {isLoading ? (
@@ -157,7 +157,7 @@ export default function Auth() {
                   </div>
                   <Button 
                     type="submit" 
-                    className="w-full bg-coral hover:bg-coral/90" 
+                    className="w-full" 
                     disabled={isLoading || !email || !password || !displayName}
                   >
                     {isLoading ? (
