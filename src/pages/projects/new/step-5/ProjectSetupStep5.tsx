@@ -28,8 +28,8 @@ const ProjectSetupStep5 = () => {
     if (!formData) {
       toast({
         variant: "destructive", 
-        title: "Formulário incompleto",
-        description: "Selecione o estilo de comunicação para continuar."
+        title: "Incomplete form",
+        description: "Select the communication style to continue."
       });
       return;
     }
@@ -38,8 +38,8 @@ const ProjectSetupStep5 = () => {
     setPreferences(formData);
     
     toast({
-      title: "Progresso salvo", 
-      description: "Preferências salvas com sucesso!"
+      title: "Progress saved", 
+      description: "Preferences saved successfully!"
     });
     
     // Navigate to step 6

@@ -18,31 +18,31 @@ interface PreferencesFormProps {
 
 // AI Agents grouped by category
 const AI_AGENTS_GROUPS = {
-  "Diagnóstico Interno": [
+  "Internal Diagnosis": [
     "Interview Co-creator",
     "Interview Analysis", 
-    "Mapeamento de Competências",
-    "Desafios Estratégicos",
-    "Prontidão para Inovação",
-    "Diagnóstico final"
+    "Skills Mapping",
+    "Strategic Challenges",
+    "Innovation Readiness",
+    "Final Diagnosis"
   ],
   "Benchmark": [
-    "Benchmark de Concorrentes",
-    "Pesquisa de Mercado",
-    "Tendências",
-    "Mapeamento de Ecossistema",
-    "Diagnóstico de Benchmark"
+    "Competitor Benchmark",
+    "Market Research",
+    "Trends",
+    "Ecosystem Mapping",
+    "Benchmark Diagnosis"
   ],
-  "Sessão de Inspiração": [
-    "Ideação",
+  "Inspiration Session": [
+    "Ideation",
     "Workshop / Dynamic Creator"
   ],
   "Business": [
-    "Modelos de Negócios"
+    "Business Models"
   ],
-  "Transformação Digital": [
-    "Nível de maturidade",
-    "Design UX/UI"
+  "Digital Transformation": [
+    "Maturity Level",
+    "UX/UI Design"
   ]
 };
 
@@ -50,17 +50,17 @@ const COMMUNICATION_STYLES = [
   {
     value: "formal",
     title: "Formal",
-    description: "Comunicação estruturada e documentada"
+    description: "Structured and documented communication"
   },
   {
     value: "informal", 
     title: "Informal",
-    description: "Comunicação casual e direta"
+    description: "Casual and direct communication"
   },
   {
     value: "mista",
-    title: "Mista", 
-    description: "Formal quando necessário, informal no dia a dia"
+    title: "Mixed", 
+    description: "Formal when necessary, informal day-to-day"
   }
 ];
 
@@ -104,8 +104,8 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
-        title: "Arquivo inválido",
-        description: "Selecione um arquivo JSON."
+        title: "Invalid file",
+        description: "Select a JSON file."
       });
       return;
     }
@@ -128,8 +128,8 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
           }
           
           toast({
-            title: "Arquivo carregado",
-            description: "Preferências importadas com sucesso!"
+            title: "File loaded",
+            description: "Preferences imported successfully!"
           });
         } else {
           throw new Error("Formato inválido");
@@ -137,8 +137,8 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
       } catch (error) {
         toast({
           variant: "destructive",
-          title: "Arquivo inválido",
-          description: "Use o JSON no formato esperado."
+          title: "Invalid file",
+          description: "Use JSON in the expected format."
         });
       }
     };
@@ -149,7 +149,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
     const template = {
       preferencias: {
         comunicacao: "mista",
-        agentesIA: ["Tendências", "Ideação", "Design UX/UI"]
+        agentesIA: ["Trends", "Ideation", "UX/UI Design"]
       }
     };
     
@@ -173,8 +173,8 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
               5
             </div>
             <div>
-              <h2 className="text-xl font-semibold text-[#110039]">Preferências</h2>
-              <p className="text-sm text-slate-500">Configurações avançadas</p>
+              <h2 className="text-xl font-semibold text-[#110039]">Preferences</h2>
+              <p className="text-sm text-slate-500">Advanced settings</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -196,7 +196,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
               className="flex items-center gap-2"
             >
               <Upload className="w-4 h-4" />
-              Upload Informações
+              Upload Information
             </Button>
           </div>
         </div>
@@ -214,7 +214,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-base font-medium text-[#110039]">
-                      Estilo de Comunicação *
+                      Communication Style *
                     </FormLabel>
                     <FormControl>
                       <RadioGroup
@@ -255,10 +255,10 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-medium text-[#110039] mb-2">
-                  Agentes de IA para Apoio
+                  AI Agents for Support
                 </h3>
                 <p className="text-sm text-slate-500 mb-4">
-                  Selecione os agentes de IA que farão sentido para apoiar o projeto
+                  Select the AI agents that will make sense to support the project
                 </p>
               </div>
 
@@ -293,10 +293,10 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
               <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-blue-600" />
-                Documentação de Apoio
+                Support Documentation
               </h3>
               <p className="text-slate-600 text-sm mb-4">
-                Para auxiliar na definição de preferências, baixe nossos materiais de referência:
+                To help define preferences, download our reference materials:
               </p>
               <div className="flex gap-3 flex-wrap">
                 <Button
@@ -307,7 +307,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
                   onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
                 >
                   <FileText className="w-4 h-4 mr-2" />
-                  Template de Preferências
+                  Preferences Template
                 </Button>
                 <Button
                   type="button"
@@ -317,7 +317,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
                   onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
                 >
                   <BookOpen className="w-4 h-4 mr-2" />
-                  Guia de Preferências
+                  Preferences Guide
                 </Button>
               </div>
             </div>
@@ -326,7 +326,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
             <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-xl">
               <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
               <p className="text-sm text-slate-600">
-                Defina um estilo de comunicação coerente com a cultura do cliente e selecione os agentes de IA que farão sentido para apoiar o projeto.
+                Define a communication style consistent with the client's culture and select the AI agents that will make sense to support the project.
               </p>
             </div>
 
