@@ -1,7 +1,14 @@
-import { Moon, LogOut } from "lucide-react";
+import { Moon, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 const Header = () => {
   const { user, signOut } = useAuth();
@@ -11,47 +18,60 @@ const Header = () => {
   };
 
   return (
-    <header className="w-full border-b border-border bg-background shadow-sm">
-      <div className="container mx-auto px-6 py-4">
-        <div className="flex items-center justify-between">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between">
           {/* Logo */}
-          <Link to="/" aria-label="BRAIN — Bakery's repository for AI Network" className="flex items-center gap-2">
+          <Link 
+            to="/" 
+            aria-label="BRAIN — Bakery's repository for AI Network" 
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+          >
             <img
               src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
               alt="BRAIN — Bakery's repository for AI Network"
-              className="h-10 sm:h-12 w-auto"
+              className="h-8 sm:h-10 w-auto"
             />
           </Link>
 
           {/* Navigation */}
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm">
-              <Moon className="w-4 h-4" />
+          <div className="flex items-center gap-2">
+            {/* Theme Toggle */}
+            <Button variant="ghost" size="sm" className="h-9 w-9">
+              <Moon className="h-4 w-4" />
+              <span className="sr-only">Alternar tema</span>
             </Button>
             
             {user ? (
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-muted-foreground">
-                  Olá {user.email}
-                </span>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={handleSignOut}
-                  className="border-border text-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200"
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Sair
-                </Button>
-              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="flex items-center gap-2 h-9 px-3">
+                    <User className="h-4 w-4" />
+                    <span className="hidden sm:inline-block text-sm font-medium">
+                      {user.email?.split('@')[0]}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <div className="px-2 py-1.5">
+                    <p className="text-sm font-medium">{user.email?.split('@')[0]}</p>
+                    <p className="text-xs text-muted-foreground">{user.email}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleSignOut} className="text-red-600 focus:text-red-600">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Sair
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
               <Button 
-                variant="outline" 
-                size="sm" 
+                variant="default" 
+                size="sm"
                 asChild
-                className="border-border text-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200"
+                className="h-9"
               >
-                <Link to="/auth">Login</Link>
+                <Link to="/auth">Entrar</Link>
               </Button>
             )}
           </div>
