@@ -1,7 +1,5 @@
-import { Plus, BarChart3, Briefcase, LogOut } from "lucide-react";
+import { Plus, BarChart3, Briefcase } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import FeatureHighlights from "@/components/FeatureHighlights";
@@ -9,7 +7,6 @@ import ActionCard from "@/components/ActionCard";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
   
   const handleCreateProject = () => {
     navigate("/projects/new/step-1");
@@ -23,29 +20,9 @@ const Index = () => {
     console.log("Access backoffice");
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-  };
-
   return (
     <div className="min-h-screen bg-background">
-      <div className="flex justify-between items-center p-6 border-b">
-        <Header />
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-muted-foreground">
-            Olá, {user?.user_metadata?.display_name || user?.email}
-          </span>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={handleSignOut}
-            className="flex items-center gap-2"
-          >
-            <LogOut className="w-4 h-4" />
-            Sair
-          </Button>
-        </div>
-      </div>
+      <Header />
       
       <main>
         <HeroSection />
