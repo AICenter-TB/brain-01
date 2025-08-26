@@ -7,9 +7,9 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  signUp: (email: string, password: string, displayName?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
+  isAdmin: () => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -44,53 +44,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signUp = async (email: string, password: string, displayName?: string) => {
-    try {
-      const redirectUrl = `${window.location.origin}/`;
-      
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: redirectUrl,
-          data: {
-            display_name: displayName
-          }
-        }
-      });
-
-      if (error) {
-        let message = 'Erro ao criar conta';
-        if (error.message.includes('already registered')) {
-          message = 'Este email já está cadastrado. Tente fazer login.';
-        } else if (error.message.includes('Invalid email')) {
-          message = 'Email inválido';
-        } else if (error.message.includes('Password')) {
-          message = 'A senha deve ter pelo menos 6 caracteres';
-        }
-        
-        toast({
-          title: "Erro ao criar conta",
-          description: message,
-          variant: "destructive"
-        });
-      } else {
-        toast({
-          title: "Conta criada!",
-          description: "Verifique seu email para confirmar a conta."
-        });
-      }
-
-      return { error };
-    } catch (error) {
-      console.error('Sign up error:', error);
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro inesperado. Tente novamente.",
-        variant: "destructive"
-      });
-      return { error };
-    }
+  const isAdmin = () => {
+    // For now, we'll implement a simple check
+    // This should be enhanced with proper role checking from the database
+    return user?.email === 'admin@brain.com' || user?.user_metadata?.role === 'admin';
   };
 
   const signIn = async (email: string, password: string) => {
@@ -156,9 +113,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     user,
     session,
     loading,
-    signUp,
     signIn,
-    signOut
+    signOut,
+    isAdmin
   };
 
   return (
