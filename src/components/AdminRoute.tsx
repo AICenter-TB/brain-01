@@ -6,9 +6,9 @@ interface AdminRouteProps {
 }
 
 export default function AdminRoute({ children }: AdminRouteProps) {
-  const { user, loading, isAdmin } = useAuth();
+  const { user, loading, rolesLoading, isAdmin } = useAuth();
 
-  if (loading) {
+  if (loading || rolesLoading) {
     return <div>Loading...</div>;
   }
 

@@ -7,6 +7,8 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  userRoles: string[];
+  rolesLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   isAdmin: () => boolean;
@@ -22,7 +24,31 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
   const { toast } = useToast();
+
+  const fetchUserRoles = async (userId: string) => {
+    setRolesLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+
+      if (error) {
+        console.error('Error fetching user roles:', error);
+        setUserRoles([]);
+      } else {
+        setUserRoles(data?.map(r => r.role) || []);
+      }
+    } catch (error) {
+      console.error('Error fetching user roles:', error);
+      setUserRoles([]);
+    } finally {
+      setRolesLoading(false);
+    }
+  };
 
   useEffect(() => {
     // Set up auth state listener FIRST
@@ -31,6 +57,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
+        
+        // Fetch user roles when user logs in
+        if (session?.user) {
+          setTimeout(() => {
+            fetchUserRoles(session.user.id);
+          }, 0);
+        } else {
+          // Clear roles when user logs out
+          setUserRoles([]);
+        }
       }
     );
 
@@ -39,15 +75,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      
+      // Fetch roles for existing session
+      if (session?.user) {
+        fetchUserRoles(session.user.id);
+      }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
   const isAdmin = () => {
-    // For now, we'll implement a simple check
-    // This should be enhanced with proper role checking from the database
-    return user?.email === 'admin@brain.com' || user?.user_metadata?.role === 'admin';
+    return userRoles.includes('admin');
   };
 
   const signIn = async (email: string, password: string) => {
@@ -113,6 +152,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     user,
     session,
     loading,
+    userRoles,
+    rolesLoading,
     signIn,
     signOut,
     isAdmin
