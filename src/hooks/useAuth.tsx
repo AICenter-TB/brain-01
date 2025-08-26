@@ -30,6 +30,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const fetchUserRoles = async (userId: string) => {
     setRolesLoading(true);
+    console.log('Fetching roles for user:', userId);
     try {
       const { data, error } = await supabase
         .from('user_roles')
@@ -40,6 +41,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         console.error('Error fetching user roles:', error);
         setUserRoles([]);
       } else {
+        console.log('User roles fetched:', data);
         setUserRoles(data?.map(r => r.role) || []);
       }
     } catch (error) {
@@ -86,7 +88,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const isAdmin = () => {
-    return userRoles.includes('admin');
+    const hasAdminRole = userRoles.includes('admin');
+    console.log('Checking admin role:', { userRoles, hasAdminRole });
+    return hasAdminRole;
   };
 
   const signIn = async (email: string, password: string) => {

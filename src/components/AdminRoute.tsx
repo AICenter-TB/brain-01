@@ -8,17 +8,29 @@ interface AdminRouteProps {
 export default function AdminRoute({ children }: AdminRouteProps) {
   const { user, loading, rolesLoading, isAdmin } = useAuth();
 
+  console.log('AdminRoute state:', { user: !!user, loading, rolesLoading, isAdmin: isAdmin() });
+
   if (loading || rolesLoading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+          <span>Verificando permissões...</span>
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
+    console.log('No user, redirecting to auth');
     return <Navigate to="/auth" replace />;
   }
 
   if (!isAdmin()) {
+    console.log('User is not admin, redirecting to home');
     return <Navigate to="/" replace />;
   }
 
+  console.log('User is admin, rendering children');
   return <>{children}</>;
 }
