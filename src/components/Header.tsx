@@ -1,4 +1,4 @@
-import { Moon, LogOut, User } from "lucide-react";
+import { Moon, LogOut, User, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -57,8 +57,8 @@ const Header = () => {
                     <>
                       <DropdownMenuItem asChild>
                         <Link to="/admin/users" className="w-full">
-                          <User className="mr-2 h-4 w-4" />
-                          Admin - Usuários
+                          <Settings className="mr-2 h-4 w-4" />
+                          Administração
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
