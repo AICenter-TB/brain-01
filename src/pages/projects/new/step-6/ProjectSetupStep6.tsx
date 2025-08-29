@@ -157,12 +157,31 @@ const ProjectSetupStep6 = () => {
           >
             <div className="space-y-4">
               <div>
-                <span className="font-medium text-slate-700">Not informed</span>
-                <div className="text-slate-500 mt-1">No focus area defined</div>
+                <span className="font-medium text-slate-700">Focus Areas:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.scopeObjectives?.areasFoco?.length ? 
+                    store.scopeObjectives.areasFoco.join(", ") : 
+                    "Not defined"
+                  }
+                </div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Not informed</span>
-                <div className="text-slate-500 mt-1">No objectives defined</div>
+                <span className="font-medium text-slate-700">Specific Objectives:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.scopeObjectives?.objetivosEspecificos?.length ? 
+                    store.scopeObjectives.objetivosEspecificos.join(", ") : 
+                    "Not defined"
+                  }
+                </div>
+              </div>
+              <div>
+                <span className="font-medium text-slate-700">Priorities:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.scopeObjectives?.prioridades?.length ? 
+                    store.scopeObjectives.prioridades.join(", ") : 
+                    "Not defined"
+                  }
+                </div>
               </div>
             </div>
           </SummaryCard>
@@ -174,11 +193,17 @@ const ProjectSetupStep6 = () => {
             editLink="/projects/new/step-3"
             hasError={validation.errors.includes("Team")}
           >
-            <div className="text-slate-500">
+            <div className="space-y-3">
               {store.hasTeamMembers() ? (
-                <span>No team members added</span>
+                store.getTeamMembers().map((member, index) => (
+                  <div key={index} className="border-l-2 border-slate-200 pl-3">
+                    <div className="font-medium text-slate-700">{member.nome}</div>
+                    <div className="text-sm text-slate-500">{member.email}</div>
+                    <div className="text-sm text-slate-600">{member.papel}</div>
+                  </div>
+                ))
               ) : (
-                <span>No team members added</span>
+                <div className="text-slate-500">No team members added</div>
               )}
             </div>
           </SummaryCard>
@@ -190,8 +215,23 @@ const ProjectSetupStep6 = () => {
             editLink="/projects/new/step-4"
             hasError={validation.errors.includes("Schedule")}
           >
-            <div className="text-slate-500">
-              No stages defined
+            <div className="space-y-3">
+              {store.etapas?.length ? (
+                store.etapas.map((etapa, index) => (
+                  <div key={index} className="border-l-2 border-slate-200 pl-3">
+                    <div className="font-medium text-slate-700">{etapa.nome}</div>
+                    <div className="text-sm text-slate-500">{etapa.descricao}</div>
+                    <div className="text-sm text-slate-600">
+                      {etapa.inicio} - {etapa.fimPrevisto}
+                    </div>
+                    {etapa.responsavelEmail && (
+                      <div className="text-sm text-slate-500">Responsible: {etapa.responsavelEmail}</div>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <div className="text-slate-500">No stages defined</div>
+              )}
             </div>
           </SummaryCard>
 
@@ -201,18 +241,21 @@ const ProjectSetupStep6 = () => {
             icon={Settings}
             editLink="/projects/new/step-5"
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-4">
               <div>
-                <span className="font-medium text-slate-700">Project Timeline</span>
-                <div className="text-slate-500 mt-1">None defined</div>
+                <span className="font-medium text-slate-700">Communication Style:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.preferences?.comunicacao || "Not defined"}
+                </div>
               </div>
               <div>
-                <span className="font-medium text-slate-700">Communication</span>
-                <div className="text-slate-500 mt-1">None defined</div>
-              </div>
-              <div>
-                <span className="font-medium text-slate-700">Report</span>
-                <div className="text-slate-500 mt-1">None defined</div>
+                <span className="font-medium text-slate-700">AI Agents:</span>
+                <div className="text-slate-600 mt-1">
+                  {store.preferences?.agentesIA?.length ? 
+                    store.preferences.agentesIA.join(", ") : 
+                    "Not defined"
+                  }
+                </div>
               </div>
             </div>
           </SummaryCard>
