@@ -9,11 +9,13 @@ import SummaryCard from "@/components/project-setup/SummaryCard";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
 import { buildProjectPayload, validateProject, downloadJson } from "@/lib/project/buildPayload";
+import { useProjectSave } from "@/hooks/useProjectSave";
 
 const ProjectSetupStep6 = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const store = useProjectSetupStore();
+  const { saveActive, isLoading: isSaving, error: saveError } = useProjectSave();
   
   const totalSteps = 6;
   const currentStep = 6;
@@ -44,28 +46,34 @@ const ProjectSetupStep6 = () => {
     
     try {
       const payload = buildProjectPayload(store, "active");
+      const result = await saveActive(payload);
       
-      // Mock project creation - replace with actual API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Clear store after successful creation
-      store.reset();
-      
-      toast({
-        title: "Project created successfully!",
-        description: "Redirecting to dashboard..."
-      });
-      
-      // Mock redirect to project dashboard
-      setTimeout(() => {
-        navigate("/");
-      }, 2000);
+      if (result.success) {
+        // Clear store after successful creation
+        store.reset();
+        
+        toast({
+          title: "Project created successfully!",
+          description: "Your project has been saved and is now active."
+        });
+        
+        // Redirect to home page
+        setTimeout(() => {
+          navigate("/");
+        }, 1500);
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Error creating project",
+          description: result.error || "Please try again in a few moments."
+        });
+      }
       
     } catch (error) {
       toast({
         variant: "destructive",
         title: "Error creating project",
-        description: "Please try again in a few moments."
+        description: "An unexpected error occurred. Please try again."
       });
     } finally {
       setIsSubmitting(false);
@@ -223,10 +231,10 @@ const ProjectSetupStep6 = () => {
 
           <Button
             onClick={handleFinalize}
-            disabled={!canFinalize || isSubmitting}
+            disabled={!canFinalize || isSubmitting || isSaving}
             className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40 w-full sm:w-auto"
           >
-            {isSubmitting ? "Creating..." : "Finalize & Create Project"}
+            {(isSubmitting || isSaving) ? "Creating..." : "Finalize & Create Project"}
           </Button>
         </div>
       </main>
