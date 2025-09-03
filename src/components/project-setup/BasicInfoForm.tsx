@@ -12,10 +12,10 @@ import {
   basicInfoSchema, 
   type BasicInfoFormData, 
   PROJECT_TYPES, 
-  CLIENTS, 
   SECTORS 
 } from "@/lib/validation/projectSchemas";
 import DocumentationSupport from "./DocumentationSupport";
+import { useClients } from "@/hooks/useClients";
 
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
@@ -25,9 +25,9 @@ interface BasicInfoFormProps {
 
 const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInfoFormProps) => {
   const { toast } = useToast();
+  const { clients, isLoading: clientsLoading, createClient } = useClients();
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
-  const [clientList, setClientList] = useState(CLIENTS);
   
   const {
     register,
@@ -58,24 +58,21 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
     }
   }, [isValid, watchedValues, onValidationChange]);
 
-  const handleCreateNewClient = () => {
+  const handleCreateNewClient = async () => {
     if (newClientName.trim()) {
-      const updatedClientList = [...clientList.filter(c => c !== "Create new client"), newClientName.trim(), "Create new client"];
-      setClientList(updatedClientList);
-      setValue("cliente", newClientName.trim());
-      setIsCreatingNewClient(false);
-      setNewClientName("");
-      
-      toast({
-        title: "Success",
-        description: "New client created successfully."
-      });
+      const newClient = await createClient(newClientName.trim());
+      if (newClient) {
+        setValue("cliente", newClient.name);
+        setNewClientName("");
+        setIsCreatingNewClient(false);
+      }
     }
   };
 
   const handleClientChange = (value: string) => {
-    if (value === "Create new client") {
+    if (value === "create-new") {
       setIsCreatingNewClient(true);
+      setValue("cliente", "");
     } else {
       setValue("cliente", value);
       setIsCreatingNewClient(false);
@@ -203,16 +200,19 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
               Client *
             </Label>
             {!isCreatingNewClient ? (
-              <Select value={watchedValues.cliente} onValueChange={handleClientChange}>
+              <Select onValueChange={handleClientChange} value={watchedValues.cliente || ""} disabled={clientsLoading}>
                 <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
-                  <SelectValue placeholder="Select a client" />
+                  <SelectValue placeholder={clientsLoading ? "Carregando clientes..." : "Selecione o cliente"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {clientList.map((client) => (
-                    <SelectItem key={client} value={client}>
-                      {client}
+                  {clients.map((client) => (
+                    <SelectItem key={client.id} value={client.name}>
+                      {client.name}
                     </SelectItem>
                   ))}
+                  <SelectItem value="create-new">
+                    + Criar novo cliente
+                  </SelectItem>
                 </SelectContent>
               </Select>
             ) : (
