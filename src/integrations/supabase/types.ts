@@ -59,6 +59,30 @@ export type Database = {
         }
         Relationships: []
       }
+      permissions: {
+        Row: {
+          category: string
+          created_at: string | null
+          description: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          category: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          category?: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -184,6 +208,54 @@ export type Database = {
           },
           {
             foreignKeyName: "project_priorities_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_roles: {
+        Row: {
+          assigned_by: string | null
+          created_at: string | null
+          custom_permissions: Json | null
+          id: string
+          project_id: string
+          role: Database["public"]["Enums"]["project_role_enum"]
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          assigned_by?: string | null
+          created_at?: string | null
+          custom_permissions?: Json | null
+          id?: string
+          project_id: string
+          role: Database["public"]["Enums"]["project_role_enum"]
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          assigned_by?: string | null
+          created_at?: string | null
+          custom_permissions?: Json | null
+          id?: string
+          project_id?: string
+          role?: Database["public"]["Enums"]["project_role_enum"]
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_roles_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_roles_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -362,6 +434,48 @@ export type Database = {
         }
         Relationships: []
       }
+      user_invitations: {
+        Row: {
+          accepted_at: string | null
+          created_at: string | null
+          display_name: string | null
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          project_assignments: Json | null
+          status: string | null
+          system_role: Database["public"]["Enums"]["app_role"] | null
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string | null
+          display_name?: string | null
+          email: string
+          expires_at: string
+          id?: string
+          invited_by: string
+          project_assignments?: Json | null
+          status?: string | null
+          system_role?: Database["public"]["Enums"]["app_role"] | null
+          token: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string | null
+          display_name?: string | null
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          project_assignments?: Json | null
+          status?: string | null
+          system_role?: Database["public"]["Enums"]["app_role"] | null
+          token?: string
+        }
+        Relationships: []
+      }
       user_invites: {
         Row: {
           accepted_at: string | null
@@ -496,6 +610,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      get_user_project_role: {
+        Args: { project_id: string; user_id: string }
+        Returns: Database["public"]["Enums"]["project_role_enum"]
+      }
+      has_project_permission: {
+        Args: { permission_name: string; project_id: string; user_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -506,6 +628,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      project_role_enum: "owner" | "manager" | "member" | "viewer" | "guest"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -634,6 +757,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      project_role_enum: ["owner", "manager", "member", "viewer", "guest"],
     },
   },
 } as const

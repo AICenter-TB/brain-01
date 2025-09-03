@@ -1,0 +1,121 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from './useAuth';
+import { supabase } from '@/integrations/supabase/client';
+
+export type ProjectRole = 'owner' | 'manager' | 'member' | 'viewer' | 'guest';
+export type Permission = 
+  | 'view_project' | 'edit_project' | 'delete_project'
+  | 'manage_team' | 'invite_members' | 'manage_stages' 
+  | 'view_stages' | 'comment_project' | 'approve_changes';
+
+interface ProjectRoleData {
+  role: ProjectRole;
+  custom_permissions: any; // JSON type from Supabase
+}
+
+export function usePermissions(projectId?: string) {
+  const { user, isAdmin } = useAuth();
+  const [userProjectRole, setUserProjectRole] = useState<ProjectRoleData | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!user || !projectId) {
+      setUserProjectRole(null);
+      return;
+    }
+
+    const fetchUserProjectRole = async () => {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('project_roles')
+          .select('role, custom_permissions')
+          .eq('user_id', user.id)
+          .eq('project_id', projectId)
+          .single();
+
+        if (error && error.code !== 'PGRST116') { // Not found error
+          console.error('Error fetching user project role:', error);
+          return;
+        }
+
+        setUserProjectRole(data || null);
+      } catch (error) {
+        console.error('Error fetching user project role:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserProjectRole();
+  }, [user, projectId]);
+
+  const hasPermission = (permission: Permission): boolean => {
+    if (!user) return false;
+    if (isAdmin()) return true;
+    if (!userProjectRole) return false;
+
+    const { role, custom_permissions } = userProjectRole;
+
+    // Check custom permissions first
+    if (Array.isArray(custom_permissions) && custom_permissions.includes(permission)) {
+      return true;
+    }
+
+    // Check role-based permissions
+    switch (role) {
+      case 'owner':
+        return true;
+      case 'manager':
+        return ['view_project', 'edit_project', 'manage_team', 'invite_members', 'manage_stages', 'view_stages', 'comment_project'].includes(permission);
+      case 'member':
+        return ['view_project', 'edit_project', 'view_stages', 'comment_project'].includes(permission);
+      case 'viewer':
+        return ['view_project', 'view_stages'].includes(permission);
+      case 'guest':
+        return ['view_project'].includes(permission);
+      default:
+        return false;
+    }
+  };
+
+  const canViewProject = () => hasPermission('view_project');
+  const canEditProject = () => hasPermission('edit_project');
+  const canDeleteProject = () => hasPermission('delete_project');
+  const canManageTeam = () => hasPermission('manage_team');
+  const canInviteMembers = () => hasPermission('invite_members');
+  const canManageStages = () => hasPermission('manage_stages');
+  const canViewStages = () => hasPermission('view_stages');
+  const canCommentProject = () => hasPermission('comment_project');
+  const canApproveChanges = () => hasPermission('approve_changes');
+
+  const getUserProjectRole = (): ProjectRole | null => {
+    return userProjectRole?.role || null;
+  };
+
+  const isProjectOwner = (): boolean => {
+    return userProjectRole?.role === 'owner' || isAdmin();
+  };
+
+  const isProjectManager = (): boolean => {
+    return ['owner', 'manager'].includes(userProjectRole?.role || '') || isAdmin();
+  };
+
+  return {
+    userProjectRole: userProjectRole?.role || null,
+    loading,
+    hasPermission,
+    canViewProject,
+    canEditProject,
+    canDeleteProject,
+    canManageTeam,
+    canInviteMembers,
+    canManageStages,
+    canViewStages,
+    canCommentProject,
+    canApproveChanges,
+    getUserProjectRole,
+    isProjectOwner,
+    isProjectManager,
+  };
+}
