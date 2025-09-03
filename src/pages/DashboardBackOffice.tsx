@@ -121,23 +121,23 @@ const DashboardBackOffice = () => {
       {/* Main Content */}
       <div className="container mx-auto max-w-7xl px-6 py-8">
         {/* Header Section */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-2">
+        <div className="mb-8 text-center">
+          <h1 className="text-4xl font-bold text-foreground mb-3">
             Bem-vindo ao Dashboard BackOffice
           </h1>
-          <p className="text-lg text-muted-foreground mb-6">
+          <p className="text-lg text-muted-foreground mb-8">
             Centralize a gestão de documentos, conhecimento e estratégias de marketing em um só lugar
           </p>
 
           {/* Segmented Control */}
-          <div className="flex items-center gap-1 bg-muted p-1 rounded-full w-fit">
+          <div className="flex items-center justify-center gap-1 bg-muted p-1 rounded-full w-fit mx-auto">
             {tabs.map((tab) => (
               <Button
                 key={tab}
                 variant={activeTab === tab ? "default" : "ghost"}
                 size="sm"
                 onClick={() => setActiveTab(tab)}
-                className={`rounded-full px-4 ${
+                className={`rounded-full px-6 ${
                   activeTab === tab 
                     ? "bg-background shadow-sm" 
                     : "hover:bg-background/50"
@@ -152,50 +152,63 @@ const DashboardBackOffice = () => {
         {/* Find Project Card */}
         <Card className="mb-8 rounded-2xl shadow-sm">
           <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
-                  <FileText className="w-6 h-6 text-primary" />
+                <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center">
+                  <FileText className="w-6 h-6 text-indigo-600" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">Encontre um projeto</h3>
+                  <p className="text-sm text-muted-foreground">Acompanhe o progresso de suas propostas</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4">
-                <Badge variant="secondary">Atualizado 2 horas atrás</Badge>
-                <Select value={stage} onValueChange={setStage}>
-                  <SelectTrigger className="w-48">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Todos os estágios">Todos os estágios</SelectItem>
-                    <SelectItem value="Descoberta">Descoberta</SelectItem>
-                    <SelectItem value="Elaboração">Elaboração</SelectItem>
-                    <SelectItem value="Aprovação">Aprovação</SelectItem>
-                    <SelectItem value="Entregue">Entregue</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="flex flex-col gap-3">
+                <Badge variant="outline" className="self-end text-xs">Atualizado 2 horas atrás</Badge>
+                
+                <div className="flex items-center gap-3">
+                  <div className="flex flex-col">
+                    <label className="text-xs text-muted-foreground mb-1">Estágio</label>
+                    <Select value={stage} onValueChange={setStage}>
+                      <SelectTrigger className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Todos os estágios">Todos os estágios</SelectItem>
+                        <SelectItem value="Descoberta">Descoberta</SelectItem>
+                        <SelectItem value="Elaboração">Elaboração</SelectItem>
+                        <SelectItem value="Aprovação">Aprovação</SelectItem>
+                        <SelectItem value="Entregue">Entregue</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger className="w-48">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Última atualização">Última atualização</SelectItem>
-                    <SelectItem value="Deadline">Deadline</SelectItem>
-                    <SelectItem value="A-Z">A-Z</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <div className="flex flex-col">
+                    <label className="text-xs text-muted-foreground mb-1">Ordenar por</label>
+                    <Select value={sortBy} onValueChange={setSortBy}>
+                      <SelectTrigger className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Última atualização">Última atualização</SelectItem>
+                        <SelectItem value="Deadline">Deadline</SelectItem>
+                        <SelectItem value="A-Z">A-Z</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                  <Input
-                    placeholder="Buscar no título..."
-                    value={projectSearch}
-                    onChange={(e) => setProjectSearch(e.target.value)}
-                    className="pl-10 w-48"
-                  />
+                  <div className="flex flex-col">
+                    <label className="text-xs text-muted-foreground mb-1">Buscar no título</label>
+                    <div className="relative">
+                      <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                      <Input
+                        placeholder="Digite para buscar..."
+                        value={projectSearch}
+                        onChange={(e) => setProjectSearch(e.target.value)}
+                        className="pr-10 w-48"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
