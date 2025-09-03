@@ -88,12 +88,13 @@ export default function DashboardBackOffice() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Select>
                 <SelectTrigger>
-                  <SelectValue placeholder="Estágios" />
+                  <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="desenvolvimento">Desenvolvimento</SelectItem>
-                  <SelectItem value="testes">Testes</SelectItem>
-                  <SelectItem value="producao">Produção</SelectItem>
+                  <SelectItem value="draft">Rascunho</SelectItem>
+                  <SelectItem value="active">Ativo</SelectItem>
+                  <SelectItem value="completed">Concluído</SelectItem>
+                  <SelectItem value="paused">Pausado</SelectItem>
                 </SelectContent>
               </Select>
               
