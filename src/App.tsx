@@ -8,6 +8,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import DashboardBackOffice from "./pages/DashboardBackOffice";
 
 import AdminRoute from "./components/AdminRoute";
 import AdminUsers from "./pages/admin/Users";
@@ -30,6 +31,7 @@ const App = () => (
           <Routes>
             <Route path="/auth" element={<Auth />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+            <Route path="/backoffice" element={<ProtectedRoute><DashboardBackOffice /></ProtectedRoute>} />
             
             <Route path="/projects/new/step-1" element={<ProtectedRoute><ProjectSetupStep1 /></ProtectedRoute>} />
             <Route path="/projects/new/step-2" element={<ProtectedRoute><ProjectSetupStep2 /></ProtectedRoute>} />
