@@ -68,68 +68,6 @@ export default function DashboardBackOffice() {
           </div>
         </div>
 
-        {/* Find Project Card */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <FileText className="h-6 w-6 text-primary" />
-              </div>
-              <div>
-                <CardTitle>Encontre um projeto</CardTitle>
-                <p className="text-sm text-muted-foreground">Busque e filtre projetos facilmente</p>
-              </div>
-            </div>
-            <Badge variant="secondary" className="text-xs">
-              Atualizado 2 horas atrás
-            </Badge>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Select>
-                <SelectTrigger>
-                  <SelectValue placeholder="Estágios" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os estágios</SelectItem>
-                  <SelectItem value="interview-co-creator">Interview Co-Creator</SelectItem>
-                  <SelectItem value="interview-analysis">Interview Analysis</SelectItem>
-                  <SelectItem value="capabilities-mapping">Capabilities Mapping</SelectItem>
-                  <SelectItem value="internal-strategic-challenges">Internal Strategic Challenges Mapping</SelectItem>
-                  <SelectItem value="innovation-readiness">Innovation Readiness</SelectItem>
-                  <SelectItem value="internal-diagnosis">Internal Diagnosis Overview</SelectItem>
-                  <SelectItem value="benchmark">Benchmark</SelectItem>
-                  <SelectItem value="market-research">Market Research</SelectItem>
-                  <SelectItem value="trends">Trends</SelectItem>
-                  <SelectItem value="ecosystem-mapping">Ecosystem Mapping</SelectItem>
-                  <SelectItem value="ideation-session">Ideation Session</SelectItem>
-                  <SelectItem value="innovation-horizons">Innovation Horizons</SelectItem>
-                  <SelectItem value="business-model">Business Model</SelectItem>
-                  <SelectItem value="maturity-level">Maturity Level</SelectItem>
-                  <SelectItem value="ux-ui-assistant">UX/UI Assistant</SelectItem>
-                </SelectContent>
-              </Select>
-              
-              <Select>
-                <SelectTrigger>
-                  <SelectValue placeholder="Ordenar por" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="updated">Última Atualização</SelectItem>
-                  <SelectItem value="data">Data</SelectItem>
-                  <SelectItem value="nome">Nome</SelectItem>
-                  <SelectItem value="progresso">Progresso</SelectItem>
-                </SelectContent>
-              </Select>
-              
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                <Input placeholder="Digite para buscar..." className="pl-10" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Main Cards Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Proposals Card */}
