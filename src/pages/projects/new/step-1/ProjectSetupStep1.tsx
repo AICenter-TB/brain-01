@@ -16,6 +16,7 @@ const ProjectSetupStep1 = () => {
   const { basicInfo, setBasicInfo } = useProjectSetupStore();
   
   const [formData, setFormData] = useState<BasicInfoFormData | null>(basicInfo);
+  const [isFormValid, setIsFormValid] = useState(false);
   
   const totalSteps = 6;
   const currentStep = 1;
@@ -23,6 +24,13 @@ const ProjectSetupStep1 = () => {
 
   const handleFormSubmit = (data: BasicInfoFormData) => {
     setFormData(data);
+  };
+
+  const handleValidationChange = (valid: boolean, data: BasicInfoFormData | null) => {
+    setIsFormValid(valid);
+    if (data) {
+      setFormData(data);
+    }
   };
 
   const handleNext = () => {
@@ -78,6 +86,7 @@ const ProjectSetupStep1 = () => {
         <BasicInfoForm 
           onSubmit={handleFormSubmit}
           defaultValues={formData || undefined}
+          onValidationChange={handleValidationChange}
         />
 
         {/* Navigation */}
@@ -96,7 +105,7 @@ const ProjectSetupStep1 = () => {
           <Button
             onClick={handleNext}
             className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
-            disabled={!formData}
+            disabled={!isFormValid || !formData}
           >
             Next
             <ArrowRight className="w-4 h-4" />

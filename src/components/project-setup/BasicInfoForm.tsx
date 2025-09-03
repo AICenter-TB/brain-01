@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   basicInfoSchema, 
   type BasicInfoFormData, 
@@ -20,9 +20,10 @@ import DocumentationSupport from "./DocumentationSupport";
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
   defaultValues?: Partial<BasicInfoFormData>;
+  onValidationChange?: (isValid: boolean, data: BasicInfoFormData | null) => void;
 }
 
-const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
+const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInfoFormProps) => {
   const { toast } = useToast();
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
@@ -42,6 +43,20 @@ const BasicInfoForm = ({ onSubmit, defaultValues }: BasicInfoFormProps) => {
   });
 
   const watchedValues = watch();
+
+  // Communicate validation state and form data to parent
+  useEffect(() => {
+    if (onValidationChange) {
+      const hasAllRequiredFields = !!(watchedValues.nomeProjeto && 
+                                      watchedValues.tipoProjeto && 
+                                      watchedValues.cliente && 
+                                      watchedValues.setor && 
+                                      watchedValues.descricao);
+      
+      const formIsValid = isValid && hasAllRequiredFields;
+      onValidationChange(formIsValid, formIsValid ? watchedValues : null);
+    }
+  }, [isValid, watchedValues, onValidationChange]);
 
   const handleCreateNewClient = () => {
     if (newClientName.trim()) {
