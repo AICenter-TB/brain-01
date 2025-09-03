@@ -44,7 +44,7 @@ export default function DashboardBackOffice() {
           <h1 className="whitespace-nowrap leading-tight tracking-tight text-[#110039] text-[clamp(20px,4.5vw,52px)] sm:text-[clamp(24px,4.5vw,56px)] font-bold mb-6">
             Bem-vindo ao Dashboard BackOffice
           </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl text-center leading-relaxed">
+          <p className="text-xl text-muted-foreground max-w-3xl mx-auto text-center leading-relaxed">
             Centralize e gerencie todos os aspectos dos seus projetos de IA com eficiência e precisão
           </p>
           
