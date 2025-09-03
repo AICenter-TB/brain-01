@@ -49,19 +49,19 @@ export default function DashboardBackOffice() {
           </p>
           
           {/* Segmented Control */}
-          <div className="flex justify-center mt-6">
-            <div className="bg-muted p-1 rounded-lg flex">
+          <div className="flex justify-center mt-8">
+            <div className="bg-slate-100 p-1 rounded-xl flex gap-1">
               {["agentes", "ferramentas", "configuracoes"].map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-6 py-2 rounded-md text-sm font-medium transition-colors ${
+                  className={`px-8 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
                     activeTab === tab
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-white text-slate-900 shadow-sm border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                   }`}
                 >
-                  {tab === "agentes" ? "Agentes de IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
+                  {tab === "agentes" ? "Agentes IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
                 </button>
               ))}
             </div>
