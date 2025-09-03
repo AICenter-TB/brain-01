@@ -17,7 +17,7 @@ const Index = () => {
   };
 
   const handleAccessBackoffice = () => {
-    console.log("Access backoffice");
+    navigate("/backoffice");
   };
 
   return (
