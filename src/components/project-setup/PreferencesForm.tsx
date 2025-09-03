@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { step5Schema, type Step5FormData } from "@/lib/validation/projectSchemas";
@@ -16,35 +16,6 @@ interface PreferencesFormProps {
   defaultValues?: Step5FormData;
 }
 
-// AI Agents grouped by category
-const AI_AGENTS_GROUPS = {
-  "Internal Diagnosis": [
-    "Interview Co-creator",
-    "Interview Analysis", 
-    "Skills Mapping",
-    "Strategic Challenges",
-    "Innovation Readiness",
-    "Final Diagnosis"
-  ],
-  "Benchmark": [
-    "Competitor Benchmark",
-    "Market Research",
-    "Trends",
-    "Ecosystem Mapping",
-    "Benchmark Diagnosis"
-  ],
-  "Inspiration Session": [
-    "Ideation",
-    "Workshop / Dynamic Creator"
-  ],
-  "Business": [
-    "Business Models"
-  ],
-  "Digital Transformation": [
-    "Maturity Level",
-    "UX/UI Design"
-  ]
-};
 
 const COMMUNICATION_STYLES = [
   {
@@ -67,31 +38,24 @@ const COMMUNICATION_STYLES = [
 const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedAgents, setSelectedAgents] = useState<string[]>(defaultValues?.agentesIA || []);
+  
 
   const form = useForm<Step5FormData>({
     resolver: zodResolver(step5Schema),
     defaultValues: {
       comunicacao: defaultValues?.comunicacao,
-      agentesIA: defaultValues?.agentesIA || []
+      agentesIA: []
     }
   });
 
   const handleFormSubmit = (data: Step5FormData) => {
     const finalData = {
       ...data,
-      agentesIA: selectedAgents
+      agentesIA: []
     };
     onSubmit(finalData);
   };
 
-  const toggleAgent = (agent: string) => {
-    setSelectedAgents(prev => 
-      prev.includes(agent) 
-        ? prev.filter(a => a !== agent)
-        : [...prev, agent]
-    );
-  };
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
@@ -116,15 +80,10 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
         const data = JSON.parse(e.target?.result as string);
         
         if (data.preferencias) {
-          const { comunicacao, agentesIA } = data.preferencias;
+          const { comunicacao } = data.preferencias;
           
           if (comunicacao) {
             form.setValue("comunicacao", comunicacao);
-          }
-          
-          if (agentesIA && Array.isArray(agentesIA)) {
-            setSelectedAgents(agentesIA);
-            form.setValue("agentesIA", agentesIA);
           }
           
           toast({
@@ -148,8 +107,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
   const handleDownloadTemplate = () => {
     const template = {
       preferencias: {
-        comunicacao: "mista",
-        agentesIA: ["Trends", "Ideation", "UX/UI Design"]
+        comunicacao: "mista"
       }
     };
     
@@ -288,7 +246,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
             <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-xl">
               <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
               <p className="text-sm text-slate-600">
-                Define a communication style consistent with the client's culture and select the AI agents that will make sense to support the project.
+                Define a communication style consistent with the client's culture.
               </p>
             </div>
 
