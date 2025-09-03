@@ -47,16 +47,25 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
   // Communicate validation state and form data to parent
   useEffect(() => {
     if (onValidationChange) {
+      // Consider new client name when creating a new client
+      const clientValue = isCreatingNewClient ? newClientName.trim() : watchedValues.cliente;
+      
       const hasAllRequiredFields = !!(watchedValues.nomeProjeto && 
                                       watchedValues.tipoProjeto && 
-                                      watchedValues.cliente && 
+                                      clientValue && 
                                       watchedValues.setor && 
                                       watchedValues.descricao);
       
       const formIsValid = isValid && hasAllRequiredFields;
-      onValidationChange(formIsValid, formIsValid ? watchedValues : null);
+      
+      // Create form data with current client value for validation
+      const currentFormData = isCreatingNewClient && newClientName.trim() 
+        ? { ...watchedValues, cliente: newClientName.trim() }
+        : watchedValues;
+      
+      onValidationChange(formIsValid, formIsValid ? currentFormData : null);
     }
-  }, [isValid, watchedValues, onValidationChange]);
+  }, [isValid, watchedValues, onValidationChange, isCreatingNewClient, newClientName]);
 
   const handleCreateNewClient = async () => {
     if (newClientName.trim()) {
