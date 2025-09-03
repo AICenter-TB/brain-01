@@ -15,6 +15,7 @@ const ProjectSetupStep5 = () => {
   const { preferences, setPreferences } = useProjectSetupStore();
   
   const [formData, setFormData] = useState<Step5FormData | null>(preferences);
+  const [isFormValid, setIsFormValid] = useState<boolean>(false);
   
   const totalSteps = 6;
   const currentStep = 5;
@@ -24,12 +25,19 @@ const ProjectSetupStep5 = () => {
     setFormData(data);
   };
 
+  const handleValidationChange = (isValid: boolean, data: Step5FormData | null) => {
+    setIsFormValid(isValid);
+    if (isValid && data) {
+      setFormData(data);
+    }
+  };
+
   const handleNext = () => {
-    if (!formData) {
+    if (!isFormValid || !formData) {
       toast({
         variant: "destructive", 
         title: "Incomplete form",
-        description: "Select the communication style to continue."
+        description: "Please select a communication style to continue."
       });
       return;
     }
@@ -50,8 +58,8 @@ const ProjectSetupStep5 = () => {
     navigate("/projects/new/step-4");
   };
 
-  // Check if we can proceed (has communication style selected)
-  const canProceed = formData && formData.comunicacao;
+  // Check if we can proceed (has valid form data)
+  const canProceed = isFormValid && formData?.comunicacao;
 
   return (
     <div className="min-h-screen bg-background">
@@ -79,6 +87,7 @@ const ProjectSetupStep5 = () => {
         {/* Form */}
         <PreferencesForm 
           onSubmit={handleFormSubmit}
+          onValidationChange={handleValidationChange}
           defaultValues={formData || undefined}
         />
 
@@ -96,7 +105,7 @@ const ProjectSetupStep5 = () => {
           <Button
             onClick={handleNext}
             className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
-            disabled={!canProceed}
+            disabled={!isFormValid}
           >
             Next
             <ArrowRight className="w-4 h-4" />

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload, Info, Download, BookOpen, FileText } from "lucide-react";
@@ -13,6 +13,7 @@ import { step5Schema, type Step5FormData } from "@/lib/validation/projectSchemas
 
 interface PreferencesFormProps {
   onSubmit: (data: Step5FormData) => void;
+  onValidationChange?: (isValid: boolean, data: Step5FormData | null) => void;
   defaultValues?: Step5FormData;
 }
 
@@ -35,18 +36,33 @@ const COMMUNICATION_STYLES = [
   }
 ];
 
-const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
+const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: PreferencesFormProps) => {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   
 
-  const form = useForm<Step5FormData>({
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors, isValid }
+  } = useForm<Step5FormData>({
     resolver: zodResolver(step5Schema),
-    defaultValues: {
-      comunicacao: defaultValues?.comunicacao,
-      agentesIA: []
-    }
+    defaultValues: defaultValues || { comunicacao: undefined },
+    mode: "onChange"
   });
+
+  // Watch form values for validation
+  const watchedValues = watch();
+
+  // Communicate validation state to parent
+  useEffect(() => {
+    if (onValidationChange) {
+      const formIsValid = isValid && !!watchedValues.comunicacao;
+      onValidationChange(formIsValid, formIsValid ? watchedValues : null);
+    }
+  }, [isValid, watchedValues, onValidationChange]);
 
   const handleFormSubmit = (data: Step5FormData) => {
     const finalData = {
@@ -83,7 +99,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
           const { comunicacao } = data.preferencias;
           
           if (comunicacao) {
-            form.setValue("comunicacao", comunicacao);
+            setValue("comunicacao", comunicacao);
           }
           
           toast({
@@ -161,52 +177,44 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
       </CardHeader>
 
       <CardContent className="space-y-8">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-8">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8">
             
-            {/* Communication Style */}
             <div className="space-y-4">
-              <FormField
-                control={form.control}
-                name="comunicacao"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-medium text-[#110039]">
-                      Communication Style *
-                    </FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        className="grid gap-3"
-                        role="radiogroup"
+              <div>
+                <Label className="text-base font-medium text-[#110039]">
+                  Communication Style *
+                </Label>
+                <RadioGroup
+                  value={watchedValues.comunicacao || ""}
+                  onValueChange={(value) => setValue("comunicacao", value as "formal" | "informal" | "mista")}
+                  className="grid gap-3 mt-2"
+                  role="radiogroup"
+                >
+                  {COMMUNICATION_STYLES.map((style) => (
+                    <div key={style.value} className="flex items-center space-x-3">
+                      <RadioGroupItem 
+                        value={style.value} 
+                        id={style.value}
+                        aria-checked={watchedValues.comunicacao === style.value}
+                      />
+                      <Label
+                        htmlFor={style.value}
+                        className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${
+                          watchedValues.comunicacao === style.value
+                            ? 'border-[#E74266] bg-[#E74266]/5 text-[#110039]'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
                       >
-                        {COMMUNICATION_STYLES.map((style) => (
-                          <div key={style.value} className="flex items-center space-x-3">
-                            <RadioGroupItem 
-                              value={style.value} 
-                              id={style.value}
-                              aria-checked={field.value === style.value}
-                            />
-                            <Label
-                              htmlFor={style.value}
-                              className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${
-                                field.value === style.value
-                                  ? 'border-[#E74266] bg-[#E74266]/5 text-[#110039]'
-                                  : 'border-slate-200 hover:border-slate-300'
-                              }`}
-                            >
-                              <div className="font-medium">{style.title}</div>
-                              <div className="text-sm text-slate-500 mt-1">{style.description}</div>
-                            </Label>
-                          </div>
-                        ))}
-                      </RadioGroup>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                        <div className="font-medium">{style.title}</div>
+                        <div className="text-sm text-slate-500 mt-1">{style.description}</div>
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+                {errors.comunicacao && (
+                  <p className="text-red-500 text-sm mt-1">{errors.comunicacao.message}</p>
                 )}
-              />
+              </div>
             </div>
 
             {/* Documentation Support */}
@@ -251,8 +259,7 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
             </div>
 
           </form>
-        </Form>
-
+        
         {/* Hidden file input */}
         <input
           ref={fileInputRef}

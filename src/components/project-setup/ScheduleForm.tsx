@@ -18,6 +18,7 @@ import EtapasList from "./EtapasList";
 
 interface ScheduleFormProps {
   onSubmit: (data: EtapaProjeto[]) => void;
+  onValidationChange?: (isValid: boolean, data: EtapaProjeto[] | null) => void;
   defaultValues?: EtapaProjeto[];
   hasTeamMembers: boolean;
 }
@@ -41,7 +42,7 @@ const PREDEFINED_STAGES = [
   "UX/UI Assistant"
 ];
 
-const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: ScheduleFormProps) => {
+const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTeamMembers }: ScheduleFormProps) => {
   const { toast } = useToast();
   const { getTeamMembers } = useProjectSetupStore();
   const teamMembers = getTeamMembers();
@@ -63,6 +64,21 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
   useEffect(() => {
     onSubmit(etapas);
   }, [etapas, onSubmit]);
+
+  // Communicate validation state to parent
+  useEffect(() => {
+    if (onValidationChange) {
+      const hasValidEtapas = etapas.length > 0 && 
+        etapas.every(etapa => 
+          etapa.nome && 
+          etapa.inicio && 
+          etapa.fimPrevisto && 
+          new Date(etapa.inicio) <= new Date(etapa.fimPrevisto)
+        );
+      
+      onValidationChange(hasValidEtapas, hasValidEtapas ? etapas : null);
+    }
+  }, [etapas, onValidationChange]);
 
   const resetEtapaForm = () => {
     setNome("");

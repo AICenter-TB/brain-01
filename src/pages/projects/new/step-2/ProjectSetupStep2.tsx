@@ -15,6 +15,7 @@ const ProjectSetupStep2 = () => {
   const { scopeObjectives, setScopeObjectives } = useProjectSetupStore();
   
   const [formData, setFormData] = useState<ScopeObjectivesFormData | null>(scopeObjectives);
+  const [isFormValid, setIsFormValid] = useState<boolean>(false);
   
   const totalSteps = 6;
   const currentStep = 2;
@@ -24,8 +25,15 @@ const ProjectSetupStep2 = () => {
     setFormData(data);
   };
 
+  const handleValidationChange = (isValid: boolean, data: ScopeObjectivesFormData | null) => {
+    setIsFormValid(isValid);
+    if (isValid && data) {
+      setFormData(data);
+    }
+  };
+
   const handleNext = () => {
-    if (!formData) {
+    if (!isFormValid || !formData) {
       toast({
         variant: "destructive", 
         title: "Incomplete form",
@@ -77,6 +85,7 @@ const ProjectSetupStep2 = () => {
         {/* Form */}
         <ScopeObjectivesForm 
           onSubmit={handleFormSubmit}
+          onValidationChange={handleValidationChange}
           defaultValues={formData || undefined}
         />
 
@@ -94,7 +103,7 @@ const ProjectSetupStep2 = () => {
           <Button
             onClick={handleNext}
             className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
-            disabled={!formData}
+            disabled={!isFormValid}
           >
             Next
             <ArrowRight className="w-4 h-4" />

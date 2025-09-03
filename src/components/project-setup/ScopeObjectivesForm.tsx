@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   scopeObjectivesSchema, 
   type ScopeObjectivesFormData
@@ -14,30 +14,56 @@ import {
 
 interface ScopeObjectivesFormProps {
   onSubmit: (data: ScopeObjectivesFormData) => void;
-  defaultValues?: Partial<ScopeObjectivesFormData>;
+  onValidationChange?: (isValid: boolean, data: ScopeObjectivesFormData | null) => void;
+  defaultValues?: ScopeObjectivesFormData;
 }
 
-const ScopeObjectivesForm = ({ onSubmit, defaultValues }: ScopeObjectivesFormProps) => {
+const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: ScopeObjectivesFormProps) => {
   const { toast } = useToast();
   const [focusAreaInput, setFocusAreaInput] = useState("");
   const [prioridades, setPrioridades] = useState<string[]>(defaultValues?.prioridades || [""]);
   const [objetivos, setObjetivos] = useState<string[]>(defaultValues?.objetivosEspecificos || [""]);
   
-  const form = useForm<ScopeObjectivesFormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isValid },
+    setValue,
+    watch
+  } = useForm<ScopeObjectivesFormData>({
     resolver: zodResolver(scopeObjectivesSchema),
     defaultValues: {
-      areasFoco: defaultValues?.areasFoco || [],
+      ...defaultValues,
+      // Ensure arrays are initialized
       prioridades: defaultValues?.prioridades || [],
-      objetivosEspecificos: defaultValues?.objetivosEspecificos || [],
-      dataInicio: defaultValues?.dataInicio || "",
-      dataFimPrevista: defaultValues?.dataFimPrevista || "",
+      objetivosEspecificos: defaultValues?.objetivosEspecificos || []
     },
     mode: "onChange"
   });
 
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = form;
-
+  // Watch form values for validation
   const watchedValues = watch();
+
+  // Communicate validation state to parent
+  useEffect(() => {
+    if (onValidationChange) {
+      const hasRequiredFields = !!(watchedValues.areasFoco && 
+                                  watchedValues.areasFoco.length > 0 &&
+                                  watchedValues.dataInicio && 
+                                  watchedValues.dataFimPrevista &&
+                                  prioridades.filter(p => p.trim()).length > 0 && 
+                                  objetivos.filter(o => o.trim()).length > 0);
+      
+      const formIsValid = isValid && hasRequiredFields;
+      const currentData = formIsValid ? { 
+        ...watchedValues, 
+        prioridades: prioridades.filter(p => p.trim()), 
+        objetivosEspecificos: objetivos.filter(o => o.trim())
+      } : null;
+      
+      onValidationChange(formIsValid, currentData);
+    }
+  }, [isValid, watchedValues, prioridades, objetivos, onValidationChange]);
 
   const handleFormSubmit = (data: ScopeObjectivesFormData) => {
     // Update form data with current state values

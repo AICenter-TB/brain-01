@@ -14,6 +14,7 @@ const ProjectSetupStep4 = () => {
   
   const { etapas, setEtapas, hasTeamMembers } = useProjectSetupStore();
   const [formData, setFormData] = useState<EtapaProjeto[]>(etapas);
+  const [isFormValid, setIsFormValid] = useState<boolean>(false);
   
   const totalSteps = 6;
   const currentStep = 4;
@@ -24,12 +25,20 @@ const ProjectSetupStep4 = () => {
     setEtapas(data);
   }, [setEtapas]);
 
+  const handleValidationChange = useCallback((isValid: boolean, data: EtapaProjeto[] | null) => {
+    setIsFormValid(isValid);
+    if (isValid && data) {
+      setFormData(data);
+      setEtapas(data);
+    }
+  }, [setEtapas]);
+
   const handleNext = () => {
-    if (formData.length === 0) {
+    if (!isFormValid || formData.length === 0) {
       toast({
         variant: "destructive", 
         title: "Incomplete form",
-        description: "Add at least one stage to continue."
+        description: "Add at least one valid stage to continue."
       });
       return;
     }
@@ -47,8 +56,8 @@ const ProjectSetupStep4 = () => {
     navigate("/projects/new/step-3");
   };
 
-  // Check if we can proceed (has at least one etapa)
-  const canProceed = formData.length > 0;
+  // Check if we can proceed (has at least one valid etapa)
+  const canProceed = isFormValid && formData.length > 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -76,6 +85,7 @@ const ProjectSetupStep4 = () => {
         {/* Form */}
         <ScheduleForm 
           onSubmit={handleFormSubmit}
+          onValidationChange={handleValidationChange}
           defaultValues={formData}
           hasTeamMembers={hasTeamMembers()}
         />
