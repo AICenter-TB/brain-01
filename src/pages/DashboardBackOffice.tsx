@@ -140,7 +140,7 @@ export default function DashboardBackOffice() {
               </div>
               <Button className="w-full bg-pink-600 hover:bg-pink-700">
                 <Plus className="h-4 w-4 mr-2" />
-                Nova Proposta
+                Lista de propostas geradas
               </Button>
             </CardContent>
           </Card>
