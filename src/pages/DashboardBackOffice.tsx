@@ -119,27 +119,27 @@ const DashboardBackOffice = () => {
       </div>
 
       {/* Main Content */}
-      <div className="container mx-auto max-w-7xl px-6 py-8">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8">
         {/* Header Section */}
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-semibold text-foreground mb-2">
+          <h1 className="text-4xl md:text-5xl font-semibold tracking-tight text-slate-900 mb-2">
             Bem-vindo ao Dashboard BackOffice
           </h1>
-          <p className="text-base text-muted-foreground mb-8">
+          <p className="text-slate-500 max-w-2xl mx-auto mt-2">
             Centralize a gestão de documentos, conhecimento e estratégias de marketing em um só lugar
           </p>
 
           {/* Segmented Control */}
-          <div className="inline-flex items-center bg-[hsl(var(--segment-bg))] p-1 rounded-full">
+          <div className="mx-auto mt-6 flex w-full max-w-xl rounded-full bg-slate-100 p-1">
             {tabs.map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`
-                  relative px-6 py-2 text-sm font-medium rounded-full transition-all duration-200
+                  flex-1 h-10 rounded-full text-sm font-medium transition-colors
                   ${activeTab === tab 
-                    ? "bg-[hsl(var(--segment-active))] text-foreground shadow-[var(--segment-active-shadow)]" 
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "rounded-full bg-white shadow text-slate-900" 
+                    : "rounded-full text-slate-600 hover:text-slate-900"
                   }
                 `}
               >
@@ -150,29 +150,34 @@ const DashboardBackOffice = () => {
         </div>
 
         {/* Find Project Card */}
-        <Card className="mb-8 rounded-2xl border border-border bg-card shadow-card">
-          <CardContent className="p-8">
-            <div className="flex items-start justify-between">
+        <Card className="mb-6 md:mb-8 rounded-2xl p-6 md:p-7 shadow-sm bg-white border border-slate-200 relative">
+          <CardContent className="p-0">
+            {/* Badge positioned at top right */}
+            <div className="absolute top-6 right-6 md:top-7 md:right-7">
+              <Badge className="text-xs bg-slate-100 text-slate-600 px-3 py-1 rounded-full border-0">
+                Atualizado 2 horas atrás
+              </Badge>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-start gap-6">
+              {/* Left column - Icon and text */}
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <FileText className="w-7 h-7 text-primary" />
+                <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center">
+                  <FileText className="w-6 h-6 text-slate-600" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-semibold text-foreground mb-1">Encontre um projeto</h3>
-                  <p className="text-sm text-muted-foreground">Acompanhe o progresso de suas propostas</p>
+                  <h3 className="font-medium text-slate-900">Encontre um projeto</h3>
+                  <p className="text-slate-500 text-sm">Acompanhe o progresso de suas propostas</p>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-4">
-                <Badge variant="outline" className="self-end text-xs bg-background border-border text-muted-foreground">
-                  Atualizado 2 horas atrás
-                </Badge>
-                
-                <div className="flex items-end gap-4">
-                  <div className="flex flex-col">
-                    <label className="text-xs font-medium text-muted-foreground mb-2">Estágio</label>
+              {/* Right column - Controls */}
+              <div className="flex-1">
+                <div className="flex flex-col md:flex-row items-start md:items-end gap-4 md:gap-6">
+                  <div className="flex flex-col w-full md:w-auto">
+                    <label className="text-xs text-slate-500 mb-2" htmlFor="stage-select">Estágio</label>
                     <Select value={stage} onValueChange={setStage}>
-                      <SelectTrigger className="w-44 h-10">
+                      <SelectTrigger className="w-full md:w-44 h-10" id="stage-select" aria-label="Selecionar estágio">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -185,10 +190,10 @@ const DashboardBackOffice = () => {
                     </Select>
                   </div>
 
-                  <div className="flex flex-col">
-                    <label className="text-xs font-medium text-muted-foreground mb-2">Ordenar por</label>
+                  <div className="flex flex-col w-full md:w-auto">
+                    <label className="text-xs text-slate-500 mb-2" htmlFor="sort-select">Ordenar por</label>
                     <Select value={sortBy} onValueChange={setSortBy}>
-                      <SelectTrigger className="w-44 h-10">
+                      <SelectTrigger className="w-full md:w-44 h-10" id="sort-select" aria-label="Ordenar por">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -199,15 +204,17 @@ const DashboardBackOffice = () => {
                     </Select>
                   </div>
 
-                  <div className="flex flex-col">
-                    <label className="text-xs font-medium text-muted-foreground mb-2">Buscar no título</label>
+                  <div className="flex flex-col w-full md:w-auto">
+                    <label className="text-xs text-slate-500 mb-2" htmlFor="search-input">Buscar no título</label>
                     <div className="relative">
-                      <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
                       <Input
+                        id="search-input"
                         placeholder="Digite para buscar..."
                         value={projectSearch}
                         onChange={(e) => setProjectSearch(e.target.value)}
-                        className="pr-10 w-52 h-10"
+                        className="pl-10 w-full md:w-52 h-10 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        aria-label="Buscar projetos"
                       />
                     </div>
                   </div>
@@ -218,93 +225,110 @@ const DashboardBackOffice = () => {
         </Card>
 
         {/* Main Cards Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 mb-6 md:mb-8">
           {/* Propostas Geradas */}
-          <Card className="rounded-2xl border border-border bg-card shadow-card">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-semibold text-foreground">Propostas Geradas</CardTitle>
-              <p className="text-sm text-muted-foreground">Atualizado 2 horas atrás</p>
+          <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+            <CardHeader className="p-0 pb-4">
+              <CardTitle className="text-lg font-semibold text-slate-900">Propostas Geradas</CardTitle>
+              <p className="text-xs text-slate-500">Atualizado 2 horas atrás</p>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="p-0 space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div className="text-center">
-                  <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
-                    <span className="text-2xl font-bold text-primary">{mockData.stats.total}</span>
+                  <div className="h-16 w-16 md:h-18 md:w-18 rounded-full grid place-items-center shadow-[inset_0_-2px_0_rgba(0,0,0,0.04)] bg-slate-50 mx-auto mb-2">
+                    <span className="text-xl font-semibold text-slate-700">{mockData.stats.total}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Total de Propostas</p>
+                  <p className="text-xs text-slate-500">Total</p>
                 </div>
                 <div className="text-center">
-                  <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                    <span className="text-2xl font-bold text-green-600">{mockData.stats.aprovados}</span>
+                  <div className="h-16 w-16 md:h-18 md:w-18 rounded-full grid place-items-center shadow-[inset_0_-2px_0_rgba(0,0,0,0.04)] bg-green-50 mx-auto mb-2">
+                    <span className="text-xl font-semibold text-green-700">{mockData.stats.aprovados}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Aprovados</p>
+                  <p className="text-xs text-slate-500">Aprovados</p>
                 </div>
                 <div className="text-center">
-                  <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                    <span className="text-2xl font-bold text-yellow-600">{mockData.stats.aguardando}</span>
+                  <div className="h-16 w-16 md:h-18 md:w-18 rounded-full grid place-items-center shadow-[inset_0_-2px_0_rgba(0,0,0,0.04)] bg-amber-50 mx-auto mb-2">
+                    <span className="text-xl font-semibold text-amber-700">{mockData.stats.aguardando}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Aguardando aprovação</p>
+                  <p className="text-xs text-slate-500">Aguardando</p>
                 </div>
                 <div className="text-center">
-                  <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                    <span className="text-2xl font-bold text-gray-600">{mockData.stats.incompletas}</span>
+                  <div className="h-16 w-16 md:h-18 md:w-18 rounded-full grid place-items-center shadow-[inset_0_-2px_0_rgba(0,0,0,0.04)] bg-slate-50 mx-auto mb-2">
+                    <span className="text-xl font-semibold text-slate-500">{mockData.stats.incompletas}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Incompletas</p>
+                  <p className="text-xs text-slate-500">Incompletas</p>
                 </div>
               </div>
               <Button 
                 onClick={() => navigate('/propostas')}
-                className="w-full bg-pink-600 hover:bg-pink-700 text-white"
+                className="w-full rounded-xl px-5 py-3 font-medium bg-pink-600 hover:bg-pink-700 text-white transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
-                Acesse a lista de propostas
-                <ArrowRight className="w-4 h-4 ml-2" />
+                Acesse a lista de propostas →
               </Button>
             </CardContent>
           </Card>
 
           {/* Deadlines */}
-          <Card className="rounded-2xl border border-border bg-card shadow-card">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-semibold text-foreground">Deadlines</CardTitle>
+          <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+            <CardHeader className="p-0 pb-4">
+              <CardTitle className="text-lg font-semibold text-slate-900">Deadlines</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="p-0 space-y-4">
               {mockData.deadlines.map((item, index) => (
                 <div key={index} className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium">{item.nome}</span>
-                    <span className="text-sm text-muted-foreground">{item.pct}%</span>
+                    <span className="text-sm font-medium text-slate-900">{item.nome}</span>
+                    <span className="text-sm text-slate-500">{item.pct}%</span>
                   </div>
-                  <Progress value={item.pct} className="h-2" />
+                  <div className="w-full bg-slate-200 rounded-full h-2">
+                    <div 
+                      className="bg-indigo-700 h-2 rounded-full transition-all duration-300" 
+                      style={{width: `${item.pct}%`}}
+                    />
+                  </div>
                 </div>
               ))}
             </CardContent>
           </Card>
 
           {/* Acompanhamento de utilização de agentes */}
-          <Card className="rounded-2xl border border-border bg-card shadow-card">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-semibold text-foreground">Acompanhamento de utilização de agentes</CardTitle>
-              <p className="text-sm text-muted-foreground">Atualizado 2 horas atrás</p>
+          <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+            <CardHeader className="p-0 pb-4">
+              <CardTitle className="text-lg font-semibold text-slate-900">Acompanhamento de utilização de agentes</CardTitle>
+              <p className="text-xs text-slate-500">Atualizado 2 horas atrás</p>
             </CardHeader>
-            <CardContent>
-              <div className="h-64">
+            <CardContent className="p-0">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={mockData.agentes}>
-                    <CartesianGrid strokeDasharray="3 3" />
+                  <BarChart data={mockData.agentes} margin={{ top: 10, right: 10, left: 0, bottom: 60 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
                     <XAxis 
                       dataKey="categoria" 
-                      fontSize={10}
+                      fontSize={11}
                       angle={-45}
                       textAnchor="end"
                       height={60}
+                      tick={{ fill: '#64748B' }}
                     />
-                    <YAxis fontSize={12} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="setembro" fill="#8884d8" name="Setembro" />
-                    <Bar dataKey="outubro" fill="#82ca9d" name="Outubro" />
-                    <Bar dataKey="novembro" fill="#ffc658" name="Novembro" />
-                    <Bar dataKey="dezembro" fill="#ff7300" name="Dezembro" />
+                    <YAxis fontSize={11} tick={{ fill: '#64748B' }} />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'white', 
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '8px',
+                        fontSize: '12px'
+                      }} 
+                    />
+                    <Legend 
+                      wrapperStyle={{ 
+                        paddingTop: '16px',
+                        fontSize: '12px'
+                      }}
+                    />
+                    <Bar dataKey="setembro" fill="#6366F1" name="Setembro" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="outubro" fill="#F97316" name="Outubro" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="novembro" fill="#F59E0B" name="Novembro" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="dezembro" fill="#10B981" name="Dezembro" radius={[2, 2, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -313,35 +337,35 @@ const DashboardBackOffice = () => {
         </div>
 
         {/* Informações Rápidas */}
-        <div className="mb-8">
-          <h2 className="text-xl font-semibold text-foreground mb-6">Informações Rápidas</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="rounded-2xl border border-border bg-card shadow-card">
-              <CardContent className="p-6 text-center">
-                <Briefcase className="w-8 h-8 text-primary mx-auto mb-2" />
-                <div className="text-2xl font-bold text-foreground">{mockData.quick.projetosAtivos}</div>
-                <p className="text-sm text-muted-foreground">Projetos Ativos</p>
+        <div className="mb-6 md:mb-8">
+          <h2 className="text-xl font-semibold text-slate-900 mb-6">Informações Rápidas</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+            <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+              <CardContent className="p-0 text-center">
+                <Briefcase className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-slate-900">{mockData.quick.projetosAtivos}</div>
+                <p className="text-sm text-slate-500">Projetos Ativos</p>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl border border-border bg-card shadow-card">
-              <CardContent className="p-6 text-center">
-                <FileText className="w-8 h-8 text-primary mx-auto mb-2" />
-                <div className="text-2xl font-bold text-foreground">{mockData.quick.propostasCriadas}</div>
-                <p className="text-sm text-muted-foreground">Propostas Criadas</p>
+            <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+              <CardContent className="p-0 text-center">
+                <FileText className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-slate-900">{mockData.quick.propostasCriadas}</div>
+                <p className="text-sm text-slate-500">Propostas Criadas</p>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl border border-border bg-card shadow-card">
-              <CardContent className="p-6 text-center">
-                <Folder className="w-8 h-8 text-primary mx-auto mb-2" />
-                <div className="text-2xl font-bold text-foreground">{mockData.quick.documentos}</div>
-                <p className="text-sm text-muted-foreground">Documentos</p>
+            <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+              <CardContent className="p-0 text-center">
+                <Folder className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-slate-900">{mockData.quick.documentos}</div>
+                <p className="text-sm text-slate-500">Documentos</p>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl border border-border bg-card shadow-card">
-              <CardContent className="p-6 text-center">
-                <Users className="w-8 h-8 text-primary mx-auto mb-2" />
-                <div className="text-2xl font-bold text-foreground">{mockData.quick.usuarios}</div>
-                <p className="text-sm text-muted-foreground">Usuários</p>
+            <Card className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200">
+              <CardContent className="p-0 text-center">
+                <Users className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-slate-900">{mockData.quick.usuarios}</div>
+                <p className="text-sm text-slate-500">Usuários</p>
               </CardContent>
             </Card>
           </div>
@@ -349,22 +373,31 @@ const DashboardBackOffice = () => {
 
         {/* Acesso Rápido */}
         <div>
-          <h2 className="text-xl font-semibold text-foreground mb-6">Acesso Rápido</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <h2 className="text-xl font-semibold text-slate-900 mb-6">Acesso Rápido</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {actionCards.map((card, index) => (
               <Card 
                 key={index} 
-                className="rounded-2xl border border-border bg-card shadow-card hover:shadow-card-hover transition-shadow cursor-pointer group"
+                className="rounded-2xl p-6 shadow-sm bg-white border border-slate-200 hover:shadow-md transition-shadow cursor-pointer group focus-within:ring-2 focus-within:ring-indigo-500"
                 onClick={() => navigate(card.route)}
+                tabIndex={0}
+                role="button"
+                aria-label={`Navegar para ${card.title}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(card.route);
+                  }
+                }}
               >
-                <CardContent className="p-6 text-center">
-                  <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/20 transition-colors">
-                    <div className="text-primary">
+                <CardContent className="p-0 text-center">
+                  <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-slate-200 transition-colors">
+                    <div className="text-slate-600">
                       {card.icon}
                     </div>
                   </div>
-                  <h3 className="font-semibold text-foreground mb-2">{card.title}</h3>
-                  <p className="text-sm text-muted-foreground">{card.description}</p>
+                  <h3 className="font-semibold text-slate-900 mb-2">{card.title}</h3>
+                  <p className="text-sm text-slate-500">{card.description}</p>
                 </CardContent>
               </Card>
             ))}
