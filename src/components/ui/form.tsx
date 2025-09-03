@@ -42,15 +42,48 @@ const FormField = <
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext)
   const itemContext = React.useContext(FormItemContext)
-  const { getFieldState, formState } = useFormContext()
-
-  const fieldState = getFieldState(fieldContext.name, formState)
-
+  
   if (!fieldContext) {
     throw new Error("useFormField should be used within <FormField>")
   }
 
-  const { id } = itemContext
+  const formContext = useFormContext()
+  const { getFieldState, formState } = formContext || {}
+
+  // Safety check for getFieldState function
+  let fieldState: any = { error: undefined, invalid: false, isDirty: false, isTouched: false }
+  
+  if (getFieldState && typeof getFieldState === 'function' && fieldContext.name) {
+    try {
+      const state = getFieldState(fieldContext.name, formState)
+      fieldState = {
+        error: state.error,
+        invalid: state.invalid || false,
+        isDirty: state.isDirty || false,
+        isTouched: state.isTouched || false
+      }
+    } catch (err) {
+      // Fallback to basic error checking
+      const fieldError = formState?.errors?.[fieldContext.name]
+      fieldState = {
+        error: fieldError,
+        invalid: !!fieldError,
+        isDirty: false,
+        isTouched: false
+      }
+    }
+  } else if (formState?.errors) {
+    // Fallback when getFieldState is not available
+    const fieldError = formState.errors[fieldContext.name]
+    fieldState = {
+      error: fieldError,
+      invalid: !!fieldError,
+      isDirty: false,
+      isTouched: false
+    }
+  }
+
+  const { id } = itemContext || { id: React.useId() }
 
   return {
     id,
