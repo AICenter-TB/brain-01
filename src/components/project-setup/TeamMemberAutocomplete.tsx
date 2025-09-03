@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Check, User, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { teamMemberService, type TeamMemberSuggestion } from "@/lib/services/teamMemberService";
 import { cn } from "@/lib/utils";
 
@@ -26,35 +27,82 @@ const TeamMemberAutocomplete = ({
   const [open, setOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<TeamMemberSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Debounced search effect
-  useEffect(() => {
-    if (searchQuery.length < 2) {
-      setSuggestions([]);
-      return;
-    }
-
-    const timeoutId = setTimeout(async () => {
-      setIsLoading(true);
-      try {
-        const results = await teamMemberService.searchTeamMembers(searchQuery);
-        setSuggestions(results);
-      } catch (error) {
-        console.error('Error searching team members:', error);
+  // Memoized search function
+  const performSearch = useMemo(() => {
+    return async (query: string) => {
+      if (query.length < 2) {
         setSuggestions([]);
+        setIsLoading(false);
+        return;
+      }
+
+      // Cancel previous request
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+
+      // Create new abort controller
+      abortControllerRef.current = new AbortController();
+      
+      setIsLoading(true);
+      
+      try {
+        const results = await teamMemberService.searchTeamMembers(
+          query, 
+          abortControllerRef.current.signal
+        );
+        setSuggestions(results);
+      } catch (error: any) {
+        if (error.name !== 'AbortError') {
+          console.error('Error searching team members:', error);
+          setSuggestions([]);
+        }
       } finally {
         setIsLoading(false);
       }
-    }, 300);
+    };
+  }, []);
 
-    return () => clearTimeout(timeoutId);
-  }, [searchQuery]);
+  // Optimized debounced search effect
+  useEffect(() => {
+    // Clear previous timeout
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+
+    // Set new timeout with longer debounce
+    debounceTimeoutRef.current = setTimeout(() => {
+      performSearch(value);
+    }, 500);
+
+    // Cleanup
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, [value, performSearch]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleInputChange = (inputValue: string) => {
     onChange(inputValue);
-    setSearchQuery(inputValue);
     
+    // Auto-open popover when typing
     if (inputValue.length >= 2 && !open) {
       setOpen(true);
     }
@@ -66,7 +114,6 @@ const TeamMemberAutocomplete = ({
   const handleMemberSelect = (member: TeamMemberSuggestion) => {
     onChange(member.nome);
     setOpen(false);
-    setSearchQuery("");
     onMemberSelect?.(member);
   };
 
@@ -106,8 +153,16 @@ const TeamMemberAutocomplete = ({
           <Command>
             <CommandList>
               {isLoading ? (
-                <div className="flex items-center justify-center py-6">
-                  <div className="text-sm text-slate-500">Searching...</div>
+                <div className="p-2 space-y-2">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3 py-2">
+                      <Skeleton className="w-8 h-8 rounded-full" />
+                      <div className="flex-1 space-y-1">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3 w-48" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : suggestions.length > 0 ? (
                 <CommandGroup>
@@ -139,7 +194,7 @@ const TeamMemberAutocomplete = ({
                     </CommandItem>
                   ))}
                 </CommandGroup>
-              ) : searchQuery.length >= 2 ? (
+              ) : value.length >= 2 ? (
                 <CommandEmpty>
                   <div className="flex flex-col items-center py-6 text-center">
                     <User className="w-8 h-8 text-slate-400 mb-2" />
