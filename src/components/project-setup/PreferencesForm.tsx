@@ -49,7 +49,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
     formState: { errors, isValid }
   } = useForm<Step5FormData>({
     resolver: zodResolver(step5Schema),
-    defaultValues: defaultValues || { comunicacao: undefined },
+    defaultValues: defaultValues,
     mode: "onChange"
   });
 
@@ -59,8 +59,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
   // Communicate validation state to parent
   useEffect(() => {
     if (onValidationChange) {
-      const formIsValid = isValid && !!watchedValues.comunicacao;
-      onValidationChange(formIsValid, formIsValid ? watchedValues : null);
+      onValidationChange(isValid, isValid ? watchedValues : null);
     }
   }, [isValid, watchedValues, onValidationChange]);
 
