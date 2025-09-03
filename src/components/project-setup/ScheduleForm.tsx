@@ -1,12 +1,12 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Plus, Calendar, Clock, Info, FileText, BookOpen, User, Brain } from "lucide-react";
+import { Upload, Plus, Calendar, Clock, Info, FileText, BookOpen, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
+
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { 
@@ -22,35 +22,24 @@ interface ScheduleFormProps {
   hasTeamMembers: boolean;
 }
 
-// AI Agents data structure
-const AI_AGENTS_GROUPS = {
-  "Internal Diagnosis": [
-    "Interview Co-creator",
-    "Interview Analysis", 
-    "Skills Mapping",
-    "Strategic Challenges",
-    "Innovation Readiness",
-    "Final Diagnosis"
-  ],
-  "Benchmark": [
-    "Competitor Benchmark",
-    "Market Research",
-    "Trends",
-    "Ecosystem Mapping",
-    "Benchmark Diagnosis"
-  ],
-  "Inspiration Session": [
-    "Ideation",
-    "Workshop / Dynamic Creator"
-  ],
-  "Business": [
-    "Business Models"
-  ],
-  "Digital Transformation": [
-    "Maturity Level",
-    "UX/UI Design"
-  ]
-};
+// Predefined stages list
+const PREDEFINED_STAGES = [
+  "Interview Co-Creator",
+  "Interview Analysis", 
+  "Capabilities Mapping",
+  "Internal Strategic Challenges Mapping",
+  "Innovation Readiness",
+  "Internal Diagnosis Overview",
+  "Benchmark",
+  "Market Research",
+  "Trends",
+  "Ecosystem Mapping",
+  "Ideation Session",
+  "Innovation Horizons",
+  "Business Model",
+  "Maturity Level",
+  "UX/UI Assistant"
+];
 
 const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: ScheduleFormProps) => {
   const { toast } = useToast();
@@ -66,7 +55,6 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
   const [inicio, setInicio] = useState("");
   const [fimPrevisto, setFimPrevisto] = useState("");
   const [responsavelEmail, setResponsavelEmail] = useState("");
-  const [agentesIA, setAgentesIA] = useState<string[]>([]);
 
   // Form validation is handled per etapa, not at the collection level
   // Since we're managing etapas individually in the form
@@ -82,7 +70,6 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
     setInicio("");
     setFimPrevisto("");
     setResponsavelEmail("");
-    setAgentesIA([]);
     setEditingIndex(null);
   };
 
@@ -93,7 +80,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       inicio,
       fimPrevisto,
       responsavelEmail: responsavelEmail || undefined,
-      agentesIA
+      agentesIA: []
     };
 
     const validation = etapaSchema.safeParse(etapaData);
@@ -121,7 +108,7 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
       inicio: validatedData.inicio,
       fimPrevisto: validatedData.fimPrevisto,
       responsavelEmail: validatedData.responsavelEmail,
-      agentesIA: validatedData.agentesIA || []
+      agentesIA: []
     };
 
     if (editingIndex !== null) {
@@ -154,7 +141,6 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
     setInicio(etapa.inicio);
     setFimPrevisto(etapa.fimPrevisto);
     setResponsavelEmail(etapa.responsavelEmail || "");
-    setAgentesIA([...etapa.agentesIA]);
     setEditingIndex(index);
   };
 
@@ -176,13 +162,6 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
     });
   };
 
-  const toggleAgenteIA = (agente: string) => {
-    if (agentesIA.includes(agente)) {
-      setAgentesIA(agentesIA.filter(a => a !== agente));
-    } else {
-      setAgentesIA([...agentesIA, agente]);
-    }
-  };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -298,12 +277,18 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             <Label className="text-sm font-medium text-slate-700">
               Stage Name *
             </Label>
-            <Input
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              placeholder="Ex: Research and Analysis"
-              className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
-            />
+            <Select value={nome} onValueChange={setNome}>
+              <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40">
+                <SelectValue placeholder="Select a stage" />
+              </SelectTrigger>
+              <SelectContent>
+                {PREDEFINED_STAGES.map((stage) => (
+                  <SelectItem key={stage} value={stage}>
+                    {stage}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Second Row: Descrição */}
@@ -385,40 +370,6 @@ const ScheduleForm = ({ onSubmit, defaultValues = [], hasTeamMembers }: Schedule
             )}
           </div>
 
-          {/* Fifth Row: Agentes de IA */}
-          <div className="space-y-4">
-            <Label className="text-sm font-medium text-slate-700 flex items-center gap-2">
-              <Brain className="w-4 h-4" />
-              AI Agents for Support
-            </Label>
-            
-            {Object.entries(AI_AGENTS_GROUPS).map(([groupName, agents]) => (
-              <div key={groupName} className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-slate-300"></div>
-                  <h4 className="text-sm font-medium text-slate-700">{groupName}</h4>
-                </div>
-                <div className="flex flex-wrap gap-2 ml-5">
-                  {agents.map((agent) => (
-                    <Badge
-                      key={agent}
-                      variant="secondary"
-                      className={`cursor-pointer transition-colors ${
-                        agentesIA.includes(agent)
-                          ? "bg-[#E74266]/10 border-[#E74266] text-[#E74266]"
-                          : "hover:bg-slate-50"
-                      }`}
-                      onClick={() => toggleAgenteIA(agent)}
-                      role="checkbox"
-                      aria-checked={agentesIA.includes(agent)}
-                    >
-                      {agent}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
 
           {/* Add Etapa Button */}
           <Button
