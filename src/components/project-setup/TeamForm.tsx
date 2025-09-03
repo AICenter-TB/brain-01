@@ -15,6 +15,8 @@ import {
 } from "@/lib/validation/projectSchemas";
 import { PROJECT_ROLES, PERMISSIONS, ROLE_TEMPLATES, type ProjectRole, type Permission } from "@/lib/roles";
 import TeamList from "./TeamList";
+import TeamMemberAutocomplete from "./TeamMemberAutocomplete";
+import { type TeamMemberSuggestion } from "@/lib/services/teamMemberService";
 
 interface TeamFormProps {
   onSubmit: (data: TeamConfigFormData) => void;
@@ -303,15 +305,15 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
         <div className="space-y-4">
           {/* First Row: Name and Email */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label className="text-sm font-medium text-slate-700">
-                Full Name *
-              </Label>
-              <Input
+            <div>
+              <TeamMemberAutocomplete
                 value={nome}
-                onChange={(e) => setNome(e.target.value)}
+                onChange={setNome}
+                onMemberSelect={(member: TeamMemberSuggestion) => {
+                  setNome(member.nome);
+                  setEmail(member.email);
+                }}
                 placeholder="Ex: John Smith"
-                className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
               />
             </div>
             
