@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Search, FileText, Users, Calendar, TrendingUp, Plus, Brain, Briefcase, Shield } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Search, FileText, Users, Calendar, TrendingUp, Plus, Brain, Briefcase, Shield, Bot, Database, Settings } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ const proposalsData = [
 
 export default function DashboardBackOffice() {
   const [activeTab, setActiveTab] = useState("dashboard");
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-background">
@@ -159,44 +161,87 @@ export default function DashboardBackOffice() {
         </div>
 
         {/* Quick Info Section */}
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Informações Rápidas</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-6">
+          <h2 className="text-2xl font-semibold mb-6">Informações Rápidas</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { title: "Projetos Ativos", value: "8", icon: Briefcase, color: "text-blue-600" },
-              { title: "Propostas Criadas", value: "24", icon: FileText, color: "text-green-600" },
-              { title: "Documentos", value: "156", icon: FileText, color: "text-orange-600" },
-              { title: "Usuários", value: "12", icon: Users, color: "text-purple-600" },
+              { title: "Projetos Ativos", value: "8", icon: Bot, iconBg: "bg-rose-100", iconColor: "text-rose-700" },
+              { title: "Propostas Criadas", value: "24", icon: FileText, iconBg: "bg-violet-100", iconColor: "text-violet-700" },
+              { title: "Documentos", value: "156", icon: Database, iconBg: "bg-indigo-100", iconColor: "text-indigo-700" },
+              { title: "Usuários", value: "12", icon: Users, iconBg: "bg-fuchsia-100", iconColor: "text-fuchsia-700" },
             ].map((item, index) => (
-              <Card key={index}>
-                <CardContent className="p-6 text-center">
-                  <item.icon className={`h-8 w-8 mx-auto mb-2 ${item.color}`} />
-                  <p className="text-2xl font-bold">{item.value}</p>
-                  <p className="text-sm text-muted-foreground">{item.title}</p>
-                </CardContent>
-              </Card>
+              <div 
+                key={index}
+                className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center transition hover:shadow-md hover:border-indigo-200"
+              >
+                <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconBg} ${item.iconColor}`}>
+                  <item.icon className="h-5 w-5" />
+                </div>
+                <p className="text-2xl font-semibold text-slate-900">{item.value}</p>
+                <p className="text-sm text-slate-500">{item.title}</p>
+              </div>
             ))}
           </div>
         </div>
 
         {/* Quick Access Section */}
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Acesso Rápido</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-6">
+          <h2 className="text-2xl font-semibold mb-6">Acesso Rápido</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { title: "Nova Proposta", icon: Plus, color: "bg-red-600 hover:bg-red-700" },
-              { title: "Gestão de conhecimento", icon: Brain, color: "bg-blue-600 hover:bg-blue-700" },
-              { title: "Marketing Digital", icon: TrendingUp, color: "bg-purple-600 hover:bg-purple-700" },
-              { title: "Painel Administrativo", icon: Shield, color: "bg-slate-600 hover:bg-slate-700" },
+              { 
+                title: "Nova Proposta", 
+                description: "Criar proposta colaborativa", 
+                icon: Bot, 
+                iconBg: "bg-rose-100", 
+                iconColor: "text-rose-700",
+                route: "/propostas/nova"
+              },
+              { 
+                title: "Gestão de conhecimento", 
+                description: "Organizar informações", 
+                icon: Database, 
+                iconBg: "bg-violet-100", 
+                iconColor: "text-violet-700",
+                route: "/conhecimento"
+              },
+              { 
+                title: "Marketing Digital", 
+                description: "Estratégias de marketing", 
+                icon: TrendingUp, 
+                iconBg: "bg-purple-100", 
+                iconColor: "text-purple-700",
+                route: "/marketing"
+              },
+              { 
+                title: "Painel Administrativo", 
+                description: "Ajustes do sistema", 
+                icon: Settings, 
+                iconBg: "bg-slate-900", 
+                iconColor: "text-white",
+                route: "/admin"
+              },
             ].map((item, index) => (
-              <Card key={index} className="cursor-pointer hover:shadow-md transition-shadow">
-                <CardContent className="p-6 text-center">
-                  <Button className={`w-full h-24 flex-col gap-2 ${item.color}`}>
-                    <item.icon className="h-6 w-6" />
-                    <span className="text-sm font-medium">{item.title}</span>
-                  </Button>
-                </CardContent>
-              </Card>
+              <div 
+                key={index}
+                role="button"
+                aria-label={item.title}
+                tabIndex={0}
+                onClick={() => navigate(item.route)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(item.route);
+                  }
+                }}
+                className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center cursor-pointer group transition hover:shadow-md hover:border-indigo-200 group-hover:-translate-y-0.5 group-hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconBg} ${item.iconColor}`}>
+                  <item.icon className="h-5 w-5" />
+                </div>
+                <h3 className="text-lg font-semibold text-slate-900">{item.title}</h3>
+                <p className="text-sm text-slate-500">{item.description}</p>
+              </div>
             ))}
           </div>
         </div>
