@@ -32,7 +32,7 @@ const proposalsData = [
 ];
 
 export default function DashboardBackOffice() {
-  const [activeTab, setActiveTab] = useState("agentes");
+  const [activeTab, setActiveTab] = useState("dashboard");
 
   return (
     <div className="min-h-screen bg-background">
@@ -51,10 +51,10 @@ export default function DashboardBackOffice() {
           {/* Segmented Control */}
           <div className="flex justify-center">
             <div 
-              className="mx-auto mt-6 w-full max-w-3xl rounded-xl border border-[#D7E6FF] bg-[#EAF3FF] p-2 shadow-sm grid grid-cols-3 gap-3"
+              className="mx-auto mt-6 w-full max-w-4xl rounded-xl border border-[#D7E6FF] bg-[#EAF3FF] p-2 shadow-sm grid grid-cols-4 gap-3"
               role="tablist"
             >
-              {["agentes", "ferramentas", "configuracoes"].map((tab) => (
+              {["dashboard", "agentes", "ferramentas", "configuracoes"].map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
@@ -64,7 +64,7 @@ export default function DashboardBackOffice() {
                     activeTab === tab ? "ring-2 ring-indigo-500" : ""
                   }`}
                 >
-                  {tab === "agentes" ? "Agentes IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
+                  {tab === "dashboard" ? "Dashboard" : tab === "agentes" ? "Agentes IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
                 </button>
               ))}
             </div>
