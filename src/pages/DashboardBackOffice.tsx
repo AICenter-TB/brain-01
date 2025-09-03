@@ -41,17 +41,17 @@ export default function DashboardBackOffice() {
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}
         <div className="text-center space-y-4">
-          <h1 className="text-4xl md:text-5xl font-semibold text-foreground">
+          <h1 className="whitespace-nowrap leading-tight tracking-tight text-[#110039] text-[clamp(20px,4.5vw,52px)] sm:text-[clamp(24px,4.5vw,56px)] font-bold mb-6">
             Bem-vindo ao Dashboard BackOffice
           </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="text-xl text-muted-foreground max-w-3xl text-center leading-relaxed">
             Centralize e gerencie todos os aspectos dos seus projetos de IA com eficiência e precisão
           </p>
           
           {/* Segmented Control */}
           <div className="flex justify-center mt-6">
             <div className="bg-muted p-1 rounded-lg flex">
-              {["agentes", "projetos", "analytics"].map((tab) => (
+              {["agentes", "ferramentas", "configuracoes"].map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
@@ -61,7 +61,7 @@ export default function DashboardBackOffice() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {tab === "agentes" ? "Agentes IA" : tab === "projetos" ? "Projetos" : "Analytics"}
+                  {tab === "agentes" ? "Agentes de IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
                 </button>
               ))}
             </div>
