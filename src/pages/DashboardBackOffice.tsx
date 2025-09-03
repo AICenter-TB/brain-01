@@ -49,16 +49,19 @@ export default function DashboardBackOffice() {
           </p>
           
           {/* Segmented Control */}
-          <div className="flex justify-center mt-8">
-            <div className="bg-slate-100 p-1 rounded-xl flex gap-1">
+          <div className="flex justify-center">
+            <div 
+              className="mx-auto mt-6 w-full max-w-3xl rounded-xl border border-[#D7E6FF] bg-[#EAF3FF] p-2 shadow-sm grid grid-cols-3 gap-3"
+              role="tablist"
+            >
               {["agentes", "ferramentas", "configuracoes"].map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-8 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    activeTab === tab
-                      ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  className={`w-full h-10 md:h-11 rounded-md bg-white text-sm font-medium text-slate-800 border border-slate-200 shadow-sm grid place-items-center transition hover:shadow focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                    activeTab === tab ? "ring-2 ring-indigo-500" : ""
                   }`}
                 >
                   {tab === "agentes" ? "Agentes IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
