@@ -41,17 +41,19 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
   const fileInputRef = useRef<HTMLInputElement>(null);
   
 
+  const form = useForm<Step5FormData>({
+    resolver: zodResolver(step5Schema),
+    defaultValues: defaultValues,
+    mode: "onChange"
+  });
+
   const {
     control,
     handleSubmit,
     setValue,
     watch,
     formState: { errors, isValid }
-  } = useForm<Step5FormData>({
-    resolver: zodResolver(step5Schema),
-    defaultValues: defaultValues,
-    mode: "onChange"
-  });
+  } = form;
 
   // Watch form values for validation
   const watchedValues = watch();
@@ -176,88 +178,92 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
       </CardHeader>
 
       <CardContent className="space-y-8">
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8">
+        <Form {...form}>
+          <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8">
             
-            <div className="space-y-4">
-              <div>
-                <Label className="text-base font-medium text-[#110039]">
-                  Communication Style *
-                </Label>
-                <RadioGroup
-                  value={watchedValues.comunicacao || ""}
-                  onValueChange={(value) => setValue("comunicacao", value as "formal" | "informal" | "mista")}
-                  className="grid gap-3 mt-2"
-                  role="radiogroup"
-                >
-                  {COMMUNICATION_STYLES.map((style) => (
-                    <div key={style.value} className="flex items-center space-x-3">
-                      <RadioGroupItem 
-                        value={style.value} 
-                        id={style.value}
-                        aria-checked={watchedValues.comunicacao === style.value}
-                      />
-                      <Label
-                        htmlFor={style.value}
-                        className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${
-                          watchedValues.comunicacao === style.value
-                            ? 'border-[#E74266] bg-[#E74266]/5 text-[#110039]'
-                            : 'border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="font-medium">{style.title}</div>
-                        <div className="text-sm text-slate-500 mt-1">{style.description}</div>
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-                {errors.comunicacao && (
-                  <p className="text-red-500 text-sm mt-1">{errors.comunicacao.message}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Documentation Support */}
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-              <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-blue-600" />
-                Support Documentation
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                To help define preferences, download our reference materials:
-              </p>
-              <div className="flex gap-3 flex-wrap">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="border-blue-300 text-blue-700 hover:bg-blue-100"
-                  onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
-                >
-                  <FileText className="w-4 h-4 mr-2" />
-                  Preferences Template
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline" 
-                  size="sm"
-                  className="border-blue-300 text-blue-700 hover:bg-blue-100"
-                  onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
-                >
-                  <BookOpen className="w-4 h-4 mr-2" />
-                  Preferences Guide
-                </Button>
-              </div>
-            </div>
-
-            {/* Tip */}
-            <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-xl">
-              <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-slate-600">
-                Define a communication style consistent with the client's culture.
-              </p>
-            </div>
+            <FormField
+              control={control}
+              name="comunicacao"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-medium text-[#110039]">
+                    Communication Style *
+                  </FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      value={field.value}
+                      className="grid gap-3 mt-2"
+                    >
+                      {COMMUNICATION_STYLES.map((style) => (
+                        <div key={style.value} className="flex items-center space-x-3">
+                          <RadioGroupItem 
+                            value={style.value} 
+                            id={style.value}
+                          />
+                          <Label
+                            htmlFor={style.value}
+                            className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${
+                              field.value === style.value
+                                ? 'border-[#E74266] bg-[#E74266]/5 text-[#110039]'
+                                : 'border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="font-medium">{style.title}</div>
+                            <div className="text-sm text-slate-500 mt-1">{style.description}</div>
+                          </Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
           </form>
+        </Form>
+
+        {/* Documentation Support */}
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+          <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-blue-600" />
+            Support Documentation
+          </h3>
+          <p className="text-slate-600 text-sm mb-4">
+            To help define preferences, download our reference materials:
+          </p>
+          <div className="flex gap-3 flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="border-blue-300 text-blue-700 hover:bg-blue-100"
+              onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
+            >
+              <FileText className="w-4 h-4 mr-2" />
+              Preferences Template
+            </Button>
+            <Button
+              type="button"
+              variant="outline" 
+              size="sm"
+              className="border-blue-300 text-blue-700 hover:bg-blue-100"
+              onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
+            >
+              <BookOpen className="w-4 h-4 mr-2" />
+              Preferences Guide
+            </Button>
+          </div>
+        </div>
+
+        {/* Tip */}
+        <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-xl">
+          <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-slate-600">
+            Define a communication style consistent with the client's culture.
+          </p>
+        </div>
         
         {/* Hidden file input */}
         <input
