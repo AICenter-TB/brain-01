@@ -251,44 +251,6 @@ const PreferencesForm = ({ onSubmit, defaultValues }: PreferencesFormProps) => {
               />
             </div>
 
-            {/* AI Agents */}
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-base font-medium text-[#110039] mb-2">
-                  AI Agents for Support
-                </h3>
-                <p className="text-sm text-slate-500 mb-4">
-                  Select the AI agents that will make sense to support the project
-                </p>
-              </div>
-
-              <div className="space-y-6">
-                {Object.entries(AI_AGENTS_GROUPS).map(([category, agents]) => (
-                  <div key={category}>
-                    <h4 className="text-sm font-medium text-slate-700 mb-3">{category}</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {agents.map((agent) => (
-                        <Badge
-                          key={agent}
-                          variant="secondary"
-                          className={`cursor-pointer px-3 py-1 text-xs transition-all ${
-                            selectedAgents.includes(agent)
-                              ? 'border-[#E74266] text-[#E74266] bg-[#E74266]/10'
-                              : 'hover:bg-slate-100'
-                          }`}
-                          onClick={() => toggleAgent(agent)}
-                          role="checkbox"
-                          aria-checked={selectedAgents.includes(agent)}
-                        >
-                          {agent}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {/* Documentation Support */}
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
               <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
