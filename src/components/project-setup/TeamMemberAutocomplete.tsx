@@ -31,15 +31,22 @@ const TeamMemberAutocomplete = ({
   const abortControllerRef = useRef<AbortController | null>(null);
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Memoized search function
-  const performSearch = useMemo(() => {
-    return async (query: string) => {
-      if (query.length < 2) {
-        setSuggestions([]);
-        setIsLoading(false);
-        return;
-      }
+  // Debounced search effect
+  useEffect(() => {
+    // Clear previous timeout
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
 
+    // Clear suggestions immediately for short queries
+    if (value.length < 2) {
+      setSuggestions([]);
+      setIsLoading(false);
+      return;
+    }
+
+    // Set new timeout for search
+    debounceTimeoutRef.current = setTimeout(async () => {
       // Cancel previous request
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
@@ -52,32 +59,19 @@ const TeamMemberAutocomplete = ({
       
       try {
         const results = await teamMemberService.searchTeamMembers(
-          query, 
+          value, 
           abortControllerRef.current.signal
         );
         setSuggestions(results);
       } catch (error: any) {
         if (error.name !== 'AbortError') {
-          console.error('Error searching team members:', error);
+          console.error('Error searching profiles:', error);
           setSuggestions([]);
         }
       } finally {
         setIsLoading(false);
       }
-    };
-  }, []);
-
-  // Optimized debounced search effect
-  useEffect(() => {
-    // Clear previous timeout
-    if (debounceTimeoutRef.current) {
-      clearTimeout(debounceTimeoutRef.current);
-    }
-
-    // Set new timeout with longer debounce
-    debounceTimeoutRef.current = setTimeout(() => {
-      performSearch(value);
-    }, 500);
+    }, 300); // Reduced debounce time
 
     // Cleanup
     return () => {
@@ -85,7 +79,7 @@ const TeamMemberAutocomplete = ({
         clearTimeout(debounceTimeoutRef.current);
       }
     };
-  }, [value, performSearch]);
+  }, [value]); // Only depend on value
 
   // Cleanup on unmount
   useEffect(() => {

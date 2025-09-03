@@ -13,27 +13,16 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 // Active request controller
 let currentController: AbortController | null = null;
 
-const processMembers = (data: Array<{ nome: string; email: string }>): TeamMemberSuggestion[] => {
-  // Group by email and count frequency
-  const memberMap = new Map<string, TeamMemberSuggestion>();
-  
-  data.forEach(member => {
-    const key = member.email.toLowerCase();
-    if (memberMap.has(key)) {
-      const existing = memberMap.get(key)!;
-      existing.frequency++;
-    } else {
-      memberMap.set(key, {
-        nome: member.nome,
-        email: member.email,
-        frequency: 1
-      });
-    }
-  });
-
-  // Convert to array and sort by frequency (most used first)
-  return Array.from(memberMap.values())
-    .sort((a, b) => b.frequency - a.frequency);
+const processMembers = (data: Array<{ display_name: string | null; email: string }>): TeamMemberSuggestion[] => {
+  // Filter out entries with null display_name and convert to expected format
+  return data
+    .filter(member => member.display_name && member.email)
+    .map(member => ({
+      nome: member.display_name!,
+      email: member.email,
+      frequency: 1 // For profiles, we don't track frequency like we did with project_team_members
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome)); // Sort alphabetically
 };
 
 export const teamMemberService = {
@@ -60,14 +49,16 @@ export const teamMemberService = {
 
     try {
       const { data, error } = await supabase
-        .from('project_team_members')
-        .select('nome, email')
-        .or(`nome.ilike.%${query}%,email.ilike.%${query}%`)
+        .from('profiles')
+        .select('display_name, email')
+        .or(`display_name.ilike.%${query}%,email.ilike.%${query}%`)
+        .not('display_name', 'is', null)
+        .not('email', 'is', null)
         .limit(10)
         .abortSignal(requestSignal);
 
       if (error) {
-        console.error('Error searching team members:', error);
+        console.error('Error searching profiles:', error);
         return [];
       }
 
@@ -88,11 +79,13 @@ export const teamMemberService = {
 
   async getUniqueTeamMembers(): Promise<TeamMemberSuggestion[]> {
     const { data, error } = await supabase
-      .from('project_team_members')
-      .select('nome, email');
+      .from('profiles')
+      .select('display_name, email')
+      .not('display_name', 'is', null)
+      .not('email', 'is', null);
 
     if (error) {
-      console.error('Error fetching team members:', error);
+      console.error('Error fetching profiles:', error);
       return [];
     }
 
