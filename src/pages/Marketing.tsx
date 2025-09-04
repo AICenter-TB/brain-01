@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import Header from "@/components/Header";
+import PlanningBriefingForm from "@/components/project-setup/PlanningBriefingForm";
 
 interface MarketingSession {
   id: string;
@@ -39,6 +40,7 @@ export default function Marketing() {
   const [chatMessage, setChatMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<any[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [showBriefingForm, setShowBriefingForm] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -169,14 +171,49 @@ export default function Marketing() {
     }
   };
 
-  const generatePlanning = async () => {
+  const generatePlanningFromBriefing = async (briefingData: any) => {
     if (!activeSession) return;
 
     setIsGenerating(true);
     try {
+      const briefingText = `
+BRIEFING COMPLETO PARA PLANNING DE MARKETING
+
+PERÍODO: ${briefingData.periodo.inicio} a ${briefingData.periodo.fim}
+
+OBJETIVOS:
+${briefingData.objetivos.map((obj: string) => `- ${obj}`).join('\n')}
+
+PERSONAS:
+${briefingData.personas.map((persona: string) => `- ${persona}`).join('\n')}
+
+CANAIS E CADÊNCIA:
+${briefingData.canais.map((canal: any) => `- ${canal.nome}: ${canal.frequencia} (Objetivo: ${canal.objetivo})`).join('\n')}
+
+PILARES DE CONTEÚDO:
+${briefingData.pilares.map((pilar: string) => `- ${pilar}`).join('\n')}
+
+TEMAS ESPECÍFICOS:
+${briefingData.temas.map((tema: string) => `- ${tema}`).join('\n')}
+
+TOM DE VOZ: ${briefingData.tomDeVoz}
+
+CTAS PRINCIPAIS:
+${briefingData.ctas.map((cta: string) => `- ${cta}`).join('\n')}
+
+MÉTRICAS DE SUCESSO:
+${briefingData.metricas.map((metrica: string) => `- ${metrica}`).join('\n')}
+
+APROVADOR: ${briefingData.aprovador.nome} (${briefingData.aprovador.email})
+
+RESTRIÇÕES: ${briefingData.restricoes}
+
+OBSERVAÇÕES: ${briefingData.observacoes}
+      `;
+
       const { data, error } = await supabase.functions.invoke('planning-agent', {
         body: {
-          prompt: `Criar planning de marketing para: ${activeSession.title}. ${activeSession.description}`,
+          prompt: briefingText,
           sessionId: activeSession.id,
           userId: user?.id
         }
@@ -184,7 +221,8 @@ export default function Marketing() {
 
       if (error) throw error;
 
-      toast.success('Planning gerado com sucesso!');
+      toast.success('Planning gerado com sucesso a partir do briefing!');
+      setShowBriefingForm(false);
       loadContents();
       loadChatHistory();
     } catch (error) {
@@ -325,9 +363,9 @@ export default function Marketing() {
 
                 {/* Action Buttons */}
                 <div className="flex gap-2 flex-wrap">
-                  <Button onClick={generatePlanning} disabled={isGenerating}>
+                  <Button onClick={() => setShowBriefingForm(true)} disabled={isGenerating}>
                     <FileText className="h-4 w-4 mr-2" />
-                    Gerar Planning
+                    Criar Planning Completo
                   </Button>
                   <Button variant="outline" disabled={isGenerating || contents.filter(c => c.type === 'planning').length === 0}>
                     <Share2 className="h-4 w-4 mr-2" />
@@ -338,6 +376,19 @@ export default function Marketing() {
                     Newsletter
                   </Button>
                 </div>
+
+                {/* Briefing Form Dialog */}
+                {showBriefingForm && (
+                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-background rounded-lg max-h-[90vh] overflow-y-auto">
+                      <PlanningBriefingForm
+                        onSubmit={generatePlanningFromBriefing}
+                        onCancel={() => setShowBriefingForm(false)}
+                        isLoading={isGenerating}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {/* Chat Interface */}
                 <Card>
