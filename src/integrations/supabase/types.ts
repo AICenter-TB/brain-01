@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_interactions: {
+        Row: {
+          agent_type: string
+          context: Json | null
+          created_at: string
+          id: string
+          message: Json
+          session_id: string
+        }
+        Insert: {
+          agent_type: string
+          context?: Json | null
+          created_at?: string
+          id?: string
+          message: Json
+          session_id: string
+        }
+        Update: {
+          agent_type?: string
+          context?: Json | null
+          created_at?: string
+          id?: string
+          message?: Json
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_interactions_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           created_at: string
@@ -56,6 +91,128 @@ export type Database = {
           id?: number
           message?: Json
           session_id?: string
+        }
+        Relationships: []
+      }
+      marketing_contents: {
+        Row: {
+          content: Json
+          created_at: string
+          id: string
+          planning_id: string | null
+          platform: string | null
+          session_id: string
+          status: string
+          title: string
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          content: Json
+          created_at?: string
+          id?: string
+          planning_id?: string | null
+          platform?: string | null
+          session_id: string
+          status?: string
+          title: string
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          content?: Json
+          created_at?: string
+          id?: string
+          planning_id?: string | null
+          platform?: string | null
+          session_id?: string
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_contents_planning_id_fkey"
+            columns: ["planning_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_plannings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_contents_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_plannings: {
+        Row: {
+          content: Json
+          created_at: string
+          id: string
+          session_id: string
+          status: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          content: Json
+          created_at?: string
+          id?: string
+          session_id: string
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          content?: Json
+          created_at?: string
+          id?: string
+          session_id?: string
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_plannings_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_sessions: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
