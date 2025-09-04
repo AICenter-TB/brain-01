@@ -211,7 +211,7 @@ export default function DashboardBackOffice() {
                 icon: TrendingUp, 
                 iconBg: "bg-purple-100", 
                 iconColor: "text-purple-700",
-                route: "/marketing"
+                route: "/backoffice"
               },
               { 
                 title: "Painel Administrativo", 
