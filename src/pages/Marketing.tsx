@@ -213,6 +213,12 @@ RESTRIÇÕES: ${briefingData.restricoes}
 OBSERVAÇÕES: ${briefingData.observacoes}
       `;
 
+      console.log('Calling planning agent with:', {
+        prompt: briefingText,
+        sessionId: activeSession.id,
+        userId: user?.id
+      });
+
       const { data, error } = await supabase.functions.invoke('planning-agent', {
         body: {
           prompt: briefingText,
@@ -221,12 +227,21 @@ OBSERVAÇÕES: ${briefingData.observacoes}
         }
       });
 
+      console.log('Planning agent response:', { data, error });
+
       if (error) {
         console.error('Planning agent error:', error);
-        throw error;
+        toast.error(`Erro na Planning Agent: ${error.message}`);
+        return;
       }
 
-      console.log('Planning response:', data);
+      if (!data || !data.planning) {
+        console.error('Invalid planning response:', data);
+        toast.error('Resposta inválida da Planning Agent');
+        return;
+      }
+
+      console.log('Planning generated successfully:', data);
       
       // Adicionar planning ao chat history
       const planningMessage = {
@@ -245,9 +260,9 @@ OBSERVAÇÕES: ${briefingData.observacoes}
       
       // Recarregar dados
       await Promise.all([loadContents(), loadChatHistory()]);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error generating planning:', error);
-      toast.error('Erro ao gerar planning');
+      toast.error(`Erro ao gerar planning: ${error.message || 'Erro desconhecido'}`);
     } finally {
       setIsGenerating(false);
     }

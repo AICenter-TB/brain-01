@@ -40,7 +40,13 @@ serve(async (req) => {
 
     if (sessionError || !session) {
       console.error('Session validation failed:', sessionError);
-      throw new Error('Sessão inválida ou não autorizada');
+      return new Response(JSON.stringify({ 
+        error: 'Sessão inválida ou não autorizada',
+        details: sessionError?.message 
+      }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const planningPrompt = `
@@ -105,7 +111,13 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
 
     if (error) {
       console.error('Planning insert error:', error);
-      throw new Error(`Database error: ${error.message}`);
+      return new Response(JSON.stringify({ 
+        error: `Database error: ${error.message}`,
+        details: error
+      }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     // Salvar interação usando service role - sem RLS
@@ -143,6 +155,7 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
 
     if (contentError) {
       console.error('Content insert error:', contentError);
+      // Não falhar por causa disso, continuar processo
     }
 
     console.log('Planning generated and saved successfully');
