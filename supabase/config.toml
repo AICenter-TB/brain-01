@@ -71,6 +71,9 @@ verify_jwt = true
 [functions.newsletter-agent]
 verify_jwt = true
 
+[functions.save-approved-plan]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083

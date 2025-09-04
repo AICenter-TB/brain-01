@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
+import { useMarketingPlans } from '@/hooks/useMarketingPlans';
+import { ApprovedPlansSection } from '@/components/ApprovedPlansSection';
 import PlanningBriefingForm from '@/components/project-setup/PlanningBriefingForm';
 import { FormattedText } from '@/components/FormattedText';
 import { 
@@ -23,7 +25,9 @@ import {
   CheckCircle,
   Eye,
   Loader2,
-  TestTube2
+  TestTube2,
+  ThumbsUp,
+  Star
 } from 'lucide-react';
 
 // N8N Webhook URL
@@ -69,6 +73,7 @@ interface MarketingContent {
 
 export default function Planning() {
   const { user } = useAuth();
+  const { plans: approvedPlans, refetch: refetchPlans } = useMarketingPlans();
   
   // State management
   const [sessions, setSessions] = useState<MarketingSession[]>([]);
@@ -291,6 +296,61 @@ Por favor, analise este briefing e me ajude a criar um plano de marketing estrat
     setShowContentDialog(true);
   };
 
+  const handleApproveContent = async (content: MarketingContent) => {
+    if (!user || !activeSession) return;
+
+    try {
+      // Send approval to N8N to trigger save_brain
+      const approvalPayload = {
+        session_id: activeSession.id,
+        user_id: user.id,
+        content_id: content.id,
+        action: 'approve',
+        content: {
+          title: content.title,
+          content: content.content,
+          type: content.type,
+          status: 'approved'
+        },
+        timestamp: new Date().toISOString()
+      };
+
+      console.log('📤 Enviando aprovação para N8N:', approvalPayload);
+      
+      const response = await fetch(N8N_WEBHOOK_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(approvalPayload),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      // Update local content status
+      const updatedContents = contents.map(c => 
+        c.id === content.id ? { ...c, status: 'approved' as const } : c
+      );
+      setContents(updatedContents);
+      saveToStorage(STORAGE_KEYS.CONTENTS, updatedContents);
+
+      toast({
+        title: "Conteúdo aprovado!",
+        description: "O plano foi aprovado e será salvo automaticamente.",
+      });
+
+    } catch (error) {
+      console.error('❌ Erro ao aprovar conteúdo:', error);
+      toast({
+        title: "Erro na aprovação",
+        description: "Falha ao aprovar o conteúdo. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const formatTimestamp = (timestamp: string) => {
     return new Date(timestamp).toLocaleString('pt-BR');
   };
@@ -462,9 +522,12 @@ Por favor, analise este briefing e me ajude a criar um plano de marketing estrat
                       </div>
                     </CardContent>
                   </Card>
-                )}
+                 )}
 
-                {/* Generated Content */}
+                 {/* Approved Plans Section */}
+                 <ApprovedPlansSection />
+
+                 {/* Generated Content */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -478,24 +541,40 @@ Por favor, analise este briefing e me ajude a criar um plano de marketing estrat
                         .filter(content => content.session_id === activeSession.id)
                         .map((content) => (
                           <Card key={content.id} className="p-4">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-3">
-                                <Badge variant="outline">{content.type}</Badge>
-                                <h4 className="font-semibold">{content.title}</h4>
+                             <div className="flex items-center justify-between">
+                               <div className="flex items-center gap-3">
+                                 <Badge variant="outline">{content.type}</Badge>
+                                 <h4 className="font-semibold">{content.title}</h4>
+                                 {content.status === 'approved' && (
+                                   <Badge variant="default" className="bg-green-100 text-green-800">
+                                     <CheckCircle className="w-3 h-3 mr-1" />
+                                     Aprovado
+                                   </Badge>
+                                 )}
                                 <span className="text-sm text-slate-500">
                                   {formatTimestamp(content.created_at)}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <Button 
-                                  size="sm" 
-                                  variant="outline"
-                                  onClick={() => handleContentView(content)}
-                                >
-                                  <Eye className="w-4 h-4 mr-1" />
-                                  Ver
-                                </Button>
-                              </div>
+                               <div className="flex items-center gap-2">
+                                 <Button 
+                                   size="sm" 
+                                   variant="outline"
+                                   onClick={() => handleContentView(content)}
+                                 >
+                                   <Eye className="w-4 h-4 mr-1" />
+                                   Ver
+                                 </Button>
+                                 {content.status === 'generated' && (
+                                   <Button
+                                     size="sm"
+                                     className="bg-green-600 hover:bg-green-700"
+                                     onClick={() => handleApproveContent(content)}
+                                   >
+                                     <ThumbsUp className="w-4 h-4 mr-2" />
+                                     Aprovar e Salvar
+                                   </Button>
+                                 )}
+                               </div>
                             </div>
                           </Card>
                         ))}
