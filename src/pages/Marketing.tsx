@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Plus, MessageCircle, FileText, Share2, Mail, Settings } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Plus, MessageCircle, FileText, Share2, Mail, Settings, Eye, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,7 @@ interface MarketingContent {
   title: string;
   status: string;
   created_at: string;
+  content: any;
 }
 
 export default function Marketing() {
@@ -41,6 +42,11 @@ export default function Marketing() {
   const [chatHistory, setChatHistory] = useState<any[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showBriefingForm, setShowBriefingForm] = useState(false);
+  const [isThinking, setIsThinking] = useState(false);
+  const [selectedContent, setSelectedContent] = useState<MarketingContent | null>(null);
+  const [showContentModal, setShowContentModal] = useState(false);
+  const [latestPlanning, setLatestPlanning] = useState<any>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (user) {
@@ -54,6 +60,14 @@ export default function Marketing() {
       loadChatHistory();
     }
   }, [activeSession]);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [chatHistory, isThinking]);
+
+  const scrollToBottom = () => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const loadSessions = async () => {
     try {
@@ -83,6 +97,10 @@ export default function Marketing() {
 
       if (error) throw error;
       setContents(data || []);
+      
+      // Find latest planning
+      const planning = data?.find(content => content.type === 'planning');
+      setLatestPlanning(planning);
     } catch (error) {
       console.error('Error loading contents:', error);
     }
@@ -139,35 +157,49 @@ export default function Marketing() {
   const sendMessageToSupervisor = async () => {
     if (!chatMessage.trim() || !activeSession) return;
 
-    setIsGenerating(true);
+    const userMessage = chatMessage;
+    setChatMessage("");
+    setIsThinking(true);
+
+    // Add user message immediately
+    const newUserMessage = {
+      agent_type: 'user',
+      message: { content: userMessage },
+      created_at: new Date().toISOString()
+    };
+    setChatHistory(prev => [...prev, newUserMessage]);
+
     try {
+      // Include planning context if available
+      const messageBody: any = {
+        message: userMessage,
+        sessionId: activeSession.id
+      };
+
+      if (latestPlanning) {
+        messageBody.planningContext = latestPlanning.content;
+      }
+
       const { data, error } = await supabase.functions.invoke('marketing-supervisor', {
-        body: {
-          message: chatMessage,
-          sessionId: activeSession.id,
-          userId: user?.id
-        }
+        body: messageBody
       });
 
       if (error) throw error;
 
-      setChatHistory([...chatHistory, {
-        agent_type: 'user',
-        message: { content: chatMessage },
-        created_at: new Date().toISOString()
-      }, {
+      // Add supervisor response
+      const supervisorMessage = {
         agent_type: 'supervisor',
         message: { content: data.response },
         created_at: new Date().toISOString()
-      }]);
-
-      setChatMessage("");
+      };
+      
+      setChatHistory(prev => [...prev, supervisorMessage]);
       toast.success('Mensagem enviada ao supervisor');
     } catch (error) {
       console.error('Error sending message:', error);
       toast.error('Erro ao enviar mensagem');
     } finally {
-      setIsGenerating(false);
+      setIsThinking(false);
     }
   };
 
@@ -273,8 +305,7 @@ OBSERVAÇÕES: ${briefingData.observacoes}
         body: {
           planningId,
           platform,
-          sessionId: activeSession?.id,
-          userId: user?.id
+          sessionId: activeSession?.id
         }
       });
 
@@ -298,8 +329,7 @@ OBSERVAÇÕES: ${briefingData.observacoes}
         body: {
           planningId,
           newsletterType: type,
-          sessionId: activeSession?.id,
-          userId: user?.id
+          sessionId: activeSession?.id
         }
       });
 
@@ -314,6 +344,20 @@ OBSERVAÇÕES: ${briefingData.observacoes}
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const handleContentView = (content: MarketingContent) => {
+    setSelectedContent(content);
+    setShowContentModal(true);
+  };
+
+  const formatTimestamp = (timestamp: string) => {
+    return new Date(timestamp).toLocaleString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit'
+    });
   };
 
   return (
@@ -435,27 +479,39 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                 {/* Chat Interface */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Chat com Supervisor</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                      <MessageCircle className="h-5 w-5" />
+                      Chat com Supervisor
+                      {latestPlanning && (
+                        <Badge variant="outline" className="text-xs">
+                          <FileText className="h-3 w-3 mr-1" />
+                          Planning Ativo
+                        </Badge>
+                      )}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                     <div className="h-64 overflow-y-auto border rounded-lg p-4 space-y-2">
+                     <div className="h-96 overflow-y-auto border rounded-lg p-4 space-y-3">
                        {chatHistory.map((interaction, index) => (
                          <div
                            key={index}
-                           className={`p-3 rounded-lg ${
+                           className={`p-3 rounded-lg transition-all duration-200 ${
                              interaction.agent_type === 'user'
-                               ? 'bg-primary text-primary-foreground ml-8'
+                               ? 'bg-primary text-primary-foreground ml-12 animate-fade-in'
                                : interaction.agent_type === 'planning'
-                               ? 'bg-blue-50 border border-blue-200 mr-8'
-                               : 'bg-muted mr-8'
+                               ? 'bg-blue-50 border border-blue-200 mr-12 animate-fade-in'
+                               : 'bg-muted mr-12 animate-fade-in'
                            }`}
                          >
-                           <div className="text-sm font-semibold mb-1">
+                           <div className="flex items-center gap-2 text-sm font-semibold mb-2">
                              {interaction.agent_type === 'user' 
-                               ? 'Você' 
+                               ? '👤 Você' 
                                : interaction.agent_type === 'planning'
                                ? '🎯 Planning Agent'
                                : '🤖 Supervisor'}
+                             <span className="text-xs opacity-70">
+                               {formatTimestamp(interaction.created_at)}
+                             </span>
                            </div>
                            <div className="text-sm whitespace-pre-wrap">
                              {interaction.message?.content || 
@@ -463,7 +519,7 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                               interaction.message?.supervisor_response}
                            </div>
                            {interaction.agent_type === 'planning' && (
-                             <div className="mt-2 pt-2 border-t border-blue-200">
+                             <div className="mt-3 pt-2 border-t border-blue-200">
                                <Badge variant="secondary" className="text-xs">
                                  Planning Estratégico Gerado
                                </Badge>
@@ -471,23 +527,49 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                            )}
                          </div>
                        ))}
-                       {chatHistory.length === 0 && (
-                         <div className="text-center text-muted-foreground py-8">
-                           <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                           <p>Nenhuma conversa ainda. Comece gerando um planning ou enviando uma mensagem.</p>
+                       
+                       {isThinking && (
+                         <div className="bg-muted mr-12 p-3 rounded-lg animate-fade-in">
+                           <div className="flex items-center gap-2 text-sm font-semibold mb-2">
+                             🤖 Supervisor
+                             <Clock className="h-3 w-3" />
+                           </div>
+                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                             <div className="flex space-x-1">
+                               <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                               <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                               <div className="w-2 h-2 bg-primary rounded-full animate-bounce"></div>
+                             </div>
+                             Agente está pensando...
+                           </div>
                          </div>
                        )}
+                       
+                       {chatHistory.length === 0 && !isThinking && (
+                         <div className="text-center text-muted-foreground py-12">
+                           <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                           <h4 className="font-semibold mb-2">Bem-vindo ao Chat Inteligente!</h4>
+                           <p className="text-sm">
+                             {latestPlanning 
+                               ? "Seu planning está carregado como contexto. Faça perguntas sobre estratégia, conteúdo ou solicite ajustes."
+                               : "Comece gerando um planning ou enviando uma mensagem para interagir com o supervisor."
+                             }
+                           </p>
+                         </div>
+                       )}
+                       <div ref={chatEndRef} />
                      </div>
                     <div className="flex gap-2">
                       <Input
-                        placeholder="Digite sua mensagem..."
+                        placeholder={latestPlanning ? "Pergunte sobre o planning ou solicite ajustes..." : "Digite sua mensagem..."}
                         value={chatMessage}
                         onChange={(e) => setChatMessage(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && sendMessageToSupervisor()}
-                        disabled={isGenerating}
+                        onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessageToSupervisor()}
+                        disabled={isThinking}
+                        className="flex-1"
                       />
-                      <Button onClick={sendMessageToSupervisor} disabled={isGenerating}>
-                        Enviar
+                      <Button onClick={sendMessageToSupervisor} disabled={isThinking || !chatMessage.trim()}>
+                        {isThinking ? 'Enviando...' : 'Enviar'}
                       </Button>
                     </div>
                   </CardContent>
@@ -499,31 +581,81 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                     <CardTitle>Conteúdos Gerados</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="grid gap-4">
-                      {contents.map((content) => (
-                        <div key={content.id} className="border rounded-lg p-4">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-semibold">{content.title}</h4>
-                            <div className="flex gap-2">
-                              <Badge variant={content.type === 'planning' ? 'default' : 'secondary'}>
-                                {content.type}
-                              </Badge>
-                              {content.platform && (
-                                <Badge variant="outline">{content.platform}</Badge>
-                              )}
-                              <Badge variant={content.status === 'draft' ? 'secondary' : 'default'}>
-                                {content.status}
-                              </Badge>
+                    {contents.length > 0 ? (
+                      <div className="grid gap-4">
+                        {contents.map((content) => (
+                          <div key={content.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                            <div className="flex items-center justify-between">
+                              <h4 className="font-semibold">{content.title}</h4>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleContentView(content)}
+                                  className="h-8"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  Ver Detalhes
+                                </Button>
+                                <Badge variant={content.type === 'planning' ? 'default' : 'secondary'}>
+                                  {content.type}
+                                </Badge>
+                                {content.platform && (
+                                  <Badge variant="outline">{content.platform}</Badge>
+                                )}
+                                <Badge variant={content.status === 'draft' ? 'secondary' : 'default'}>
+                                  {content.status}
+                                </Badge>
+                              </div>
                             </div>
+                            <p className="text-sm text-muted-foreground mt-2">
+                              {new Date(content.created_at).toLocaleString('pt-BR')}
+                            </p>
                           </div>
-                          <p className="text-sm text-muted-foreground mt-2">
-                            {new Date(content.created_at).toLocaleString()}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p>Nenhum conteúdo gerado ainda.</p>
+                        <p className="text-sm">Crie um planning para começar.</p>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
+
+                {/* Content Details Modal */}
+                <Dialog open={showContentModal} onOpenChange={setShowContentModal}>
+                  <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle className="flex items-center gap-2">
+                        <FileText className="h-5 w-5" />
+                        {selectedContent?.title}
+                        <Badge variant={selectedContent?.type === 'planning' ? 'default' : 'secondary'}>
+                          {selectedContent?.type}
+                        </Badge>
+                        {selectedContent?.platform && (
+                          <Badge variant="outline">{selectedContent.platform}</Badge>
+                        )}
+                      </DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="text-sm text-muted-foreground">
+                        Criado em: {selectedContent && new Date(selectedContent.created_at).toLocaleString('pt-BR')}
+                      </div>
+                      {selectedContent?.content && (
+                        <div className="bg-muted p-4 rounded-lg">
+                          <h4 className="font-semibold mb-2">Conteúdo:</h4>
+                          <pre className="whitespace-pre-wrap text-sm overflow-x-auto">
+                            {typeof selectedContent.content === 'string' 
+                              ? selectedContent.content 
+                              : JSON.stringify(selectedContent.content, null, 2)}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  </DialogContent>
+                </Dialog>
               </>
             ) : (
               <Card>
