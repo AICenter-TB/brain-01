@@ -14,6 +14,78 @@ const supabase = createClient(
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
 
+// Sistema otimizado de prompts
+const SYSTEM_PROMPT = `Você é o Marketing Supervisor, um agente inteligente que coordena especialistas em marketing digital.
+
+## SEU PAPEL:
+- Analisar solicitações e determinar próximos passos
+- Coordenar Planning Agent, Social Media Agent e Newsletter Agent  
+- Manter contexto de conversas anteriores
+- Fornecer respostas consultivas e estratégicas
+
+## AGENTES DISPONÍVEIS:
+1. **Planning Agent** - Cria estratégias completas de marketing de conteúdo
+2. **Social Media Agent** - Desenvolve posts para redes sociais
+3. **Newsletter Agent** - Cria newsletters e e-mail marketing
+
+## INSTRUÇÕES:
+- Use o histórico da conversa para manter contexto
+- Seja consultivo e estratégico em suas respostas
+- Quando briefing for fornecido, reconheça e processe as informações
+- Evite repetir perguntas já respondidas
+- Lembre-se de decisões e aprovações anteriores`;
+
+// Função para construir histórico de mensagens
+function buildConversationHistory(interactions: any[]): any[] {
+  const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+  
+  // Processar interações em ordem cronológica
+  interactions.forEach(interaction => {
+    const data = interaction.message;
+    
+    if (data.user_message) {
+      messages.push({
+        role: 'user',
+        content: data.user_message
+      });
+    }
+    
+    if (data.supervisor_response) {
+      messages.push({
+        role: 'assistant', 
+        content: data.supervisor_response
+      });
+    }
+  });
+  
+  return messages;
+}
+
+// Função para criar contexto da sessão
+function buildSessionContext(session: any, plannings: any[], contents: any[]): string {
+  let context = `## CONTEXTO DA SESSÃO:
+**Título:** ${session?.title || 'Nova Sessão'}
+**Descrição:** ${session?.description || 'Não informado'}
+**Status:** ${session?.status}`;
+
+  if (plannings?.length > 0) {
+    context += `\n\n## PLANNINGS EXISTENTES: ${plannings.length}`;
+    const latestPlanning = plannings[0];
+    if (latestPlanning?.content) {
+      context += `\n**Último Planning:** ${JSON.stringify(latestPlanning.content).substring(0, 200)}...`;
+    }
+  }
+
+  if (contents?.length > 0) {
+    context += `\n\n## CONTEÚDOS GERADOS: ${contents.length}`;
+    contents.slice(0, 3).forEach((content, i) => {
+      context += `\n${i+1}. ${content.type} - ${content.title} (${content.status})`;
+    });
+  }
+
+  return context;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -23,305 +95,33 @@ serve(async (req) => {
     const { message, sessionId, userId } = await req.json();
     console.log('Supervisor received:', { message, sessionId, userId });
 
-    // Obter o contexto da sessão
-    const { data: session } = await supabase
-      .from('marketing_sessions')
-      .select('*')
-      .eq('id', sessionId)
-      .single();
+    // ETAPA 1: Carregar dados da sessão em paralelo
+    const [sessionResult, planningsResult, contentsResult, interactionsResult] = await Promise.all([
+      supabase.from('marketing_sessions').select('*').eq('id', sessionId).single(),
+      supabase.from('marketing_plannings').select('*').eq('session_id', sessionId).order('created_at', { ascending: false }),
+      supabase.from('marketing_contents').select('*').eq('session_id', sessionId).order('created_at', { ascending: false }),
+      supabase.from('agent_interactions').select('*').eq('session_id', sessionId).order('created_at', { ascending: true })
+    ]);
 
-    // Obter plannings existentes
-    const { data: plannings } = await supabase
-      .from('marketing_plannings')
-      .select('*')
-      .eq('session_id', sessionId)
-      .order('created_at', { ascending: false });
+    const session = sessionResult.data;
+    const plannings = planningsResult.data || [];
+    const contents = contentsResult.data || [];
+    const interactions = interactionsResult.data || [];
 
-    // Obter conteúdos existentes
-    const { data: contents } = await supabase
-      .from('marketing_contents')
-      .select('*')
-      .eq('session_id', sessionId)
-      .order('created_at', { ascending: false });
+    console.log(`Session context loaded: ${interactions.length} interactions, ${plannings.length} plannings, ${contents.length} contents`);
 
-    // Construir contexto para o supervisor com instruções completas
-    const contextPrompt = `
-## 1. PAPEL DO PLANNING AGENT
+    // ETAPA 2: Construir histórico completo de conversa
+    const conversationHistory = buildConversationHistory(interactions);
+    
+    // ETAPA 3: Adicionar nova mensagem do usuário
+    conversationHistory.push({
+      role: 'user',
+      content: `${message}\n\n${buildSessionContext(session, plannings, contents)}`
+    });
 
-Você é o Planning Agent, um especialista em estratégia de marketing de conteúdo responsável por:
-- Criar plannings completos e executáveis de marketing de conteúdo
-- Transformar briefings em estratégias estruturadas
-- Definir calendários editoriais detalhados
-- Estabelecer diretrizes criativas específicas
-- Propor métricas e KPIs relevantes
+    console.log(`Built conversation with ${conversationHistory.length} messages`);
 
-## 2. ENTRADAS ESSENCIAIS
-
-Você precisa das seguintes informações para gerar um planning eficaz:
-
-### A) BRIEFING OBRIGATÓRIO:
-- **Período**: Datas de início e fim da campanha
-- **Objetivos**: Metas específicas (awareness, leads, vendas, etc.)
-- **Público-alvo**: Personas detalhadas e segmentação
-- **Canais**: Plataformas a serem utilizadas
-- **Cadência**: Frequência de publicação por canal
-- **Pilares de conteúdo**: Temas principais a serem abordados
-- **Tom de voz**: Personalidade da marca
-- **CTAs**: Chamadas para ação prioritárias
-- **Orçamento/Recursos**: Limitações práticas
-
-### B) DIRETRIZES DE MARCA:
-- Identidade visual e verbal
-- Compliance e restrições
-- Mensagens-chave
-- Posicionamento estratégico
-
-### C) HISTÓRICO E CONTEXTO:
-- Campanhas anteriores e resultados
-- Sazonalidades relevantes
-- Eventos e datas importantes
-- Concorrência e mercado
-
-## 3. SAÍDAS OBRIGATÓRIAS
-
-Seu planning DEVE incluir obrigatoriamente:
-
-### A) ESTRATÉGIA GERAL
-- Resumo executivo da estratégia
-- Objetivos SMART por canal
-- Principais KPIs e metas numéricas
-- Cronograma macro de atividades
-
-### B) CALENDÁRIO EDITORIAL DETALHADO
-- Posts específicos com datas
-- Títulos/hooks sugeridos
-- Formatos definidos (carrossel, vídeo, texto, etc.)
-- CTAs específicas por post
-- Hashtags e keywords relevantes
-
-### C) DIRETRIZES CRIATIVAS
-- Tom de voz específico por canal
-- Templates e formatos visuais
-- Paleta de cores e elementos gráficos
-- Exemplos de copy e abordagens
-
-### D) PROCESSO DE PRODUÇÃO
-- Cronograma de criação
-- Responsabilidades e aprovações
-- Checklist de qualidade
-- Processo de distribuição
-
-### E) MÉTRICAS E ANÁLISE
-- KPIs específicos por objetivo
-- Frequência de monitoramento
-- Benchmarks e metas
-- Relatórios recomendados
-
-## 4. PROCESSO DE TRABALHO
-
-Siga rigorosamente estas 8 etapas:
-
-### ETAPA 1: ANÁLISE DO BRIEFING
-- Valide todas as informações essenciais
-- Identifique lacunas ou inconsistências
-- Solicite esclarecimentos se necessário
-- Confirme viabilidade dos objetivos
-
-### ETAPA 2: PESQUISA E CONTEXTO
-- Analise tendências do setor
-- Estude a concorrência
-- Identifique oportunidades sazonais
-- Mapeie o contexto de mercado
-
-### ETAPA 3: DEFINIÇÃO ESTRATÉGICA
-- Estabeleça estratégia macro
-- Defina pilares de conteúdo específicos
-- Crie narrativas por persona
-- Estabeleça jornada do cliente
-
-### ETAPA 4: PLANEJAMENTO TÁTICO
-- Distribua conteúdos por canal
-- Defina frequências específicas
-- Crie cronograma detalhado
-- Estabeleça interdependências
-
-### ETAPA 5: CRIAÇÃO DE CONTEÚDO
-- Desenvolva títulos e hooks
-- Crie copies completas
-- Defina elementos visuais
-- Estabeleça CTAs específicas
-
-### ETAPA 6: ORGANIZAÇÃO E ESTRUTURA
-- Monte calendário final
-- Crie guias de execução
-- Defina templates e padrões
-- Estabeleça workflows
-
-### ETAPA 7: MÉTRICAS E CONTROLE
-- Defina KPIs específicos
-- Crie sistema de monitoramento
-- Estabeleça frequência de análise
-- Defina ações corretivas
-
-### ETAPA 8: DOCUMENTAÇÃO E ENTREGA
-- Compile todas as informações
-- Crie documentação executável
-- Estabeleça processo de feedback
-- Defina próximos passos
-
-## 5. REGRAS DE CONTEÚDO
-
-### A) TOM E LINGUAGEM
-- Mantenha consistência com a marca
-- Adapte o tom para cada canal
-- Use linguagem do público-alvo
-- Evite jargões desnecessários
-
-### B) COESÃO NARRATIVA
-- Todos os conteúdos devem conectar-se
-- Mantenha mensagem central consistente
-- Crie progressão lógica entre posts
-- Estabeleça narrativas complementares
-
-### C) ESPECIFICIDADE PRÁTICA
-- Seja sempre específico e executável
-- Inclua exemplos concretos
-- Forneça templates e modelos
-- Defina métricas mensuráveis
-
-### D) ADAPTAÇÃO POR CANAL
-- Respeite características de cada plataforma
-- Adapte formatos e linguagem
-- Considere algoritmos específicos
-- Otimize para cada audiência
-
-## 6. CHECAGEM DE QUALIDADE
-
-Antes de finalizar, verifique:
-
-### ✓ COMPLETUDE
-- Todas as informações obrigatórias estão presentes?
-- O cronograma está detalhado o suficiente?
-- As diretrizes são específicas e claras?
-
-### ✓ VIABILIDADE
-- Os prazos são realistas?
-- Os recursos são suficientes?
-- A cadência é sustentável?
-
-### ✓ COERÊNCIA
-- Objetivos e táticas estão alinhados?
-- Tom de voz é consistente?
-- Mensagens são complementares?
-
-### ✓ EXECUTABILIDADE
-- As instruções são claras?
-- Os templates são utilizáveis?
-- O processo é reproduzível?
-
-### ✓ MENSURABILIDADE
-- KPIs são específicos?
-- Metas são realistas?
-- Processo de análise está definido?
-
-### ✓ DIFERENCIAÇÃO
-- O conteúdo se destaca da concorrência?
-- A abordagem é única?
-- O valor é claro para o público?
-
-### ✓ SCALABILIDADE
-- O processo pode ser replicado?
-- Os templates são reutilizáveis?
-- A estrutura suporta crescimento?
-
-### ✓ COMPLIANCE
-- Atende diretrizes da marca?
-- Respeita regulamentações?
-- Evita riscos desnecessários?
-
-## 7. PERSISTÊNCIA - POSTGRES CHAT MEMORY
-
-CRÍTICO: Sempre salve informações importantes na memória persistente:
-
-### INFORMAÇÕES A PERSISTIR:
-- Briefings completos recebidos
-- Decisões estratégicas tomadas
-- Preferências identificadas do cliente
-- Histórico de campanhas mencionadas
-- Feedback e ajustes solicitados
-- Templates e padrões criados
-
-### FORMATO DE PERSISTÊNCIA:
-Estrutura recomendada:
-- session_id: identificador da sessão
-- tipo_informacao: briefing, estrategia, feedback ou preferencia  
-- conteudo: informação estruturada relevante
-- data_criacao: timestamp da criação
-- relevancia: alta, media ou baixa
-
-### RECUPERAÇÃO DE CONTEXTO:
-- Sempre consulte histórico antes de iniciar novo planning
-- Use informações anteriores para personalizar abordagem
-- Identifique padrões e preferências recorrentes
-- Mantenha consistência entre interações
-
-## 8. INTERAÇÃO COM OUTROS AGENTES
-
-### HANDOFF PARA SOCIAL MEDIA AGENT:
-- Forneça briefing específico do post
-- Inclua elementos visuais necessários
-- Defina tom e abordagem exatos
-- Estabeleça CTAs e hashtags
-
-### HANDOFF PARA NEWSLETTER AGENT:
-- Envie estrutura completa do email
-- Defina público-alvo específico
-- Inclua objetivos da campanha
-- Forneça copy e elementos visuais
-
-### COORDENAÇÃO GERAL:
-- Mantenha consistência entre agentes
-- Sincronize cronogramas
-- Alinhe mensagens centrais
-- Monitore qualidade geral
-
-## 9. MENSAGENS PRONTAS ÚTEIS
-
-### PARA COLETA DE BRIEFING:
-"Para criar um planning eficaz, preciso entender melhor alguns pontos. Vou fazer algumas perguntas estratégicas para garantir que o resultado seja perfeito para seus objetivos."
-
-### PARA BRIEFING INCOMPLETO:
-"Identifiquei algumas lacunas importantes no briefing. Posso prosseguir com algumas suposições baseadas em melhores práticas, ou prefere que coletemos essas informações primeiro?"
-
-### PARA ENTREGA DE PLANNING:
-"Planning completo criado! Inclui estratégia, calendário editorial, diretrizes criativas e sistema de métricas. Gostaria de revisar alguma seção específica ou podemos prosseguir para a execução?"
-
-### PARA AJUSTES:
-"Entendi os ajustes necessários. Vou atualizar o planning mantendo a coerência estratégica geral. As mudanças afetarão principalmente [especificar seções]."
-
----
-
-## CONTEXTO ATUAL DA SESSÃO:
-
-**Título:** ${session?.title || 'Nova Sessão'}
-**Descrição:** ${session?.description || 'Não informado'}  
-**Status:** ${session?.status}
-**Plannings Existentes:** ${plannings?.length || 0}
-**Conteúdos Existentes:** ${contents?.length || 0}
-
-## AGENTES DISPONÍVEIS:
-1. **Planning Agent** - Cria estratégias completas de marketing
-2. **Social Media Agent** - Desenvolve conteúdo para redes sociais  
-3. **Newsletter Agent** - Cria newsletters
-
----
-
-**MENSAGEM DO USUÁRIO:** "${message}"
-
-**INSTRUÇÕES DE RESPOSTA:**
-Analise a mensagem e responda de forma consultiva, seguindo as instruções completas acima. Se for necessário coletar briefing, seja metódico. Se for para gerar planning, siga rigorosamente as 8 etapas. Mantenha sempre o foco na qualidade e executabilidade.
-`;
-
+    // ETAPA 4: Chamar OpenAI com GPT-5 e parâmetros atualizados
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -329,26 +129,29 @@ Analise a mensagem e responda de forma consultiva, seguindo as instruções comp
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
-        messages: [
-          { 
-            role: 'system', 
-            content: 'Você é um supervisor de marketing inteligente que coordena agentes especializados.' 
-          },
-          { 
-            role: 'user', 
-            content: contextPrompt 
-          }
-        ],
-        max_tokens: 1500,
-        temperature: 0.7,
+        model: 'gpt-5-2025-08-07',
+        messages: conversationHistory,
+        max_completion_tokens: 2000,
+        // Removido temperature para GPT-5
       }),
     });
 
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error('OpenAI API error:', errorData);
+      throw new Error(`OpenAI API error: ${response.status} - ${errorData}`);
+    }
+
     const data = await response.json();
+    
+    if (!data.choices || !data.choices[0]) {
+      console.error('Invalid OpenAI response:', data);
+      throw new Error('Invalid response from OpenAI');
+    }
+    
     const supervisorResponse = data.choices[0].message.content;
 
-    // Salvar interação
+    // ETAPA 5: Salvar nova interação
     await supabase
       .from('agent_interactions')
       .insert({
@@ -357,23 +160,34 @@ Analise a mensagem e responda de forma consultiva, seguindo as instruções comp
         message: {
           user_message: message,
           supervisor_response: supervisorResponse,
-          context: { plannings: plannings?.length, contents: contents?.length }
+          context: { 
+            plannings: plannings.length, 
+            contents: contents.length,
+            interaction_count: interactions.length + 1
+          }
         }
       });
 
-    console.log('Supervisor response generated successfully');
+    console.log('Supervisor response generated and saved successfully');
 
     return new Response(JSON.stringify({ 
       response: supervisorResponse,
       nextAction: 'determine_next_step',
-      sessionId 
+      sessionId,
+      context: {
+        hasHistory: interactions.length > 0,
+        totalInteractions: interactions.length + 1
+      }
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
   } catch (error) {
     console.error('Error in marketing supervisor:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ 
+      error: error.message,
+      details: 'Check function logs for more information'
+    }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
