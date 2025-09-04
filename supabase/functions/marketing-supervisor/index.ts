@@ -43,6 +43,7 @@ function buildConversationHistory(interactions: any[]): any[] {
   interactions.forEach(interaction => {
     const data = interaction.message;
     
+    // Adicionar mensagem do usuário
     if (data.user_message) {
       messages.push({
         role: 'user',
@@ -50,7 +51,7 @@ function buildConversationHistory(interactions: any[]): any[] {
       });
     }
     
-    // Só adicionar resposta do supervisor se não estiver vazia
+    // Adicionar resposta do supervisor se não estiver vazia
     if (data.supervisor_response && data.supervisor_response.trim().length > 0) {
       messages.push({
         role: 'assistant', 
@@ -59,6 +60,7 @@ function buildConversationHistory(interactions: any[]): any[] {
     }
   });
   
+  console.log(`Histórico construído com ${messages.length} mensagens:`, JSON.stringify(messages, null, 2));
   return messages;
 }
 
