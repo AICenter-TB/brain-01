@@ -43,6 +43,8 @@ interface MarketingSession {
   title: string;
   description: string;
   status: 'active' | 'completed';
+  needs_briefing: boolean;
+  briefing_completed: boolean;
   created_at: string;
 }
 
@@ -75,6 +77,7 @@ export default function Planning() {
   const [contents, setContents] = useState<MarketingContent[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showBriefing, setShowBriefing] = useState(false);
   
   // Modal states
   const [showNewSessionDialog, setShowNewSessionDialog] = useState(false);
@@ -128,6 +131,8 @@ export default function Planning() {
       title: newSessionTitle,
       description: newSessionDescription,
       status: 'active',
+      needs_briefing: true,
+      briefing_completed: false,
       created_at: new Date().toISOString()
     };
     
@@ -137,6 +142,7 @@ export default function Planning() {
     
     setActiveSession(newSession);
     saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, newSession);
+    setShowBriefing(true);
     
     setNewSessionTitle('');
     setNewSessionDescription('');
@@ -144,7 +150,7 @@ export default function Planning() {
     
     toast({
       title: "Sessão criada",
-      description: "Nova sessão de marketing criada com sucesso!",
+      description: "Preencha o briefing para começar!",
     });
   };
 
@@ -152,6 +158,7 @@ export default function Planning() {
     setActiveSession(session);
     saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, session);
     loadChatHistory(session.id);
+    setShowBriefing(session.needs_briefing && !session.briefing_completed);
   };
 
   // Send message to N8N webhook
@@ -254,6 +261,29 @@ Por favor, analise este briefing e me ajude a criar um plano de marketing estrat
     `.trim();
     
     setChatInput(briefingText);
+    setShowBriefing(false);
+    
+    // Mark briefing as completed
+    if (activeSession) {
+      const updatedSession = {
+        ...activeSession,
+        briefing_completed: true,
+        needs_briefing: false
+      };
+      setActiveSession(updatedSession);
+      
+      const updatedSessions = sessions.map(s => 
+        s.id === activeSession.id ? updatedSession : s
+      );
+      setSessions(updatedSessions);
+      saveToStorage(STORAGE_KEYS.SESSIONS, updatedSessions);
+      saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, updatedSession);
+    }
+    
+    toast({
+      title: "Briefing concluído",
+      description: "Agora você pode conversar com o assistente!",
+    });
   };
 
   const handleContentView = (content: MarketingContent) => {
@@ -346,79 +376,93 @@ Por favor, analise este briefing e me ajude a criar um plano de marketing estrat
           <div className="lg:col-span-3">
             {activeSession ? (
               <div className="space-y-6">
-                {/* Briefing Form */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <FileText className="w-5 h-5" />
-                      Briefing de Marketing
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <PlanningBriefingForm 
-                      onSubmit={handleBriefingSubmit} 
-                      onCancel={() => {}} 
-                    />
-                  </CardContent>
-                </Card>
-
-                {/* Chat Interface */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <MessageSquare className="w-5 h-5" />
-                      Chat com Assistente IA
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ScrollArea className="h-[400px] mb-4 p-4 border rounded-lg">
-                      <div className="space-y-4">
-                        {chatHistory.map((chat) => (
-                          <div key={chat.id} className="space-y-2">
-                            <div className="flex items-start gap-2">
-                              <User className="w-5 h-5 mt-1 text-blue-600" />
-                              <div className="bg-blue-50 p-3 rounded-lg flex-1">
-                                <p className="text-sm">{chat.message}</p>
-                              </div>
-                            </div>
-                             <div className="flex items-start gap-2">
-                               <Bot className="w-5 h-5 mt-1 text-green-600" />
-                               <div className="bg-green-50 p-3 rounded-lg flex-1">
-                                 <FormattedText text={chat.response} />
-                               </div>
-                             </div>
-                          </div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                    
-                    <div className="flex gap-2">
-                      <Textarea
-                        placeholder="Digite sua mensagem..."
-                        value={chatInput}
-                        onChange={(e) => setChatInput(e.target.value)}
-                        className="min-h-[60px]"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSendMessage();
-                          }
-                        }}
+                {/* Show Briefing Form if needed */}
+                {showBriefing && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <FileText className="w-5 h-5" />
+                        Passo 1: Briefing de Marketing
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <PlanningBriefingForm 
+                        onSubmit={handleBriefingSubmit} 
+                        onCancel={() => setShowBriefing(false)} 
                       />
-                      <Button 
-                        onClick={handleSendMessage}
-                        disabled={isLoading || !chatInput.trim()}
-                        className="px-6"
-                      >
-                        {isLoading ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Send className="w-4 h-4" />
-                        )}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Chat Interface - only show if briefing is completed */}
+                {!showBriefing && (
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                      <CardTitle className="flex items-center gap-2">
+                        <MessageSquare className="w-5 h-5" />
+                        Passo 2: Chat com Assistente IA
+                      </CardTitle>
+                      {activeSession.briefing_completed && (
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => setShowBriefing(true)}
+                        >
+                          <FileText className="w-4 h-4 mr-2" />
+                          Novo Briefing
+                        </Button>
+                      )}
+                    </CardHeader>
+                    <CardContent>
+                      <ScrollArea className="h-[400px] mb-4 p-4 border rounded-lg">
+                        <div className="space-y-4">
+                          {chatHistory.map((chat) => (
+                            <div key={chat.id} className="space-y-2">
+                              <div className="flex items-start gap-2">
+                                <User className="w-5 h-5 mt-1 text-blue-600" />
+                                <div className="bg-blue-50 p-3 rounded-lg flex-1">
+                                  <p className="text-sm">{chat.message}</p>
+                                </div>
+                              </div>
+                               <div className="flex items-start gap-2">
+                                 <Bot className="w-5 h-5 mt-1 text-green-600" />
+                                 <div className="bg-green-50 p-3 rounded-lg flex-1">
+                                   <FormattedText text={chat.response} />
+                                 </div>
+                               </div>
+                            </div>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                      
+                      <div className="flex gap-2">
+                        <Textarea
+                          placeholder="Digite sua mensagem ou edite o prompt gerado pelo briefing..."
+                          value={chatInput}
+                          onChange={(e) => setChatInput(e.target.value)}
+                          className="min-h-[60px]"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSendMessage();
+                            }
+                          }}
+                        />
+                        <Button 
+                          onClick={handleSendMessage}
+                          disabled={isLoading || !chatInput.trim()}
+                          className="px-6"
+                        >
+                          {isLoading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Send className="w-4 h-4" />
+                          )}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* Generated Content */}
                 <Card>
