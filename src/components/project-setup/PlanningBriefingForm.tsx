@@ -42,8 +42,6 @@ interface BriefingData {
   // Novos campos
   orcamento?: string;
   concorrentes?: string[];
-  materiaisExistentes?: string;
-  historicoComConcorrente?: string;
   sazonalidades?: string;
 }
 
@@ -127,8 +125,6 @@ const TOOLTIPS = {
   metricas: "Como você vai medir o sucesso da campanha",
   orcamento: "Orçamento disponível para toda a campanha",
   concorrentes: "Principais concorrentes para análise e diferenciação",
-  materiais: "Assets já disponíveis como logos, fotos, vídeos",
-  historico: "O que já foi testado anteriormente e os resultados",
   sazonalidades: "Épocas do ano importantes para seu negócio"
 };
 
@@ -149,8 +145,6 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
     observacoes: "",
     orcamento: "",
     concorrentes: [],
-    materiaisExistentes: "",
-    historicoComConcorrente: "",
     sazonalidades: ""
   });
 
@@ -756,45 +750,6 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
             </div>
           </div>
 
-          {/* Materiais Existentes */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Label className="text-base font-medium">Materiais/Assets Existentes</Label>
-              <Tooltip>
-                <TooltipTrigger>
-                  <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>{TOOLTIPS.materiais}</p>
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            <Textarea
-              placeholder="Descreva que tipo de materiais já possui: logos, fotos, vídeos, templates, etc."
-              value={briefing.materiaisExistentes}
-              onChange={(e) => setBriefing(prev => ({...prev, materiaisExistentes: e.target.value}))}
-            />
-          </div>
-
-          {/* Histórico */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Label className="text-base font-medium">Histórico de Campanhas</Label>
-              <Tooltip>
-                <TooltipTrigger>
-                  <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>{TOOLTIPS.historico}</p>
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            <Textarea
-              placeholder="Conte sobre campanhas anteriores: o que funcionou, o que não funcionou, aprendizados..."
-              value={briefing.historicoComConcorrente}
-              onChange={(e) => setBriefing(prev => ({...prev, historicoComConcorrente: e.target.value}))}
-            />
-          </div>
 
           {/* Sazonalidades */}
           <div className="space-y-4">
