@@ -9,7 +9,7 @@ const corsHeaders = {
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
-  Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
 );
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
@@ -176,13 +176,23 @@ serve(async (req) => {
       throw new Error('OpenAI API key not configured');
     }
 
-    // ETAPA 1: Carregar dados da sessão em paralelo
+    // ETAPA 1: Carregar dados da sessão com debugging detalhado
+    console.log(`🔍 INICIANDO CARREGAMENTO DE DADOS para sessionId: ${sessionId}`);
+    console.log(`🔧 Usando credentials: ${supabase.supabaseKey ? 'SERVICE_ROLE_KEY detectada' : 'ANON_KEY detectada'}`);
+    
     const [sessionResult, planningsResult, contentsResult, interactionsResult] = await Promise.all([
       supabase.from('marketing_sessions').select('*').eq('id', sessionId).single(),
       supabase.from('marketing_plannings').select('*').eq('session_id', sessionId).order('created_at', { ascending: false }),
       supabase.from('marketing_contents').select('*').eq('session_id', sessionId).order('created_at', { ascending: false }),
       supabase.from('agent_interactions').select('*').eq('session_id', sessionId).order('created_at', { ascending: true })
     ]);
+
+    // Log detalhado dos resultados das queries
+    console.log(`📊 RESULTADOS DAS QUERIES:`);
+    console.log(`   Session: ${sessionResult.error ? 'ERRO' : 'OK'} - ${sessionResult.error?.message || 'Dados carregados'}`);
+    console.log(`   Plannings: ${planningsResult.error ? 'ERRO' : 'OK'} - ${planningsResult.error?.message || `${planningsResult.data?.length || 0} registros`}`);
+    console.log(`   Contents: ${contentsResult.error ? 'ERRO' : 'OK'} - ${contentsResult.error?.message || `${contentsResult.data?.length || 0} registros`}`);
+    console.log(`   Interactions: ${interactionsResult.error ? 'ERRO' : 'OK'} - ${interactionsResult.error?.message || `${interactionsResult.data?.length || 0} registros`}`);
 
     const session = sessionResult.data;
     const plannings = planningsResult.data || [];
