@@ -1,640 +1,494 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Plus, MessageCircle, FileText, Share2, Mail, Settings, Eye, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { toast } from "sonner";
-import Header from "@/components/Header";
-import PlanningBriefingForm from "@/components/project-setup/PlanningBriefingForm";
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import { toast } from '@/hooks/use-toast';
+import PlanningBriefingForm from '@/components/project-setup/PlanningBriefingForm';
+import { FormattedText } from '@/components/FormattedText';
+import { 
+  MessageSquare, 
+  Plus, 
+  Send, 
+  Clock, 
+  FileText, 
+  Calendar,
+  Bot,
+  User,
+  CheckCircle,
+  Eye,
+  Loader2,
+  TestTube2
+} from 'lucide-react';
 
+// N8N Webhook URL
+const N8N_WEBHOOK_URL = 'https://thebakery.app.n8n.cloud/webhook/053b596f-10c5-4b57-acc1-4f6e60e78d65';
+
+// Local Storage Keys
+const STORAGE_KEYS = {
+  SESSIONS: 'n8n-marketing-sessions',
+  ACTIVE_SESSION: 'n8n-active-session',
+  CHAT_HISTORY: 'n8n-chat-history',
+  CONTENTS: 'n8n-marketing-contents'
+};
+
+// Interfaces
 interface MarketingSession {
   id: string;
   title: string;
   description: string;
-  status: string;
+  status: 'active' | 'completed';
+  created_at: string;
+}
+
+interface ChatMessage {
+  id: string;
+  session_id: string;
+  message: string;
+  response: string;
   created_at: string;
 }
 
 interface MarketingContent {
   id: string;
-  type: string;
+  session_id: string;
+  type: 'planning' | 'social_media' | 'newsletter';
   platform?: string;
   title: string;
-  status: string;
+  content: string;
+  status: 'generated' | 'approved';
   created_at: string;
-  content: any;
 }
 
-export default function Marketing() {
+export default function Planning() {
   const { user } = useAuth();
+  
+  // State management
   const [sessions, setSessions] = useState<MarketingSession[]>([]);
   const [activeSession, setActiveSession] = useState<MarketingSession | null>(null);
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [contents, setContents] = useState<MarketingContent[]>([]);
-  const [isCreateSessionOpen, setIsCreateSessionOpen] = useState(false);
-  const [newSession, setNewSession] = useState({ title: "", description: "" });
-  const [chatMessage, setChatMessage] = useState("");
-  const [chatHistory, setChatHistory] = useState<any[]>([]);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [showBriefingForm, setShowBriefingForm] = useState(false);
-  const [isThinking, setIsThinking] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  
+  // Modal states
+  const [showNewSessionDialog, setShowNewSessionDialog] = useState(false);
+  const [showContentDialog, setShowContentDialog] = useState(false);
   const [selectedContent, setSelectedContent] = useState<MarketingContent | null>(null);
-  const [showContentModal, setShowContentModal] = useState(false);
-  const [latestPlanning, setLatestPlanning] = useState<any>(null);
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const [newSessionTitle, setNewSessionTitle] = useState('');
+  const [newSessionDescription, setNewSessionDescription] = useState('');
 
+  // Load data from localStorage
   useEffect(() => {
-    if (user) {
-      loadSessions();
+    if (!user) return;
+    
+    const storedSessions = localStorage.getItem(STORAGE_KEYS.SESSIONS);
+    const storedActiveSession = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
+    const storedContents = localStorage.getItem(STORAGE_KEYS.CONTENTS);
+    
+    if (storedSessions) {
+      setSessions(JSON.parse(storedSessions));
+    }
+    
+    if (storedActiveSession) {
+      const activeSessionData = JSON.parse(storedActiveSession);
+      setActiveSession(activeSessionData);
+      loadChatHistory(activeSessionData.id);
+    }
+    
+    if (storedContents) {
+      setContents(JSON.parse(storedContents));
     }
   }, [user]);
 
-  useEffect(() => {
-    if (activeSession) {
-      loadContents();
-      loadChatHistory();
-    }
-  }, [activeSession]);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [chatHistory, isThinking]);
-
-  const scrollToBottom = () => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  // Save data to localStorage
+  const saveToStorage = (key: string, data: any) => {
+    localStorage.setItem(key, JSON.stringify(data));
   };
 
-  const loadSessions = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('marketing_sessions')
-        .select('*')
-        .eq('user_id', user?.id)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setSessions(data || []);
-    } catch (error) {
-      console.error('Error loading sessions:', error);
-      toast.error('Erro ao carregar sessões');
+  const loadChatHistory = (sessionId: string) => {
+    const storedHistory = localStorage.getItem(`${STORAGE_KEYS.CHAT_HISTORY}-${sessionId}`);
+    if (storedHistory) {
+      setChatHistory(JSON.parse(storedHistory));
+    } else {
+      setChatHistory([]);
     }
   };
 
-  const loadContents = async () => {
-    if (!activeSession) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('marketing_contents')
-        .select('*')
-        .eq('session_id', activeSession.id)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setContents(data || []);
-      
-      // Find latest planning
-      const planning = data?.find(content => content.type === 'planning');
-      setLatestPlanning(planning);
-    } catch (error) {
-      console.error('Error loading contents:', error);
-    }
-  };
-
-  const loadChatHistory = async () => {
-    if (!activeSession) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('agent_interactions')
-        .select('*')
-        .eq('session_id', activeSession.id)
-        .order('created_at', { ascending: true });
-
-      if (error) throw error;
-      setChatHistory(data || []);
-    } catch (error) {
-      console.error('Error loading chat history:', error);
-    }
-  };
-
-  const createSession = async () => {
-    if (!newSession.title.trim()) {
-      toast.error('Título é obrigatório');
-      return;
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('marketing_sessions')
-        .insert({
-          user_id: user?.id,
-          title: newSession.title,
-          description: newSession.description,
-          status: 'active'
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      
-      setSessions([data, ...sessions]);
-      setActiveSession(data);
-      setNewSession({ title: "", description: "" });
-      setIsCreateSessionOpen(false);
-      toast.success('Sessão criada com sucesso!');
-    } catch (error) {
-      console.error('Error creating session:', error);
-      toast.error('Erro ao criar sessão');
-    }
-  };
-
-  const sendMessageToSupervisor = async () => {
-    if (!chatMessage.trim() || !activeSession) return;
-
-    const userMessage = chatMessage;
-    setChatMessage("");
-    setIsThinking(true);
-
-    // Add user message immediately
-    const newUserMessage = {
-      agent_type: 'user',
-      message: { content: userMessage },
+  const createSession = () => {
+    if (!newSessionTitle.trim()) return;
+    
+    const newSession: MarketingSession = {
+      id: Date.now().toString(),
+      title: newSessionTitle,
+      description: newSessionDescription,
+      status: 'active',
       created_at: new Date().toISOString()
     };
-    setChatHistory(prev => [...prev, newUserMessage]);
+    
+    const updatedSessions = [newSession, ...sessions];
+    setSessions(updatedSessions);
+    saveToStorage(STORAGE_KEYS.SESSIONS, updatedSessions);
+    
+    setActiveSession(newSession);
+    saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, newSession);
+    
+    setNewSessionTitle('');
+    setNewSessionDescription('');
+    setShowNewSessionDialog(false);
+    
+    toast({
+      title: "Sessão criada",
+      description: "Nova sessão de marketing criada com sucesso!",
+    });
+  };
 
+  const switchSession = (session: MarketingSession) => {
+    setActiveSession(session);
+    saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, session);
+    loadChatHistory(session.id);
+  };
+
+  // Send message to N8N webhook
+  const sendToN8N = async (message: string, context?: any) => {
+    if (!activeSession) return;
+    
+    setIsLoading(true);
+    
     try {
-      // Include planning context if available
-      const messageBody: any = {
-        message: userMessage,
-        sessionId: activeSession.id
+      const payload = {
+        session_id: activeSession.id,
+        user_id: user?.id,
+        message: message,
+        context: context,
+        timestamp: new Date().toISOString(),
+        chat_history: chatHistory.slice(-5) // Send last 5 messages for context
       };
-
-      if (latestPlanning) {
-        messageBody.planningContext = latestPlanning.content;
-      }
-
-      const { data, error } = await supabase.functions.invoke('marketing-supervisor', {
-        body: messageBody
+      
+      console.log('📤 Enviando para N8N:', payload);
+      
+      const response = await fetch(N8N_WEBHOOK_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
       });
-
-      if (error) throw error;
-
-      // Add supervisor response
-      const supervisorMessage = {
-        agent_type: 'supervisor',
-        message: { content: data.response },
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      console.log('📥 Resposta do N8N:', result);
+      
+      // Extract response from N8N output with fallbacks
+      const n8nResponse = result.output || result.response || result.message || JSON.stringify(result);
+      
+      // Save conversation to localStorage
+      const newMessage: ChatMessage = {
+        id: Date.now().toString(),
+        session_id: activeSession.id,
+        message: message,
+        response: n8nResponse,
         created_at: new Date().toISOString()
       };
       
-      setChatHistory(prev => [...prev, supervisorMessage]);
-      toast.success('Mensagem enviada ao supervisor');
-    } catch (error) {
-      console.error('Error sending message:', error);
-      toast.error('Erro ao enviar mensagem');
-    } finally {
-      setIsThinking(false);
-    }
-  };
-
-  const handleBriefingSubmit = (formattedPrompt: string) => {
-    // Fechar o modal do briefing
-    setShowBriefingForm(false);
-    
-    // Pré-popular o campo de chat com o prompt formatado
-    setChatMessage(formattedPrompt);
-    
-    // Mostrar toast informativo
-    toast.success('Prompt criado! Revise e envie a mensagem para o supervisor.');
-    
-    // Focar no campo de input (scroll para o chat)
-    setTimeout(() => {
-      const chatInput = document.getElementById('chat-input');
-      if (chatInput) {
-        chatInput.focus();
-        chatInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const updatedHistory = [...chatHistory, newMessage];
+      setChatHistory(updatedHistory);
+      saveToStorage(`${STORAGE_KEYS.CHAT_HISTORY}-${activeSession.id}`, updatedHistory);
+      
+      // If N8N generated content, save it
+      if (result.content) {
+        const newContent: MarketingContent = {
+          id: Date.now().toString(),
+          session_id: activeSession.id,
+          type: result.content_type || 'planning',
+          title: result.content_title || 'Conteúdo Gerado',
+          content: result.content,
+          status: 'generated',
+          created_at: new Date().toISOString()
+        };
+        
+        const updatedContents = [newContent, ...contents];
+        setContents(updatedContents);
+        saveToStorage(STORAGE_KEYS.CONTENTS, updatedContents);
       }
-    }, 100);
-  };
-
-  const generateSocialMedia = async (platform: string, planningId: string) => {
-    setIsGenerating(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('social-media-agent', {
-        body: {
-          planningId,
-          platform,
-          sessionId: activeSession?.id
-        }
-      });
-
-      if (error) throw error;
-
-      toast.success(`Conteúdo para ${platform} gerado com sucesso!`);
-      loadContents();
-      loadChatHistory();
+      
+      setChatInput('');
+      
     } catch (error) {
-      console.error('Error generating social media content:', error);
-      toast.error('Erro ao gerar conteúdo');
+      console.error('❌ Erro ao comunicar com N8N:', error);
+      toast({
+        title: "Erro na comunicação",
+        description: "Falha ao comunicar com o N8N. Verifique a conexão.",
+        variant: "destructive",
+      });
     } finally {
-      setIsGenerating(false);
+      setIsLoading(false);
     }
   };
 
-  const generateNewsletter = async (planningId: string, type: string = 'informativa') => {
-    setIsGenerating(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('newsletter-agent', {
-        body: {
-          planningId,
-          newsletterType: type,
-          sessionId: activeSession?.id
-        }
-      });
+  const handleSendMessage = () => {
+    if (!chatInput.trim() || !activeSession) return;
+    sendToN8N(chatInput);
+  };
 
-      if (error) throw error;
+  const handleBriefingSubmit = (briefingData: any) => {
+    const briefingText = `
+**NOVO BRIEFING DE MARKETING**
 
-      toast.success('Newsletter gerada com sucesso!');
-      loadContents();
-      loadChatHistory();
-    } catch (error) {
-      console.error('Error generating newsletter:', error);
-      toast.error('Erro ao gerar newsletter');
-    } finally {
-      setIsGenerating(false);
-    }
+**Período:** ${briefingData.periodo?.inicio} até ${briefingData.periodo?.fim}
+**Objetivos:** ${briefingData.objetivos?.join(', ')}
+**Personas:** ${briefingData.personas?.join(', ')}
+**Canais:** ${briefingData.canais?.map((c: any) => `${c.nome} (${c.frequencia})`).join(', ')}
+**Pilares de Conteúdo:** ${briefingData.pilares?.join(', ')}
+**Tom de Voz:** ${briefingData.tomDeVoz}
+
+Por favor, analise este briefing e me ajude a criar um plano de marketing estratégico.
+    `.trim();
+    
+    setChatInput(briefingText);
   };
 
   const handleContentView = (content: MarketingContent) => {
     setSelectedContent(content);
-    setShowContentModal(true);
-  };
-
-  const handleApproveContent = async (content: MarketingContent) => {
-    try {
-      const { error } = await supabase
-        .from('marketing_contents')
-        .update({ status: 'approved' })
-        .eq('id', content.id);
-
-      if (error) throw error;
-
-      toast.success('Conteúdo aprovado com sucesso!');
-      loadContents(); // Recarregar a lista
-    } catch (error) {
-      console.error('Error approving content:', error);
-      toast.error('Erro ao aprovar conteúdo');
-    }
+    setShowContentDialog(true);
   };
 
   const formatTimestamp = (timestamp: string) => {
-    return new Date(timestamp).toLocaleString('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit'
-    });
+    return new Date(timestamp).toLocaleString('pt-BR');
   };
 
-  return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      
-      <main className="container mx-auto px-4 py-8">
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* Sidebar - Sessions */}
-          <div className="lg:w-1/3 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">Sessões de Marketing</h2>
-              <Dialog open={isCreateSessionOpen} onOpenChange={setIsCreateSessionOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Nova Sessão
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Criar Nova Sessão</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <Input
-                      placeholder="Título da sessão"
-                      value={newSession.title}
-                      onChange={(e) => setNewSession({ ...newSession, title: e.target.value })}
-                    />
-                    <Textarea
-                      placeholder="Descrição (opcional)"
-                      value={newSession.description}
-                      onChange={(e) => setNewSession({ ...newSession, description: e.target.value })}
-                    />
-                    <Button onClick={createSession} className="w-full">
-                      Criar Sessão
-                    </Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Carregando...</p>
+      </div>
+    );
+  }
 
-            <div className="space-y-2">
-              {sessions.map((session) => (
-                <Card
-                  key={session.id}
-                  className={`cursor-pointer transition-colors ${
-                    activeSession?.id === session.id ? 'border-primary bg-primary/5' : ''
-                  }`}
-                  onClick={() => setActiveSession(session)}
-                >
-                  <CardContent className="p-4">
-                    <h3 className="font-semibold truncate">{session.title}</h3>
-                    <p className="text-sm text-muted-foreground truncate">{session.description}</p>
-                    <Badge variant="secondary" className="mt-2">
-                      {session.status}
-                    </Badge>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+      <div className="container mx-auto p-6">
+        {/* Header with N8N Badge */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <h1 className="text-3xl font-bold text-slate-900">Marketing Planning</h1>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Sidebar - Sessions */}
+          <div className="lg:col-span-1">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-lg">Sessões</CardTitle>
+                <Dialog open={showNewSessionDialog} onOpenChange={setShowNewSessionDialog}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="h-8 w-8 p-0">
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Nova Sessão</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <Input
+                        placeholder="Título da sessão"
+                        value={newSessionTitle}
+                        onChange={(e) => setNewSessionTitle(e.target.value)}
+                      />
+                      <Textarea
+                        placeholder="Descrição (opcional)"
+                        value={newSessionDescription}
+                        onChange={(e) => setNewSessionDescription(e.target.value)}
+                      />
+                      <Button onClick={createSession} className="w-full">
+                        Criar Sessão
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-2">
+                    {sessions.map((session) => (
+                      <Card
+                        key={session.id}
+                        className={`p-3 cursor-pointer transition-colors ${
+                          activeSession?.id === session.id 
+                            ? 'bg-primary/10 border-primary' 
+                            : 'hover:bg-slate-50'
+                        }`}
+                        onClick={() => switchSession(session)}
+                      >
+                        <h4 className="font-semibold text-sm">{session.title}</h4>
+                        <p className="text-xs text-slate-600 mt-1">
+                          {formatTimestamp(session.created_at)}
+                        </p>
+                      </Card>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Main Content */}
-          <div className="lg:w-2/3 space-y-6">
+          <div className="lg:col-span-3">
             {activeSession ? (
-              <>
-                {/* Session Header */}
+              <div className="space-y-6">
+                {/* Briefing Form */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <MessageCircle className="h-5 w-5" />
-                      {activeSession.title}
+                      <FileText className="w-5 h-5" />
+                      Briefing de Marketing
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-muted-foreground">{activeSession.description}</p>
+                    <PlanningBriefingForm 
+                      onSubmit={handleBriefingSubmit} 
+                      onCancel={() => {}} 
+                    />
                   </CardContent>
                 </Card>
-
-                {/* Action Buttons */}
-                <div className="flex gap-2 flex-wrap">
-                   <Button onClick={() => setShowBriefingForm(true)} disabled={isGenerating}>
-                     {isGenerating ? (
-                       <>
-                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
-                         Gerando...
-                       </>
-                     ) : (
-                       <>
-                         <FileText className="h-4 w-4 mr-2" />
-                         Criar Planning Completo
-                       </>
-                     )}
-                   </Button>
-                  <Button variant="outline" disabled={isGenerating || contents.filter(c => c.type === 'planning').length === 0}>
-                    <Share2 className="h-4 w-4 mr-2" />
-                    Social Media
-                  </Button>
-                  <Button variant="outline" disabled={isGenerating || contents.filter(c => c.type === 'planning').length === 0}>
-                    <Mail className="h-4 w-4 mr-2" />
-                    Newsletter
-                  </Button>
-                </div>
-
-                {/* Briefing Form Dialog */}
-                {showBriefingForm && (
-                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-background rounded-lg max-h-[90vh] overflow-y-auto">
-                      <PlanningBriefingForm
-                        onSubmit={handleBriefingSubmit}
-                        onCancel={() => setShowBriefingForm(false)}
-                        isLoading={false}
-                      />
-                    </div>
-                  </div>
-                )}
 
                 {/* Chat Interface */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <MessageCircle className="h-5 w-5" />
-                      Chat com Supervisor
-                      {latestPlanning && (
-                        <Badge variant="outline" className="text-xs">
-                          <FileText className="h-3 w-3 mr-1" />
-                          Planning Ativo
-                        </Badge>
-                      )}
+                      <MessageSquare className="w-5 h-5" />
+                      Chat com Assistente IA
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                     <div className="h-96 overflow-y-auto border rounded-lg p-4 space-y-3">
-                       {chatHistory.map((interaction, index) => (
-                         <div
-                           key={index}
-                           className={`p-3 rounded-lg transition-all duration-200 ${
-                             interaction.agent_type === 'user'
-                               ? 'bg-primary text-primary-foreground ml-12 animate-fade-in'
-                               : interaction.agent_type === 'planning'
-                               ? 'bg-blue-50 border border-blue-200 mr-12 animate-fade-in'
-                               : 'bg-muted mr-12 animate-fade-in'
-                           }`}
-                         >
-                           <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                             {interaction.agent_type === 'user' 
-                               ? '👤 Você' 
-                               : interaction.agent_type === 'planning'
-                               ? '🎯 Planning Agent'
-                               : '🤖 Supervisor'}
-                             <span className="text-xs opacity-70">
-                               {formatTimestamp(interaction.created_at)}
-                             </span>
-                           </div>
-                           <div className="text-sm whitespace-pre-wrap">
-                             {interaction.message?.content || 
-                              interaction.message?.user_message || 
-                              interaction.message?.supervisor_response}
-                           </div>
-                           {interaction.agent_type === 'planning' && (
-                             <div className="mt-3 pt-2 border-t border-blue-200">
-                               <Badge variant="secondary" className="text-xs">
-                                 Planning Estratégico Gerado
-                               </Badge>
-                             </div>
-                           )}
-                         </div>
-                       ))}
-                       
-                       {isThinking && (
-                         <div className="bg-muted mr-12 p-3 rounded-lg animate-fade-in">
-                           <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                             🤖 Supervisor
-                             <Clock className="h-3 w-3" />
-                           </div>
-                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                             <div className="flex space-x-1">
-                               <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                               <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                               <div className="w-2 h-2 bg-primary rounded-full animate-bounce"></div>
-                             </div>
-                             Agente está pensando...
-                           </div>
-                         </div>
-                       )}
-                       
-                       {chatHistory.length === 0 && !isThinking && (
-                         <div className="text-center text-muted-foreground py-12">
-                           <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                           <h4 className="font-semibold mb-2">Bem-vindo ao Chat Inteligente!</h4>
-                           <p className="text-sm">
-                             {latestPlanning 
-                               ? "Seu planning está carregado como contexto. Faça perguntas sobre estratégia, conteúdo ou solicite ajustes."
-                               : "Comece gerando um planning ou enviando uma mensagem para interagir com o supervisor."
-                             }
-                           </p>
-                         </div>
-                       )}
-                       <div ref={chatEndRef} />
-                     </div>
-                     <div className="flex gap-2">
-                       <Textarea
-                         id="chat-input"
-                         placeholder={latestPlanning ? "Pergunte sobre o planning ou solicite ajustes..." : "Digite sua mensagem..."}
-                         value={chatMessage}
-                         onChange={(e) => setChatMessage(e.target.value)}
-                         onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessageToSupervisor()}
-                         disabled={isThinking}
-                         className="flex-1 min-h-[100px] resize-none"
-                         rows={3}
-                       />
-                       <div className="flex flex-col gap-2">
-                         <Button onClick={sendMessageToSupervisor} disabled={isThinking || !chatMessage.trim()}>
-                           {isThinking ? 'Enviando...' : 'Enviar'}
-                         </Button>
-                         {chatMessage.trim() && (
-                           <Button 
-                             variant="outline" 
-                             size="sm"
-                             onClick={() => setChatMessage("")}
-                           >
-                             Limpar
-                           </Button>
-                         )}
-                       </div>
-                     </div>
-                  </CardContent>
-                </Card>
-
-                {/* Generated Contents */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Conteúdos Gerados</CardTitle>
-                  </CardHeader>
                   <CardContent>
-                    {contents.length > 0 ? (
-                      <div className="grid gap-4">
-                        {contents.map((content) => (
-                          <div key={content.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
-                             <div className="flex items-center justify-between">
-                               <h4 className="font-semibold">{content.title}</h4>
-                               <div className="flex gap-2">
-                                 <Button
-                                   variant="outline"
-                                   size="sm"
-                                   onClick={() => handleContentView(content)}
-                                   className="h-8"
-                                 >
-                                   <Eye className="h-3 w-3 mr-1" />
-                                   Ver Detalhes
-                                 </Button>
-                                 {content.status === 'draft' && (
-                                   <Button
-                                     size="sm"
-                                     onClick={() => handleApproveContent(content)}
-                                     className="h-8"
-                                   >
-                                     Aprovar
-                                   </Button>
-                                 )}
-                                 <Badge variant={content.type === 'planning' ? 'default' : 'secondary'}>
-                                   {content.type}
-                                 </Badge>
-                                 {content.platform && (
-                                   <Badge variant="outline">{content.platform}</Badge>
-                                 )}
-                                 <Badge variant={content.status === 'approved' ? 'default' : 'secondary'}>
-                                   {content.status}
-                                 </Badge>
+                    <ScrollArea className="h-[400px] mb-4 p-4 border rounded-lg">
+                      <div className="space-y-4">
+                        {chatHistory.map((chat) => (
+                          <div key={chat.id} className="space-y-2">
+                            <div className="flex items-start gap-2">
+                              <User className="w-5 h-5 mt-1 text-blue-600" />
+                              <div className="bg-blue-50 p-3 rounded-lg flex-1">
+                                <p className="text-sm">{chat.message}</p>
+                              </div>
+                            </div>
+                             <div className="flex items-start gap-2">
+                               <Bot className="w-5 h-5 mt-1 text-green-600" />
+                               <div className="bg-green-50 p-3 rounded-lg flex-1">
+                                 <FormattedText text={chat.response} />
                                </div>
                              </div>
-                            <p className="text-sm text-muted-foreground mt-2">
-                              {new Date(content.created_at).toLocaleString('pt-BR')}
-                            </p>
                           </div>
                         ))}
                       </div>
-                    ) : (
-                      <div className="text-center py-8 text-muted-foreground">
-                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        <p>Nenhum conteúdo gerado ainda.</p>
-                        <p className="text-sm">Crie um planning para começar.</p>
-                      </div>
-                    )}
+                    </ScrollArea>
+                    
+                    <div className="flex gap-2">
+                      <Textarea
+                        placeholder="Digite sua mensagem..."
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        className="min-h-[60px]"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                      />
+                      <Button 
+                        onClick={handleSendMessage}
+                        disabled={isLoading || !chatInput.trim()}
+                        className="px-6"
+                      >
+                        {isLoading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
 
-                {/* Content Details Modal */}
-                <Dialog open={showContentModal} onOpenChange={setShowContentModal}>
-                  <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle className="flex items-center gap-2">
-                        <FileText className="h-5 w-5" />
-                        {selectedContent?.title}
-                        <Badge variant={selectedContent?.type === 'planning' ? 'default' : 'secondary'}>
-                          {selectedContent?.type}
-                        </Badge>
-                        {selectedContent?.platform && (
-                          <Badge variant="outline">{selectedContent.platform}</Badge>
-                        )}
-                      </DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                      <div className="text-sm text-muted-foreground">
-                        Criado em: {selectedContent && new Date(selectedContent.created_at).toLocaleString('pt-BR')}
-                      </div>
-                      {selectedContent?.content && (
-                        <div className="bg-muted p-4 rounded-lg">
-                          <h4 className="font-semibold mb-2">Conteúdo:</h4>
-                          <pre className="whitespace-pre-wrap text-sm overflow-x-auto">
-                            {typeof selectedContent.content === 'string' 
-                              ? selectedContent.content 
-                              : JSON.stringify(selectedContent.content, null, 2)}
-                          </pre>
-                        </div>
-                      )}
+                {/* Generated Content */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileText className="w-5 h-5" />
+                      Conteúdo Gerado
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {contents
+                        .filter(content => content.session_id === activeSession.id)
+                        .map((content) => (
+                          <Card key={content.id} className="p-4">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <Badge variant="outline">{content.type}</Badge>
+                                <h4 className="font-semibold">{content.title}</h4>
+                                <span className="text-sm text-slate-500">
+                                  {formatTimestamp(content.created_at)}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Button 
+                                  size="sm" 
+                                  variant="outline"
+                                  onClick={() => handleContentView(content)}
+                                >
+                                  <Eye className="w-4 h-4 mr-1" />
+                                  Ver
+                                </Button>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
                     </div>
-                  </DialogContent>
-                </Dialog>
-              </>
+                  </CardContent>
+                </Card>
+              </div>
             ) : (
-              <Card>
-                <CardContent className="text-center py-12">
-                  <MessageCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <h3 className="text-lg font-semibold mb-2">Selecione uma Sessão</h3>
-                  <p className="text-muted-foreground">
-                    Escolha uma sessão existente ou crie uma nova para começar a trabalhar com os agentes de marketing.
-                  </p>
-                </CardContent>
+              <Card className="p-12 text-center">
+                <MessageSquare className="w-16 h-16 mx-auto text-slate-400 mb-4" />
+                <h3 className="text-xl font-semibold mb-2">Nenhuma sessão ativa</h3>
+                <p className="text-slate-600 mb-4">
+                  Crie uma nova sessão para começar a trabalhar
+                </p>
+                <Button onClick={() => setShowNewSessionDialog(true)}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Criar Primeira Sessão
+                </Button>
               </Card>
             )}
           </div>
         </div>
-      </main>
+
+        {/* Content View Dialog */}
+        <Dialog open={showContentDialog} onOpenChange={setShowContentDialog}>
+          <DialogContent className="max-w-4xl max-h-[80vh]">
+            <DialogHeader>
+              <DialogTitle>{selectedContent?.title}</DialogTitle>
+            </DialogHeader>
+            <ScrollArea className="max-h-[60vh]">
+              <pre className="whitespace-pre-wrap text-sm p-4 bg-slate-50 rounded-lg">
+                {selectedContent?.content}
+              </pre>
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   );
 }

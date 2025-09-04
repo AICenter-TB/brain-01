@@ -70,7 +70,7 @@ export default function MarketingDashboard() {
   const navigate = useNavigate();
 
   const handleCreateDocument = (type: string) => {
-    navigate(`/planning?type=${type}`);
+    navigate(`/planning`);
   };
 
   const getStatusBadge = (status: string) => {
