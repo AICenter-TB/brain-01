@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { X, Plus, HelpCircle, Save, Upload } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
 import { useBriefingProgress } from "@/hooks/useBriefingProgress";
 import { useBriefingAutosave } from "@/hooks/useBriefingAutosave";
 import { formatBriefingAsPrompt, type BriefingData } from "@/lib/utils/briefingFormatter";
@@ -142,7 +142,10 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
     if (draft) {
       setBriefing(draft);
       setShowDraftAlert(false);
-      toast.success("Rascunho carregado com sucesso");
+      toast({
+        title: "Sucesso",
+        description: "Rascunho carregado com sucesso",
+      });
     }
   };
 
@@ -298,15 +301,26 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
     }
 
     if (errors.length > 0) {
-      toast.error(`Corrija os seguintes campos: ${errors.join(", ")}`);
+      toast({
+        title: "Erro de validação",
+        description: `Corrija os seguintes campos: ${errors.join(", ")}`,
+        variant: "destructive",
+      });
       return;
     }
 
+    // Debug: verificar estrutura do briefing antes de enviar
+    console.log('🚀 === FORM SUBMIT ===');
+    console.log('📋 Briefing a ser enviado:', JSON.stringify(briefing, null, 2));
+    console.log('✅ Validação passou, todos os campos estão preenchidos');
+    
     // Limpar rascunho ao enviar com sucesso
     clearDraft();
     
     // Enviar objeto briefing
+    console.log('📤 Enviando briefing para Planning.tsx...');
     onSubmit(briefing);
+    console.log('✅ onSubmit executado com sucesso');
   };
 
   return (

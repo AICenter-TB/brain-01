@@ -14,6 +14,7 @@ import { ApprovedPlansSection } from '@/components/ApprovedPlansSection';
 import PlanningBriefingForm from '@/components/project-setup/PlanningBriefingForm';
 import { FormattedText } from '@/components/FormattedText';
 import { type BriefingData, formatBriefingAsPrompt } from '@/lib/utils/briefingFormatter';
+import { testBriefingData, testFormatter } from '@/lib/utils/testBriefing';
 import { 
   MessageSquare, 
   Plus, 
@@ -114,6 +115,11 @@ export default function Planning() {
       setContents(JSON.parse(storedContents));
     }
   }, [user]);
+
+  // Monitor chatInput changes for debugging
+  useEffect(() => {
+    console.log('🔍 ChatInput mudou:', chatInput ? `"${chatInput.substring(0, 100)}..."` : 'vazio');
+  }, [chatInput]);
 
   // Save data to localStorage
   const saveToStorage = (key: string, data: any) => {
@@ -253,35 +259,73 @@ export default function Planning() {
   };
 
   const handleBriefingSubmit = (briefingData: BriefingData) => {
+    console.log('🚀 === INÍCIO DO BRIEFING SUBMIT ===');
     console.log('📝 Briefing recebido:', briefingData);
-    const briefingText = formatBriefingAsPrompt(briefingData);
-    console.log('📝 Prompt formatado:', briefingText);
     
-    setChatInput(briefingText);
-    console.log('📝 Chat input definido:', briefingText.substring(0, 100) + '...');
-    setShowBriefing(false);
+    // Verificar se todos os campos obrigatórios existem
+    const requiredFields = ['periodo', 'objetivos', 'personas', 'canais', 'pilares', 'tomDeVoz', 'aprovador'];
+    const missingFields = requiredFields.filter(field => !briefingData[field as keyof BriefingData]);
     
-    // Mark briefing as completed
-    if (activeSession) {
-      const updatedSession = {
-        ...activeSession,
-        briefing_completed: true,
-        needs_briefing: false
-      };
-      setActiveSession(updatedSession);
-      
-      const updatedSessions = sessions.map(s => 
-        s.id === activeSession.id ? updatedSession : s
-      );
-      setSessions(updatedSessions);
-      saveToStorage(STORAGE_KEYS.SESSIONS, updatedSessions);
-      saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, updatedSession);
+    if (missingFields.length > 0) {
+      console.error('❌ Campos obrigatórios faltando:', missingFields);
+      toast({
+        title: "Erro no briefing",
+        description: `Campos obrigatórios faltando: ${missingFields.join(', ')}`,
+        variant: "destructive",
+      });
+      return;
     }
     
-    toast({
-      title: "Briefing concluído",
-      description: "Agora você pode conversar com o assistente!",
-    });
+    console.log('✅ Todos os campos obrigatórios presentes');
+    
+    try {
+      const briefingText = formatBriefingAsPrompt(briefingData);
+      console.log('📝 Prompt formatado com sucesso (tamanho):', briefingText.length);
+      console.log('📝 Preview do prompt:', briefingText.substring(0, 300) + '...');
+      
+      // Usar callback para garantir que o estado seja atualizado
+      setChatInput(prevInput => {
+        console.log('🔄 Estado anterior do chatInput:', prevInput ? prevInput.substring(0, 50) + '...' : 'vazio');
+        console.log('🔄 Novo chatInput sendo definido:', briefingText.substring(0, 50) + '...');
+        return briefingText;
+      });
+      
+      setShowBriefing(false);
+      console.log('✅ Briefing form fechado');
+      
+      // Mark briefing as completed
+      if (activeSession) {
+        const updatedSession = {
+          ...activeSession,
+          briefing_completed: true,
+          needs_briefing: false
+        };
+        setActiveSession(updatedSession);
+        
+        const updatedSessions = sessions.map(s => 
+          s.id === activeSession.id ? updatedSession : s
+        );
+        setSessions(updatedSessions);
+        saveToStorage(STORAGE_KEYS.SESSIONS, updatedSessions);
+        saveToStorage(STORAGE_KEYS.ACTIVE_SESSION, updatedSession);
+        console.log('✅ Sessão atualizada como briefing completado');
+      }
+      
+      // Toast de sucesso
+      toast({
+        title: "Briefing processado!",
+        description: "O briefing foi formatado e está pronto para envio.",
+      });
+      
+      console.log('🚀 === FIM DO BRIEFING SUBMIT ===');
+    } catch (error) {
+      console.error('❌ Erro no processamento do briefing:', error);
+      toast({
+        title: "Erro no briefing",
+        description: "Houve um erro ao processar o briefing. Tente novamente.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleContentView = (content: MarketingContent) => {
@@ -511,6 +555,34 @@ export default function Planning() {
                           ) : (
                             <Send className="w-4 h-4" />
                           )}
+                        </Button>
+                        {/* Debug buttons - remover após correção */}
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            console.log('🔍 Estado atual do chatInput:', {
+                              length: chatInput.length,
+                              preview: chatInput.substring(0, 100),
+                              isEmpty: !chatInput.trim()
+                            });
+                          }}
+                        >
+                          Debug
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            console.log('🧪 Testando formatter...');
+                            const testResult = testFormatter();
+                            if (testResult) {
+                              setChatInput(testResult);
+                              console.log('✅ Prompt de teste aplicado ao chatInput');
+                            }
+                          }}
+                        >
+                          Teste
                         </Button>
                       </div>
                     </CardContent>
