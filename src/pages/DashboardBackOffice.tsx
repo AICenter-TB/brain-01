@@ -165,16 +165,16 @@ export default function DashboardBackOffice() {
           <h2 className="text-2xl font-semibold mb-6">Informações Rápidas</h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { title: "Projetos Ativos", value: "8", icon: Bot, iconBg: "bg-rose-100", iconColor: "text-rose-700" },
-              { title: "Propostas Criadas", value: "24", icon: FileText, iconBg: "bg-violet-100", iconColor: "text-violet-700" },
-              { title: "Documentos", value: "156", icon: Database, iconBg: "bg-indigo-100", iconColor: "text-indigo-700" },
-              { title: "Usuários", value: "12", icon: Users, iconBg: "bg-fuchsia-100", iconColor: "text-fuchsia-700" },
+              { title: "Projetos Ativos", value: "8", icon: Bot, iconColor: "text-rose-700" },
+              { title: "Propostas Criadas", value: "24", icon: FileText, iconColor: "text-violet-700" },
+              { title: "Documentos", value: "156", icon: Database, iconColor: "text-indigo-700" },
+              { title: "Usuários", value: "12", icon: Users, iconColor: "text-fuchsia-700" },
             ].map((item, index) => (
               <div 
                 key={index}
                 className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center transition hover:shadow-md hover:border-indigo-200"
               >
-                <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconBg} ${item.iconColor}`}>
+                <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconColor}`}>
                   <item.icon className="h-5 w-5" />
                 </div>
                 <p className="text-2xl font-semibold text-slate-900">{item.value}</p>
