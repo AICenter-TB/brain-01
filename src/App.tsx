@@ -42,7 +42,8 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/auth" element={<Auth />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-            <Route path="/backoffice" element={<ProtectedRoute><MarketingDashboard /></ProtectedRoute>} />
+            <Route path="/backoffice" element={<ProtectedRoute><DashboardBackOffice /></ProtectedRoute>} />
+            <Route path="/marketing" element={<ProtectedRoute><MarketingDashboard /></ProtectedRoute>} />
             <Route path="/planning" element={<ProtectedRoute><Planning /></ProtectedRoute>} />
             
             <Route path="/projects/new/step-1" element={<ProtectedRoute><ProjectSetupStep1 /></ProtectedRoute>} />
