@@ -11,6 +11,7 @@ import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import DashboardBackOffice from "./pages/DashboardBackOffice";
 import Planning from "./pages/Planning";
+import PlanningN8N from "./pages/PlanningN8N";
 import MarketingDashboard from "./pages/MarketingDashboard";
 
 import AdminRoute from "./components/AdminRoute";
@@ -45,6 +46,7 @@ const App: React.FC = () => {
             <Route path="/backoffice" element={<ProtectedRoute><DashboardBackOffice /></ProtectedRoute>} />
             <Route path="/marketing" element={<ProtectedRoute><MarketingDashboard /></ProtectedRoute>} />
             <Route path="/planning" element={<ProtectedRoute><Planning /></ProtectedRoute>} />
+            <Route path="/planning-n8n" element={<ProtectedRoute><PlanningN8N /></ProtectedRoute>} />
             
             <Route path="/projects/new/step-1" element={<ProtectedRoute><ProjectSetupStep1 /></ProtectedRoute>} />
             <Route path="/projects/new/step-2" element={<ProtectedRoute><ProjectSetupStep2 /></ProtectedRoute>} />
