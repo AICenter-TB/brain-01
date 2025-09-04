@@ -50,7 +50,8 @@ function buildConversationHistory(interactions: any[]): any[] {
       });
     }
     
-    if (data.supervisor_response) {
+    // Só adicionar resposta do supervisor se não estiver vazia
+    if (data.supervisor_response && data.supervisor_response.trim().length > 0) {
       messages.push({
         role: 'assistant', 
         content: data.supervisor_response
