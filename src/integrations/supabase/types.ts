@@ -41,6 +41,63 @@ export type Database = {
         }
         Relationships: []
       }
+      marketing_agent: {
+        Row: {
+          id: number
+          message: Json
+          session_id: string
+        }
+        Insert: {
+          id?: number
+          message: Json
+          session_id: string
+        }
+        Update: {
+          id?: number
+          message?: Json
+          session_id?: string
+        }
+        Relationships: []
+      }
+      marketing_plans: {
+        Row: {
+          briefing_data: Json | null
+          content: string
+          created_at: string
+          id: string
+          session_id: string
+          status: string
+          title: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          briefing_data?: Json | null
+          content: string
+          created_at?: string
+          id?: string
+          session_id: string
+          status?: string
+          title: string
+          type?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          briefing_data?: Json | null
+          content?: string
+          created_at?: string
+          id?: string
+          session_id?: string
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       permissions: {
         Row: {
           category: string
