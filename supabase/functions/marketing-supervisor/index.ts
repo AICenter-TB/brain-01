@@ -252,15 +252,12 @@ CRÍTICO: Sempre salve informações importantes na memória persistente:
 - Templates e padrões criados
 
 ### FORMATO DE PERSISTÊNCIA:
-```json
-{
-  "session_id": "uuid",
-  "tipo_informacao": "briefing|estrategia|feedback|preferencia",
-  "conteudo": "informação estruturada",
-  "data_criacao": "timestamp",
-  "relevancia": "alta|media|baixa"
-}
-```
+Estrutura recomendada:
+- session_id: identificador da sessão
+- tipo_informacao: briefing, estrategia, feedback ou preferencia  
+- conteudo: informação estruturada relevante
+- data_criacao: timestamp da criação
+- relevancia: alta, media ou baixa
 
 ### RECUPERAÇÃO DE CONTEXTO:
 - Sempre consulte histórico antes de iniciar novo planning
