@@ -17,7 +17,7 @@ import { useBriefingAutosave } from "@/hooks/useBriefingAutosave";
 import { formatBriefingAsPrompt, type BriefingData } from "@/lib/utils/briefingFormatter";
 
 interface Props {
-  onSubmit: (formattedPrompt: string) => void;
+  onSubmit: (briefingData: BriefingData) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
@@ -305,9 +305,8 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
     // Limpar rascunho ao enviar com sucesso
     clearDraft();
     
-    // Formatar briefing como prompt e enviar
-    const formattedPrompt = formatBriefingAsPrompt(briefing);
-    onSubmit(formattedPrompt);
+    // Enviar objeto briefing
+    onSubmit(briefing);
   };
 
   return (

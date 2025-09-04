@@ -13,6 +13,7 @@ import { useMarketingPlans } from '@/hooks/useMarketingPlans';
 import { ApprovedPlansSection } from '@/components/ApprovedPlansSection';
 import PlanningBriefingForm from '@/components/project-setup/PlanningBriefingForm';
 import { FormattedText } from '@/components/FormattedText';
+import { type BriefingData, formatBriefingAsPrompt } from '@/lib/utils/briefingFormatter';
 import { 
   MessageSquare, 
   Plus, 
@@ -251,21 +252,13 @@ export default function Planning() {
     sendToN8N(chatInput);
   };
 
-  const handleBriefingSubmit = (briefingData: any) => {
-    const briefingText = `
-**NOVO BRIEFING DE MARKETING**
-
-**Período:** ${briefingData.periodo?.inicio} até ${briefingData.periodo?.fim}
-**Objetivos:** ${briefingData.objetivos?.join(', ')}
-**Personas:** ${briefingData.personas?.join(', ')}
-**Canais:** ${briefingData.canais?.map((c: any) => `${c.nome} (${c.frequencia})`).join(', ')}
-**Pilares de Conteúdo:** ${briefingData.pilares?.join(', ')}
-**Tom de Voz:** ${briefingData.tomDeVoz}
-
-Por favor, analise este briefing e me ajude a criar um plano de marketing estratégico.
-    `.trim();
+  const handleBriefingSubmit = (briefingData: BriefingData) => {
+    console.log('📝 Briefing recebido:', briefingData);
+    const briefingText = formatBriefingAsPrompt(briefingData);
+    console.log('📝 Prompt formatado:', briefingText);
     
     setChatInput(briefingText);
+    console.log('📝 Chat input definido:', briefingText.substring(0, 100) + '...');
     setShowBriefing(false);
     
     // Mark briefing as completed
