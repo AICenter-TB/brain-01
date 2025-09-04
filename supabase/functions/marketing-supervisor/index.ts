@@ -35,32 +35,61 @@ const SYSTEM_PROMPT = `Você é o Marketing Supervisor, um agente inteligente qu
 - Evite repetir perguntas já respondidas
 - Lembre-se de decisões e aprovações anteriores`;
 
-// Função para construir histórico de mensagens
+// Função para construir histórico de mensagens com debugging avançado
 function buildConversationHistory(interactions: any[]): any[] {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
   
+  console.log(`🔍 DEBUGGING: Iniciando construção do histórico com ${interactions.length} interações`);
+  
   // Processar interações em ordem cronológica
-  interactions.forEach(interaction => {
+  interactions.forEach((interaction, index) => {
+    console.log(`🔍 DEBUGGING: Processando interação ${index + 1}:`, {
+      created_at: interaction.created_at,
+      agent_type: interaction.agent_type,
+      message_keys: Object.keys(interaction.message || {}),
+      message_structure: interaction.message
+    });
+    
     const data = interaction.message;
     
+    // Validar estrutura da mensagem
+    if (!data) {
+      console.warn(`⚠️ WARNING: Interação ${index + 1} não tem campo 'message'`);
+      return;
+    }
+    
     // Adicionar mensagem do usuário
-    if (data.user_message) {
-      messages.push({
+    if (data.user_message && data.user_message.trim().length > 0) {
+      const userMessage = {
         role: 'user',
         content: data.user_message
-      });
+      };
+      messages.push(userMessage);
+      console.log(`✅ ADICIONADA mensagem do usuário ${index + 1}:`, userMessage.content.substring(0, 100) + '...');
+    } else {
+      console.log(`⚠️ PULADA mensagem do usuário ${index + 1}: vazia ou inexistente`);
     }
     
     // Adicionar resposta do supervisor se não estiver vazia
     if (data.supervisor_response && data.supervisor_response.trim().length > 0) {
-      messages.push({
+      const assistantMessage = {
         role: 'assistant', 
         content: data.supervisor_response
-      });
+      };
+      messages.push(assistantMessage);
+      console.log(`✅ ADICIONADA resposta do supervisor ${index + 1}:`, assistantMessage.content.substring(0, 100) + '...');
+    } else {
+      console.log(`⚠️ PULADA resposta do supervisor ${index + 1}: vazia ou inexistente`);
     }
   });
   
-  console.log(`Histórico construído com ${messages.length} mensagens:`, JSON.stringify(messages, null, 2));
+  console.log(`🎯 RESULTADO: Histórico final construído com ${messages.length} mensagens (${messages.length - 1} conversas + 1 system)`);
+  
+  // Log do histórico completo para debug (limitado para não sobrecarregar)
+  messages.forEach((msg, idx) => {
+    console.log(`📝 Mensagem ${idx}: ${msg.role} - ${msg.content.substring(0, 150)}...`);
+  });
+  
   return messages;
 }
 
@@ -87,6 +116,49 @@ function buildSessionContext(session: any, plannings: any[], contents: any[]): s
   }
 
   return context;
+}
+
+// Função para extrair informações-chave do histórico de briefings
+function extractBriefingContext(interactions: any[]): string {
+  let briefingInfo = "";
+  
+  // Procurar pelo briefing mais recente
+  for (const interaction of interactions) {
+    const userMessage = interaction.message?.user_message || "";
+    
+    // Detectar se é um briefing completo
+    if (userMessage.toLowerCase().includes('briefing') && userMessage.toLowerCase().includes('período')) {
+      briefingInfo += `\n\n## BRIEFING IDENTIFICADO:\n`;
+      
+      // Extrair período
+      const periodoMatch = userMessage.match(/PERÍODO:\s*([^\n]+)/i);
+      if (periodoMatch) {
+        briefingInfo += `**Período:** ${periodoMatch[1]}\n`;
+      }
+      
+      // Extrair personas/público-alvo
+      const personasMatch = userMessage.match(/PERSONAS?:\s*([^\n]+)/i);
+      if (personasMatch) {
+        briefingInfo += `**Público-alvo:** ${personasMatch[1]}\n`;
+      }
+      
+      // Extrair objetivos
+      const objetivosMatch = userMessage.match(/OBJETIVOS?:\s*((?:[^\n]+\n?)*?)(?=\n[A-Z]+:|$)/i);
+      if (objetivosMatch) {
+        briefingInfo += `**Objetivos:** ${objetivosMatch[1].trim()}\n`;
+      }
+      
+      // Extrair canais
+      const canaisMatch = userMessage.match(/CANAIS?\s*(?:E\s*CADÊNCIA)?:\s*((?:[^\n]+\n?)*?)(?=\n[A-Z]+:|$)/i);
+      if (canaisMatch) {
+        briefingInfo += `**Canais:** ${canaisMatch[1].trim()}\n`;
+      }
+      
+      break; // Usar apenas o briefing mais recente
+    }
+  }
+  
+  return briefingInfo;
 }
 
 serve(async (req) => {
@@ -117,18 +189,46 @@ serve(async (req) => {
     const contents = contentsResult.data || [];
     const interactions = interactionsResult.data || [];
 
-    console.log(`Session context loaded: ${interactions.length} interactions, ${plannings.length} plannings, ${contents.length} contents`);
+    console.log(`🔄 Session context loaded: ${interactions.length} interactions, ${plannings.length} plannings, ${contents.length} contents`);
+
+    // Log detalhado das interações carregadas
+    if (interactions.length > 0) {
+      console.log('📋 INTERAÇÕES CARREGADAS:');
+      interactions.forEach((interaction, idx) => {
+        console.log(`   ${idx + 1}. ${interaction.created_at} - ${interaction.agent_type} - User: ${(interaction.message?.user_message || '').substring(0, 50)}...`);
+      });
+    } else {
+      console.log('🚨 NENHUMA INTERAÇÃO ANTERIOR ENCONTRADA para sessionId:', sessionId);
+    }
 
     // ETAPA 2: Construir histórico completo de conversa
     const conversationHistory = buildConversationHistory(interactions);
     
-    // ETAPA 3: Adicionar nova mensagem do usuário
-    conversationHistory.push({
+    // ETAPA 3: Adicionar nova mensagem do usuário com contexto enriquecido
+    const sessionContext = buildSessionContext(session, plannings, contents);
+    const briefingContext = extractBriefingContext(interactions);
+    
+    const fullContext = sessionContext + briefingContext;
+    const newUserMessage = {
       role: 'user',
-      content: `${message}\n\n${buildSessionContext(session, plannings, contents)}`
-    });
+      content: `${message}\n\n${fullContext}`
+    };
+    
+    conversationHistory.push(newUserMessage);
+    console.log(`📨 NOVA MENSAGEM ADICIONADA:`, newUserMessage.content.substring(0, 200) + '...');
+    
+    if (briefingContext) {
+      console.log(`🎯 BRIEFING DETECTADO E INCLUÍDO NO CONTEXTO:`, briefingContext.substring(0, 200) + '...');
+    }
 
-    console.log(`Built conversation with ${conversationHistory.length} messages`);
+    console.log(`🎯 FINAL: Conversa construída com ${conversationHistory.length} mensagens total`);
+    
+    // Validar se temos histórico adequado
+    if (interactions.length > 0 && conversationHistory.length <= 2) {
+      console.error('🚨 ERRO CRÍTICO: Temos interações no banco mas o histórico não foi construído corretamente!');
+      console.error('Interações no banco:', interactions.length);
+      console.error('Mensagens no histórico:', conversationHistory.length);
+    }
 
     // ETAPA 4: Chamar OpenAI com modelo estável GPT-4.1
     console.log('Calling OpenAI with conversation history...');
