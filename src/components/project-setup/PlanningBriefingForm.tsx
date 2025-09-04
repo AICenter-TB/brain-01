@@ -14,39 +14,10 @@ import { X, Plus, HelpCircle, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useBriefingProgress } from "@/hooks/useBriefingProgress";
 import { useBriefingAutosave } from "@/hooks/useBriefingAutosave";
-
-interface BriefingData {
-  periodo: {
-    inicio: string;
-    fim: string;
-  };
-  objetivos: string[];
-  personas: string[];
-  canais: Array<{
-    nome: string;
-    frequencia: string;
-    objetivo: string;
-  }>;
-  pilares: string[];
-  temas: string[];
-  tomDeVoz: string;
-  ctas: string[];
-  restricoes: string;
-  idiomas: string[];
-  metricas: string[];
-  aprovador: {
-    nome: string;
-    email: string;
-  };
-  observacoes: string;
-  // Novos campos
-  orcamento?: string;
-  concorrentes?: string[];
-  sazonalidades?: string;
-}
+import { formatBriefingAsPrompt, type BriefingData } from "@/lib/utils/briefingFormatter";
 
 interface Props {
-  onSubmit: (briefing: BriefingData) => void;
+  onSubmit: (formattedPrompt: string) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
@@ -333,7 +304,10 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
 
     // Limpar rascunho ao enviar com sucesso
     clearDraft();
-    onSubmit(briefing);
+    
+    // Formatar briefing como prompt e enviar
+    const formattedPrompt = formatBriefingAsPrompt(briefing);
+    onSubmit(formattedPrompt);
   };
 
   return (
@@ -842,7 +816,7 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
               Cancelar
             </Button>
             <Button onClick={handleSubmit} disabled={isLoading || progress < 40}>
-              {isLoading ? "Gerando Planning..." : "Gerar Planning"}
+              {isLoading ? "Criando Prompt..." : "Criar Prompt para Chat"}
             </Button>
           </div>
         </CardContent>

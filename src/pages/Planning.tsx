@@ -203,99 +203,24 @@ export default function Marketing() {
     }
   };
 
-  const generatePlanningFromBriefing = async (briefingData: any) => {
-    if (!activeSession) return;
-
-    setIsGenerating(true);
-    toast.info('Gerando planning estratégico...', { duration: 3000 });
+  const handleBriefingSubmit = (formattedPrompt: string) => {
+    // Fechar o modal do briefing
+    setShowBriefingForm(false);
     
-    try {
-      const briefingText = `
-BRIEFING COMPLETO PARA PLANNING DE MARKETING
-
-PERÍODO: ${briefingData.periodo.inicio} a ${briefingData.periodo.fim}
-
-OBJETIVOS:
-${briefingData.objetivos.map((obj: string) => `- ${obj}`).join('\n')}
-
-PERSONAS:
-${briefingData.personas.map((persona: string) => `- ${persona}`).join('\n')}
-
-CANAIS E CADÊNCIA:
-${briefingData.canais.map((canal: any) => `- ${canal.nome}: ${canal.frequencia} (Objetivo: ${canal.objetivo})`).join('\n')}
-
-PILARES DE CONTEÚDO:
-${briefingData.pilares.map((pilar: string) => `- ${pilar}`).join('\n')}
-
-TEMAS ESPECÍFICOS:
-${briefingData.temas.map((tema: string) => `- ${tema}`).join('\n')}
-
-TOM DE VOZ: ${briefingData.tomDeVoz}
-
-CTAS PRINCIPAIS:
-${briefingData.ctas.map((cta: string) => `- ${cta}`).join('\n')}
-
-MÉTRICAS DE SUCESSO:
-${briefingData.metricas.map((metrica: string) => `- ${metrica}`).join('\n')}
-
-APROVADOR: ${briefingData.aprovador.nome} (${briefingData.aprovador.email})
-
-RESTRIÇÕES: ${briefingData.restricoes}
-
-OBSERVAÇÕES: ${briefingData.observacoes}
-      `;
-
-      console.log('Calling planning agent with:', {
-        prompt: briefingText,
-        sessionId: activeSession.id
-      });
-
-      const { data, error } = await supabase.functions.invoke('planning-agent', {
-        body: {
-          prompt: briefingText,
-          sessionId: activeSession.id
-        }
-      });
-
-      console.log('Planning agent response:', { data, error });
-
-      if (error) {
-        console.error('Planning agent error:', error);
-        toast.error(`Erro na Planning Agent: ${error.message}`);
-        return;
+    // Pré-popular o campo de chat com o prompt formatado
+    setChatMessage(formattedPrompt);
+    
+    // Mostrar toast informativo
+    toast.success('Prompt criado! Revise e envie a mensagem para o supervisor.');
+    
+    // Focar no campo de input (scroll para o chat)
+    setTimeout(() => {
+      const chatInput = document.getElementById('chat-input');
+      if (chatInput) {
+        chatInput.focus();
+        chatInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-
-      if (!data || !data.planning) {
-        console.error('Invalid planning response:', data);
-        toast.error('Resposta inválida da Planning Agent');
-        return;
-      }
-
-      console.log('Planning generated successfully:', data);
-      
-      // Adicionar planning ao chat history
-      const planningMessage = {
-        agent_type: 'planning',
-        message: { 
-          content: data.planning,
-          planning_id: data.planningId 
-        },
-        created_at: new Date().toISOString()
-      };
-      
-      setChatHistory(prev => [...prev, planningMessage]);
-      
-      toast.success('Planning estratégico gerado com sucesso!');
-      setShowBriefingForm(false);
-      
-      // Recarregar dados
-      await Promise.all([loadContents(), loadChatHistory()]);
-    } catch (error: any) {
-      console.error('Error generating planning:', error);
-      toast.error(`Erro ao gerar planning: ${error.message || 'Erro desconhecido'}`);
-    } finally {
-      setIsGenerating(false);
-    }
+    }, 100);
   };
 
   const generateSocialMedia = async (platform: string, planningId: string) => {
@@ -349,6 +274,23 @@ OBSERVAÇÕES: ${briefingData.observacoes}
   const handleContentView = (content: MarketingContent) => {
     setSelectedContent(content);
     setShowContentModal(true);
+  };
+
+  const handleApproveContent = async (content: MarketingContent) => {
+    try {
+      const { error } = await supabase
+        .from('marketing_contents')
+        .update({ status: 'approved' })
+        .eq('id', content.id);
+
+      if (error) throw error;
+
+      toast.success('Conteúdo aprovado com sucesso!');
+      loadContents(); // Recarregar a lista
+    } catch (error) {
+      console.error('Error approving content:', error);
+      toast.error('Erro ao aprovar conteúdo');
+    }
   };
 
   const formatTimestamp = (timestamp: string) => {
@@ -468,9 +410,9 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                   <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
                     <div className="bg-background rounded-lg max-h-[90vh] overflow-y-auto">
                       <PlanningBriefingForm
-                        onSubmit={generatePlanningFromBriefing}
+                        onSubmit={handleBriefingSubmit}
                         onCancel={() => setShowBriefingForm(false)}
-                        isLoading={isGenerating}
+                        isLoading={false}
                       />
                     </div>
                   </div>
@@ -559,19 +501,32 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                        )}
                        <div ref={chatEndRef} />
                      </div>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder={latestPlanning ? "Pergunte sobre o planning ou solicite ajustes..." : "Digite sua mensagem..."}
-                        value={chatMessage}
-                        onChange={(e) => setChatMessage(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessageToSupervisor()}
-                        disabled={isThinking}
-                        className="flex-1"
-                      />
-                      <Button onClick={sendMessageToSupervisor} disabled={isThinking || !chatMessage.trim()}>
-                        {isThinking ? 'Enviando...' : 'Enviar'}
-                      </Button>
-                    </div>
+                     <div className="flex gap-2">
+                       <Textarea
+                         id="chat-input"
+                         placeholder={latestPlanning ? "Pergunte sobre o planning ou solicite ajustes..." : "Digite sua mensagem..."}
+                         value={chatMessage}
+                         onChange={(e) => setChatMessage(e.target.value)}
+                         onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessageToSupervisor()}
+                         disabled={isThinking}
+                         className="flex-1 min-h-[100px] resize-none"
+                         rows={3}
+                       />
+                       <div className="flex flex-col gap-2">
+                         <Button onClick={sendMessageToSupervisor} disabled={isThinking || !chatMessage.trim()}>
+                           {isThinking ? 'Enviando...' : 'Enviar'}
+                         </Button>
+                         {chatMessage.trim() && (
+                           <Button 
+                             variant="outline" 
+                             size="sm"
+                             onClick={() => setChatMessage("")}
+                           >
+                             Limpar
+                           </Button>
+                         )}
+                       </div>
+                     </div>
                   </CardContent>
                 </Card>
 
@@ -585,29 +540,38 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                       <div className="grid gap-4">
                         {contents.map((content) => (
                           <div key={content.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
-                            <div className="flex items-center justify-between">
-                              <h4 className="font-semibold">{content.title}</h4>
-                              <div className="flex gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleContentView(content)}
-                                  className="h-8"
-                                >
-                                  <Eye className="h-3 w-3 mr-1" />
-                                  Ver Detalhes
-                                </Button>
-                                <Badge variant={content.type === 'planning' ? 'default' : 'secondary'}>
-                                  {content.type}
-                                </Badge>
-                                {content.platform && (
-                                  <Badge variant="outline">{content.platform}</Badge>
-                                )}
-                                <Badge variant={content.status === 'draft' ? 'secondary' : 'default'}>
-                                  {content.status}
-                                </Badge>
-                              </div>
-                            </div>
+                             <div className="flex items-center justify-between">
+                               <h4 className="font-semibold">{content.title}</h4>
+                               <div className="flex gap-2">
+                                 <Button
+                                   variant="outline"
+                                   size="sm"
+                                   onClick={() => handleContentView(content)}
+                                   className="h-8"
+                                 >
+                                   <Eye className="h-3 w-3 mr-1" />
+                                   Ver Detalhes
+                                 </Button>
+                                 {content.status === 'draft' && (
+                                   <Button
+                                     size="sm"
+                                     onClick={() => handleApproveContent(content)}
+                                     className="h-8"
+                                   >
+                                     Aprovar
+                                   </Button>
+                                 )}
+                                 <Badge variant={content.type === 'planning' ? 'default' : 'secondary'}>
+                                   {content.type}
+                                 </Badge>
+                                 {content.platform && (
+                                   <Badge variant="outline">{content.platform}</Badge>
+                                 )}
+                                 <Badge variant={content.status === 'approved' ? 'default' : 'secondary'}>
+                                   {content.status}
+                                 </Badge>
+                               </div>
+                             </div>
                             <p className="text-sm text-muted-foreground mt-2">
                               {new Date(content.created_at).toLocaleString('pt-BR')}
                             </p>
