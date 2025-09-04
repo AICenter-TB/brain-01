@@ -7,13 +7,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Cliente para operações de usuário (validação)
-const supabaseUser = createClient(
-  Deno.env.get('SUPABASE_URL') ?? '',
-  Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-);
-
-// Cliente com service role para operações do sistema
+// Cliente com service role para operações privilegiadas
 const supabaseSystem = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -27,15 +21,25 @@ serve(async (req) => {
   }
 
   try {
-    const { prompt, sessionId, userId } = await req.json();
-    console.log('Planning agent received:', { prompt, sessionId, userId });
+    // Cliente autenticado com JWT do request
+    const supabaseAuth = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { 
+        global: { 
+          headers: { Authorization: req.headers.get('Authorization')! } 
+        } 
+      }
+    );
 
-    // Validar se o session_id pertence ao usuário
-    const { data: session, error: sessionError } = await supabaseUser
+    const { prompt, sessionId } = await req.json();
+    console.log('Planning agent received:', { prompt, sessionId });
+
+    // Validar se o session_id pertence ao usuário autenticado (agora com JWT)
+    const { data: session, error: sessionError } = await supabaseAuth
       .from('marketing_sessions')
       .select('id, user_id')
       .eq('id', sessionId)
-      .eq('user_id', userId)
       .single();
 
     if (sessionError || !session) {

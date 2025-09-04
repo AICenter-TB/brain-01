@@ -63,7 +63,7 @@ max_frequency = "1s"
 verify_jwt = true
 
 [functions.planning-agent]
-verify_jwt = false
+verify_jwt = true
 
 [functions.social-media-agent]  
 verify_jwt = true

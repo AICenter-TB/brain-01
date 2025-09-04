@@ -215,15 +215,13 @@ OBSERVAÇÕES: ${briefingData.observacoes}
 
       console.log('Calling planning agent with:', {
         prompt: briefingText,
-        sessionId: activeSession.id,
-        userId: user?.id
+        sessionId: activeSession.id
       });
 
       const { data, error } = await supabase.functions.invoke('planning-agent', {
         body: {
           prompt: briefingText,
-          sessionId: activeSession.id,
-          userId: user?.id
+          sessionId: activeSession.id
         }
       });
 
