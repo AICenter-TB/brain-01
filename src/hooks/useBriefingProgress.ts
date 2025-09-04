@@ -16,8 +16,6 @@ interface BriefingData {
   observacoes: string;
   orcamento?: string;
   concorrentes?: string[];
-  materiaisExistentes?: string;
-  historicoComConcorrente?: string;
   sazonalidades?: string;
 }
 

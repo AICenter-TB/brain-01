@@ -7,9 +7,16 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const supabase = createClient(
+// Cliente para operações de usuário (validação)
+const supabaseUser = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+);
+
+// Cliente com service role para operações do sistema
+const supabaseSystem = createClient(
+  Deno.env.get('SUPABASE_URL') ?? '',
+  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
 );
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
@@ -22,6 +29,19 @@ serve(async (req) => {
   try {
     const { prompt, sessionId, userId } = await req.json();
     console.log('Planning agent received:', { prompt, sessionId, userId });
+
+    // Validar se o session_id pertence ao usuário
+    const { data: session, error: sessionError } = await supabaseUser
+      .from('marketing_sessions')
+      .select('id, user_id')
+      .eq('id', sessionId)
+      .eq('user_id', userId)
+      .single();
+
+    if (sessionError || !session) {
+      console.error('Session validation failed:', sessionError);
+      throw new Error('Sessão inválida ou não autorizada');
+    }
 
     const planningPrompt = `
 Você é o Planning Agent, especialista em criar estratégias de marketing digital.
@@ -68,8 +88,8 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
     const data = await response.json();
     const planContent = data.choices[0].message.content;
 
-    // Salvar planning no banco
-    const { data: planning, error } = await supabase
+    // Salvar planning no banco usando service role
+    const { data: planning, error } = await supabaseSystem
       .from('marketing_plannings')
       .insert({
         session_id: sessionId,
@@ -84,11 +104,12 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
       .single();
 
     if (error) {
+      console.error('Planning insert error:', error);
       throw new Error(`Database error: ${error.message}`);
     }
 
-    // Salvar interação
-    await supabase
+    // Salvar interação usando service role
+    const { error: interactionError } = await supabaseSystem
       .from('agent_interactions')
       .insert({
         session_id: sessionId,
@@ -100,13 +121,39 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
         }
       });
 
+    if (interactionError) {
+      console.error('Interaction insert error:', interactionError);
+    }
+
+    // Salvar no marketing_contents também
+    const { error: contentError } = await supabaseSystem
+      .from('marketing_contents')
+      .insert({
+        session_id: sessionId,
+        planning_id: planning.id,
+        type: 'planning',
+        title: 'Plano de Marketing Estratégico',
+        content: {
+          planning: planContent,
+          prompt: prompt
+        },
+        status: 'draft'
+      });
+
+    if (contentError) {
+      console.error('Content insert error:', contentError);
+    }
+
     console.log('Planning generated and saved successfully');
 
     return new Response(JSON.stringify({ 
+      success: true,
       planning: planContent,
       planningId: planning.id,
       status: 'completed',
-      sessionId 
+      sessionId,
+      message: 'Planning estratégico gerado com sucesso! Pronto para revisar e iterar.',
+      timestamp: new Date().toISOString()
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

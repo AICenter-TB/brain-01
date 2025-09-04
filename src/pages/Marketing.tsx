@@ -175,6 +175,8 @@ export default function Marketing() {
     if (!activeSession) return;
 
     setIsGenerating(true);
+    toast.info('Gerando planning estratégico...', { duration: 3000 });
+    
     try {
       const briefingText = `
 BRIEFING COMPLETO PARA PLANNING DE MARKETING
@@ -219,12 +221,30 @@ OBSERVAÇÕES: ${briefingData.observacoes}
         }
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Planning agent error:', error);
+        throw error;
+      }
 
-      toast.success('Planning gerado com sucesso a partir do briefing!');
+      console.log('Planning response:', data);
+      
+      // Adicionar planning ao chat history
+      const planningMessage = {
+        agent_type: 'planning',
+        message: { 
+          content: data.planning,
+          planning_id: data.planningId 
+        },
+        created_at: new Date().toISOString()
+      };
+      
+      setChatHistory(prev => [...prev, planningMessage]);
+      
+      toast.success('Planning estratégico gerado com sucesso!');
       setShowBriefingForm(false);
-      loadContents();
-      loadChatHistory();
+      
+      // Recarregar dados
+      await Promise.all([loadContents(), loadChatHistory()]);
     } catch (error) {
       console.error('Error generating planning:', error);
       toast.error('Erro ao gerar planning');
@@ -363,10 +383,19 @@ OBSERVAÇÕES: ${briefingData.observacoes}
 
                 {/* Action Buttons */}
                 <div className="flex gap-2 flex-wrap">
-                  <Button onClick={() => setShowBriefingForm(true)} disabled={isGenerating}>
-                    <FileText className="h-4 w-4 mr-2" />
-                    Criar Planning Completo
-                  </Button>
+                   <Button onClick={() => setShowBriefingForm(true)} disabled={isGenerating}>
+                     {isGenerating ? (
+                       <>
+                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
+                         Gerando...
+                       </>
+                     ) : (
+                       <>
+                         <FileText className="h-4 w-4 mr-2" />
+                         Criar Planning Completo
+                       </>
+                     )}
+                   </Button>
                   <Button variant="outline" disabled={isGenerating || contents.filter(c => c.type === 'planning').length === 0}>
                     <Share2 className="h-4 w-4 mr-2" />
                     Social Media
@@ -396,27 +425,46 @@ OBSERVAÇÕES: ${briefingData.observacoes}
                     <CardTitle>Chat com Supervisor</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="h-64 overflow-y-auto border rounded-lg p-4 space-y-2">
-                      {chatHistory.map((interaction, index) => (
-                        <div
-                          key={index}
-                          className={`p-2 rounded-lg ${
-                            interaction.agent_type === 'user'
-                              ? 'bg-primary text-primary-foreground ml-8'
-                              : 'bg-muted mr-8'
-                          }`}
-                        >
-                          <div className="text-sm font-semibold">
-                            {interaction.agent_type === 'user' ? 'Você' : 'Supervisor'}
-                          </div>
-                          <div className="text-sm">
-                            {interaction.message?.content || 
-                             interaction.message?.user_message || 
-                             interaction.message?.supervisor_response}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                     <div className="h-64 overflow-y-auto border rounded-lg p-4 space-y-2">
+                       {chatHistory.map((interaction, index) => (
+                         <div
+                           key={index}
+                           className={`p-3 rounded-lg ${
+                             interaction.agent_type === 'user'
+                               ? 'bg-primary text-primary-foreground ml-8'
+                               : interaction.agent_type === 'planning'
+                               ? 'bg-blue-50 border border-blue-200 mr-8'
+                               : 'bg-muted mr-8'
+                           }`}
+                         >
+                           <div className="text-sm font-semibold mb-1">
+                             {interaction.agent_type === 'user' 
+                               ? 'Você' 
+                               : interaction.agent_type === 'planning'
+                               ? '🎯 Planning Agent'
+                               : '🤖 Supervisor'}
+                           </div>
+                           <div className="text-sm whitespace-pre-wrap">
+                             {interaction.message?.content || 
+                              interaction.message?.user_message || 
+                              interaction.message?.supervisor_response}
+                           </div>
+                           {interaction.agent_type === 'planning' && (
+                             <div className="mt-2 pt-2 border-t border-blue-200">
+                               <Badge variant="secondary" className="text-xs">
+                                 Planning Estratégico Gerado
+                               </Badge>
+                             </div>
+                           )}
+                         </div>
+                       ))}
+                       {chatHistory.length === 0 && (
+                         <div className="text-center text-muted-foreground py-8">
+                           <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                           <p>Nenhuma conversa ainda. Comece gerando um planning ou enviando uma mensagem.</p>
+                         </div>
+                       )}
+                     </div>
                     <div className="flex gap-2">
                       <Input
                         placeholder="Digite sua mensagem..."
