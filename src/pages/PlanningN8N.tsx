@@ -10,6 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
 import PlanningBriefingForm from '@/components/project-setup/PlanningBriefingForm';
+import { FormattedText } from '@/components/FormattedText';
 import { 
   MessageSquare, 
   Plus, 
@@ -393,12 +394,12 @@ Por favor, analise este briefing e me ajude a criar um plano de marketing estrat
                                 <p className="text-sm">{chat.message}</p>
                               </div>
                             </div>
-                            <div className="flex items-start gap-2">
-                              <Bot className="w-5 h-5 mt-1 text-green-600" />
-                              <div className="bg-green-50 p-3 rounded-lg flex-1">
-                                <p className="text-sm">{chat.response}</p>
-                              </div>
-                            </div>
+                             <div className="flex items-start gap-2">
+                               <Bot className="w-5 h-5 mt-1 text-green-600" />
+                               <div className="bg-green-50 p-3 rounded-lg flex-1">
+                                 <FormattedText text={chat.response} />
+                               </div>
+                             </div>
                           </div>
                         ))}
                       </div>
