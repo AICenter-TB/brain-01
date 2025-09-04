@@ -186,12 +186,15 @@ export default function PlanningN8N() {
       const result = await response.json();
       console.log('📥 Resposta do N8N:', result);
       
+      // Extract response from N8N output with fallbacks
+      const n8nResponse = result.output || result.response || result.message || JSON.stringify(result);
+      
       // Save conversation to localStorage
       const newMessage: ChatMessage = {
         id: Date.now().toString(),
         session_id: activeSession.id,
         message: message,
-        response: result.response || 'Resposta recebida do N8N',
+        response: n8nResponse,
         created_at: new Date().toISOString()
       };
       
