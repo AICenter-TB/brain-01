@@ -108,7 +108,7 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
       throw new Error(`Database error: ${error.message}`);
     }
 
-    // Salvar interação usando service role
+    // Salvar interação usando service role - sem RLS
     const { error: interactionError } = await supabaseSystem
       .from('agent_interactions')
       .insert({
@@ -123,6 +123,7 @@ Seja específico, prático e forneça sugestões acionáveis. O plano será usad
 
     if (interactionError) {
       console.error('Interaction insert error:', interactionError);
+      // Não falhar por causa de interação, continuar processo
     }
 
     // Salvar no marketing_contents também
