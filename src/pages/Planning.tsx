@@ -182,6 +182,7 @@ export default function Planning() {
     try {
       const payload = {
         session_id: activeSession.id,
+        session_title: activeSession.title,
         user_id: user?.id,
         message: message,
         context: context,
@@ -341,6 +342,7 @@ export default function Planning() {
       const approvalPayload = {
         session_id: activeSession.id,
         user_id: user.id,
+        title: activeSession.title, // Session name as document title
         content_id: content.id,
         action: 'approve',
         content: {
