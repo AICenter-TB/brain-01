@@ -518,8 +518,8 @@ export default function Planning() {
                           {chatHistory.map((chat) => (
                             <div key={chat.id} className="space-y-2">
                               <div className="flex items-start gap-2">
-                                <User className="w-5 h-5 mt-1 text-blue-600" />
-                                <div className="bg-blue-50 p-3 rounded-lg flex-1">
+                                <User className="w-5 h-5 mt-1 text-primary" />
+                                <div className="bg-primary/10 p-3 rounded-lg flex-1">
                                   <p className="text-sm">{chat.message}</p>
                                 </div>
                               </div>

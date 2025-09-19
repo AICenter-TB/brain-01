@@ -135,7 +135,7 @@ const TeamMemberAutocomplete = ({
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
               className={cn(
-                "focus-visible:ring-2 focus-visible:ring-[#E74266]/40 pr-8",
+                "focus-visible:ring-2 focus-visible:ring-ring pr-8",
                 className
               )}
             />
@@ -165,11 +165,11 @@ const TeamMemberAutocomplete = ({
                       key={member.email}
                       value={member.nome}
                       onSelect={() => handleMemberSelect(member)}
-                      className="flex items-center justify-between py-3 cursor-pointer"
+                      className="flex items-center justify-between py-3 cursor-pointer hover:bg-accent"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-                          <User className="w-4 h-4 text-muted-foreground" />
+                        <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center">
+                          <User className="w-4 h-4 text-secondary-foreground" />
                         </div>
                         <div className="flex flex-col">
                           <span className="font-medium text-foreground">{member.nome}</span>
@@ -183,7 +183,7 @@ const TeamMemberAutocomplete = ({
                             {member.frequency}x
                           </Badge>
                         )}
-                        <Check className="w-4 h-4 text-muted-foreground" />
+                        <Check className="w-4 h-4 text-primary" />
                       </div>
                     </CommandItem>
                   ))}

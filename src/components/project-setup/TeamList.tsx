@@ -85,7 +85,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
                   variant="ghost"
                   size="sm"
                   onClick={() => onEdit(index)}
-                  className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600"
+                  className="h-8 w-8 p-0 hover:bg-accent hover:text-accent-foreground"
                   aria-label={`Editar ${member.nome}`}
                 >
                   <Pencil className="w-4 h-4" />
@@ -129,7 +129,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
                   variant="ghost"
                   size="sm"
                   onClick={() => onEdit(index)}
-                  className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600"
+                  className="h-8 w-8 p-0 hover:bg-accent hover:text-accent-foreground"
                   aria-label={`Editar ${member.nome}`}
                 >
                   <Pencil className="w-4 h-4" />

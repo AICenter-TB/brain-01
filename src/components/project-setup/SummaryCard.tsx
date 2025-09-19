@@ -37,7 +37,7 @@ const SummaryCard = ({ title, icon: Icon, editLink, hasError = false, children }
             variant="outline"
             size="sm"
             onClick={handleEdit}
-            className="flex items-center gap-2 border-blue-300 text-blue-600 hover:bg-blue-50"
+            className="flex items-center gap-2 border-primary/30 text-primary hover:bg-primary/10"
             aria-label={`Edit ${title}`}
           >
             <ExternalLink className="w-4 h-4" />

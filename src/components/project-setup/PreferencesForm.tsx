@@ -225,9 +225,9 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
         </Form>
 
         {/* Documentation Support */}
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mb-6">
+        <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 mb-6">
           <h3 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            <BookOpen className="w-5 h-5 text-primary" />
             Support Documentation
           </h3>
           <p className="text-muted-foreground text-sm mb-4">
