@@ -58,12 +58,16 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
   // Watch specific field for validation
   const comunicacao = watch("comunicacao");
 
-  // Simple validation check without useEffect
+  // Enhanced validation check with proper timing
   const handleValidationCheck = () => {
     if (onValidationChange) {
-      const hasValue = !!comunicacao;
-      const formData = hasValue ? { comunicacao } : null;
-      onValidationChange(hasValue && isValid, formData);
+      // Use timeout to ensure the value has been properly set
+      setTimeout(() => {
+        const currentValue = watch("comunicacao");
+        const hasValue = !!currentValue;
+        const formData = hasValue ? { comunicacao: currentValue } : null;
+        onValidationChange(hasValue, formData);
+      }, 10);
     }
   };
 

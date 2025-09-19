@@ -220,7 +220,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
             {!isCreatingNewClient ? (
               <Select onValueChange={handleClientChange} value={watchedValues.cliente || ""} disabled={clientsLoading}>
                 <SelectTrigger className={errors.cliente ? "border-destructive" : ""}>
-                  <SelectValue placeholder={clientsLoading ? "Carregando clientes..." : "Selecione o cliente"} />
+                  <SelectValue placeholder={clientsLoading ? "Loading clients..." : "Select client"} />
                 </SelectTrigger>
                 <SelectContent>
                   {clients.map((client) => (
@@ -229,7 +229,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
                     </SelectItem>
                   ))}
                   <SelectItem value="create-new">
-                    + Criar novo cliente
+                    + Create new client
                   </SelectItem>
                 </SelectContent>
               </Select>

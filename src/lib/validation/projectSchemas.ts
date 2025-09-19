@@ -52,6 +52,7 @@ export const scopeObjectivesSchema = z.object({
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const startDate = new Date(data.dataInicio);
+    startDate.setHours(0, 0, 0, 0);
     return startDate >= today;
   }
   return true;

@@ -305,6 +305,15 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                   onChange={(e) => updatePrioridade(prioridade.id, e.target.value)}
                   placeholder={index === 0 ? "Ex: Reduce operational costs. Improve customer experience" : "Add another priority..."}
                 />
+                {index === prioridades.length - 1 && (
+                  <Button
+                    type="button"
+                    onClick={addPrioridade}
+                    className="text-white bg-coral hover:bg-coral/90 px-4"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                )}
                 {prioridades.length > 1 && (
                   <Button
                     type="button"
@@ -314,15 +323,6 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
-                  </Button>
-                )}
-                {index === prioridades.length - 1 && (
-                  <Button
-                    type="button"
-                    onClick={addPrioridade}
-                    className="text-white bg-coral hover:bg-coral/90 px-4"
-                  >
-                    <Plus className="w-4 h-4" />
                   </Button>
                 )}
               </div>
@@ -343,6 +343,15 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                   onChange={(e) => updateObjetivo(objetivo.id, e.target.value)}
                   placeholder={index === 0 ? "Ex: Increase efficiency by 30% implementing new technology..." : "Add another objective..."}
                 />
+                {index === objetivos.length - 1 && (
+                  <Button
+                    type="button"
+                    onClick={addObjetivo}
+                    className="text-white bg-coral hover:bg-coral/90 px-4"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                )}
                 {objetivos.length > 1 && (
                   <Button
                     type="button"
@@ -352,15 +361,6 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
-                  </Button>
-                )}
-                {index === objetivos.length - 1 && (
-                  <Button
-                    type="button"
-                    onClick={addObjetivo}
-                    className="text-white bg-coral hover:bg-coral/90 px-4"
-                  >
-                    <Plus className="w-4 h-4" />
                   </Button>
                 )}
               </div>
