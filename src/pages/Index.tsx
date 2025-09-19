@@ -1,5 +1,7 @@
-import { Plus, BarChart3, Briefcase } from "lucide-react";
+import { Plus, BarChart3, Briefcase, Moon, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useTheme } from 'next-themes';
+import { Button } from "@/components/ui/button";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import FeatureHighlights from "@/components/FeatureHighlights";
@@ -7,9 +9,10 @@ import ActionCard from "@/components/ActionCard";
 
 const Index = () => {
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
   
   const handleCreateProject = () => {
-    navigate("/projects/new/step-1");
+    navigate("/projects/new");
   };
 
   const handleAccessDashboard = () => {
@@ -22,6 +25,23 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Theme Toggle for non-authenticated users */}
+      <div className="absolute top-4 right-4 z-50">
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          className="h-9 w-9"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        >
+          {theme === 'dark' ? (
+            <Sun className="h-4 w-4" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
+          <span className="sr-only">Alternar tema</span>
+        </Button>
+      </div>
+      
       <Header />
       
       <main>

@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Moon, Sun } from 'lucide-react';
+import { useTheme } from 'next-themes';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -14,6 +15,7 @@ export default function Auth() {
   
   const { signIn, user } = useAuth();
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -39,6 +41,23 @@ export default function Auth() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <div className="w-full max-w-md">
+        {/* Theme Toggle */}
+        <div className="flex justify-end mb-4">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="h-9 w-9"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+            <span className="sr-only">Alternar tema</span>
+          </Button>
+        </div>
+        
         <div className="flex items-center justify-center mb-8">
           <img
             src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
