@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import { 
   BasicInfoFormData, 
   ScopeObjectivesFormData, 
@@ -50,52 +49,44 @@ interface ProjectSetupStore {
   reset: () => void;
 }
 
-export const useProjectSetupStore = create<ProjectSetupStore>()(
-  persist(
-    (set, get) => ({
-      basicInfo: null,
-      scopeObjectives: null,
-      teamConfig: null,
-      etapas: [],
-      preferences: null,
-      
-      setBasicInfo: (data) => set({ basicInfo: data }),
-      setScopeObjectives: (data) => set({ scopeObjectives: data }),
-      setTeamConfig: (data) => set({ teamConfig: data }),
-      setPreferences: (data) => set({ preferences: data }),
-      
-      setEtapas: (etapas) => set({ etapas }),
-      addEtapa: (etapa) => set((state) => ({ etapas: [...state.etapas, etapa] })),
-      updateEtapa: (id, updatedEtapa) => set((state) => ({
-        etapas: state.etapas.map(etapa => 
-          etapa.id === id ? { ...etapa, ...updatedEtapa } : etapa
-        )
-      })),
-      removeEtapa: (id) => set((state) => ({
-        etapas: state.etapas.filter(etapa => etapa.id !== id)
-      })),
-      
-      getTeamMembers: () => {
-        const teamConfig = get().teamConfig;
-        return teamConfig?.membros || [];
-      },
-      
-      hasTeamMembers: () => {
-        const members = get().getTeamMembers();
-        return members.length > 0;
-      },
-      
-      reset: () => set({
-        basicInfo: null,
-        scopeObjectives: null,
-        teamConfig: null,
-        etapas: [],
-        preferences: null
-      })
-    }),
-    {
-      name: 'project-setup-store',
-      version: 1
-    }
-  )
-);
+export const useProjectSetupStore = create<ProjectSetupStore>()((set, get) => ({
+  basicInfo: null,
+  scopeObjectives: null,
+  teamConfig: null,
+  etapas: [],
+  preferences: null,
+  
+  setBasicInfo: (data) => set({ basicInfo: data }),
+  setScopeObjectives: (data) => set({ scopeObjectives: data }),
+  setTeamConfig: (data) => set({ teamConfig: data }),
+  setPreferences: (data) => set({ preferences: data }),
+  
+  setEtapas: (etapas) => set({ etapas }),
+  addEtapa: (etapa) => set((state) => ({ etapas: [...state.etapas, etapa] })),
+  updateEtapa: (id, updatedEtapa) => set((state) => ({
+    etapas: state.etapas.map(etapa => 
+      etapa.id === id ? { ...etapa, ...updatedEtapa } : etapa
+    )
+  })),
+  removeEtapa: (id) => set((state) => ({
+    etapas: state.etapas.filter(etapa => etapa.id !== id)
+  })),
+  
+  getTeamMembers: () => {
+    const teamConfig = get().teamConfig;
+    return teamConfig?.membros || [];
+  },
+  
+  hasTeamMembers: () => {
+    const members = get().getTeamMembers();
+    return members.length > 0;
+  },
+  
+  reset: () => set({
+    basicInfo: null,
+    scopeObjectives: null,
+    teamConfig: null,
+    etapas: [],
+    preferences: null
+  })
+}));
