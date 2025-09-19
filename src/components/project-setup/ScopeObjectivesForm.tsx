@@ -54,35 +54,38 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   // Watch form values for validation
   const watchedValues = watch();
 
-  // Communicate validation state to parent
+  // Communicate validation state to parent using a simple trigger
   useEffect(() => {
     if (onValidationChange) {
-      const prioridadeValues = prioridades.map(p => p.value).filter(v => v.trim());
-      const objetivoValues = objetivos.map(o => o.value).filter(v => v.trim());
-      
-      const hasRequiredFields = !!(watchedValues.areasFoco && 
-                                  watchedValues.areasFoco.length > 0 &&
-                                  watchedValues.dataInicio && 
-                                  watchedValues.dataFimPrevista &&
-                                  prioridadeValues.length > 0 && 
-                                  objetivoValues.length > 0);
-      
-      const formIsValid = isValid && hasRequiredFields;
-      
-      onValidationChange(formIsValid, formIsValid ? { 
-        ...watchedValues, 
-        prioridades: prioridadeValues, 
-        objetivosEspecificos: objetivoValues
-      } : null);
+      const timer = setTimeout(() => {
+        const prioridadeValues = prioridades.map(p => p.value).filter(v => v.trim());
+        const objetivoValues = objetivos.map(o => o.value).filter(v => v.trim());
+        
+        const hasRequiredFields = !!(watchedValues.areasFoco && 
+                                    watchedValues.areasFoco.length > 0 &&
+                                    watchedValues.dataInicio && 
+                                    watchedValues.dataFimPrevista &&
+                                    prioridadeValues.length > 0 && 
+                                    objetivoValues.length > 0);
+        
+        const formIsValid = isValid && hasRequiredFields;
+        
+        onValidationChange(formIsValid, formIsValid ? { 
+          ...watchedValues, 
+          prioridades: prioridadeValues, 
+          objetivosEspecificos: objetivoValues
+        } : null);
+      }, 100);
+
+      return () => clearTimeout(timer);
     }
   }, [
-    isValid, 
+    isValid,
     watchedValues.areasFoco?.length,
-    watchedValues.dataInicio, 
-    watchedValues.dataFimPrevista, 
-    prioridades.length, 
-    objetivos.length,
-    onValidationChange
+    watchedValues.dataInicio,
+    watchedValues.dataFimPrevista,
+    prioridades.length,
+    objetivos.length
   ]);
 
   const handleFormSubmit = (data: ScopeObjectivesFormData) => {
