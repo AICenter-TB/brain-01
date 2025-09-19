@@ -50,7 +50,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
       {/* Mobile stepper */}
       <div className="block md:hidden">
         <div className="flex items-center justify-between mb-4">
-          <span className="text-sm font-medium text-[#110039]">
+          <span className="text-sm font-medium text-foreground">
             Step {currentStep} of {totalSteps}
           </span>
           <span className="text-xs text-muted-foreground">
@@ -59,7 +59,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
         </div>
         <div className="w-full bg-muted rounded-full h-2">
           <div 
-            className="bg-[#E74266] h-2 rounded-full transition-all duration-300"
+            className="bg-primary h-2 rounded-full transition-all duration-300"
             style={{ width: `${(currentStep / totalSteps) * 100}%` }}
           />
         </div>
@@ -79,8 +79,8 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                 <div
                   className={`
                     w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold mb-3 relative z-10
-                    ${isActive ? 'bg-[#E74266] text-white shadow-lg' : ''}
-                    ${isCompleted ? 'bg-green-500 text-white' : ''}
+                    ${isActive ? 'bg-primary text-primary-foreground shadow-lg' : ''}
+                    ${isCompleted ? 'bg-emerald-500 text-white dark:bg-emerald-600' : ''}
                     ${isFuture ? 'bg-muted text-muted-foreground border-2 border-border' : ''}
                     transition-all duration-300 ease-in-out
                   `}
@@ -97,7 +97,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                 <div className="text-center px-1">
                   <div 
                     className={`text-sm font-semibold mb-1 ${
-                      isActive ? 'text-coral' : isCompleted ? 'text-green-600' : 'text-foreground'
+                      isActive ? 'text-primary' : isCompleted ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'
                     }`}
                   >
                     {step.title}
@@ -111,7 +111,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                 {index < STEPS.length - 1 && (
                   <div 
                     className={`absolute top-5 left-[60%] w-[80%] h-[3px] ${
-                      step.number < currentStep ? 'bg-green-500' : 'bg-muted'
+                      step.number < currentStep ? 'bg-emerald-500 dark:bg-emerald-600' : 'bg-muted'
                     } transition-colors duration-300`}
                     style={{ zIndex: 1 }}
                   />

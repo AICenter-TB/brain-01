@@ -60,8 +60,10 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
 
   // Simple validation check without useEffect
   const handleValidationCheck = () => {
-    if (onValidationChange && comunicacao) {
-      onValidationChange(isValid, { comunicacao });
+    if (onValidationChange) {
+      const hasValue = !!comunicacao;
+      const formData = hasValue ? { comunicacao } : null;
+      onValidationChange(hasValue && isValid, formData);
     }
   };
 
@@ -194,7 +196,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
                       onValueChange={(value) => {
                         field.onChange(value);
                         // Trigger validation after value change
-                        setTimeout(handleValidationCheck, 0);
+                        requestAnimationFrame(handleValidationCheck);
                       }}
                       value={field.value}
                       className="grid gap-3 mt-2"

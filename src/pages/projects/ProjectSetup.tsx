@@ -42,12 +42,16 @@ const ProjectSetup = () => {
   const handleNext = () => {
     if (canProceedToNext()) {
       setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+      // Scroll to top when advancing steps
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrevious = () => {
     if (currentStep > 1) {
       setCurrentStep(prev => prev - 1);
+      // Scroll to top when going back
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       navigate("/");
     }
