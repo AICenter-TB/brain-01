@@ -58,6 +58,9 @@ const ProjectSetup = () => {
   };
 
   const handleSubmit = async () => {
+    // Scroll to top when submitting
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    
     if (!isValidProject()) {
       toast({
         variant: "destructive",
