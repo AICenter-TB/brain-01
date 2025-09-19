@@ -283,7 +283,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       {/* Add Etapa Section */}
       <div className="mb-8">
         <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-          <Plus className="w-5 h-5 text-[#E74266]" />
+          <Plus className="w-5 h-5 text-coral" />
           {editingIndex !== null ? "Edit Stage" : "Add Stage"}
         </h3>
         

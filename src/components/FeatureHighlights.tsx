@@ -25,7 +25,7 @@ const FeatureHighlights = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
           {features.map((feature, index) => (
             <div key={index} className="flex items-center gap-4 text-center md:text-left">
-              <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center text-primary flex-shrink-0">
+              <div className="w-12 h-12 bg-coral/10 rounded-full flex items-center justify-center text-coral flex-shrink-0">
                 {feature.icon}
               </div>
               <div>

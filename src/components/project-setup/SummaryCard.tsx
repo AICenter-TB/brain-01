@@ -22,7 +22,7 @@ const SummaryCard = ({ title, icon: Icon, editLink, hasError = false, children }
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {Icon && <Icon className="w-5 h-5 text-slate-600" />}
+            {Icon && <Icon className="w-5 h-5 text-coral" />}
             <h3 className="text-lg font-semibold text-[#110039]">{title}</h3>
             {hasError && (
               <div className="flex items-center gap-2">
