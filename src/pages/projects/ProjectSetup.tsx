@@ -1,7 +1,7 @@
-import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ArrowRight } from "lucide-react";
+import { ChevronLeft, ArrowRight, CheckCircle, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
@@ -11,16 +11,9 @@ import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
 import SummaryCard from "@/components/project-setup/SummaryCard";
 import { useToast } from "@/hooks/use-toast";
-import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
 import { useProjectSave } from "@/hooks/useProjectSave";
+import { useProjectSetup } from "@/hooks/useProjectSetup";
 import { buildProjectPayload } from "@/lib/project/buildPayload";
-import { 
-  type BasicInfoFormData,
-  type ScopeObjectivesFormData,
-  type TeamConfigFormData,
-  type Step4FormData,
-  type Step5FormData
-} from "@/lib/validation/projectSchemas";
 
 const ProjectSetup = () => {
   const navigate = useNavigate();
@@ -28,93 +21,31 @@ const ProjectSetup = () => {
   const { saveActive } = useProjectSave();
   
   const {
+    currentStep,
+    setCurrentStep,
+    isSubmitting,
+    setIsSubmitting,
+    isSaving,
+    setIsSaving,
+    totalSteps,
     basicInfo,
-    setBasicInfo,
     scopeObjectives,
-    setScopeObjectives,
     teamConfig,
-    setTeamConfig,
     etapas,
-    setEtapas,
     preferences,
-    setPreferences,
-    hasTeamMembers
-  } = useProjectSetupStore();
-
-  const [currentStep, setCurrentStep] = useState(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  
-  // Form validation states
-  const [basicInfoValid, setBasicInfoValid] = useState(false);
-  const [scopeValid, setScopeValid] = useState(false);
-  const [teamValid, setTeamValid] = useState(false);
-  const [scheduleValid, setScheduleValid] = useState(false);
-  const [preferencesValid, setPreferencesValid] = useState(false);
-
-  const totalSteps = 6;
-
-  const handleBasicInfoSubmit = useCallback((data: BasicInfoFormData) => {
-    setBasicInfo(data);
-  }, [setBasicInfo]);
-
-  const handleBasicInfoValidation = useCallback((isValid: boolean, data: BasicInfoFormData | null) => {
-    setBasicInfoValid(isValid);
-    if (isValid && data) {
-      setBasicInfo(data);
-    }
-  }, [setBasicInfo]);
-
-  const handleScopeSubmit = useCallback((data: ScopeObjectivesFormData) => {
-    setScopeObjectives(data);
-  }, [setScopeObjectives]);
-
-  const handleScopeValidation = useCallback((isValid: boolean, data: ScopeObjectivesFormData | null) => {
-    setScopeValid(isValid);
-    if (isValid && data) {
-      setScopeObjectives(data);
-    }
-  }, [setScopeObjectives]);
-
-  const handleTeamSubmit = useCallback((data: TeamConfigFormData) => {
-    setTeamConfig(data);
-    setTeamValid(true);
-  }, [setTeamConfig]);
-
-  const handleScheduleSubmit = useCallback((data: any) => {
-    setEtapas(data);
-    setScheduleValid(true);
-  }, [setEtapas]);
-
-  const handleScheduleValidation = useCallback((isValid: boolean, data: any) => {
-    setScheduleValid(isValid);
-    if (isValid && data) {
-      setEtapas(data);
-    }
-  }, [setEtapas]);
-
-  const handlePreferencesSubmit = useCallback((data: Step5FormData) => {
-    setPreferences(data);
-  }, [setPreferences]);
-
-  const handlePreferencesValidation = useCallback((isValid: boolean, data: Step5FormData | null) => {
-    setPreferencesValid(isValid);
-    if (isValid && data) {
-      setPreferences(data);
-    }
-  }, [setPreferences]);
-
-  const canProceedToNext = () => {
-    switch (currentStep) {
-      case 1: return basicInfoValid;
-      case 2: return scopeValid;
-      case 3: return teamValid && teamConfig && teamConfig.membros.length > 0;
-      case 4: return scheduleValid && etapas.length > 0;
-      case 5: return preferencesValid && preferences?.comunicacao;
-      case 6: return true;
-      default: return false;
-    }
-  };
+    hasTeamMembers,
+    handleBasicInfoSubmit,
+    handleBasicInfoValidation,
+    handleScopeSubmit,
+    handleScopeValidation,
+    handleTeamSubmit,
+    handleScheduleSubmit,
+    handleScheduleValidation,
+    handlePreferencesSubmit,
+    handlePreferencesValidation,
+    canProceedToNext,
+    isValidProject
+  } = useProjectSetup();
 
   const handleNext = () => {
     if (!canProceedToNext()) {
@@ -150,8 +81,8 @@ const ProjectSetup = () => {
     if (!basicInfo || !scopeObjectives || !teamConfig || !preferences) {
       toast({
         variant: "destructive",
-        title: "Incomplete Data",
-        description: "Please complete all steps before finalizing."
+        title: "Incomplete project",
+        description: "Please complete all steps before finalizing the project."
       });
       return;
     }
@@ -160,35 +91,41 @@ const ProjectSetup = () => {
     setIsSaving(true);
 
     try {
+      // Build the complete payload
       const payload = buildProjectPayload({
-        basicInfo: basicInfo!,
-        scopeObjectives: scopeObjectives!,
+        basicInfo,
+        scopeObjectives,
         etapas,
-        preferences: preferences!,
+        preferences,
         getTeamMembers: () => teamConfig?.membros || []
-      });
+      }, "active");
 
+      console.log('Final project payload:', payload);
+
+      // Save the project
       const result = await saveActive(payload);
 
       if (result.success) {
         toast({
-          title: "Project Created!",
-          description: "Your project has been successfully created and is now active."
+          title: "Project created successfully!",
+          description: "Your project has been created and is now active."
         });
         
-        navigate("/");
+        // Navigate to project dashboard or list
+        navigate("/dashboard");
       } else {
         toast({
           variant: "destructive",
-          title: "Save Failed",
-          description: result.error || "Failed to save project"
+          title: "Error creating project",
+          description: result.error || "Failed to create project. Please try again."
         });
       }
     } catch (error) {
+      console.error('Error finalizing project:', error);
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "An unexpected error occurred while saving the project"
+        title: "Unexpected error",
+        description: "An unexpected error occurred. Please try again."
       });
     } finally {
       setIsSubmitting(false);
@@ -239,109 +176,110 @@ const ProjectSetup = () => {
           />
         );
       case 6:
-        const isValidProject = basicInfo && scopeObjectives && teamConfig && preferences && etapas.length > 0;
-
         return (
           <div className="space-y-8">
             {/* Completion Banner */}
-            <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <h2 className="text-2xl font-semibold text-green-800 mb-2">
-                Project Setup Complete!
-              </h2>
-              <p className="text-green-600">
-                Review your project details below and finalize to create your project.
-              </p>
-            </div>
+            <Card className="border-green-200 bg-green-50">
+              <CardHeader className="text-center">
+                <div className="mx-auto mb-4 h-16 w-16 rounded-full bg-green-100 flex items-center justify-center">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <CardTitle className="text-2xl text-green-800">
+                  Project Setup Complete!
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-center">
+                <p className="text-green-700">
+                  Your project configuration is ready. Review the summary below and finalize your project.
+                </p>
+              </CardContent>
+            </Card>
 
             {/* Project Summary */}
-            <div className="grid gap-6">
-              <SummaryCard
-                title="Basic Information"
-                editLink="#"
-                hasError={!basicInfo}
-              >
-                {basicInfo ? (
+            <div className="space-y-6">
+              <h2 className="text-2xl font-bold text-foreground">Project Summary</h2>
+              
+              {basicInfo && (
+                <SummaryCard 
+                  title="Basic Information" 
+                  editLink="/projects/new?step=1"
+                  hasError={!basicInfo}
+                >
                   <div className="space-y-2">
-                    <p><span className="font-medium">Project Name:</span> {basicInfo.nomeProjeto}</p>
-                    <p><span className="font-medium">Client:</span> {basicInfo.cliente}</p>
-                    <p><span className="font-medium">Description:</span> {basicInfo.descricao}</p>
+                    <p><strong>Project:</strong> {basicInfo.nomeProjeto}</p>
+                    <p><strong>Client:</strong> {basicInfo.cliente}</p>
+                    <p><strong>Type:</strong> {basicInfo.tipoProjeto}</p>
+                    <p><strong>Sector:</strong> {basicInfo.setor}</p>
                   </div>
-                ) : (
-                  <p className="text-slate-500">Not completed</p>
-                )}
-              </SummaryCard>
+                </SummaryCard>
+              )}
 
-              <SummaryCard
-                title="Scope & Objectives"
-                editLink="#"
-                hasError={!scopeObjectives}
-              >
-                {scopeObjectives ? (
+              {scopeObjectives && (
+                <SummaryCard 
+                  title="Scope & Objectives" 
+                  editLink="/projects/new?step=2"
+                  hasError={!scopeObjectives}
+                >
                   <div className="space-y-2">
-                    <p><span className="font-medium">Focus Areas:</span> {scopeObjectives.areasFoco?.join(", ") || "Not specified"}</p>
-                    <p><span className="font-medium">Priorities:</span> {scopeObjectives.prioridades?.length || 0} items</p>
-                    <p><span className="font-medium">Objectives:</span> {scopeObjectives.objetivosEspecificos?.length || 0} items</p>
+                    <p><strong>Focus Areas:</strong> {scopeObjectives.areasFoco?.join(", ")}</p>
+                    <p><strong>Priorities:</strong> {scopeObjectives.prioridades?.length} defined</p>
+                    <p><strong>Objectives:</strong> {scopeObjectives.objetivosEspecificos?.length} specific objectives</p>
                   </div>
-                ) : (
-                  <p className="text-slate-500">Not completed</p>
-                )}
-              </SummaryCard>
+                </SummaryCard>
+              )}
 
-              <SummaryCard
-                title="Team"
-                editLink="#"
-                hasError={!teamConfig}
-              >
-                {teamConfig ? (
+              {teamConfig && (
+                <SummaryCard 
+                  title="Team Configuration" 
+                  editLink="/projects/new?step=3"
+                  hasError={!teamConfig || teamConfig.membros.length === 0}
+                >
                   <div className="space-y-2">
-                    <p><span className="font-medium">Team Members:</span> {teamConfig.membros?.length || 0}</p>
-                    <p><span className="font-medium">Owners:</span> {teamConfig.membros?.filter(m => m.papel === 'Owner').length || 0}</p>
+                    <p><strong>Team Size:</strong> {teamConfig.membros.length} members</p>
+                    <p><strong>Team Lead:</strong> {teamConfig.membros.find(m => m.papel === 'owner')?.nome || 'Not assigned'}</p>
                   </div>
-                ) : (
-                  <p className="text-slate-500">Not completed</p>
-                )}
-              </SummaryCard>
+                </SummaryCard>
+              )}
 
-              <SummaryCard
-                title="Schedule"
-                editLink="#"
-                hasError={etapas.length === 0}
-              >
-                {etapas.length > 0 ? (
+              {etapas && etapas.length > 0 && (
+                <SummaryCard 
+                  title="Project Schedule" 
+                  editLink="/projects/new?step=4"
+                  hasError={etapas.length === 0}
+                >
                   <div className="space-y-2">
-                    <p><span className="font-medium">Project Stages:</span> {etapas.length}</p>
-                    <p><span className="font-medium">Duration:</span> {etapas[0].inicio} - {etapas[etapas.length - 1].fimPrevisto}</p>
+                    <p><strong>Phases:</strong> {etapas.length} project phases defined</p>
+                    <p><strong>Duration:</strong> {etapas[0]?.inicio} - {etapas[etapas.length - 1]?.fimPrevisto}</p>
                   </div>
-                ) : (
-                  <p className="text-slate-500">Not completed</p>
-                )}
-              </SummaryCard>
+                </SummaryCard>
+              )}
 
-              <SummaryCard
-                title="Preferences"
-                editLink="#"
-                hasError={!preferences}
-              >
-                {preferences ? (
+              {preferences && (
+                <SummaryCard 
+                  title="Preferences" 
+                  editLink="/projects/new?step=5"
+                  hasError={!preferences}
+                >
                   <div className="space-y-2">
-                    <p><span className="font-medium">Communication Style:</span> {preferences.comunicacao}</p>
+                    <p><strong>Communication:</strong> {preferences.comunicacao}</p>
+                    <p><strong>AI Agents:</strong> {preferences.agentesIA?.length || 0} selected</p>
                   </div>
-                ) : (
-                  <p className="text-slate-500">Not completed</p>
-                )}
-              </SummaryCard>
+                </SummaryCard>
+              )}
             </div>
 
-            {/* Validation Status */}
+            {/* Validation Warning */}
             {!isValidProject && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                <h3 className="font-medium text-red-800 mb-2">Please complete all steps to finalize your project</h3>
-              </div>
+              <Card className="border-amber-200 bg-amber-50">
+                <CardContent className="pt-6">
+                  <div className="flex items-center space-x-3">
+                    <AlertTriangle className="h-5 w-5 text-amber-600" />
+                    <p className="text-amber-800">
+                      Please complete all required steps before finalizing your project.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
             )}
           </div>
         );
@@ -350,65 +288,68 @@ const ProjectSetup = () => {
     }
   };
 
-  const isValidProject = basicInfo && scopeObjectives && teamConfig && preferences && etapas.length > 0;
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
       
-      <main className="max-w-6xl mx-auto px-6 py-8">
-        {/* Page Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[#110039] mb-1">
-            New Project
-          </h1>
-          <p className="text-slate-500">
-            Set up your project in a few steps
-          </p>
-        </div>
+      <div className="container mx-auto px-4 py-8">
+        <div className="max-w-4xl mx-auto">
+          {/* Header */}
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold text-foreground mb-2">
+              Create New Project
+            </h1>
+            <p className="text-muted-foreground">
+              Set up your project step by step with all the necessary information
+            </p>
+          </div>
 
-        {/* Stepper */}
-        <div className="mt-4 mb-8">
-          <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
-        </div>
+          {/* Stepper */}
+          <div className="mb-8">
+            <ProjectStepper 
+              currentStep={currentStep} 
+              totalSteps={totalSteps}
+            />
+          </div>
 
-        {/* Current Step Content */}
-        <div className="mb-8">
-          {renderCurrentStep()}
-        </div>
+          {/* Form Content */}
+          <div className="bg-card border border-border rounded-lg p-8 mb-8">
+            {renderCurrentStep()}
+          </div>
 
-        {/* Navigation */}
-        <div className="flex items-center justify-between mt-8 pt-6 border-t border-slate-200">
-          <Button
-            variant="secondary"
-            onClick={handlePrevious}
-            className="flex items-center gap-2"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            {currentStep === 1 ? "Back to Dashboard" : "Previous"}
-          </Button>
-
-          {currentStep < totalSteps ? (
+          {/* Navigation */}
+          <div className="flex items-center justify-between pt-6 border-t border-border">
             <Button
-              onClick={handleNext}
-              className="flex items-center gap-2 bg-coral text-coral-foreground border border-coral hover:bg-coral/90 hover:border-coral/90 focus-visible:ring-2 focus-visible:ring-coral/40"
-              disabled={!canProceedToNext()}
+              variant="secondary"
+              onClick={handlePrevious}
+              className="flex items-center gap-2"
             >
-              Next
-              <ArrowRight className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" />
+              {currentStep === 1 ? "Back to Dashboard" : "Previous"}
             </Button>
-          ) : (
-            <Button
-              onClick={handleFinalize}
-              className="flex items-center gap-2 bg-coral text-coral-foreground border border-coral hover:bg-coral/90 hover:border-coral/90 focus-visible:ring-2 focus-visible:ring-coral/40"
-              disabled={!isValidProject || isSubmitting || isSaving}
-            >
-              {isSaving ? "Creating..." : "Finalize & Create Project"}
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          )}
+
+            {currentStep < totalSteps ? (
+              <Button
+                onClick={handleNext}
+                className="flex items-center gap-2 bg-coral text-coral-foreground border border-coral hover:bg-coral/90 hover:border-coral/90 focus-visible:ring-2 focus-visible:ring-coral/40"
+                disabled={!canProceedToNext()}
+              >
+                Next
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            ) : (
+              <Button
+                onClick={handleFinalize}
+                className="flex items-center gap-2 bg-coral text-coral-foreground border border-coral hover:bg-coral/90 hover:border-coral/90 focus-visible:ring-2 focus-visible:ring-coral/40"
+                disabled={!isValidProject || isSubmitting || isSaving}
+              >
+                {isSaving ? "Creating..." : "Finalize & Create Project"}
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };
