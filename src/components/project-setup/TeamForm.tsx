@@ -342,7 +342,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
               </SelectTrigger>
               <SelectContent>
                 {PROJECT_ROLES.map((role) => (
-                  <SelectItem key={role} value={role}>
+                  <SelectItem key={`role-${role}`} value={role}>
                     {role}
                   </SelectItem>
                 ))}
@@ -358,7 +358,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             <div className="flex flex-wrap gap-2">
               {PERMISSIONS.map((permission) => (
                 <Badge
-                  key={permission}
+                  key={`permission-${permission}`}
                   variant={permissoes.includes(permission) ? "default" : "outline"}
                   className={`cursor-pointer transition-colors ${
                     permissoes.includes(permission)

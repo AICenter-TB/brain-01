@@ -299,7 +299,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
               </SelectTrigger>
               <SelectContent>
                 {PREDEFINED_STAGES.map((stage) => (
-                  <SelectItem key={stage} value={stage}>
+                  <SelectItem key={`stage-${stage}`} value={stage}>
                     {stage}
                   </SelectItem>
                 ))}
@@ -377,7 +377,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
                 </SelectTrigger>
                 <SelectContent>
                   {teamMembers.map((member) => (
-                    <SelectItem key={member.email} value={member.email}>
+                    <SelectItem key={`member-${member.email}`} value={member.email}>
                       {member.nome} ({member.papel})
                     </SelectItem>
                   ))}

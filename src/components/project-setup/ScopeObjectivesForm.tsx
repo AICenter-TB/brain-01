@@ -234,7 +234,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
             <div className="flex flex-wrap gap-2 mt-3">
               {watchedValues.areasFoco.map((area, index) => (
                 <div
-                  key={index}
+                  key={`area-${index}-${area}`}
                   className="flex items-center gap-2 bg-muted text-foreground px-3 py-2 rounded-lg text-sm border border-border"
                 >
                   <span>{area}</span>
@@ -262,7 +262,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </Label>
           <div className="space-y-2">
             {prioridades.map((prioridade, index) => (
-              <div key={index} className="flex gap-2">
+              <div key={`prioridade-${index}`} className="flex gap-2">
                 <Input
                   value={prioridade}
                   onChange={(e) => updatePrioridade(index, e.target.value)}
@@ -300,7 +300,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </Label>
           <div className="space-y-2">
             {objetivos.map((objetivo, index) => (
-              <div key={index} className="flex gap-2">
+              <div key={`objetivo-${index}`} className="flex gap-2">
                 <Input
                   value={objetivo}
                   onChange={(e) => updateObjetivo(index, e.target.value)}

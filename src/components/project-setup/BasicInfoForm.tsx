@@ -189,7 +189,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
               </SelectTrigger>
               <SelectContent>
                 {PROJECT_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
+                  <SelectItem key={`project-type-${type}`} value={type}>
                     {type}
                   </SelectItem>
                 ))}
@@ -215,7 +215,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
                 </SelectTrigger>
                 <SelectContent>
                   {clients.map((client) => (
-                    <SelectItem key={client.id} value={client.name}>
+                    <SelectItem key={`client-${client.id}`} value={client.name}>
                       {client.name}
                     </SelectItem>
                   ))}
@@ -276,7 +276,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
               </SelectTrigger>
               <SelectContent>
                 {SECTORS.map((sector) => (
-                  <SelectItem key={sector} value={sector}>
+                  <SelectItem key={`sector-${sector}`} value={sector}>
                     {sector}
                   </SelectItem>
                 ))}
