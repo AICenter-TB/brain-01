@@ -55,15 +55,16 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
     formState: { errors, isValid }
   } = form;
 
-  // Watch form values for validation
-  const watchedValues = watch();
+  // Watch specific field for validation
+  const comunicacao = watch("comunicacao");
 
   // Communicate validation state to parent
   useEffect(() => {
     if (onValidationChange) {
-      onValidationChange(isValid, isValid ? watchedValues : null);
+      const currentData = comunicacao ? { comunicacao } : null;
+      onValidationChange(isValid, isValid ? currentData : null);
     }
-  }, [isValid, watchedValues, onValidationChange]);
+  }, [isValid, comunicacao, onValidationChange]);
 
   const handleFormSubmit = (data: Step5FormData) => {
     const finalData = {
