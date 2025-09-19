@@ -1,7 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload, Info, Plus, X, Trash2 } from "lucide-react";
-import DocumentationSupport from "./DocumentationSupport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -374,8 +373,6 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </div>
         </div>
 
-        {/* Documentation Support */}
-        <DocumentationSupport />
 
         {/* Hint */}
         <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border">

@@ -35,7 +35,14 @@ export const scopeObjectivesSchema = z.object({
     .min(1, "Add at least 1 specific objective"),
   dataInicio: z
     .string()
-    .min(1, "Start date is required"),
+    .min(1, "Start date is required")
+    .refine((date) => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return new Date(date) >= today;
+    }, {
+      message: "Start date cannot be in the past"
+    }),
   dataFimPrevista: z
     .string()
     .min(1, "Expected end date is required"),

@@ -16,7 +16,7 @@ const DocumentationSupport = () => {
   ];
 
   return (
-    <div className="bg-muted border border-border rounded-xl p-6 mt-6">
+    <div className="bg-muted/30 border border-border rounded-xl p-6 mt-6">
       <h3 className="text-lg font-semibold text-foreground mb-2">
         Support Documentation
       </h3>
@@ -29,7 +29,7 @@ const DocumentationSupport = () => {
           <Button
             key={doc.title}
             variant="ghost"
-            className="h-auto p-4 justify-start bg-card hover:bg-accent border border-border rounded-lg group"
+            className="h-auto p-4 justify-start bg-background hover:bg-muted/50 border border-border rounded-lg group"
             asChild
           >
             <a

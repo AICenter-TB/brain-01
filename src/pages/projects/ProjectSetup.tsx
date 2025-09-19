@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import Header from "@/components/Header";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
+import { useProjectSave } from "@/hooks/useProjectSave";
+import { buildProjectPayload } from "@/lib/project/buildPayload";
 import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
 import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm";
@@ -19,6 +21,7 @@ const ProjectSetup = () => {
   const { toast } = useToast();
   
   const store = useProjectSetupStore();
+  const { saveActive, isLoading, error } = useProjectSave();
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 6;
   
@@ -95,18 +98,31 @@ const ProjectSetup = () => {
     }
 
     try {
-      // Here you would typically save to backend
-      toast({
-        title: "Project Created",
-        description: "Your project has been created successfully!"
-      });
-      store.reset(); // Reset the store after successful creation
-      navigate("/");
+      // Build project payload from store data
+      const payload = buildProjectPayload(store, "active");
+      
+      // Save to database
+      const result = await saveActive(payload);
+      
+      if (result.success) {
+        toast({
+          title: "Project Created",
+          description: "Your project has been created successfully!"
+        });
+        store.reset(); // Reset the store after successful creation
+        navigate("/");
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: result.error || "An error occurred while creating the project."
+        });
+      }
     } catch (error) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "An error occurred while creating the project. Please try again."
+        description: "An unexpected error occurred while creating the project. Please try again."
       });
     }
   };
@@ -266,10 +282,10 @@ const ProjectSetup = () => {
             ) : (
               <Button
                 onClick={handleSubmit}
-                disabled={!canProceed()}
+                disabled={!canProceed() || isLoading}
                 className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
               >
-                Create Project
+                {isLoading ? "Creating..." : "Create Project"}
                 <ArrowRight className="w-4 h-4" />
               </Button>
             )}
