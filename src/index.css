@@ -69,7 +69,7 @@ All colors MUST be HSL.
   }
 
   .dark {
-    --background: 0 0% 7%;
+    --background: 0 0% 8%;
     --foreground: 0 0% 95%;
 
     --card: 0 0% 12%;
@@ -78,32 +78,32 @@ All colors MUST be HSL.
     --popover: 0 0% 12%;
     --popover-foreground: 0 0% 95%;
 
-    --primary: 0 0% 95%;
-    --primary-foreground: 0 0% 7%;
+    --primary: 225 84% 65%;
+    --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 18%;
-    --secondary-foreground: 0 0% 95%;
+    --secondary-foreground: 0 0% 90%;
 
     --muted: 0 0% 18%;
-    --muted-foreground: 0 0% 65%;
+    --muted-foreground: 0 0% 60%;
 
-    --accent: 0 0% 18%;
+    --accent: 0 0% 20%;
     --accent-foreground: 0 0% 95%;
 
     --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive-foreground: 0 0% 100%;
 
     --border: 0 0% 25%;
     --input: 0 0% 25%;
-    --ring: 0 0% 65%;
-    --sidebar-background: 0 0% 7%;
+    --ring: 225 84% 65%;
+    --sidebar-background: 0 0% 10%;
     --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 0 0% 95%;
-    --sidebar-primary-foreground: 0 0% 7%;
+    --sidebar-primary: 225 84% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 15%;
     --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 0 0% 25%;
-    --sidebar-ring: 0 0% 65%;
+    --sidebar-border: 0 0% 20%;
+    --sidebar-ring: 225 84% 65%;
   }
 }
 

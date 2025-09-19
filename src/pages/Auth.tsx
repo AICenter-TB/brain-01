@@ -60,7 +60,7 @@ export default function Auth() {
         
         <div className="flex items-center justify-center mb-8">
           <img
-            src="https://d5476f22fe30a6aafd66d97d650e6432.cdn.bubble.io/f1758249636196x514555344435912600/Design%20sem%20nome%20%281%29.png?_gl=1*5e03f*_gcl_au*MzEzODc5NjA0LjE3NTc1MDMwODk.*_ga*MTQyMTc5Mjk5OC4xNzU0NTI4NTMw*_ga_BFPVR2DEE2*czE3NTgyNDk1MzMkbzE1JGcxJHQxNzU4MjQ5NTQzJGo1MCRsMCRoMA.."
+            src={theme === 'dark' ? '/brand/brain-logo-dark.png' : '/brand/brain-logo.png'}
             alt="BRAIN — Bakery's repository for AI Network"
             className="h-16 w-auto"
           />
