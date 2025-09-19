@@ -39,27 +39,31 @@ const ProjectSetup = () => {
     reset
   } = useProjectSetup();
 
+  const forceScrollToTop = () => {
+    // Force immediate scroll to top with multiple attempts
+    window.scrollTo(0, 0);
+    setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0);
+    setTimeout(() => window.scrollTo(0, 0), 100);
+  };
+
   const handleNext = () => {
     if (canProceedToNext()) {
       setCurrentStep(prev => Math.min(prev + 1, totalSteps));
-      // Scroll to top when advancing steps
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      forceScrollToTop();
     }
   };
 
   const handlePrevious = () => {
     if (currentStep > 1) {
       setCurrentStep(prev => prev - 1);
-      // Scroll to top when going back
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      forceScrollToTop();
     } else {
       navigate("/");
     }
   };
 
   const handleSubmit = async () => {
-    // Scroll to top when submitting
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    forceScrollToTop();
     
     if (!isValidProject()) {
       toast({
