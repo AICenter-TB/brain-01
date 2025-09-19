@@ -17,7 +17,7 @@ All colors MUST be HSL.
     --popover: 0 0% 100%;
     --popover-foreground: 215 28% 17%;
 
-    --primary: 225 84% 65%;
+    --primary: 353 82% 66%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 215 15% 93%;
@@ -26,7 +26,7 @@ All colors MUST be HSL.
     --muted: 215 15% 93%;
     --muted-foreground: 215 16% 57%;
 
-    --accent: 225 84% 65%;
+    --accent: 353 82% 66%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84.2% 60.2%;
@@ -34,7 +34,7 @@ All colors MUST be HSL.
 
     --border: 215 15% 87%;
     --input: 215 15% 87%;
-    --ring: 225 84% 65%;
+    --ring: 353 82% 66%;
 
     /* Refined segment control colors */
     --segment-bg: 215 20% 96%;
@@ -42,7 +42,7 @@ All colors MUST be HSL.
     --segment-active-shadow: 0 1px 3px hsl(215 28% 17% / 0.1);
     
     /* Card and layout refinements */
-    --hero-gradient: linear-gradient(135deg, hsl(225 84% 65%) 0%, hsl(225 74% 75%) 100%);
+    --hero-gradient: linear-gradient(135deg, hsl(353 82% 66%) 0%, hsl(353 72% 76%) 100%);
     --card-shadow: 0 1px 3px hsl(215 28% 17% / 0.05);
     --card-hover-shadow: 0 4px 12px hsl(215 28% 17% / 0.1);
 
@@ -78,7 +78,7 @@ All colors MUST be HSL.
     --popover: 0 0% 7%;
     --popover-foreground: 0 0% 95%;
 
-    --primary: 225 84% 65%;
+    --primary: 353 82% 66%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 12%;
@@ -95,16 +95,16 @@ All colors MUST be HSL.
 
     --border: 0 0% 20%;
     --input: 0 0% 20%;
-    --ring: 225 84% 65%;
+    --ring: 353 82% 66%;
     
     --sidebar-background: 0 0% 5%;
     --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 225 84% 65%;
+    --sidebar-primary: 353 82% 66%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 10%;
     --sidebar-accent-foreground: 0 0% 90%;
     --sidebar-border: 0 0% 15%;
-    --sidebar-ring: 225 84% 65%;
+    --sidebar-ring: 353 82% 66%;
   }
 }
 
