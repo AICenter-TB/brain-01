@@ -29,7 +29,7 @@ const deadlinesData = [
 const proposalsData = [
   { label: "Concluídas", value: 24, color: "bg-green-500" },
   { label: "Em Progresso", value: 8, color: "bg-blue-500" },
-  { label: "Pendentes", value: 4, color: "bg-orange-500" },
+  { label: "Pendentes", value: 4, color: "bg-coral" },
 ];
 
 export default function DashboardBackOffice() {
