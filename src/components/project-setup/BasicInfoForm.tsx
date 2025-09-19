@@ -65,7 +65,16 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
       
       onValidationChange(formIsValid, formIsValid ? currentFormData : null);
     }
-  }, [isValid, watchedValues, onValidationChange, isCreatingNewClient, newClientName]);
+  }, [
+    isValid, 
+    watchedValues.nomeProjeto,
+    watchedValues.tipoProjeto, 
+    watchedValues.cliente,
+    watchedValues.setor,
+    watchedValues.descricao,
+    isCreatingNewClient, 
+    newClientName
+  ]);
 
   const handleCreateNewClient = async () => {
     if (newClientName.trim()) {
