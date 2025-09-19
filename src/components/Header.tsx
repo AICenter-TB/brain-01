@@ -2,7 +2,6 @@ import { Moon, LogOut, User, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { useTheme } from "next-themes";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +12,6 @@ import {
 
 const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
-  const { theme } = useTheme();
 
   const handleSignOut = () => {
     signOut();
@@ -30,7 +28,7 @@ const Header = () => {
             className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <img
-              src={theme === 'dark' ? '/brand/brain-logo-dark.png' : '/brand/brain-logo.png'}
+              src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
               alt="BRAIN — Bakery's repository for AI Network"
               className="h-8 sm:h-10 w-auto"
             />

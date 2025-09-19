@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ArrowRight, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { ChevronLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Header from "@/components/Header";
 import ProjectStepper from "@/components/project-setup/ProjectStepper";
@@ -26,7 +25,6 @@ import {
 const ProjectSetup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { theme, setTheme } = useTheme();
   const { saveActive } = useProjectSave();
   
   const {
@@ -356,29 +354,12 @@ const ProjectSetup = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Theme Toggle */}
-      <div className="absolute top-4 right-4 z-50">
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          className="h-9 w-9"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        >
-          {theme === 'dark' ? (
-            <Sun className="h-4 w-4" />
-          ) : (
-            <Moon className="h-4 w-4" />
-          )}
-          <span className="sr-only">Alternar tema</span>
-        </Button>
-      </div>
-      
       <Header />
       
       <main className="max-w-6xl mx-auto px-6 py-8">
         {/* Page Header */}
         <div className="mb-6">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-1">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#110039] mb-1">
             New Project
           </h1>
           <p className="text-slate-500">

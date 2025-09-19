@@ -60,7 +60,7 @@ export default function Auth() {
         
         <div className="flex items-center justify-center mb-8">
           <img
-            src={theme === 'dark' ? '/brand/brain-logo-dark.png' : '/brand/brain-logo.png'}
+            src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
             alt="BRAIN — Bakery's repository for AI Network"
             className="h-16 w-auto"
           />
