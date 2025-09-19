@@ -44,7 +44,7 @@ class ErrorBoundary extends Component<Props, State> {
               <p className="text-muted-foreground">
                 Ocorreu um erro inesperado. Tente recarregar a página.
               </p>
-              <Button onClick={this.handleReload} className="w-full">
+              <Button onClick={this.handleReload} className="w-full bg-coral hover:bg-coral/90 text-coral-foreground">
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Recarregar Página
               </Button>

@@ -48,7 +48,7 @@ export function usePermissions(projectId?: string) {
     };
 
     fetchUserProjectRole();
-  }, [user, projectId]);
+  }, [user?.id, projectId]); // Use user.id instead of user object to avoid unnecessary re-renders
 
   const hasPermission = (permission: Permission): boolean => {
     if (!user) return false;
