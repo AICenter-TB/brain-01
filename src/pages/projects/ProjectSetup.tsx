@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,55 +54,55 @@ const ProjectSetup = () => {
 
   const totalSteps = 6;
 
-  const handleBasicInfoSubmit = (data: BasicInfoFormData) => {
+  const handleBasicInfoSubmit = useCallback((data: BasicInfoFormData) => {
     setBasicInfo(data);
-  };
+  }, [setBasicInfo]);
 
-  const handleBasicInfoValidation = (isValid: boolean, data: BasicInfoFormData | null) => {
+  const handleBasicInfoValidation = useCallback((isValid: boolean, data: BasicInfoFormData | null) => {
     setBasicInfoValid(isValid);
     if (isValid && data) {
       setBasicInfo(data);
     }
-  };
+  }, [setBasicInfo]);
 
-  const handleScopeSubmit = (data: ScopeObjectivesFormData) => {
+  const handleScopeSubmit = useCallback((data: ScopeObjectivesFormData) => {
     setScopeObjectives(data);
-  };
+  }, [setScopeObjectives]);
 
-  const handleScopeValidation = (isValid: boolean, data: ScopeObjectivesFormData | null) => {
+  const handleScopeValidation = useCallback((isValid: boolean, data: ScopeObjectivesFormData | null) => {
     setScopeValid(isValid);
     if (isValid && data) {
       setScopeObjectives(data);
     }
-  };
+  }, [setScopeObjectives]);
 
-  const handleTeamSubmit = (data: TeamConfigFormData) => {
+  const handleTeamSubmit = useCallback((data: TeamConfigFormData) => {
     setTeamConfig(data);
     setTeamValid(true);
-  };
+  }, [setTeamConfig]);
 
-  const handleScheduleSubmit = (data: any) => {
+  const handleScheduleSubmit = useCallback((data: any) => {
     setEtapas(data);
     setScheduleValid(true);
-  };
+  }, [setEtapas]);
 
-  const handleScheduleValidation = (isValid: boolean, data: any) => {
+  const handleScheduleValidation = useCallback((isValid: boolean, data: any) => {
     setScheduleValid(isValid);
     if (isValid && data) {
       setEtapas(data);
     }
-  };
+  }, [setEtapas]);
 
-  const handlePreferencesSubmit = (data: Step5FormData) => {
+  const handlePreferencesSubmit = useCallback((data: Step5FormData) => {
     setPreferences(data);
-  };
+  }, [setPreferences]);
 
-  const handlePreferencesValidation = (isValid: boolean, data: Step5FormData | null) => {
+  const handlePreferencesValidation = useCallback((isValid: boolean, data: Step5FormData | null) => {
     setPreferencesValid(isValid);
     if (isValid && data) {
       setPreferences(data);
     }
-  };
+  }, [setPreferences]);
 
   const canProceedToNext = () => {
     switch (currentStep) {
