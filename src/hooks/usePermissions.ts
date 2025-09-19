@@ -14,7 +14,7 @@ interface ProjectRoleData {
 }
 
 export function usePermissions(projectId?: string) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, userRoles } = useAuth();
   const [userProjectRole, setUserProjectRole] = useState<ProjectRoleData | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -52,7 +52,11 @@ export function usePermissions(projectId?: string) {
 
   const hasPermission = (permission: Permission): boolean => {
     if (!user) return false;
-    if (isAdmin()) return true;
+    
+    // Check if user is admin using userRoles directly to avoid infinite loops
+    const isUserAdmin = userRoles?.includes('admin') || false;
+    if (isUserAdmin) return true;
+    
     if (!userProjectRole) return false;
 
     const { role, custom_permissions } = userProjectRole;
@@ -94,11 +98,13 @@ export function usePermissions(projectId?: string) {
   };
 
   const isProjectOwner = (): boolean => {
-    return userProjectRole?.role === 'owner' || isAdmin();
+    const isUserAdmin = userRoles?.includes('admin') || false;
+    return userProjectRole?.role === 'owner' || isUserAdmin;
   };
 
   const isProjectManager = (): boolean => {
-    return ['owner', 'manager'].includes(userProjectRole?.role || '') || isAdmin();
+    const isUserAdmin = userRoles?.includes('admin') || false;
+    return ['owner', 'manager'].includes(userProjectRole?.role || '') || isUserAdmin;
   };
 
   return {

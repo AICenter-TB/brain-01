@@ -391,7 +391,7 @@ const ProjectSetup = () => {
           {currentStep < totalSteps ? (
             <Button
               onClick={handleNext}
-              className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+              className="flex items-center gap-2 bg-coral text-coral-foreground border border-coral hover:bg-coral/90 hover:border-coral/90 focus-visible:ring-2 focus-visible:ring-coral/40"
               disabled={!canProceedToNext()}
             >
               Next
@@ -400,7 +400,7 @@ const ProjectSetup = () => {
           ) : (
             <Button
               onClick={handleFinalize}
-              className="flex items-center gap-2 bg-[#E74266] text-white border border-[#E74266] hover:bg-[#cf3c5c] hover:border-[#cf3c5c] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+              className="flex items-center gap-2 bg-coral text-coral-foreground border border-coral hover:bg-coral/90 hover:border-coral/90 focus-visible:ring-2 focus-visible:ring-coral/40"
               disabled={!isValidProject || isSubmitting || isSaving}
             >
               {isSaving ? "Creating..." : "Finalize & Create Project"}

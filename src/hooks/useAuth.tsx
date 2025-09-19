@@ -92,7 +92,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const isAdmin = () => {
     const hasAdminRole = userRoles.includes('admin');
-    console.log('Checking admin role:', { userRoles, hasAdminRole });
     return hasAdminRole;
   };
 
