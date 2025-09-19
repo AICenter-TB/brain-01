@@ -51,7 +51,7 @@ export const teamMemberService = {
       const { data, error } = await supabase
         .from('profiles')
         .select('display_name, email')
-        .or(`display_name.ilike.%${query}%,email.ilike.%${query}%`)
+        .ilike('display_name', `%${query}%`)
         .not('display_name', 'is', null)
         .not('email', 'is', null)
         .limit(10)

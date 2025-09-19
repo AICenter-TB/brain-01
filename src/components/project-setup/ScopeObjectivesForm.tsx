@@ -265,20 +265,23 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           
           {/* Focus Areas Tags */}
           {watchedValues.areasFoco && watchedValues.areasFoco.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3">
+            <div className="space-y-2 mt-3">
               {watchedValues.areasFoco.map((area, index) => (
-                <div
-                  key={`area-${index}-${area}`}
-                  className="flex items-center gap-2 bg-muted text-foreground px-3 py-2 rounded-lg text-sm border border-border"
-                >
-                  <span>{area}</span>
-                  <button
+                <div key={`area-${index}-${area}`} className="flex gap-2">
+                  <Input
+                    value={area}
+                    readOnly
+                    className="bg-muted"
+                  />
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={() => removeFocusArea(index)}
-                    className="text-muted-foreground hover:text-destructive transition-colors"
+                    className="text-muted-foreground hover:text-destructive"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
                 </div>
               ))}
             </div>

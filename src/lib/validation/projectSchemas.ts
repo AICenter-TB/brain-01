@@ -47,6 +47,17 @@ export const scopeObjectivesSchema = z.object({
 }, {
   message: "Start date must be earlier than end date",
   path: ["dataFimPrevista"]
+}).refine((data) => {
+  if (data.dataInicio) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDate = new Date(data.dataInicio);
+    return startDate >= today;
+  }
+  return true;
+}, {
+  message: "Start date cannot be in the past",
+  path: ["dataInicio"]
 });
 
 export type ScopeObjectivesFormData = z.infer<typeof scopeObjectivesSchema>;
