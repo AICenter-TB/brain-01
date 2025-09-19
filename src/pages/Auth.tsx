@@ -7,15 +7,19 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
-
 export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  
-  const { signIn, user } = useAuth();
+  const {
+    signIn,
+    user
+  } = useAuth();
   const navigate = useNavigate();
-  const { theme, setTheme } = useTheme();
+  const {
+    theme,
+    setTheme
+  } = useTheme();
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -23,47 +27,30 @@ export default function Auth() {
       navigate('/');
     }
   }, [user, navigate]);
-
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
-
     setIsLoading(true);
-    const { error } = await signIn(email, password);
-    
+    const {
+      error
+    } = await signIn(email, password);
     if (!error) {
       navigate('/');
     }
     setIsLoading(false);
   };
-
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+  return <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <div className="w-full max-w-md">
         {/* Theme Toggle */}
         <div className="flex justify-end mb-4">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="h-9 w-9"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
+          <Button variant="ghost" size="sm" className="h-9 w-9" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             <span className="sr-only">Alternar tema</span>
           </Button>
         </div>
         
         <div className="flex items-center justify-center mb-8">
-          <img
-            src={theme === 'dark' ? "/brand/brain-logo-dark.png" : "/brand/brain-logo-light.png"}
-            alt="BRAIN — Bakery's repository for AI Network"
-            className="h-16 w-auto"
-          />
+          <img src={theme === 'dark' ? "/brand/brain-logo-dark.png" : "/brand/brain-logo-light.png"} alt="BRAIN — Bakery's repository for AI Network" className="h-14 w-auto ml-[-10px]" />
         </div>
 
         <Card>
@@ -77,44 +64,21 @@ export default function Auth() {
             <form onSubmit={handleSignIn} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="your@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
+                <Input id="email" type="email" placeholder="your@email.com" value={email} onChange={e => setEmail(e.target.value)} required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
+                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required />
               </div>
-              <Button 
-                type="submit" 
-                className="w-full bg-coral hover:bg-coral/90" 
-                disabled={isLoading || !email || !password}
-              >
-                {isLoading ? (
-                  <>
+              <Button type="submit" className="w-full bg-coral hover:bg-coral/90" disabled={isLoading || !email || !password}>
+                {isLoading ? <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                     Signing in...
-                  </>
-                ) : (
-                  'Sign In'
-                )}
+                  </> : 'Sign In'}
               </Button>
             </form>
           </CardContent>
         </Card>
       </div>
-    </div>
-  );
+    </div>;
 }
