@@ -76,7 +76,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
       
       onValidationChange(formIsValid, currentData);
     }
-  }, [isValid, watchedValues.areasFoco, watchedValues.dataInicio, watchedValues.dataFimPrevista, prioridades, objetivos, onValidationChange]);
+  }, [isValid, watchedValues.areasFoco, watchedValues.dataInicio, watchedValues.dataFimPrevista, prioridades.length, objetivos.length, onValidationChange]);
 
   const handleFormSubmit = (data: ScopeObjectivesFormData) => {
     // Update form data with current state values

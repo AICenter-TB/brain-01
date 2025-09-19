@@ -38,8 +38,11 @@ export const scopeObjectivesSchema = z.object({
     .min(1, "Start date is required")
     .refine((date) => {
       const today = new Date();
+      const inputDate = new Date(date);
+      // Set both dates to start of day to compare only dates, not times
       today.setHours(0, 0, 0, 0);
-      return new Date(date) >= today;
+      inputDate.setHours(0, 0, 0, 0);
+      return inputDate >= today;
     }, {
       message: "Start date cannot be in the past"
     }),
