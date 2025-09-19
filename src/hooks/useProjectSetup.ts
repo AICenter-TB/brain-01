@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useProjectSetupStore } from '@/lib/stores/projectSetupStore';
 import { 
   type BasicInfoFormData,
@@ -42,24 +42,24 @@ export function useProjectSetup() {
     setBasicInfoValid(true);
   };
 
-  const handleBasicInfoValidation = (isValid: boolean, data: BasicInfoFormData | null) => {
+  const handleBasicInfoValidation = useCallback((isValid: boolean, data: BasicInfoFormData | null) => {
     setBasicInfoValid(isValid);
     if (isValid && data) {
       setBasicInfo(data);
     }
-  };
+  }, [setBasicInfo]);
 
   const handleScopeSubmit = (data: ScopeObjectivesFormData) => {
     setScopeObjectives(data);
     setScopeValid(true);
   };
 
-  const handleScopeValidation = (isValid: boolean, data: ScopeObjectivesFormData | null) => {
+  const handleScopeValidation = useCallback((isValid: boolean, data: ScopeObjectivesFormData | null) => {
     setScopeValid(isValid);
     if (isValid && data) {
       setScopeObjectives(data);
     }
-  };
+  }, [setScopeObjectives]);
 
   const handleTeamSubmit = (data: TeamConfigFormData) => {
     setTeamConfig(data);
@@ -71,24 +71,24 @@ export function useProjectSetup() {
     setScheduleValid(true);
   };
 
-  const handleScheduleValidation = (isValid: boolean, data: EtapaProjeto[] | null) => {
+  const handleScheduleValidation = useCallback((isValid: boolean, data: EtapaProjeto[] | null) => {
     setScheduleValid(isValid);
     if (isValid && data) {
       setEtapas(data);
     }
-  };
+  }, [setEtapas]);
 
   const handlePreferencesSubmit = (data: Step5FormData) => {
     setPreferences(data);
     setPreferencesValid(true);
   };
 
-  const handlePreferencesValidation = (isValid: boolean, data: Step5FormData | null) => {
+  const handlePreferencesValidation = useCallback((isValid: boolean, data: Step5FormData | null) => {
     setPreferencesValid(isValid);
     if (isValid && data) {
       setPreferences(data);
     }
-  };
+  }, [setPreferences]);
 
   const canProceedToNext = () => {
     switch (currentStep) {
