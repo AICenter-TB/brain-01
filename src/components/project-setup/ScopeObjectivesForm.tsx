@@ -99,7 +99,16 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   };
 
   const addPrioridade = () => {
-    setPrioridades([...prioridades, { id: `prio-${Date.now()}`, value: "" }]);
+    // Ensure first item exists and has current input value if empty
+    const updatedPrioridades = [...prioridades];
+    if (updatedPrioridades.length === 0) {
+      updatedPrioridades.push({ id: `prio-0-${Date.now()}`, value: "" });
+    }
+    
+    // Add new empty item
+    updatedPrioridades.push({ id: `prio-${Date.now()}`, value: "" });
+    setPrioridades(updatedPrioridades);
+    setValue("prioridades", updatedPrioridades.map(p => p.value));
   };
 
   const removePrioridade = (id: string) => {
@@ -119,7 +128,16 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   };
 
   const addObjetivo = () => {
-    setObjetivos([...objetivos, { id: `obj-${Date.now()}`, value: "" }]);
+    // Ensure first item exists and has current input value if empty
+    const updatedObjetivos = [...objetivos];
+    if (updatedObjetivos.length === 0) {
+      updatedObjetivos.push({ id: `obj-0-${Date.now()}`, value: "" });
+    }
+    
+    // Add new empty item
+    updatedObjetivos.push({ id: `obj-${Date.now()}`, value: "" });
+    setObjetivos(updatedObjetivos);
+    setValue("objetivosEspecificos", updatedObjetivos.map(o => o.value));
   };
 
   const removeObjetivo = (id: string) => {
@@ -300,7 +318,13 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           <div className="flex gap-2">
             <Input
               value={prioridades[0]?.value || ""}
-              onChange={(e) => updatePrioridade(prioridades[0]?.id || `prio-0-${Date.now()}`, e.target.value)}
+              onChange={(e) => {
+                if (prioridades.length === 0) {
+                  setPrioridades([{ id: `prio-0-${Date.now()}`, value: e.target.value }]);
+                } else {
+                  updatePrioridade(prioridades[0].id, e.target.value);
+                }
+              }}
               placeholder="Ex: Reduce operational costs. Improve customer experience"
             />
             <Button
@@ -345,7 +369,13 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           <div className="flex gap-2">
             <Input
               value={objetivos[0]?.value || ""}
-              onChange={(e) => updateObjetivo(objetivos[0]?.id || `obj-0-${Date.now()}`, e.target.value)}
+              onChange={(e) => {
+                if (objetivos.length === 0) {
+                  setObjetivos([{ id: `obj-0-${Date.now()}`, value: e.target.value }]);
+                } else {
+                  updateObjetivo(objetivos[0].id, e.target.value);
+                }
+              }}
               placeholder="Ex: Increase efficiency by 30% implementing new technology..."
               className={errors.objetivosEspecificos ? "border-destructive" : ""}
             />
