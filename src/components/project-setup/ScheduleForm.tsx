@@ -63,7 +63,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
   // Sync with parent component when etapas change
   useEffect(() => {
     onSubmit(etapas);
-  }, [etapas, onSubmit]);
+  }, [etapas]); // Remove onSubmit from dependencies to prevent infinite loop
 
   // Communicate validation state to parent
   useEffect(() => {
@@ -78,7 +78,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       
       onValidationChange(hasValidEtapas, hasValidEtapas ? etapas : null);
     }
-  }, [etapas, onValidationChange]);
+  }, [etapas]); // Remove onValidationChange from dependencies to prevent infinite loop
 
   const resetEtapaForm = () => {
     setNome("");
