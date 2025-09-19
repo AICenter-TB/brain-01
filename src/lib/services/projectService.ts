@@ -139,6 +139,20 @@ export async function saveProject(payload: ProjectPayload, userId: string): Prom
       return { success: false, error: 'Failed to save preferences' };
     }
 
+    // Insert project role for the project owner
+    const { error: roleError } = await supabase
+      .from('project_roles')
+      .insert({
+        user_id: userId,
+        project_id: projectId,
+        role: 'owner'
+      });
+
+    if (roleError) {
+      console.error('Error inserting project role:', roleError);
+      return { success: false, error: 'Failed to assign project owner role' };
+    }
+
     return { success: true, projectId };
 
   } catch (error) {
