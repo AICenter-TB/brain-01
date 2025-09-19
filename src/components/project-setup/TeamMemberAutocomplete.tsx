@@ -39,7 +39,7 @@ const TeamMemberAutocomplete = ({
     }
 
     // Clear suggestions immediately for short queries
-    if (value.length < 2) {
+    if (value.length < 3) {
       setSuggestions([]);
       setIsLoading(false);
       return;
@@ -97,10 +97,10 @@ const TeamMemberAutocomplete = ({
     onChange(inputValue);
     
     // Auto-open popover when typing
-    if (inputValue.length >= 2 && !open) {
+    if (inputValue.length >= 3 && !open) {
       setOpen(true);
     }
-    if (inputValue.length < 2 && open) {
+    if (inputValue.length < 3 && open) {
       setOpen(false);
     }
   };
@@ -115,7 +115,7 @@ const TeamMemberAutocomplete = ({
     if (e.key === "Escape") {
       setOpen(false);
     }
-    if (e.key === "ArrowDown" && !open && value.length >= 2) {
+    if (e.key === "ArrowDown" && !open && value.length >= 3) {
       setOpen(true);
     }
   };
@@ -188,7 +188,7 @@ const TeamMemberAutocomplete = ({
                     </CommandItem>
                   ))}
                 </CommandGroup>
-              ) : value.length >= 2 ? (
+              ) : value.length >= 3 ? (
                 <CommandEmpty>
                   <div className="flex flex-col items-center py-6 text-center">
                     <User className="w-8 h-8 text-slate-400 mb-2" />
@@ -204,7 +204,7 @@ const TeamMemberAutocomplete = ({
         </PopoverContent>
       </Popover>
       
-      {value.length >= 2 && suggestions.length === 0 && !isLoading && (
+      {value.length >= 3 && suggestions.length === 0 && !isLoading && (
         <div className="text-xs text-slate-500 mt-1">
           <span className="inline-flex items-center gap-1">
             <User className="w-3 h-3" />

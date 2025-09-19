@@ -12,12 +12,12 @@ interface TeamListProps {
 const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
   if (members.length === 0) {
     return (
-      <div className="text-center py-12 px-6 bg-slate-50 rounded-lg border-2 border-dashed border-slate-200">
-        <Users className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-        <h4 className="text-lg font-medium text-slate-600 mb-2">
+      <div className="text-center py-12 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
+        <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+        <h4 className="text-lg font-medium text-foreground mb-2">
           Nenhum membro adicionado
         </h4>
-        <p className="text-slate-500">
+        <p className="text-muted-foreground">
           Adicione pelo menos um membro para continuar
         </p>
       </div>
@@ -28,7 +28,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
     <div className="space-y-4">
       {/* Desktop Table View */}
       <div className="hidden md:block">
-        <div className="bg-slate-50 rounded-lg p-4 grid grid-cols-12 gap-4 text-sm font-medium text-slate-600 border border-slate-200">
+        <div className="bg-muted/50 rounded-lg p-4 grid grid-cols-12 gap-4 text-sm font-medium text-muted-foreground border border-border">
           <div className="col-span-3">Nome</div>
           <div className="col-span-3">Email</div>
           <div className="col-span-2">Papel</div>
@@ -40,19 +40,19 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
           {members.map((member, index) => (
             <div
               key={index}
-              className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-12 gap-4 items-center hover:bg-slate-50 transition-colors"
+              className="bg-card border border-border rounded-lg p-4 grid grid-cols-12 gap-4 items-center hover:bg-muted/50 transition-colors"
             >
               <div className="col-span-3">
                 <div className="flex items-center gap-2">
-                  <User className="w-4 h-4 text-slate-400" />
-                  <span className="font-medium text-slate-900">{member.nome}</span>
+                  <User className="w-4 h-4 text-muted-foreground" />
+                  <span className="font-medium text-foreground">{member.nome}</span>
                 </div>
               </div>
               
               <div className="col-span-3">
                 <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-slate-400" />
-                  <span className="text-slate-600">{member.email}</span>
+                  <Mail className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">{member.email}</span>
                 </div>
               </div>
               
@@ -110,17 +110,17 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
         {members.map((member, index) => (
           <div
             key={index}
-            className="bg-white border border-slate-200 rounded-lg p-4 space-y-3"
+            className="bg-card border border-border rounded-lg p-4 space-y-3"
           >
             <div className="flex items-start justify-between">
               <div className="space-y-1 flex-1">
                 <div className="flex items-center gap-2">
-                  <User className="w-4 h-4 text-slate-400" />
-                  <h4 className="font-medium text-slate-900">{member.nome}</h4>
+                  <User className="w-4 h-4 text-muted-foreground" />
+                  <h4 className="font-medium text-foreground">{member.nome}</h4>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-slate-400" />
-                  <span className="text-slate-600 text-sm">{member.email}</span>
+                  <Mail className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-muted-foreground text-sm">{member.email}</span>
                 </div>
               </div>
               
@@ -148,7 +148,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
             
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-slate-400" />
+                <Shield className="w-4 h-4 text-muted-foreground" />
                 <Badge 
                   variant={member.papel === "Owner" ? "default" : "secondary"}
                   className={member.papel === "Owner" ? "bg-[#E74266] hover:bg-[#cf3c5c]" : ""}
@@ -159,7 +159,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
             </div>
             
             <div className="space-y-2">
-              <div className="text-xs font-medium text-slate-600 uppercase tracking-wide">
+              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 Permissões
               </div>
               <div className="flex flex-wrap gap-1">
