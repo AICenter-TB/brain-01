@@ -171,7 +171,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_objectives_project_id_fkey"
@@ -207,7 +207,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_preferences_project_id_fkey"
@@ -243,7 +243,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_priorities_project_id_fkey"
@@ -291,7 +291,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_roles_project_id_fkey"
@@ -327,7 +327,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_scope_areas_project_id_fkey"
@@ -381,7 +381,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_stages_project_id_fkey"
@@ -426,7 +426,7 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project_complete_view"
-            referencedColumns: ["id"]
+            referencedColumns: ["project_id"]
           },
           {
             foreignKeyName: "project_team_members_project_id_fkey"
@@ -576,80 +576,40 @@ export type Database = {
     Views: {
       project_complete_view: {
         Row: {
-          cliente: string | null
+          client: string | null
           created_at: string | null
-          descricao: string | null
-          duration_days: number | null
-          id: string | null
-          nome: string | null
+          description: string | null
           objectives: Json | null
+          owner_id: string | null
           preferences: Json | null
           priorities: Json | null
-          project_end_date: string | null
-          project_start_date: string | null
+          project_id: string | null
+          project_name: string | null
+          project_type: string | null
+          roles: Json | null
           scope_areas: Json | null
-          stage_count: number | null
           stages: Json | null
           status: string | null
-          team_count: number | null
           team_members: Json | null
-          tipo_projeto: string | null
           updated_at: string | null
-          user_id: string | null
-        }
-        Insert: {
-          cliente?: string | null
-          created_at?: string | null
-          descricao?: string | null
-          duration_days?: never
-          id?: string | null
-          nome?: string | null
-          objectives?: never
-          preferences?: never
-          priorities?: never
-          project_end_date?: never
-          project_start_date?: never
-          scope_areas?: never
-          stage_count?: never
-          stages?: never
-          status?: string | null
-          team_count?: never
-          team_members?: never
-          tipo_projeto?: string | null
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          cliente?: string | null
-          created_at?: string | null
-          descricao?: string | null
-          duration_days?: never
-          id?: string | null
-          nome?: string | null
-          objectives?: never
-          preferences?: never
-          priorities?: never
-          project_end_date?: never
-          project_start_date?: never
-          scope_areas?: never
-          stage_count?: never
-          stages?: never
-          status?: string | null
-          team_count?: never
-          team_members?: never
-          tipo_projeto?: string | null
-          updated_at?: string | null
-          user_id?: string | null
         }
         Relationships: []
       }
     }
     Functions: {
+      can_manage_project_roles: {
+        Args: { project_id: string; user_id: string }
+        Returns: boolean
+      }
       get_current_user_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
       get_user_project_role: {
+        Args: { project_id: string; user_id: string }
+        Returns: Database["public"]["Enums"]["project_role_enum"]
+      }
+      get_user_project_role_safe: {
         Args: { project_id: string; user_id: string }
         Returns: Database["public"]["Enums"]["project_role_enum"]
       }
