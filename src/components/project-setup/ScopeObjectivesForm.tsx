@@ -17,11 +17,22 @@ interface ScopeObjectivesFormProps {
   defaultValues?: ScopeObjectivesFormData;
 }
 
+type PrioridadeItem = { id: string; value: string };
+type ObjetivoItem = { id: string; value: string };
+
 const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: ScopeObjectivesFormProps) => {
   const { toast } = useToast();
   const [focusAreaInput, setFocusAreaInput] = useState("");
-  const [prioridades, setPrioridades] = useState<string[]>(defaultValues?.prioridades || [""]);
-  const [objetivos, setObjetivos] = useState<string[]>(defaultValues?.objetivosEspecificos || [""]);
+  
+  const [prioridades, setPrioridades] = useState<PrioridadeItem[]>(
+    defaultValues?.prioridades?.map((p, i) => ({ id: `prio-${i}-${Date.now()}`, value: p })) || 
+    [{ id: `prio-0-${Date.now()}`, value: "" }]
+  );
+  
+  const [objetivos, setObjetivos] = useState<ObjetivoItem[]>(
+    defaultValues?.objetivosEspecificos?.map((o, i) => ({ id: `obj-${i}-${Date.now()}`, value: o })) || 
+    [{ id: `obj-0-${Date.now()}`, value: "" }]
+  );
   
   const {
     register,
@@ -46,70 +57,75 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   // Communicate validation state to parent
   useEffect(() => {
     if (onValidationChange) {
+      const prioridadeValues = prioridades.map(p => p.value).filter(v => v.trim());
+      const objetivoValues = objetivos.map(o => o.value).filter(v => v.trim());
+      
       const hasRequiredFields = !!(watchedValues.areasFoco && 
                                   watchedValues.areasFoco.length > 0 &&
                                   watchedValues.dataInicio && 
                                   watchedValues.dataFimPrevista &&
-                                  prioridades.filter(p => p.trim()).length > 0 && 
-                                  objetivos.filter(o => o.trim()).length > 0);
+                                  prioridadeValues.length > 0 && 
+                                  objetivoValues.length > 0);
       
       const formIsValid = isValid && hasRequiredFields;
       const currentData = formIsValid ? { 
         ...watchedValues, 
-        prioridades: prioridades.filter(p => p.trim()), 
-        objetivosEspecificos: objetivos.filter(o => o.trim())
+        prioridades: prioridadeValues, 
+        objetivosEspecificos: objetivoValues
       } : null;
       
       onValidationChange(formIsValid, currentData);
     }
-  }, [isValid, watchedValues, prioridades, objetivos, onValidationChange]);
+  }, [isValid, watchedValues.areasFoco, watchedValues.dataInicio, watchedValues.dataFimPrevista, prioridades, objetivos, onValidationChange]);
 
   const handleFormSubmit = (data: ScopeObjectivesFormData) => {
     // Update form data with current state values
     const formDataWithArrays = {
       ...data,
-      prioridades: prioridades.filter(p => p.trim() !== ""),
-      objetivosEspecificos: objetivos.filter(o => o.trim() !== "")
+      prioridades: prioridades.map(p => p.value).filter(p => p.trim() !== ""),
+      objetivosEspecificos: objetivos.map(o => o.value).filter(o => o.trim() !== "")
     };
     onSubmit(formDataWithArrays);
   };
 
   const addPrioridade = () => {
-    setPrioridades([...prioridades, ""]);
+    setPrioridades([...prioridades, { id: `prio-${Date.now()}`, value: "" }]);
   };
 
-  const removePrioridade = (index: number) => {
+  const removePrioridade = (id: string) => {
     if (prioridades.length > 1) {
-      const newPrioridades = prioridades.filter((_, i) => i !== index);
+      const newPrioridades = prioridades.filter(p => p.id !== id);
       setPrioridades(newPrioridades);
-      setValue("prioridades", newPrioridades);
+      setValue("prioridades", newPrioridades.map(p => p.value));
     }
   };
 
-  const updatePrioridade = (index: number, value: string) => {
-    const newPrioridades = [...prioridades];
-    newPrioridades[index] = value;
+  const updatePrioridade = (id: string, value: string) => {
+    const newPrioridades = prioridades.map(p => 
+      p.id === id ? { ...p, value } : p
+    );
     setPrioridades(newPrioridades);
-    setValue("prioridades", newPrioridades);
+    setValue("prioridades", newPrioridades.map(p => p.value));
   };
 
   const addObjetivo = () => {
-    setObjetivos([...objetivos, ""]);
+    setObjetivos([...objetivos, { id: `obj-${Date.now()}`, value: "" }]);
   };
 
-  const removeObjetivo = (index: number) => {
+  const removeObjetivo = (id: string) => {
     if (objetivos.length > 1) {
-      const newObjetivos = objetivos.filter((_, i) => i !== index);
+      const newObjetivos = objetivos.filter(o => o.id !== id);
       setObjetivos(newObjetivos);
-      setValue("objetivosEspecificos", newObjetivos);
+      setValue("objetivosEspecificos", newObjetivos.map(o => o.value));
     }
   };
 
-  const updateObjetivo = (index: number, value: string) => {
-    const newObjetivos = [...objetivos];
-    newObjetivos[index] = value;
+  const updateObjetivo = (id: string, value: string) => {
+    const newObjetivos = objetivos.map(o => 
+      o.id === id ? { ...o, value } : o
+    );
     setObjetivos(newObjetivos);
-    setValue("objetivosEspecificos", newObjetivos);
+    setValue("objetivosEspecificos", newObjetivos.map(o => o.value));
   };
 
   const addFocusArea = () => {
@@ -145,11 +161,19 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
         
         if (jsonData.areasDeFoco) setValue("areasFoco", jsonData.areasDeFoco);
         if (jsonData.prioridades) {
-          setPrioridades(jsonData.prioridades);
+          const prioridadesWithIds = jsonData.prioridades.map((p: string, i: number) => ({
+            id: `prio-${i}-${Date.now()}`,
+            value: p
+          }));
+          setPrioridades(prioridadesWithIds);
           setValue("prioridades", jsonData.prioridades);
         }
         if (jsonData.objetivosEspecificos) {
-          setObjetivos(jsonData.objetivosEspecificos);
+          const objetivosWithIds = jsonData.objetivosEspecificos.map((o: string, i: number) => ({
+            id: `obj-${i}-${Date.now()}`,
+            value: o
+          }));
+          setObjetivos(objetivosWithIds);
           setValue("objetivosEspecificos", jsonData.objetivosEspecificos);
         }
         if (jsonData.inicio) setValue("dataInicio", jsonData.inicio);
@@ -262,10 +286,10 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </Label>
           <div className="space-y-2">
             {prioridades.map((prioridade, index) => (
-              <div key={`prioridade-${index}`} className="flex gap-2">
+              <div key={prioridade.id} className="flex gap-2">
                 <Input
-                  value={prioridade}
-                  onChange={(e) => updatePrioridade(index, e.target.value)}
+                  value={prioridade.value}
+                  onChange={(e) => updatePrioridade(prioridade.id, e.target.value)}
                   placeholder={index === 0 ? "Ex: Reduce operational costs. Improve customer experience" : "Add another priority..."}
                 />
                 {prioridades.length > 1 && (
@@ -273,7 +297,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => removePrioridade(index)}
+                    onClick={() => removePrioridade(prioridade.id)}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -300,10 +324,10 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </Label>
           <div className="space-y-2">
             {objetivos.map((objetivo, index) => (
-              <div key={`objetivo-${index}`} className="flex gap-2">
+              <div key={objetivo.id} className="flex gap-2">
                 <Input
-                  value={objetivo}
-                  onChange={(e) => updateObjetivo(index, e.target.value)}
+                  value={objetivo.value}
+                  onChange={(e) => updateObjetivo(objetivo.id, e.target.value)}
                   placeholder={index === 0 ? "Ex: Increase efficiency by 30% implementing new technology..." : "Add another objective..."}
                 />
                 {objetivos.length > 1 && (
@@ -311,7 +335,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => removeObjetivo(index)}
+                    onClick={() => removeObjetivo(objetivo.id)}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
