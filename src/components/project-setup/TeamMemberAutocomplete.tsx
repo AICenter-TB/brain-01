@@ -122,7 +122,7 @@ const TeamMemberAutocomplete = ({
 
   return (
     <div className="space-y-2">
-      <Label className="text-sm font-medium text-slate-700">
+      <Label className="text-sm font-medium text-foreground">
         Full Name *
       </Label>
       
@@ -139,7 +139,7 @@ const TeamMemberAutocomplete = ({
                 className
               )}
             />
-            <Search className="absolute right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           </div>
         </PopoverTrigger>
         
@@ -168,12 +168,12 @@ const TeamMemberAutocomplete = ({
                       className="flex items-center justify-between py-3 cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-                          <User className="w-4 h-4 text-slate-600" />
+                        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+                          <User className="w-4 h-4 text-muted-foreground" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-medium text-slate-900">{member.nome}</span>
-                          <span className="text-sm text-slate-500">{member.email}</span>
+                          <span className="font-medium text-foreground">{member.nome}</span>
+                          <span className="text-sm text-muted-foreground">{member.email}</span>
                         </div>
                       </div>
                       
@@ -183,7 +183,7 @@ const TeamMemberAutocomplete = ({
                             {member.frequency}x
                           </Badge>
                         )}
-                        <Check className="w-4 h-4 text-slate-400" />
+                        <Check className="w-4 h-4 text-muted-foreground" />
                       </div>
                     </CommandItem>
                   ))}
@@ -191,9 +191,9 @@ const TeamMemberAutocomplete = ({
               ) : value.length >= 3 ? (
                 <CommandEmpty>
                   <div className="flex flex-col items-center py-6 text-center">
-                    <User className="w-8 h-8 text-slate-400 mb-2" />
-                    <div className="text-sm font-medium text-slate-600">No members found</div>
-                    <div className="text-xs text-slate-500 mt-1">
+                    <User className="w-8 h-8 text-muted-foreground mb-2" />
+                    <div className="text-sm font-medium text-foreground">No members found</div>
+                    <div className="text-xs text-muted-foreground mt-1">
                       Continue typing to create a new member
                     </div>
                   </div>
@@ -205,7 +205,7 @@ const TeamMemberAutocomplete = ({
       </Popover>
       
       {value.length >= 3 && suggestions.length === 0 && !isLoading && (
-        <div className="text-xs text-slate-500 mt-1">
+        <div className="text-xs text-muted-foreground mt-1">
           <span className="inline-flex items-center gap-1">
             <User className="w-3 h-3" />
             New team member
