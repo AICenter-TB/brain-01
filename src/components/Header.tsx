@@ -1,7 +1,8 @@
-import { Moon, LogOut, User, Settings } from "lucide-react";
+import { Moon, Sun, LogOut, User, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "next-themes";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +13,7 @@ import {
 
 const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
+  const { theme, setTheme } = useTheme();
 
   const handleSignOut = () => {
     signOut();
@@ -28,7 +30,7 @@ const Header = () => {
             className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <img
-              src="/lovable-uploads/f081e0ad-c13d-4ec0-b477-7d600e6646b2.png"
+              src={theme === 'dark' ? "/brand/brain-logo-dark.png" : "/brand/brain-logo-light.png"}
               alt="BRAIN — Bakery's repository for AI Network"
               className="h-8 sm:h-10 w-auto"
             />
@@ -37,8 +39,17 @@ const Header = () => {
           {/* Navigation */}
           <div className="flex items-center gap-2">
             {/* Theme Toggle */}
-            <Button variant="ghost" size="sm" className="h-9 w-9">
-              <Moon className="h-4 w-4" />
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="h-9 w-9"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
               <span className="sr-only">Alternar tema</span>
             </Button>
             
