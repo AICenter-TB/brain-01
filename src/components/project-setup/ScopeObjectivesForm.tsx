@@ -68,15 +68,22 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                                   objetivoValues.length > 0);
       
       const formIsValid = isValid && hasRequiredFields;
-      const currentData = formIsValid ? { 
+      
+      onValidationChange(formIsValid, formIsValid ? { 
         ...watchedValues, 
         prioridades: prioridadeValues, 
         objetivosEspecificos: objetivoValues
-      } : null;
-      
-      onValidationChange(formIsValid, currentData);
+      } : null);
     }
-  }, [isValid, watchedValues.areasFoco, watchedValues.dataInicio, watchedValues.dataFimPrevista, prioridades.length, objetivos.length, onValidationChange]);
+  }, [
+    isValid, 
+    watchedValues.areasFoco?.length,
+    watchedValues.dataInicio, 
+    watchedValues.dataFimPrevista, 
+    prioridades.length, 
+    objetivos.length,
+    onValidationChange
+  ]);
 
   const handleFormSubmit = (data: ScopeObjectivesFormData) => {
     // Update form data with current state values

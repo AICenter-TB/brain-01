@@ -38,8 +38,7 @@ export const scopeObjectivesSchema = z.object({
     .min(1, "Start date is required")
     .refine((date) => {
       const today = new Date();
-      const inputDate = new Date(date);
-      // Set both dates to start of day to compare only dates, not times
+      const inputDate = new Date(date + 'T00:00:00'); // Add time to avoid timezone issues
       today.setHours(0, 0, 0, 0);
       inputDate.setHours(0, 0, 0, 0);
       return inputDate >= today;
