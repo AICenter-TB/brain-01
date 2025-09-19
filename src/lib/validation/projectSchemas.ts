@@ -49,11 +49,14 @@ export const scopeObjectivesSchema = z.object({
   path: ["dataFimPrevista"]
 }).refine((data) => {
   if (data.dataInicio) {
+    // Get today's date in local timezone
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startDate = new Date(data.dataInicio);
-    startDate.setHours(0, 0, 0, 0);
-    return startDate >= today;
+    const todayString = today.getFullYear() + '-' + 
+      String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+      String(today.getDate()).padStart(2, '0');
+    
+    // Compare date strings directly to avoid timezone issues
+    return data.dataInicio >= todayString;
   }
   return true;
 }, {
