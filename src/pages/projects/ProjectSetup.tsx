@@ -1,93 +1,46 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Header from "@/components/Header";
 import { useToast } from "@/hooks/use-toast";
-import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
 import { useProjectSave } from "@/hooks/useProjectSave";
 import { buildProjectPayload } from "@/lib/project/buildPayload";
+import { useProjectSetup } from "@/hooks/useProjectSetup";
 import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
 import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm";
 import TeamForm from "@/components/project-setup/TeamForm";
 import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
-import SummaryCard from "@/components/project-setup/SummaryCard";
 
 const ProjectSetup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { saveActive, isLoading } = useProjectSave();
   
-  const store = useProjectSetupStore();
-  const { saveActive, isLoading, error } = useProjectSave();
-  const [currentStep, setCurrentStep] = useState(1);
-  const totalSteps = 6;
-  
-  // Basic validation states
-  const [basicInfoValid, setBasicInfoValid] = useState(false);
-  const [scopeValid, setScopeValid] = useState(false);
-  const [teamValid, setTeamValid] = useState(false);
-  const [scheduleValid, setScheduleValid] = useState(false);
-  const [preferencesValid, setPreferencesValid] = useState(false);
-  
-  // Form submission and validation handlers
-  const handleBasicInfoSubmit = useCallback((data: any) => {
-    store.setBasicInfo(data);
-    setBasicInfoValid(true);
-  }, [store]);
-  
-  const handleBasicInfoValidation = useCallback((isValid: boolean, data: any) => {
-    setBasicInfoValid(isValid);
-    if (isValid && data) {
-      store.setBasicInfo(data);
-    }
-  }, [store]);
-  
-  const handleScopeSubmit = useCallback((data: any) => {
-    store.setScopeObjectives(data);
-    setScopeValid(true);
-  }, [store]);
-  
-  const handleScopeValidation = useCallback((isValid: boolean, data: any) => {
-    setScopeValid(isValid);
-    if (isValid && data) {
-      store.setScopeObjectives(data);
-    }
-  }, [store]);
-  
-  const handleTeamSubmit = useCallback((data: any) => {
-    store.setTeamConfig(data);
-    setTeamValid(true);
-  }, [store]);
-  
-  const handleScheduleSubmit = useCallback((data: any) => {
-    store.setEtapas(data);
-    setScheduleValid(true);
-  }, [store]);
-  
-  const handleScheduleValidation = useCallback((isValid: boolean, data: any) => {
-    setScheduleValid(isValid);
-    if (isValid && data) {
-      store.setEtapas(data);
-    }
-  }, [store]);
-  
-  const handlePreferencesSubmit = useCallback((data: any) => {
-    store.setPreferences(data);
-    setPreferencesValid(true);
-  }, [store]);
-  
-  const handlePreferencesValidation = useCallback((isValid: boolean, data: any) => {
-    setPreferencesValid(isValid);
-    if (isValid && data) {
-      store.setPreferences(data);
-    }
-  }, [store]);
+  const {
+    currentStep,
+    setCurrentStep,
+    totalSteps,
+    basicInfo,
+    scopeObjectives,
+    teamConfig,
+    etapas,
+    preferences,
+    setBasicInfo,
+    setScopeObjectives,
+    setTeamConfig,
+    setEtapas,
+    setPreferences,
+    setStepValid,
+    canProceedToNext,
+    isValidProject,
+    reset
+  } = useProjectSetup();
 
   const handleNext = () => {
-    if (canProceed()) {
+    if (canProceedToNext()) {
       setCurrentStep(prev => Math.min(prev + 1, totalSteps));
     }
   };
@@ -101,9 +54,7 @@ const ProjectSetup = () => {
   };
 
   const handleSubmit = async () => {
-    const isValidProject = basicInfoValid && scopeValid && teamValid && scheduleValid && preferencesValid;
-    
-    if (!isValidProject) {
+    if (!isValidProject()) {
       toast({
         variant: "destructive",
         title: "Incomplete data",
@@ -113,20 +64,16 @@ const ProjectSetup = () => {
     }
 
     try {
-      // Build project payload from store data
+      const store = {
+        basicInfo,
+        scopeObjectives,
+        teamConfig,
+        etapas,
+        preferences,
+        getTeamMembers: () => teamConfig?.membros || []
+      };
       const payload = buildProjectPayload(store, "active");
       
-      // Debug: Log payload to check data
-      console.log("Project payload:", payload);
-      console.log("Store state:", {
-        basicInfo: store.basicInfo,
-        scopeObjectives: store.scopeObjectives,
-        teamConfig: store.teamConfig,
-        etapas: store.etapas,
-        preferences: store.preferences
-      });
-      
-      // Save to database
       const result = await saveActive(payload);
       
       if (result.success) {
@@ -134,7 +81,7 @@ const ProjectSetup = () => {
           title: "Project Created",
           description: "Your project has been created successfully!"
         });
-        store.reset(); // Reset the store after successful creation
+        reset();
         navigate("/");
       } else {
         toast({
@@ -157,45 +104,72 @@ const ProjectSetup = () => {
       case 1:
         return (
           <BasicInfoForm
-            onSubmit={handleBasicInfoSubmit}
-            defaultValues={store.basicInfo || undefined}
-            onValidationChange={handleBasicInfoValidation}
+            onSubmit={(data) => {
+              setBasicInfo(data);
+              setStepValid('basicInfoValid', true);
+            }}
+            defaultValues={basicInfo || undefined}
+            onValidationChange={(isValid, data) => {
+              setStepValid('basicInfoValid', isValid);
+              if (isValid && data) setBasicInfo(data);
+            }}
           />
         );
       
       case 2:
         return (
           <ScopeObjectivesForm
-            onSubmit={handleScopeSubmit}
-            onValidationChange={handleScopeValidation}
-            defaultValues={store.scopeObjectives || undefined}
+            onSubmit={(data) => {
+              setScopeObjectives(data);
+              setStepValid('scopeValid', true);
+            }}
+            onValidationChange={(isValid, data) => {
+              setStepValid('scopeValid', isValid);
+              if (isValid && data) setScopeObjectives(data);
+            }}
+            defaultValues={scopeObjectives || undefined}
           />
         );
       
       case 3:
         return (
           <TeamForm
-            onSubmit={handleTeamSubmit}
-            defaultValues={store.teamConfig || undefined}
+            onSubmit={(data) => {
+              setTeamConfig(data);
+              setStepValid('teamValid', true);
+            }}
+            defaultValues={teamConfig || undefined}
           />
         );
       
       case 4:
         return (
           <ScheduleForm
-            onSubmit={handleScheduleSubmit}
-            onValidationChange={handleScheduleValidation}
-            defaultValues={store.etapas || []}
-            hasTeamMembers={store.hasTeamMembers()}
+            onSubmit={(data) => {
+              setEtapas(data);
+              setStepValid('scheduleValid', true);
+            }}
+            onValidationChange={(isValid, data) => {
+              setStepValid('scheduleValid', isValid);
+              if (isValid && data) setEtapas(data);
+            }}
+            defaultValues={etapas || []}
+            hasTeamMembers={teamConfig?.membros?.length > 0}
           />
         );
       
       case 5:
         return (
           <PreferencesForm
-            onSubmit={handlePreferencesSubmit}
-            onValidationChange={handlePreferencesValidation}
-            defaultValues={store.preferences || undefined}
+            onSubmit={(data) => {
+              setPreferences(data);
+              setStepValid('preferencesValid', true);
+            }}
+            onValidationChange={(isValid, data) => {
+              setStepValid('preferencesValid', isValid);
+              if (isValid && data) setPreferences(data);
+            }}
+            defaultValues={preferences || undefined}
           />
         );
       
@@ -213,21 +187,21 @@ const ProjectSetup = () => {
               <div className="bg-muted/50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Basic Information</h4>
                 <p className="text-sm text-muted-foreground">
-                  {store.basicInfo?.nomeProjeto || "Not set"} - {store.basicInfo?.cliente || "Not set"}
+                  {basicInfo?.nomeProjeto || "Not set"} - {basicInfo?.cliente || "Not set"}
                 </p>
               </div>
               
               <div className="bg-muted/50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Team</h4>
                 <p className="text-sm text-muted-foreground">
-                  {store.teamConfig?.membros?.length || 0} members configured
+                  {teamConfig?.membros?.length || 0} members configured
                 </p>
               </div>
               
               <div className="bg-muted/50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Schedule</h4>
                 <p className="text-sm text-muted-foreground">
-                  {store.etapas?.length || 0} stages defined
+                  {etapas?.length || 0} stages defined
                 </p>
               </div>
             </div>
@@ -236,25 +210,6 @@ const ProjectSetup = () => {
       
       default:
         return null;
-    }
-  };
-
-  const canProceed = () => {
-    switch (currentStep) {
-      case 1:
-        return basicInfoValid;
-      case 2:
-        return scopeValid;
-      case 3:
-        return teamValid;
-      case 4:
-        return scheduleValid;
-      case 5:
-        return preferencesValid;
-      case 6:
-        return basicInfoValid && scopeValid && teamValid && scheduleValid && preferencesValid;
-      default:
-        return false;
     }
   };
 
@@ -298,7 +253,7 @@ const ProjectSetup = () => {
             {currentStep < totalSteps ? (
               <Button
                 onClick={handleNext}
-                disabled={!canProceed()}
+                disabled={!canProceedToNext()}
                 className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
               >
                 Next
@@ -307,7 +262,7 @@ const ProjectSetup = () => {
             ) : (
               <Button
                 onClick={handleSubmit}
-                disabled={!canProceed() || isLoading}
+                disabled={!isValidProject() || isLoading}
                 className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
               >
                 {isLoading ? "Creating..." : "Create Project"}

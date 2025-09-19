@@ -58,13 +58,12 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
   // Watch specific field for validation
   const comunicacao = watch("comunicacao");
 
-  // Communicate validation state to parent
-  useEffect(() => {
-    if (onValidationChange) {
-      const currentData = comunicacao ? { comunicacao } : null;
-      onValidationChange(isValid, isValid ? currentData : null);
+  // Simple validation check without useEffect
+  const handleValidationCheck = () => {
+    if (onValidationChange && comunicacao) {
+      onValidationChange(isValid, { comunicacao });
     }
-  }, [isValid, comunicacao, onValidationChange]);
+  };
 
   const handleFormSubmit = (data: Step5FormData) => {
     const finalData = {
@@ -192,7 +191,11 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
                   </FormLabel>
                   <FormControl>
                     <RadioGroup
-                      onValueChange={field.onChange}
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        // Trigger validation after value change
+                        setTimeout(handleValidationCheck, 0);
+                      }}
                       value={field.value}
                       className="grid gap-3 mt-2"
                     >

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useProjectSetupStore } from '@/lib/stores/projectSetupStore';
 import { 
   type BasicInfoFormData,
@@ -13,96 +13,42 @@ export function useProjectSetup() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   
-  // Form validation states
-  const [basicInfoValid, setBasicInfoValid] = useState(false);
-  const [scopeValid, setScopeValid] = useState(false);
-  const [teamValid, setTeamValid] = useState(false);
-  const [scheduleValid, setScheduleValid] = useState(false);
-  const [preferencesValid, setPreferencesValid] = useState(false);
+  // Form validation states - simplified, no callbacks
+  const [validationState, setValidationState] = useState({
+    basicInfoValid: false,
+    scopeValid: false,
+    teamValid: false,
+    scheduleValid: false,
+    preferencesValid: false
+  });
 
-  const {
-    basicInfo,
-    setBasicInfo,
-    scopeObjectives,
-    setScopeObjectives,
-    teamConfig,
-    setTeamConfig,
-    etapas,
-    setEtapas,
-    preferences,
-    setPreferences,
-    hasTeamMembers
-  } = useProjectSetupStore();
-
+  const store = useProjectSetupStore();
   const totalSteps = 6;
 
-  // Form handlers
-  const handleBasicInfoSubmit = (data: BasicInfoFormData) => {
-    setBasicInfo(data);
-    setBasicInfoValid(true);
+  // Simple validation setters
+  const setStepValid = (step: keyof typeof validationState, isValid: boolean) => {
+    setValidationState(prev => ({ ...prev, [step]: isValid }));
   };
-
-  const handleBasicInfoValidation = useCallback((isValid: boolean, data: BasicInfoFormData | null) => {
-    setBasicInfoValid(isValid);
-    if (isValid && data) {
-      setBasicInfo(data);
-    }
-  }, [setBasicInfo]);
-
-  const handleScopeSubmit = (data: ScopeObjectivesFormData) => {
-    setScopeObjectives(data);
-    setScopeValid(true);
-  };
-
-  const handleScopeValidation = useCallback((isValid: boolean, data: ScopeObjectivesFormData | null) => {
-    setScopeValid(isValid);
-    if (isValid && data) {
-      setScopeObjectives(data);
-    }
-  }, [setScopeObjectives]);
-
-  const handleTeamSubmit = (data: TeamConfigFormData) => {
-    setTeamConfig(data);
-    setTeamValid(true);
-  };
-
-  const handleScheduleSubmit = (data: EtapaProjeto[]) => {
-    setEtapas(data);
-    setScheduleValid(true);
-  };
-
-  const handleScheduleValidation = useCallback((isValid: boolean, data: EtapaProjeto[] | null) => {
-    setScheduleValid(isValid);
-    if (isValid && data) {
-      setEtapas(data);
-    }
-  }, [setEtapas]);
-
-  const handlePreferencesSubmit = (data: Step5FormData) => {
-    setPreferences(data);
-    setPreferencesValid(true);
-  };
-
-  const handlePreferencesValidation = useCallback((isValid: boolean, data: Step5FormData | null) => {
-    setPreferencesValid(isValid);
-    if (isValid && data) {
-      setPreferences(data);
-    }
-  }, [setPreferences]);
 
   const canProceedToNext = () => {
     switch (currentStep) {
-      case 1: return basicInfoValid;
-      case 2: return scopeValid;
-      case 3: return teamValid && teamConfig && teamConfig.membros.length > 0;
-      case 4: return scheduleValid && etapas.length > 0;
-      case 5: return preferencesValid && preferences?.comunicacao;
+      case 1: return validationState.basicInfoValid;
+      case 2: return validationState.scopeValid;
+      case 3: return validationState.teamValid && store.teamConfig && store.teamConfig.membros.length > 0;
+      case 4: return validationState.scheduleValid && store.etapas.length > 0;
+      case 5: return validationState.preferencesValid && store.preferences?.comunicacao;
       case 6: return true;
       default: return false;
     }
   };
 
-  const isValidProject = basicInfo && scopeObjectives && teamConfig && preferences && etapas.length > 0;
+  const isValidProject = () => {
+    return store.basicInfo && 
+           store.scopeObjectives && 
+           store.teamConfig && 
+           store.preferences && 
+           store.etapas.length > 0;
+  };
 
   return {
     // State
@@ -115,30 +61,11 @@ export function useProjectSetup() {
     totalSteps,
     
     // Validation states
-    basicInfoValid,
-    scopeValid,
-    teamValid,
-    scheduleValid,
-    preferencesValid,
+    ...validationState,
+    setStepValid,
     
-    // Store data
-    basicInfo,
-    scopeObjectives,
-    teamConfig,
-    etapas,
-    preferences,
-    hasTeamMembers,
-    
-    // Handlers
-    handleBasicInfoSubmit,
-    handleBasicInfoValidation,
-    handleScopeSubmit,
-    handleScopeValidation,
-    handleTeamSubmit,
-    handleScheduleSubmit,
-    handleScheduleValidation,
-    handlePreferencesSubmit,
-    handlePreferencesValidation,
+    // Store data and methods
+    ...store,
     
     // Utilities
     canProceedToNext,
