@@ -169,21 +169,21 @@ const ProjectSetup = () => {
             </div>
             
             <div className="space-y-4">
-              <div className="bg-secondary/50 rounded-lg p-4">
+              <div className="bg-muted/50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Basic Information</h4>
                 <p className="text-sm text-muted-foreground">
                   {store.basicInfo?.nomeProjeto || "Not set"} - {store.basicInfo?.cliente || "Not set"}
                 </p>
               </div>
               
-              <div className="bg-secondary/50 rounded-lg p-4">
+              <div className="bg-muted/50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Team</h4>
                 <p className="text-sm text-muted-foreground">
                   {store.teamConfig?.membros?.length || 0} members configured
                 </p>
               </div>
               
-              <div className="bg-secondary/50 rounded-lg p-4">
+              <div className="bg-muted/50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Schedule</h4>
                 <p className="text-sm text-muted-foreground">
                   {store.etapas?.length || 0} stages defined
@@ -222,7 +222,7 @@ const ProjectSetup = () => {
       <Header />
       
       <div className="container mx-auto px-4 py-8">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">

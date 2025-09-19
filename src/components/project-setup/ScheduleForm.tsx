@@ -244,19 +244,19 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+    <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 rounded-full bg-[#E74266] text-white flex items-center justify-center text-sm font-semibold">
+            <div className="w-8 h-8 rounded-full bg-coral text-coral-foreground flex items-center justify-center text-sm font-semibold">
               4
             </div>
-            <h2 className="text-xl font-semibold text-[#110039]">
+            <h2 className="text-xl font-semibold text-foreground">
               Project Schedule
             </h2>
           </div>
-          <p className="text-slate-500 ml-11">
+          <p className="text-muted-foreground ml-11">
             Define stages and responsibilities
           </p>
         </div>
@@ -271,7 +271,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 px-3 text-sm border border-slate-200 hover:bg-slate-50"
+            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
             onClick={() => document.getElementById("upload-schedule")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
@@ -282,7 +282,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
 
       {/* Add Etapa Section */}
       <div className="mb-8">
-        <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+        <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
           <Plus className="w-5 h-5 text-coral" />
           {editingIndex !== null ? "Edit Stage" : "Add Stage"}
         </h3>
@@ -290,11 +290,11 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
         <div className="space-y-4">
           {/* First Row: Nome da Etapa */}
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-700">
+            <Label className="text-sm font-medium text-foreground">
               Stage Name *
             </Label>
             <Select value={nome} onValueChange={setNome}>
-              <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40">
+              <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-coral/40">
                 <SelectValue placeholder="Select a stage" />
               </SelectTrigger>
               <SelectContent>
@@ -309,14 +309,14 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
 
           {/* Second Row: Descrição */}
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-700">
+            <Label className="text-sm font-medium text-foreground">
               Description
             </Label>
             <Textarea
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
               placeholder="Describe the objectives and activities of this stage"
-              className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+              className="focus-visible:ring-2 focus-visible:ring-coral/40"
               rows={3}
             />
           </div>
@@ -324,33 +324,33 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           {/* Third Row: Dates */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-sm font-medium text-slate-700">
+              <Label className="text-sm font-medium text-foreground">
                 Start Date *
               </Label>
               <Input
                 type="date"
                 value={inicio}
                 onChange={(e) => setInicio(e.target.value)}
-                className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+                className="focus-visible:ring-2 focus-visible:ring-coral/40"
               />
             </div>
             
             <div className="space-y-2">
-              <Label className="text-sm font-medium text-slate-700">
+              <Label className="text-sm font-medium text-foreground">
                 Expected Completion Date *
               </Label>
               <Input
                 type="date"
                 value={fimPrevisto}
                 onChange={(e) => setFimPrevisto(e.target.value)}
-                className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+                className="focus-visible:ring-2 focus-visible:ring-coral/40"
               />
             </div>
           </div>
 
           {/* Fourth Row: Responsável */}
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-700 flex items-center gap-2">
+            <Label className="text-sm font-medium text-foreground flex items-center gap-2">
               <User className="w-4 h-4" />
               Stage Responsible
             </Label>
@@ -358,21 +358,21 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
             {!hasTeamMembers ? (
               <>
                 <Select disabled>
-                  <SelectTrigger className="bg-slate-50 border-slate-200 text-slate-400">
+                  <SelectTrigger className="bg-muted border-border text-muted-foreground">
                     <SelectValue placeholder="Select a responsible person" />
                   </SelectTrigger>
                 </Select>
                 
                 {/* Warning Banner */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-2">
-                  <p className="text-blue-800 text-sm">
+                <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 mt-2">
+                  <p className="text-blue-600 dark:text-blue-400 text-sm">
                     No team members have been defined yet. Go back to the "Team" step to add members before defining stage responsibilities.
                   </p>
                 </div>
               </>
             ) : (
               <Select value={responsavelEmail} onValueChange={setResponsavelEmail}>
-                <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40">
+                <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-coral/40">
                   <SelectValue placeholder="Select a responsible person" />
                 </SelectTrigger>
                 <SelectContent>
@@ -390,7 +390,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           {/* Add Etapa Button */}
           <Button
             onClick={handleAddEtapa}
-            className="w-full bg-[#E74266] hover:bg-[#cf3c5c] text-white border border-[#E74266] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+            className="w-full bg-coral hover:bg-coral/90 text-coral-foreground border border-coral focus-visible:ring-2 focus-visible:ring-coral/40"
             size="lg"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -411,7 +411,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
 
       {/* Etapas List */}
       {etapas.length > 0 && (
-        <div className="border-t border-slate-200 pt-6 mb-8">
+        <div className="border-t border-border pt-6 mb-8">
           <EtapasList 
             etapas={etapas}
             onEdit={handleEditEtapa}
@@ -421,19 +421,19 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       )}
 
       {/* Documentação de Apoio */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-        <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-blue-600" />
+      <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mb-6">
+        <h3 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
+          <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           Support Documentation
         </h3>
-        <p className="text-slate-600 text-sm mb-4">
+        <p className="text-muted-foreground text-sm mb-4">
           To help define scope and objectives, download our reference materials:
         </p>
         <div className="flex gap-3 flex-wrap">
           <Button
             variant="outline"
             size="sm"
-            className="border-blue-300 text-blue-700 hover:bg-blue-100"
+            className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
             onClick={() => window.open("/docs/template-escopo.pdf", "_blank")}
           >
             <FileText className="w-4 h-4 mr-2" />
@@ -442,7 +442,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           <Button
             variant="outline"
             size="sm"
-            className="border-blue-300 text-blue-700 hover:bg-blue-100"
+            className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
             onClick={() => window.open("/docs/guia-escopo.pdf", "_blank")}
           >
             <BookOpen className="w-4 h-4 mr-2" />
@@ -452,9 +452,9 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       </div>
 
       {/* Dica */}
-      <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-        <Info className="w-5 h-5 text-slate-500 mt-0.5 flex-shrink-0" />
-        <p className="text-sm text-slate-600">
+      <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border">
+        <Info className="w-5 h-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+        <p className="text-sm text-muted-foreground">
           <strong>Tip:</strong> Define specific and measurable objectives to facilitate tracking and evaluation of results.
         </p>
       </div>

@@ -140,16 +140,16 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
   };
 
   return (
-    <Card className="w-full rounded-2xl border-slate-200">
+    <Card className="w-full rounded-2xl border-border bg-card">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[#E74266] text-white rounded-full flex items-center justify-center text-sm font-medium">
+            <div className="w-8 h-8 bg-coral text-coral-foreground rounded-full flex items-center justify-center text-sm font-medium">
               5
             </div>
             <div>
-              <h2 className="text-xl font-semibold text-[#110039]">Preferences</h2>
-              <p className="text-sm text-slate-500">Advanced settings</p>
+              <h2 className="text-xl font-semibold text-foreground">Preferences</h2>
+              <p className="text-sm text-muted-foreground">Advanced settings</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -186,7 +186,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
               name="comunicacao"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base font-medium text-[#110039]">
+                  <FormLabel className="text-base font-medium text-foreground">
                     Communication Style *
                   </FormLabel>
                   <FormControl>
@@ -205,12 +205,12 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
                             htmlFor={style.value}
                             className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${
                               field.value === style.value
-                                ? 'border-[#E74266] bg-[#E74266]/5 text-[#110039]'
-                                : 'border-slate-200 hover:border-slate-300'
+                                ? 'border-coral bg-coral/5 text-foreground'
+                                : 'border-border hover:border-border/80'
                             }`}
                           >
                             <div className="font-medium">{style.title}</div>
-                            <div className="text-sm text-slate-500 mt-1">{style.description}</div>
+                            <div className="text-sm text-muted-foreground mt-1">{style.description}</div>
                           </Label>
                         </div>
                       ))}
@@ -225,12 +225,12 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
         </Form>
 
         {/* Documentation Support */}
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-          <h3 className="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-blue-600" />
+        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mb-6">
+          <h3 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400" />
             Support Documentation
           </h3>
-          <p className="text-slate-600 text-sm mb-4">
+          <p className="text-muted-foreground text-sm mb-4">
             To help define preferences, download our reference materials:
           </p>
           <div className="flex gap-3 flex-wrap">
@@ -238,7 +238,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
               type="button"
               variant="outline"
               size="sm"
-              className="border-blue-300 text-blue-700 hover:bg-blue-100"
+              className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
               onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
             >
               <FileText className="w-4 h-4 mr-2" />
@@ -248,7 +248,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
               type="button"
               variant="outline" 
               size="sm"
-              className="border-blue-300 text-blue-700 hover:bg-blue-100"
+              className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
               onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
             >
               <BookOpen className="w-4 h-4 mr-2" />
@@ -258,9 +258,9 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
         </div>
 
         {/* Tip */}
-        <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-xl">
-          <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-slate-600">
+        <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-xl">
+          <Info className="w-5 h-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-muted-foreground">
             Define a communication style consistent with the client's culture.
           </p>
         </div>

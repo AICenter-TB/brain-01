@@ -259,19 +259,19 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+    <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 rounded-full bg-[#E74266] text-white flex items-center justify-center text-sm font-semibold">
+            <div className="w-8 h-8 rounded-full bg-coral text-coral-foreground flex items-center justify-center text-sm font-semibold">
               3
             </div>
-            <h2 className="text-xl font-semibold text-[#110039]">
+            <h2 className="text-xl font-semibold text-foreground">
               Team Configuration
             </h2>
           </div>
-          <p className="text-slate-500 ml-11">
+          <p className="text-muted-foreground ml-11">
             Add members and define roles
           </p>
         </div>
@@ -286,7 +286,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 px-3 text-sm border border-slate-200 hover:bg-slate-50"
+            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
             onClick={() => document.getElementById("upload-team")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
@@ -297,7 +297,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
 
       {/* Add Member Section */}
       <div className="mb-8">
-        <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+        <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
           <Plus className="w-5 h-5 text-coral" />
           {editingIndex !== null ? "Edit Team Member" : "Add Team Member"}
         </h3>
@@ -318,7 +318,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             </div>
             
             <div className="space-y-2">
-              <Label className="text-sm font-medium text-slate-700">
+              <Label className="text-sm font-medium text-foreground">
                 Email *
               </Label>
               <Input
@@ -326,18 +326,18 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Ex: john.smith@company.com"
-                className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+                className="focus-visible:ring-2 focus-visible:ring-coral/40"
               />
             </div>
           </div>
 
           {/* Second Row: Role */}
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-700">
+            <Label className="text-sm font-medium text-foreground">
               Project Role *
             </Label>
             <Select value={papel} onValueChange={(value) => setPapel(value as ProjectRole)}>
-              <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-[#E74266]/40">
+              <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-coral/40">
                 <SelectValue placeholder="Select role" />
               </SelectTrigger>
               <SelectContent>
@@ -352,7 +352,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
 
           {/* Third Row: Permissions */}
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-700">
+            <Label className="text-sm font-medium text-foreground">
               Permissions *
             </Label>
             <div className="flex flex-wrap gap-2">
@@ -362,8 +362,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
                   variant={permissoes.includes(permission) ? "default" : "outline"}
                   className={`cursor-pointer transition-colors ${
                     permissoes.includes(permission)
-                      ? "bg-[#E74266] hover:bg-[#cf3c5c] text-white border-[#E74266]"
-                      : "hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+                      ? "bg-coral hover:bg-coral/90 text-coral-foreground border-coral"
+                      : "hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-coral/40"
                   }`}
                   onClick={() => togglePermission(permission)}
                 >
@@ -376,7 +376,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           {/* Add Member Button */}
           <Button
             onClick={handleAddMember}
-            className="w-full bg-[#E74266] hover:bg-[#cf3c5c] text-white border border-[#E74266] focus-visible:ring-2 focus-visible:ring-[#E74266]/40"
+            className="w-full bg-coral hover:bg-coral/90 text-coral-foreground border border-coral focus-visible:ring-2 focus-visible:ring-coral/40"
           >
             <Plus className="w-4 h-4 mr-2" />
             {editingIndex !== null ? "Save Changes" : "Add Member"}
@@ -395,8 +395,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       </div>
 
       {/* Team Members List */}
-      <div className="border-t border-slate-200 pt-6">
-        <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+      <div className="border-t border-border pt-6">
+        <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
           <Users className="w-5 h-5 text-coral" />
           Team Members ({teamMembers.length})
         </h3>
@@ -410,8 +410,8 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
 
       {/* Validation Errors */}
       {errors.membros && (
-        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-600 text-sm">{errors.membros.message}</p>
+        <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+          <p className="text-destructive text-sm">{errors.membros.message}</p>
         </div>
       )}
 

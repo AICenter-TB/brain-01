@@ -132,10 +132,10 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+    <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold text-[#110039]">
+        <h2 className="text-xl font-semibold text-foreground">
           1 – Basic Information
         </h2>
         <div>
@@ -149,7 +149,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 px-3 text-sm border border-slate-200 hover:bg-slate-50"
+            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
             onClick={() => document.getElementById("upload-info")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
@@ -164,27 +164,27 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Nome do Projeto */}
           <div className="space-y-2">
-            <Label htmlFor="nomeProjeto" className="text-sm font-medium text-slate-700">
+            <Label htmlFor="nomeProjeto" className="text-sm font-medium text-foreground">
               Project Name *
             </Label>
             <Input
               id="nomeProjeto"
               {...register("nomeProjeto")}
               placeholder="Ex: Digital Diagnosis Company ABC"
-              className={errors.nomeProjeto ? "border-red-500" : ""}
+              className={errors.nomeProjeto ? "border-destructive" : ""}
             />
             {errors.nomeProjeto && (
-              <p className="text-red-500 text-sm">{errors.nomeProjeto.message}</p>
+              <p className="text-destructive text-sm">{errors.nomeProjeto.message}</p>
             )}
           </div>
 
           {/* Tipo de Projeto */}
           <div className="space-y-2">
-            <Label htmlFor="tipoProjeto" className="text-sm font-medium text-slate-700">
+            <Label htmlFor="tipoProjeto" className="text-sm font-medium text-foreground">
               Project Type *
             </Label>
             <Select value={watchedValues.tipoProjeto} onValueChange={(value) => setValue("tipoProjeto", value)}>
-              <SelectTrigger className={errors.tipoProjeto ? "border-red-500" : ""}>
+              <SelectTrigger className={errors.tipoProjeto ? "border-destructive" : ""}>
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
@@ -196,7 +196,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
               </SelectContent>
             </Select>
             {errors.tipoProjeto && (
-              <p className="text-red-500 text-sm">{errors.tipoProjeto.message}</p>
+              <p className="text-destructive text-sm">{errors.tipoProjeto.message}</p>
             )}
           </div>
         </div>
@@ -205,12 +205,12 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Cliente */}
           <div className="space-y-2">
-            <Label htmlFor="cliente" className="text-sm font-medium text-slate-700">
+            <Label htmlFor="cliente" className="text-sm font-medium text-foreground">
               Client *
             </Label>
             {!isCreatingNewClient ? (
               <Select onValueChange={handleClientChange} value={watchedValues.cliente || ""} disabled={clientsLoading}>
-                <SelectTrigger className={errors.cliente ? "border-red-500" : ""}>
+                <SelectTrigger className={errors.cliente ? "border-destructive" : ""}>
                   <SelectValue placeholder={clientsLoading ? "Carregando clientes..." : "Selecione o cliente"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -230,7 +230,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
                   value={newClientName}
                   onChange={(e) => setNewClientName(e.target.value)}
                   placeholder="Enter new client name"
-                  className={errors.cliente ? "border-red-500" : ""}
+                  className={errors.cliente ? "border-destructive" : ""}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -261,17 +261,17 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
               </div>
             )}
             {errors.cliente && (
-              <p className="text-red-500 text-sm">{errors.cliente.message}</p>
+              <p className="text-destructive text-sm">{errors.cliente.message}</p>
             )}
           </div>
 
           {/* Setor/Indústria */}
           <div className="space-y-2">
-            <Label htmlFor="setor" className="text-sm font-medium text-slate-700">
+            <Label htmlFor="setor" className="text-sm font-medium text-foreground">
               Sector/Industry *
             </Label>
             <Select value={watchedValues.setor} onValueChange={(value) => setValue("setor", value)}>
-              <SelectTrigger className={errors.setor ? "border-red-500" : ""}>
+              <SelectTrigger className={errors.setor ? "border-destructive" : ""}>
                 <SelectValue placeholder="Select sector" />
               </SelectTrigger>
               <SelectContent>
@@ -283,24 +283,24 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
               </SelectContent>
             </Select>
             {errors.setor && (
-              <p className="text-red-500 text-sm">{errors.setor.message}</p>
+              <p className="text-destructive text-sm">{errors.setor.message}</p>
             )}
           </div>
         </div>
 
         {/* Descrição do Projeto */}
         <div className="space-y-2">
-          <Label htmlFor="descricao" className="text-sm font-medium text-slate-700">
+          <Label htmlFor="descricao" className="text-sm font-medium text-foreground">
             Project Description *
           </Label>
           <Textarea
             id="descricao"
             {...register("descricao")}
             placeholder="Describe the main objectives and context of the project"
-            className={`min-h-[150px] ${errors.descricao ? "border-red-500" : ""}`}
+            className={`min-h-[150px] ${errors.descricao ? "border-destructive" : ""}`}
           />
           {errors.descricao && (
-            <p className="text-red-500 text-sm">{errors.descricao.message}</p>
+            <p className="text-destructive text-sm">{errors.descricao.message}</p>
           )}
         </div>
 
@@ -308,9 +308,9 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
         <DocumentationSupport />
 
         {/* Hint */}
-        <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200 mt-6">
-          <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-slate-600 leading-relaxed">
+        <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border mt-6">
+          <Info className="w-5 h-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-muted-foreground leading-relaxed">
             A clear description will help our agents provide more accurate 
             and personalized recommendations for your project.
           </p>

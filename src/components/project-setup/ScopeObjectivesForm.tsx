@@ -174,10 +174,10 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+    <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold text-[#110039]">
+        <h2 className="text-xl font-semibold text-foreground">
           2 – Scope & Objectives
         </h2>
         <div>
@@ -191,7 +191,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 px-3 text-sm border border-slate-200 hover:bg-slate-50"
+            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
             onClick={() => document.getElementById("upload-scope-info")?.click()}
           >
             <Upload className="w-4 h-4 mr-2" />
@@ -204,7 +204,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
         {/* Áreas de Foco */}
         <div className="space-y-2">
-          <Label className="text-sm font-medium text-slate-700">
+          <Label className="text-sm font-medium text-foreground">
             Focus Areas *
           </Label>
           <div className="flex gap-2">
@@ -212,7 +212,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
               value={focusAreaInput}
               onChange={(e) => setFocusAreaInput(e.target.value)}
               placeholder="Ex: Digital Transformation, Process Optimization..."
-              className={errors.areasFoco ? "border-red-500" : ""}
+              className={errors.areasFoco ? "border-destructive" : ""}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -224,7 +224,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
               type="button"
               onClick={addFocusArea}
               disabled={!focusAreaInput.trim()}
-              className="text-white bg-[#E74266] hover:bg-[#cf3c5c] px-4"
+              className="text-white bg-coral hover:bg-coral/90 px-4"
             >
               <Plus className="w-4 h-4" />
             </Button>
@@ -236,13 +236,13 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
               {watchedValues.areasFoco.map((area, index) => (
                 <div
                   key={index}
-                  className="flex items-center gap-2 bg-slate-100 text-slate-700 px-3 py-2 rounded-lg text-sm border"
+                  className="flex items-center gap-2 bg-muted text-foreground px-3 py-2 rounded-lg text-sm border border-border"
                 >
                   <span>{area}</span>
                   <button
                     type="button"
                     onClick={() => removeFocusArea(index)}
-                    className="text-slate-500 hover:text-red-500 transition-colors"
+                    className="text-muted-foreground hover:text-destructive transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -252,13 +252,13 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           )}
           
           {errors.areasFoco && (
-            <p className="text-red-500 text-sm">{errors.areasFoco.message}</p>
+            <p className="text-destructive text-sm">{errors.areasFoco.message}</p>
           )}
         </div>
 
         {/* Prioridades Principais */}
         <div className="space-y-2">
-          <Label className="text-sm font-medium text-slate-700">
+          <Label className="text-sm font-medium text-foreground">
             Main Priorities
           </Label>
           <div className="space-y-2">
@@ -275,7 +275,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                     variant="outline"
                     size="icon"
                     onClick={() => removePrioridade(index)}
-                    className="text-slate-500 hover:text-red-500"
+                    className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -284,7 +284,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                   <Button
                     type="button"
                     onClick={addPrioridade}
-                    className="text-white bg-[#E74266] hover:bg-[#cf3c5c] px-4"
+                    className="text-white bg-coral hover:bg-coral/90 px-4"
                   >
                     <Plus className="w-4 h-4" />
                   </Button>
@@ -296,7 +296,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
 
         {/* Objetivos Específicos */}
         <div className="space-y-2">
-          <Label className="text-sm font-medium text-slate-700">
+          <Label className="text-sm font-medium text-foreground">
             Specific Objectives *
           </Label>
           <div className="space-y-2">
@@ -313,7 +313,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                     variant="outline"
                     size="icon"
                     onClick={() => removeObjetivo(index)}
-                    className="text-slate-500 hover:text-red-500"
+                    className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -322,7 +322,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                   <Button
                     type="button"
                     onClick={addObjetivo}
-                    className="text-white bg-[#E74266] hover:bg-[#cf3c5c] px-4"
+                    className="text-white bg-coral hover:bg-coral/90 px-4"
                   >
                     <Plus className="w-4 h-4" />
                   </Button>
@@ -331,44 +331,44 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
             ))}
           </div>
           {errors.objetivosEspecificos && (
-            <p className="text-red-500 text-sm">{errors.objetivosEspecificos.message}</p>
+            <p className="text-destructive text-sm">{errors.objetivosEspecificos.message}</p>
           )}
         </div>
 
         {/* Timeline do Projeto */}
         <div className="space-y-4">
-          <h3 className="text-lg font-medium text-slate-800">Project Timeline</h3>
+          <h3 className="text-lg font-medium text-foreground">Project Timeline</h3>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Data de Início */}
             <div className="space-y-2">
-              <Label htmlFor="dataInicio" className="text-sm font-medium text-slate-700">
+              <Label htmlFor="dataInicio" className="text-sm font-medium text-foreground">
                 Start Date *
               </Label>
               <Input
                 id="dataInicio"
                 type="date"
                 {...register("dataInicio")}
-                className={errors.dataInicio ? "border-red-500" : ""}
+                className={errors.dataInicio ? "border-destructive" : ""}
               />
               {errors.dataInicio && (
-                <p className="text-red-500 text-sm">{errors.dataInicio.message}</p>
+                <p className="text-destructive text-sm">{errors.dataInicio.message}</p>
               )}
             </div>
 
             {/* Data Prevista para conclusão */}
             <div className="space-y-2">
-              <Label htmlFor="dataFimPrevista" className="text-sm font-medium text-slate-700">
+              <Label htmlFor="dataFimPrevista" className="text-sm font-medium text-foreground">
                 Expected End Date *
               </Label>
               <Input
                 id="dataFimPrevista"
                 type="date"
                 {...register("dataFimPrevista")}
-                className={errors.dataFimPrevista ? "border-red-500" : ""}
+                className={errors.dataFimPrevista ? "border-destructive" : ""}
               />
               {errors.dataFimPrevista && (
-                <p className="text-red-500 text-sm">{errors.dataFimPrevista.message}</p>
+                <p className="text-destructive text-sm">{errors.dataFimPrevista.message}</p>
               )}
             </div>
           </div>
@@ -378,9 +378,9 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
         <DocumentationSupport />
 
         {/* Hint */}
-        <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-          <Info className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-slate-600 leading-relaxed">
+        <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border">
+          <Info className="w-5 h-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-muted-foreground leading-relaxed">
             Define specific and measurable objectives to facilitate tracking and evaluation of results.
           </p>
         </div>
