@@ -168,7 +168,7 @@ const TeamMemberAutocomplete = ({
                       className="flex items-center justify-between py-3 cursor-pointer hover:bg-accent"
                     >
                       <div className="flex items-center gap-3">
-                       <div className="w-8 h-8 rounded-full bg-background border border-border flex items-center justify-center">
+                       <div className="w-8 h-8 rounded-full bg-white dark:bg-background border border-border flex items-center justify-center">
                           <User className="w-4 h-4 text-muted-foreground" />
                         </div>
                         <div className="flex flex-col">
