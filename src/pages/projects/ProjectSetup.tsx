@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,43 +30,43 @@ const ProjectSetup = () => {
   const [preferencesValid, setPreferencesValid] = useState(false);
   
   // Form submission handlers
-  const handleBasicInfoSubmit = (data: any) => {
+  const handleBasicInfoSubmit = useCallback((data: any) => {
     store.setBasicInfo(data);
     setBasicInfoValid(true);
-  };
+  }, [store]);
   
-  const handleScopeSubmit = (data: any) => {
+  const handleScopeSubmit = useCallback((data: any) => {
     store.setScopeObjectives(data);
     setScopeValid(true);
-  };
+  }, [store]);
   
-  const handleTeamSubmit = (data: any) => {
+  const handleTeamSubmit = useCallback((data: any) => {
     store.setTeamConfig(data);
     setTeamValid(true);
-  };
+  }, [store]);
   
-  const handleScheduleSubmit = (data: any) => {
+  const handleScheduleSubmit = useCallback((data: any) => {
     store.setEtapas(data);
     setScheduleValid(true);
-  };
+  }, [store]);
   
-  const handlePreferencesSubmit = (data: any) => {
+  const handlePreferencesSubmit = useCallback((data: any) => {
     store.setPreferences(data);
     setPreferencesValid(true);
-  };
+  }, [store]);
   
   // Validation handlers
-  const handleScopeValidation = (isValid: boolean) => {
+  const handleScopeValidation = useCallback((isValid: boolean) => {
     setScopeValid(isValid);
-  };
+  }, []);
   
-  const handleScheduleValidation = (isValid: boolean) => {
+  const handleScheduleValidation = useCallback((isValid: boolean) => {
     setScheduleValid(isValid);
-  };
+  }, []);
   
-  const handlePreferencesValidation = (isValid: boolean) => {
+  const handlePreferencesValidation = useCallback((isValid: boolean) => {
     setPreferencesValid(isValid);
-  };
+  }, []);
 
   const handleNext = () => {
     if (canProceed()) {
