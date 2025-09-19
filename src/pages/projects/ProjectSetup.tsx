@@ -32,15 +32,29 @@ const ProjectSetup = () => {
   const [scheduleValid, setScheduleValid] = useState(false);
   const [preferencesValid, setPreferencesValid] = useState(false);
   
-  // Form submission handlers
+  // Form submission and validation handlers
   const handleBasicInfoSubmit = useCallback((data: any) => {
     store.setBasicInfo(data);
     setBasicInfoValid(true);
   }, [store]);
   
+  const handleBasicInfoValidation = useCallback((isValid: boolean, data: any) => {
+    setBasicInfoValid(isValid);
+    if (isValid && data) {
+      store.setBasicInfo(data);
+    }
+  }, [store]);
+  
   const handleScopeSubmit = useCallback((data: any) => {
     store.setScopeObjectives(data);
     setScopeValid(true);
+  }, [store]);
+  
+  const handleScopeValidation = useCallback((isValid: boolean, data: any) => {
+    setScopeValid(isValid);
+    if (isValid && data) {
+      store.setScopeObjectives(data);
+    }
   }, [store]);
   
   const handleTeamSubmit = useCallback((data: any) => {
@@ -53,23 +67,24 @@ const ProjectSetup = () => {
     setScheduleValid(true);
   }, [store]);
   
+  const handleScheduleValidation = useCallback((isValid: boolean, data: any) => {
+    setScheduleValid(isValid);
+    if (isValid && data) {
+      store.setEtapas(data);
+    }
+  }, [store]);
+  
   const handlePreferencesSubmit = useCallback((data: any) => {
     store.setPreferences(data);
     setPreferencesValid(true);
   }, [store]);
   
-  // Validation handlers
-  const handleScopeValidation = useCallback((isValid: boolean) => {
-    setScopeValid(isValid);
-  }, []);
-  
-  const handleScheduleValidation = useCallback((isValid: boolean) => {
-    setScheduleValid(isValid);
-  }, []);
-  
-  const handlePreferencesValidation = useCallback((isValid: boolean) => {
+  const handlePreferencesValidation = useCallback((isValid: boolean, data: any) => {
     setPreferencesValid(isValid);
-  }, []);
+    if (isValid && data) {
+      store.setPreferences(data);
+    }
+  }, [store]);
 
   const handleNext = () => {
     if (canProceed()) {
@@ -100,6 +115,16 @@ const ProjectSetup = () => {
     try {
       // Build project payload from store data
       const payload = buildProjectPayload(store, "active");
+      
+      // Debug: Log payload to check data
+      console.log("Project payload:", payload);
+      console.log("Store state:", {
+        basicInfo: store.basicInfo,
+        scopeObjectives: store.scopeObjectives,
+        teamConfig: store.teamConfig,
+        etapas: store.etapas,
+        preferences: store.preferences
+      });
       
       // Save to database
       const result = await saveActive(payload);
@@ -134,7 +159,7 @@ const ProjectSetup = () => {
           <BasicInfoForm
             onSubmit={handleBasicInfoSubmit}
             defaultValues={store.basicInfo || undefined}
-            onValidationChange={(isValid) => setBasicInfoValid(isValid)}
+            onValidationChange={handleBasicInfoValidation}
           />
         );
       
