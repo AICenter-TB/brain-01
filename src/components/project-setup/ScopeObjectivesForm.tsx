@@ -297,24 +297,31 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           <Label className="text-sm font-medium text-foreground">
             Main Priorities
           </Label>
-          <div className="space-y-2">
-            {prioridades.map((prioridade, index) => (
-              <div key={prioridade.id} className="flex gap-2">
-                <Input
-                  value={prioridade.value}
-                  onChange={(e) => updatePrioridade(prioridade.id, e.target.value)}
-                  placeholder={index === 0 ? "Ex: Reduce operational costs. Improve customer experience" : "Add another priority..."}
-                />
-                {index === prioridades.length - 1 && (
-                  <Button
-                    type="button"
-                    onClick={addPrioridade}
-                    className="text-white bg-coral hover:bg-coral/90 px-4"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                )}
-                {prioridades.length > 1 && (
+          <div className="flex gap-2">
+            <Input
+              value={prioridades[0]?.value || ""}
+              onChange={(e) => updatePrioridade(prioridades[0]?.id || `prio-0-${Date.now()}`, e.target.value)}
+              placeholder="Ex: Reduce operational costs. Improve customer experience"
+            />
+            <Button
+              type="button"
+              onClick={addPrioridade}
+              className="text-white bg-coral hover:bg-coral/90 px-4"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
+          
+          {/* Additional Priorities */}
+          {prioridades.length > 1 && (
+            <div className="space-y-2 mt-3">
+              {prioridades.slice(1).map((prioridade) => (
+                <div key={prioridade.id} className="flex gap-2">
+                  <Input
+                    value={prioridade.value}
+                    onChange={(e) => updatePrioridade(prioridade.id, e.target.value)}
+                    placeholder="Add another priority..."
+                  />
                   <Button
                     type="button"
                     variant="outline"
@@ -324,10 +331,10 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
-                )}
-              </div>
-            ))}
-          </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Objetivos Específicos */}
@@ -335,24 +342,32 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           <Label className="text-sm font-medium text-foreground">
             Specific Objectives *
           </Label>
-          <div className="space-y-2">
-            {objetivos.map((objetivo, index) => (
-              <div key={objetivo.id} className="flex gap-2">
-                <Input
-                  value={objetivo.value}
-                  onChange={(e) => updateObjetivo(objetivo.id, e.target.value)}
-                  placeholder={index === 0 ? "Ex: Increase efficiency by 30% implementing new technology..." : "Add another objective..."}
-                />
-                {index === objetivos.length - 1 && (
-                  <Button
-                    type="button"
-                    onClick={addObjetivo}
-                    className="text-white bg-coral hover:bg-coral/90 px-4"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                )}
-                {objetivos.length > 1 && (
+          <div className="flex gap-2">
+            <Input
+              value={objetivos[0]?.value || ""}
+              onChange={(e) => updateObjetivo(objetivos[0]?.id || `obj-0-${Date.now()}`, e.target.value)}
+              placeholder="Ex: Increase efficiency by 30% implementing new technology..."
+              className={errors.objetivosEspecificos ? "border-destructive" : ""}
+            />
+            <Button
+              type="button"
+              onClick={addObjetivo}
+              className="text-white bg-coral hover:bg-coral/90 px-4"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
+          
+          {/* Additional Objectives */}
+          {objetivos.length > 1 && (
+            <div className="space-y-2 mt-3">
+              {objetivos.slice(1).map((objetivo) => (
+                <div key={objetivo.id} className="flex gap-2">
+                  <Input
+                    value={objetivo.value}
+                    onChange={(e) => updateObjetivo(objetivo.id, e.target.value)}
+                    placeholder="Add another objective..."
+                  />
                   <Button
                     type="button"
                     variant="outline"
@@ -362,10 +377,11 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
-                )}
-              </div>
-            ))}
-          </div>
+                </div>
+              ))}
+            </div>
+          )}
+          
           {errors.objetivosEspecificos && (
             <p className="text-destructive text-sm">{errors.objetivosEspecificos.message}</p>
           )}
