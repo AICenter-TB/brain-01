@@ -5,22 +5,22 @@ const DocumentationSupport = () => {
   const documents = [
     {
       title: "Project Template",
-      icon: <FileText className="w-5 h-5 text-slate-600" />,
+      icon: <FileText className="w-5 h-5 text-muted-foreground" />,
       href: "/docs/template-projeto.pdf"
     },
     {
       title: "Filling Guide", 
-      icon: <BookOpen className="w-5 h-5 text-slate-600" />,
+      icon: <BookOpen className="w-5 h-5 text-muted-foreground" />,
       href: "/docs/guia-preenchimento.pdf"
     }
   ];
 
   return (
-    <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mt-6">
-      <h3 className="text-lg font-semibold text-[#110039] mb-2">
+    <div className="bg-muted border border-border rounded-xl p-6 mt-6">
+      <h3 className="text-lg font-semibold text-foreground mb-2">
         Support Documentation
       </h3>
-      <p className="text-slate-600 text-sm mb-4">
+      <p className="text-muted-foreground text-sm mb-4">
         To facilitate filling in the basic information, download our templates and reference guides:
       </p>
       
@@ -29,7 +29,7 @@ const DocumentationSupport = () => {
           <Button
             key={doc.title}
             variant="ghost"
-            className="h-auto p-4 justify-start bg-white hover:bg-blue-100 border border-blue-200 rounded-lg group"
+            className="h-auto p-4 justify-start bg-card hover:bg-accent border border-border rounded-lg group"
             asChild
           >
             <a
@@ -40,11 +40,11 @@ const DocumentationSupport = () => {
             >
               {doc.icon}
               <div className="flex-1 text-left">
-                <div className="font-medium text-slate-700 text-sm">
+                <div className="font-medium text-foreground text-sm">
                   {doc.title}
                 </div>
               </div>
-              <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors" />
+              <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
             </a>
           </Button>
         ))}

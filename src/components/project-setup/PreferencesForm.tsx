@@ -238,7 +238,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
               type="button"
               variant="outline"
               size="sm"
-              className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
+              className="border-primary/30 text-primary hover:bg-primary/10"
               onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
             >
               <FileText className="w-4 h-4 mr-2" />
@@ -248,7 +248,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
               type="button"
               variant="outline" 
               size="sm"
-              className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
+              className="border-primary/30 text-primary hover:bg-primary/10"
               onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
             >
               <BookOpen className="w-4 h-4 mr-2" />

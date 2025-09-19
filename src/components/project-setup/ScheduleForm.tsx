@@ -364,8 +364,8 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
                 </Select>
                 
                 {/* Warning Banner */}
-                <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 mt-2">
-                  <p className="text-blue-600 dark:text-blue-400 text-sm">
+                <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 mt-2">
+                  <p className="text-primary text-sm">
                     No team members have been defined yet. Go back to the "Team" step to add members before defining stage responsibilities.
                   </p>
                 </div>

@@ -53,11 +53,11 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
           <span className="text-sm font-medium text-[#110039]">
             Step {currentStep} of {totalSteps}
           </span>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-muted-foreground">
             {STEPS[currentStep - 1]?.title}
           </span>
         </div>
-        <div className="w-full bg-slate-200 rounded-full h-2">
+        <div className="w-full bg-muted rounded-full h-2">
           <div 
             className="bg-[#E74266] h-2 rounded-full transition-all duration-300"
             style={{ width: `${(currentStep / totalSteps) * 100}%` }}
@@ -81,7 +81,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                     w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold mb-3 relative z-10
                     ${isActive ? 'bg-[#E74266] text-white shadow-lg' : ''}
                     ${isCompleted ? 'bg-green-500 text-white' : ''}
-                    ${isFuture ? 'bg-slate-200 text-slate-600 border-2 border-slate-300' : ''}
+                    ${isFuture ? 'bg-muted text-muted-foreground border-2 border-border' : ''}
                     transition-all duration-300 ease-in-out
                   `}
                   aria-current={isActive ? "step" : undefined}
@@ -97,12 +97,12 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                 <div className="text-center px-1">
                   <div 
                     className={`text-sm font-semibold mb-1 ${
-                      isActive ? 'text-[#E74266]' : isCompleted ? 'text-green-600' : 'text-slate-700'
+                      isActive ? 'text-coral' : isCompleted ? 'text-green-600' : 'text-foreground'
                     }`}
                   >
                     {step.title}
                   </div>
-                  <div className="text-xs text-slate-500 leading-tight max-w-[120px]">
+                  <div className="text-xs text-muted-foreground leading-tight max-w-[120px]">
                     {step.description}
                   </div>
                 </div>
@@ -111,7 +111,7 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                 {index < STEPS.length - 1 && (
                   <div 
                     className={`absolute top-5 left-[60%] w-[80%] h-[3px] ${
-                      step.number < currentStep ? 'bg-green-500' : 'bg-slate-300'
+                      step.number < currentStep ? 'bg-green-500' : 'bg-muted'
                     } transition-colors duration-300`}
                     style={{ zIndex: 1 }}
                   />

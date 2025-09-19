@@ -27,47 +27,47 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-        <Calendar className="w-5 h-5 text-slate-600" />
+      <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+        <Calendar className="w-5 h-5 text-muted-foreground" />
         Etapas do Projeto ({etapas.length})
       </h3>
 
       {/* Desktop Table View */}
       <div className="hidden md:block overflow-x-auto">
-        <table className="w-full border border-slate-200 rounded-lg">
-          <thead className="bg-slate-50">
+        <table className="w-full border border-border rounded-lg">
+          <thead className="bg-muted">
             <tr>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Nome
               </th>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Responsável
               </th>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Início
               </th>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Fim
               </th>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Duração (dias)
               </th>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Agentes IA (qtd)
               </th>
-              <th className="text-left p-3 text-sm font-medium text-slate-700 border-b border-slate-200">
+              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Ações
               </th>
             </tr>
           </thead>
           <tbody>
             {etapas.map((etapa, index) => (
-              <tr key={etapa.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <tr key={etapa.id} className="border-b border-border hover:bg-muted">
                 <td className="p-3">
                   <div>
-                    <div className="font-medium text-slate-900">{etapa.nome}</div>
+                    <div className="font-medium text-foreground">{etapa.nome}</div>
                     {etapa.descricao && (
-                      <div className="text-sm text-slate-500 mt-1 truncate max-w-xs">
+                      <div className="text-sm text-muted-foreground mt-1 truncate max-w-xs">
                         {etapa.descricao}
                       </div>
                     )}
@@ -76,28 +76,28 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
                 <td className="p-3">
                   {etapa.responsavelEmail ? (
                     <div className="flex items-center gap-2 text-sm">
-                      <User className="w-4 h-4 text-slate-400" />
-                      <span>{etapa.responsavelEmail}</span>
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-foreground">{etapa.responsavelEmail}</span>
                     </div>
                   ) : (
-                    <span className="text-slate-400 text-sm">Não definido</span>
+                    <span className="text-muted-foreground text-sm">Não definido</span>
                   )}
                 </td>
-                <td className="p-3 text-sm text-slate-600">
+                <td className="p-3 text-sm text-muted-foreground">
                   {formatDate(etapa.inicio)}
                 </td>
-                <td className="p-3 text-sm text-slate-600">
+                <td className="p-3 text-sm text-muted-foreground">
                   {formatDate(etapa.fimPrevisto)}
                 </td>
                 <td className="p-3">
-                  <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Clock className="w-4 h-4" />
                     {calculateDuration(etapa.inicio, etapa.fimPrevisto)}
                   </div>
                 </td>
                 <td className="p-3">
                   <div className="flex items-center gap-2">
-                    <Brain className="w-4 h-4 text-slate-400" />
+                    <Brain className="w-4 h-4 text-muted-foreground" />
                     <Badge variant="secondary" className="text-xs">
                       {etapa.agentesIA.length}
                     </Badge>
@@ -118,7 +118,7 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
                       variant="ghost"
                       size="sm"
                       onClick={() => onRemove(index)}
-                      className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                      className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
                       aria-label={`Remover ${etapa.nome}`}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -136,13 +136,13 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
         {etapas.map((etapa, index) => (
           <div
             key={etapa.id}
-            className="bg-white border border-slate-200 rounded-lg p-4 space-y-3"
+            className="bg-card border border-border rounded-lg p-4 space-y-3"
           >
             <div className="flex items-start justify-between">
               <div>
-                <h4 className="font-medium text-slate-900">{etapa.nome}</h4>
+                <h4 className="font-medium text-foreground">{etapa.nome}</h4>
                 {etapa.descricao && (
-                  <p className="text-sm text-slate-500 mt-1">{etapa.descricao}</p>
+                  <p className="text-sm text-muted-foreground mt-1">{etapa.descricao}</p>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
                   variant="ghost"
                   size="sm"
                   onClick={() => onRemove(index)}
-                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
                   aria-label={`Remover ${etapa.nome}`}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -169,22 +169,22 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
 
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <div className="text-slate-500">Início</div>
-                <div className="font-medium">{formatDate(etapa.inicio)}</div>
+                <div className="text-muted-foreground">Início</div>
+                <div className="font-medium text-foreground">{formatDate(etapa.inicio)}</div>
               </div>
               <div>
-                <div className="text-slate-500">Fim</div>
-                <div className="font-medium">{formatDate(etapa.fimPrevisto)}</div>
+                <div className="text-muted-foreground">Fim</div>
+                <div className="font-medium text-foreground">{formatDate(etapa.fimPrevisto)}</div>
               </div>
             </div>
 
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-slate-400" />
-                <span>{calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias</span>
+                <Clock className="w-4 h-4 text-muted-foreground" />
+                <span className="text-foreground">{calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias</span>
               </div>
               <div className="flex items-center gap-2">
-                <Brain className="w-4 h-4 text-slate-400" />
+                <Brain className="w-4 h-4 text-muted-foreground" />
                 <Badge variant="secondary" className="text-xs">
                   {etapa.agentesIA.length} agentes IA
                 </Badge>
@@ -192,8 +192,8 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
             </div>
 
             {etapa.responsavelEmail && (
-              <div className="flex items-center gap-2 text-sm text-slate-600">
-                <User className="w-4 h-4 text-slate-400" />
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <User className="w-4 h-4 text-muted-foreground" />
                 <span>{etapa.responsavelEmail}</span>
               </div>
             )}
