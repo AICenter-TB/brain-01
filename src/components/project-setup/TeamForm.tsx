@@ -30,7 +30,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   // Form for adding individual members
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
-  const [papel, setPapel] = useState<ProjectRole | "">("");
+  const [papel, setPapel] = useState<ProjectRole | undefined>(undefined);
   const [permissoes, setPermissoes] = useState<Permission[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   
@@ -73,7 +73,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   const resetMemberForm = () => {
     setNome("");
     setEmail("");
-    setPapel("");
+    setPapel(undefined);
     setPermissoes([]);
     setEditingIndex(null);
   };
@@ -139,7 +139,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     const newMember: TeamMemberFormData = {
       nome: nome.trim(),
       email: email.toLowerCase().trim(),
-      papel,
+      papel: papel!,
       permissoes: [...permissoes]
     };
 
@@ -336,7 +336,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             <Label className="text-sm font-medium text-foreground">
               Project Role *
             </Label>
-            <Select value={papel} onValueChange={(value) => setPapel(value as ProjectRole)}>
+            <Select value={papel || ""} onValueChange={(value) => setPapel(value as ProjectRole)}>
               <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-coral/40">
                 <SelectValue placeholder="Select role" />
               </SelectTrigger>
