@@ -23,6 +23,8 @@ type ObjetivoItem = { id: string; value: string };
 const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: ScopeObjectivesFormProps) => {
   const { toast } = useToast();
   const [focusAreaInput, setFocusAreaInput] = useState("");
+  const [prioridadeInput, setPrioridadeInput] = useState("");
+  const [objetivoInput, setObjetivoInput] = useState("");
   
   const [prioridades, setPrioridades] = useState<PrioridadeItem[]>(
     defaultValues?.prioridades?.map((p, i) => ({ id: `prio-${i}-${Date.now()}`, value: p })) || 
@@ -99,15 +101,30 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   };
 
   const addPrioridade = () => {
-    setPrioridades([...prioridades, { id: `prio-${Date.now()}`, value: "" }]);
+    if (prioridadeInput.trim()) {
+      const currentPrioridades = prioridades.map(p => p.value).filter(v => v.trim());
+      setValue("prioridades", [...currentPrioridades, prioridadeInput.trim()]);
+      
+      // Update local state to show as tags
+      const newPrioridades = [...currentPrioridades, prioridadeInput.trim()].map((p, i) => ({ 
+        id: `prio-${i}-${Date.now()}`, 
+        value: p 
+      }));
+      setPrioridades(newPrioridades);
+      setPrioridadeInput("");
+    }
   };
 
-  const removePrioridade = (id: string) => {
-    if (prioridades.length > 1) {
-      const newPrioridades = prioridades.filter(p => p.id !== id);
-      setPrioridades(newPrioridades);
-      setValue("prioridades", newPrioridades.map(p => p.value));
-    }
+  const removePrioridade = (index: number) => {
+    const currentPrioridades = prioridades.map(p => p.value).filter(v => v.trim());
+    const newPrioridades = currentPrioridades.filter((_, i) => i !== index);
+    setValue("prioridades", newPrioridades);
+    
+    const updatedPrioridades = newPrioridades.map((p, i) => ({ 
+      id: `prio-${i}-${Date.now()}`, 
+      value: p 
+    }));
+    setPrioridades(updatedPrioridades);
   };
 
   const updatePrioridade = (id: string, value: string) => {
@@ -119,15 +136,30 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   };
 
   const addObjetivo = () => {
-    setObjetivos([...objetivos, { id: `obj-${Date.now()}`, value: "" }]);
+    if (objetivoInput.trim()) {
+      const currentObjetivos = objetivos.map(o => o.value).filter(v => v.trim());
+      setValue("objetivosEspecificos", [...currentObjetivos, objetivoInput.trim()]);
+      
+      // Update local state to show as tags
+      const newObjetivos = [...currentObjetivos, objetivoInput.trim()].map((o, i) => ({ 
+        id: `obj-${i}-${Date.now()}`, 
+        value: o 
+      }));
+      setObjetivos(newObjetivos);
+      setObjetivoInput("");
+    }
   };
 
-  const removeObjetivo = (id: string) => {
-    if (objetivos.length > 1) {
-      const newObjetivos = objetivos.filter(o => o.id !== id);
-      setObjetivos(newObjetivos);
-      setValue("objetivosEspecificos", newObjetivos.map(o => o.value));
-    }
+  const removeObjetivo = (index: number) => {
+    const currentObjetivos = objetivos.map(o => o.value).filter(v => v.trim());
+    const newObjetivos = currentObjetivos.filter((_, i) => i !== index);
+    setValue("objetivosEspecificos", newObjetivos);
+    
+    const updatedObjetivos = newObjetivos.map((o, i) => ({ 
+      id: `obj-${i}-${Date.now()}`, 
+      value: o 
+    }));
+    setObjetivos(updatedObjetivos);
   };
 
   const updateObjetivo = (id: string, value: string) => {
@@ -299,34 +331,41 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </Label>
           <div className="flex gap-2">
             <Input
-              value={prioridades[0]?.value || ""}
-              onChange={(e) => updatePrioridade(prioridades[0]?.id || `prio-0-${Date.now()}`, e.target.value)}
+              value={prioridadeInput}
+              onChange={(e) => setPrioridadeInput(e.target.value)}
               placeholder="Ex: Reduce operational costs. Improve customer experience"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addPrioridade();
+                }
+              }}
             />
             <Button
               type="button"
               onClick={addPrioridade}
+              disabled={!prioridadeInput.trim()}
               className="text-white bg-coral hover:bg-coral/90 px-4"
             >
               <Plus className="w-4 h-4" />
             </Button>
           </div>
           
-          {/* Additional Priorities */}
-          {prioridades.length > 1 && (
+          {/* Priorities Tags */}
+          {prioridades.length > 0 && prioridades.some(p => p.value.trim()) && (
             <div className="space-y-2 mt-3">
-              {prioridades.slice(1).map((prioridade) => (
-                <div key={prioridade.id} className="flex gap-2">
+              {prioridades.filter(p => p.value.trim()).map((prioridade, index) => (
+                <div key={`prio-${index}-${prioridade.value}`} className="flex gap-2">
                   <Input
                     value={prioridade.value}
-                    onChange={(e) => updatePrioridade(prioridade.id, e.target.value)}
-                    placeholder="Add another priority..."
+                    readOnly
+                    className="bg-muted"
                   />
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => removePrioridade(prioridade.id)}
+                    onClick={() => removePrioridade(index)}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -344,35 +383,42 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           </Label>
           <div className="flex gap-2">
             <Input
-              value={objetivos[0]?.value || ""}
-              onChange={(e) => updateObjetivo(objetivos[0]?.id || `obj-0-${Date.now()}`, e.target.value)}
+              value={objetivoInput}
+              onChange={(e) => setObjetivoInput(e.target.value)}
               placeholder="Ex: Increase efficiency by 30% implementing new technology..."
               className={errors.objetivosEspecificos ? "border-destructive" : ""}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addObjetivo();
+                }
+              }}
             />
             <Button
               type="button"
               onClick={addObjetivo}
+              disabled={!objetivoInput.trim()}
               className="text-white bg-coral hover:bg-coral/90 px-4"
             >
               <Plus className="w-4 h-4" />
             </Button>
           </div>
           
-          {/* Additional Objectives */}
-          {objetivos.length > 1 && (
+          {/* Objectives Tags */}
+          {objetivos.length > 0 && objetivos.some(o => o.value.trim()) && (
             <div className="space-y-2 mt-3">
-              {objetivos.slice(1).map((objetivo) => (
-                <div key={objetivo.id} className="flex gap-2">
+              {objetivos.filter(o => o.value.trim()).map((objetivo, index) => (
+                <div key={`obj-${index}-${objetivo.value}`} className="flex gap-2">
                   <Input
                     value={objetivo.value}
-                    onChange={(e) => updateObjetivo(objetivo.id, e.target.value)}
-                    placeholder="Add another objective..."
+                    readOnly
+                    className="bg-muted"
                   />
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => removeObjetivo(objetivo.id)}
+                    onClick={() => removeObjetivo(index)}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
