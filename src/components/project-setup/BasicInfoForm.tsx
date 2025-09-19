@@ -20,7 +20,7 @@ import { useClients } from "@/hooks/useClients";
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
   defaultValues?: Partial<BasicInfoFormData>;
-  onValidationChange?: (isValid: boolean, data: BasicInfoFormData | null) => void;
+  onValidationChange?: (isValid: boolean, data?: BasicInfoFormData | null) => void;
 }
 
 const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInfoFormProps) => {

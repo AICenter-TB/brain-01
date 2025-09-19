@@ -2,27 +2,75 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import Header from "@/components/Header";
 import { useToast } from "@/hooks/use-toast";
+import { useProjectSetupStore } from "@/lib/stores/projectSetupStore";
+import ProjectStepper from "@/components/project-setup/ProjectStepper";
+import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
+import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm";
+import TeamForm from "@/components/project-setup/TeamForm";
+import ScheduleForm from "@/components/project-setup/ScheduleForm";
+import PreferencesForm from "@/components/project-setup/PreferencesForm";
+import SummaryCard from "@/components/project-setup/SummaryCard";
 
 const ProjectSetup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   
-  // Simple state without complex validation
-  const [projectName, setProjectName] = useState("");
-  const [projectDescription, setProjectDescription] = useState("");
-  const [client, setClient] = useState("");
+  const store = useProjectSetupStore();
   const [currentStep, setCurrentStep] = useState(1);
-  const totalSteps = 3;
+  const totalSteps = 6;
+  
+  // Basic validation states
+  const [basicInfoValid, setBasicInfoValid] = useState(false);
+  const [scopeValid, setScopeValid] = useState(false);
+  const [teamValid, setTeamValid] = useState(false);
+  const [scheduleValid, setScheduleValid] = useState(false);
+  const [preferencesValid, setPreferencesValid] = useState(false);
+  
+  // Form submission handlers
+  const handleBasicInfoSubmit = (data: any) => {
+    store.setBasicInfo(data);
+    setBasicInfoValid(true);
+  };
+  
+  const handleScopeSubmit = (data: any) => {
+    store.setScopeObjectives(data);
+    setScopeValid(true);
+  };
+  
+  const handleTeamSubmit = (data: any) => {
+    store.setTeamConfig(data);
+    setTeamValid(true);
+  };
+  
+  const handleScheduleSubmit = (data: any) => {
+    store.setEtapas(data);
+    setScheduleValid(true);
+  };
+  
+  const handlePreferencesSubmit = (data: any) => {
+    store.setPreferences(data);
+    setPreferencesValid(true);
+  };
+  
+  // Validation handlers
+  const handleScopeValidation = (isValid: boolean) => {
+    setScopeValid(isValid);
+  };
+  
+  const handleScheduleValidation = (isValid: boolean) => {
+    setScheduleValid(isValid);
+  };
+  
+  const handlePreferencesValidation = (isValid: boolean) => {
+    setPreferencesValid(isValid);
+  };
 
   const handleNext = () => {
-    if (currentStep < totalSteps) {
-      setCurrentStep(prev => prev + 1);
+    if (canProceed()) {
+      setCurrentStep(prev => Math.min(prev + 1, totalSteps));
     }
   };
 
@@ -34,66 +82,112 @@ const ProjectSetup = () => {
     }
   };
 
-  const handleSubmit = () => {
-    toast({
-      title: "Project Created",
-      description: "Your project has been created successfully!"
-    });
-    navigate("/");
+  const handleSubmit = async () => {
+    const isValidProject = basicInfoValid && scopeValid && teamValid && scheduleValid && preferencesValid;
+    
+    if (!isValidProject) {
+      toast({
+        variant: "destructive",
+        title: "Incomplete data",
+        description: "Please complete all steps before creating the project."
+      });
+      return;
+    }
+
+    try {
+      // Here you would typically save to backend
+      toast({
+        title: "Project Created",
+        description: "Your project has been created successfully!"
+      });
+      store.reset(); // Reset the store after successful creation
+      navigate("/");
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "An error occurred while creating the project. Please try again."
+      });
+    }
   };
 
   const renderStep = () => {
     switch (currentStep) {
       case 1:
         return (
-          <div className="space-y-6">
-            <div>
-              <Label htmlFor="projectName">Project Name</Label>
-              <Input
-                id="projectName"
-                value={projectName}
-                onChange={(e) => setProjectName(e.target.value)}
-                placeholder="Enter project name"
-              />
-            </div>
-            
-            <div>
-              <Label htmlFor="client">Client</Label>
-              <Input
-                id="client"
-                value={client}
-                onChange={(e) => setClient(e.target.value)}
-                placeholder="Enter client name"
-              />
-            </div>
-          </div>
+          <BasicInfoForm
+            onSubmit={handleBasicInfoSubmit}
+            defaultValues={store.basicInfo || undefined}
+            onValidationChange={(isValid) => setBasicInfoValid(isValid)}
+          />
         );
       
       case 2:
         return (
-          <div className="space-y-6">
-            <div>
-              <Label htmlFor="description">Project Description</Label>
-              <Textarea
-                id="description"
-                value={projectDescription}
-                onChange={(e) => setProjectDescription(e.target.value)}
-                placeholder="Describe your project"
-                className="min-h-32"
-              />
-            </div>
-          </div>
+          <ScopeObjectivesForm
+            onSubmit={handleScopeSubmit}
+            onValidationChange={handleScopeValidation}
+            defaultValues={store.scopeObjectives || undefined}
+          />
         );
       
       case 3:
         return (
+          <TeamForm
+            onSubmit={handleTeamSubmit}
+            defaultValues={store.teamConfig || undefined}
+          />
+        );
+      
+      case 4:
+        return (
+          <ScheduleForm
+            onSubmit={handleScheduleSubmit}
+            onValidationChange={handleScheduleValidation}
+            defaultValues={store.etapas || []}
+            hasTeamMembers={store.hasTeamMembers()}
+          />
+        );
+      
+      case 5:
+        return (
+          <PreferencesForm
+            onSubmit={handlePreferencesSubmit}
+            onValidationChange={handlePreferencesValidation}
+            defaultValues={store.preferences || undefined}
+          />
+        );
+      
+      case 6:
+        return (
           <div className="space-y-6">
-            <div className="text-center space-y-4">
-              <h3 className="text-xl font-semibold">Project Summary</h3>
-              <div className="text-left space-y-2">
-                <p><strong>Name:</strong> {projectName || "Not set"}</p>
-                <p><strong>Client:</strong> {client || "Not set"}</p>
-                <p><strong>Description:</strong> {projectDescription || "Not set"}</p>
+            <div className="text-center">
+              <h3 className="text-xl font-semibold mb-4">Project Summary</h3>
+              <p className="text-muted-foreground mb-6">
+                Review your project configuration before creating
+              </p>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="bg-secondary/50 rounded-lg p-4">
+                <h4 className="font-medium mb-2">Basic Information</h4>
+                <p className="text-sm text-muted-foreground">
+                  {store.basicInfo?.nomeProjeto || "Not set"} - {store.basicInfo?.cliente || "Not set"}
+                </p>
+              </div>
+              
+              <div className="bg-secondary/50 rounded-lg p-4">
+                <h4 className="font-medium mb-2">Team</h4>
+                <p className="text-sm text-muted-foreground">
+                  {store.teamConfig?.membros?.length || 0} members configured
+                </p>
+              </div>
+              
+              <div className="bg-secondary/50 rounded-lg p-4">
+                <h4 className="font-medium mb-2">Schedule</h4>
+                <p className="text-sm text-muted-foreground">
+                  {store.etapas?.length || 0} stages defined
+                </p>
               </div>
             </div>
           </div>
@@ -107,11 +201,17 @@ const ProjectSetup = () => {
   const canProceed = () => {
     switch (currentStep) {
       case 1:
-        return projectName.trim() && client.trim();
+        return basicInfoValid;
       case 2:
-        return projectDescription.trim();
+        return scopeValid;
       case 3:
-        return true;
+        return teamValid;
+      case 4:
+        return scheduleValid;
+      case 5:
+        return preferencesValid;
+      case 6:
+        return basicInfoValid && scopeValid && teamValid && scheduleValid && preferencesValid;
       default:
         return false;
     }
@@ -133,43 +233,15 @@ const ProjectSetup = () => {
             </p>
           </div>
 
-          {/* Progress Bar */}
+          {/* Progress Stepper */}
           <div className="mb-8">
-            <div className="flex justify-between mb-2">
-              {Array.from({ length: totalSteps }, (_, i) => (
-                <div
-                  key={i}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                    i + 1 <= currentStep
-                      ? 'bg-coral text-coral-foreground'
-                      : 'bg-secondary text-secondary-foreground'
-                  }`}
-                >
-                  {i + 1}
-                </div>
-              ))}
-            </div>
-            <div className="w-full bg-secondary h-2 rounded-full">
-              <div
-                className="bg-coral h-2 rounded-full transition-all duration-300"
-                style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-              />
-            </div>
+            <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
           </div>
 
           {/* Form Content */}
-          <Card className="mb-8">
-            <CardHeader>
-              <CardTitle>
-                {currentStep === 1 && "Basic Information"}
-                {currentStep === 2 && "Project Details"}
-                {currentStep === 3 && "Review & Create"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {renderStep()}
-            </CardContent>
-          </Card>
+          <div className="mb-8">
+            {renderStep()}
+          </div>
 
           {/* Navigation */}
           <div className="flex items-center justify-between">
