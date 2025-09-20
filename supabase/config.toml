@@ -74,6 +74,12 @@ verify_jwt = true
 [functions.save-approved-plan]
 verify_jwt = false
 
+[functions.vectorize-project]
+verify_jwt = true
+
+[functions.create-embedding]
+verify_jwt = true
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083

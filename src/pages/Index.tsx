@@ -16,7 +16,7 @@ const Index = () => {
   };
 
   const handleAccessDashboard = () => {
-    console.log("Access dashboard");
+    navigate("/projects");
   };
 
   const handleAccessBackoffice = () => {
