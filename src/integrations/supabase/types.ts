@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      agents: {
+        Row: {
+          capabilities: string[] | null
+          category: string
+          color: string | null
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          capabilities?: string[] | null
+          category: string
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          capabilities?: string[] | null
+          category?: string
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           created_at: string
@@ -190,6 +229,45 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      project_agents: {
+        Row: {
+          agent_id: string
+          assigned_at: string | null
+          created_at: string
+          id: string
+          last_activity: string | null
+          progress_percentage: number | null
+          project_id: string
+          results_generated: number | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          assigned_at?: string | null
+          created_at?: string
+          id?: string
+          last_activity?: string | null
+          progress_percentage?: number | null
+          project_id: string
+          results_generated?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          assigned_at?: string | null
+          created_at?: string
+          id?: string
+          last_activity?: string | null
+          progress_percentage?: number | null
+          project_id?: string
+          results_generated?: number | null
+          status?: string
           updated_at?: string
         }
         Relationships: []

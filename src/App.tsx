@@ -14,6 +14,7 @@ import DashboardBackOffice from "./pages/DashboardBackOffice";
 import Planning from "./pages/Planning";
 import MarketingDashboard from "./pages/MarketingDashboard";
 import ProjectsDashboard from "./pages/ProjectsDashboard";
+import ProjectDetails from "./pages/ProjectDetails";
 
 import AdminRoute from "./components/AdminRoute";
 import AdminUsers from "./pages/admin/Users";
@@ -49,7 +50,7 @@ const App: React.FC = () => {
             <Route path="/marketing" element={<ProtectedRoute><MarketingDashboard /></ProtectedRoute>} />
             <Route path="/planning" element={<ProtectedRoute><Planning /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><ProjectsDashboard /></ProtectedRoute>} />
-            
+            <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

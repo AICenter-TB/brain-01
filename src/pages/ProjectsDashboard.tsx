@@ -9,12 +9,20 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Search, Filter, FileText, Clock, Users, Activity } from "lucide-react";
+import { Plus, Search, Filter, FileText, Clock, Users, Activity, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { enUS } from "date-fns/locale";
 
 const stageColors = {
+  "Internal Diagnosis": "bg-purple-100 text-purple-800 border-purple-200",
+  "Development": "bg-blue-100 text-blue-800 border-blue-200", 
+  "Competency Mapping": "bg-yellow-100 text-yellow-800 border-yellow-200",
+  "Planning": "bg-gray-100 text-gray-800 border-gray-200",
+  "Execution": "bg-green-100 text-green-800 border-green-200",
+  "Monitoring": "bg-orange-100 text-orange-800 border-orange-200",
+  "Finalization": "bg-slate-100 text-slate-800 border-slate-200",
+  // Portuguese fallbacks
   "Diagnóstico Interno": "bg-purple-100 text-purple-800 border-purple-200",
   "Desenvolvimento": "bg-blue-100 text-blue-800 border-blue-200",
   "Mapeamento de Competências": "bg-yellow-100 text-yellow-800 border-yellow-200",
@@ -48,7 +56,7 @@ export default function ProjectsDashboard() {
       const progress = project.progress || 0;
       if (progress < progressRange[0] || progress > progressRange[1]) return false;
       
-      // Filtro por busca no título
+      // Filter by title search
       if (searchTerm && !project.nome.toLowerCase().includes(searchTerm.toLowerCase())) return false;
       
       return true;
@@ -78,12 +86,12 @@ export default function ProjectsDashboard() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-bold text-foreground mb-2">
-              Dashboard do Projeto
+              Projects Dashboard
             </h1>
           </div>
           <Button onClick={handleCreateProject} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Novo Projeto
+            New Project
           </Button>
         </div>
 
@@ -95,9 +103,9 @@ export default function ProjectsDashboard() {
                 <FileText className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <CardTitle className="text-xl">Projetos Recentes</CardTitle>
+                <CardTitle className="text-xl">Recent Projects</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Acompanhe o progresso dos seus projetos ativos
+                  Track the progress of your active projects
                 </p>
               </div>
             </div>
@@ -109,19 +117,19 @@ export default function ProjectsDashboard() {
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-4">
                   <Filter className="h-4 w-4" />
-                  <span className="font-medium">Filtros</span>
+                  <span className="font-medium">Filters</span>
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  {/* Filtro por Estágio */}
+                  {/* Stage Filter */}
                   <div>
-                    <label className="text-sm font-medium mb-2 block">Estágio</label>
+                    <label className="text-sm font-medium mb-2 block">Stage</label>
                     <Select value={stageFilter} onValueChange={setStageFilter}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Todos os estágios" />
+                        <SelectValue placeholder="All stages" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">Todos os estágios</SelectItem>
+                        <SelectItem value="all">All stages</SelectItem>
                         {uniqueStages.map(stage => (
                           <SelectItem key={stage} value={stage}>{stage}</SelectItem>
                         ))}
@@ -129,26 +137,26 @@ export default function ProjectsDashboard() {
                     </Select>
                   </div>
 
-                  {/* Ordenar por */}
+                  {/* Sort by */}
                   <div>
-                    <label className="text-sm font-medium mb-2 block">Ordenar por</label>
+                    <label className="text-sm font-medium mb-2 block">Sort by</label>
                     <Select value={sortBy} onValueChange={setSortBy}>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="updated_at">Última Atualização</SelectItem>
-                        <SelectItem value="created_at">Data de Criação</SelectItem>
-                        <SelectItem value="name">Nome</SelectItem>
-                        <SelectItem value="progress">Progresso</SelectItem>
+                        <SelectItem value="updated_at">Last Updated</SelectItem>
+                        <SelectItem value="created_at">Creation Date</SelectItem>
+                        <SelectItem value="name">Name</SelectItem>
+                        <SelectItem value="progress">Progress</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {/* Filtro por Progresso */}
+                  {/* Progress Filter */}
                   <div>
                     <label className="text-sm font-medium mb-2 block">
-                      Progresso ({progressRange[0]}% - {progressRange[1]}%)
+                      Progress ({progressRange[0]}% - {progressRange[1]}%)
                     </label>
                     <Slider
                       value={progressRange}
@@ -160,11 +168,11 @@ export default function ProjectsDashboard() {
                     />
                   </div>
 
-                  {/* Buscar no título */}
+                  {/* Search by title */}
                   <div>
-                    <label className="text-sm font-medium mb-2 block">Buscar no título</label>
+                    <label className="text-sm font-medium mb-2 block">Search by title</label>
                     <Input
-                      placeholder="Digite para buscar..."
+                      placeholder="Type to search..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                     />
@@ -173,79 +181,94 @@ export default function ProjectsDashboard() {
               </CardContent>
             </Card>
 
-            {/* Lista de Projetos */}
+            {/* Project List */}
             {isLoading ? (
               <div className="text-center py-8">
-                <p className="text-muted-foreground">Carregando projetos...</p>
+                <p className="text-muted-foreground">Loading projects...</p>
               </div>
             ) : filteredProjects.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {filteredProjects.map((project) => (
-                  <Card key={project.id} className="hover:shadow-md transition-shadow">
+                  <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer group">
                     <CardContent className="p-6">
-                      {/* Header do Card */}
+                      {/* Card Header */}
                       <div className="mb-4">
                         <h3 className="font-semibold text-lg mb-1">
                           {project.nome} {project.cliente && `- ${project.cliente}`}
                         </h3>
                         <Badge 
                           variant="outline" 
-                          className={stageColors[project.stage as keyof typeof stageColors] || stageColors["Planejamento"]}
+                          className={stageColors[project.stage as keyof typeof stageColors] || stageColors["Planning"]}
                         >
                           {project.stage}
                         </Badge>
                       </div>
 
-                      {/* Progresso */}
+                      {/* Progress */}
                       <div className="mb-4">
                         <div className="flex justify-between items-center mb-2">
-                          <span className="text-sm font-medium">Progresso</span>
+                          <span className="text-sm font-medium">Progress</span>
                           <span className="text-sm font-bold">{project.progress || 0}%</span>
                         </div>
                         <Progress value={project.progress || 0} className="h-2" />
                       </div>
 
-                      {/* Footer do Card */}
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <div className="flex items-center gap-4">
-                          <div className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {formatDistanceToNow(new Date(project.updated_at), { 
-                              addSuffix: true, 
-                              locale: ptBR 
-                            })}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Users className="h-3 w-3" />
-                            {project.team_count || 0}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Activity className="h-3 w-3" />
-                            Ativo
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Avatares dos colaboradores */}
-                      {project.team_members.length > 0 && (
-                        <div className="flex items-center gap-1 mt-3">
-                          {project.team_members.slice(0, 4).map((member, index) => (
-                            <Avatar key={member.id} className="h-6 w-6 border-2 border-background">
-                              <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                                {member.nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                          ))}
-                          {project.team_members.length > 4 && (
-                            <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center">
-                              <span className="text-xs text-muted-foreground">
-                                +{project.team_members.length - 4}
-                              </span>
+                      {/* Card Footer */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {formatDistanceToNow(new Date(project.updated_at), { 
+                                addSuffix: true, 
+                                locale: enUS 
+                              })}
                             </div>
-                          )}
-                          <span className="text-xs text-muted-foreground ml-1">colaboradores</span>
+                            <div className="flex items-center gap-1">
+                              <Users className="h-3 w-3" />
+                              {project.team_count || 0}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Activity className="h-3 w-3" />
+                              Active
+                            </div>
+                          </div>
                         </div>
-                      )}
+
+                        {/* Team member avatars */}
+                        {project.team_members.length > 0 && (
+                          <div className="flex items-center gap-1 justify-between">
+                            <div className="flex items-center gap-1">
+                              {project.team_members.slice(0, 4).map((member, index) => (
+                                <Avatar key={member.id} className="h-6 w-6 border-2 border-background">
+                                  <AvatarFallback className="text-xs bg-primary/10 text-primary">
+                                    {member.nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                              ))}
+                              {project.team_members.length > 4 && (
+                                <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center">
+                                  <span className="text-xs text-muted-foreground">
+                                    +{project.team_members.length - 4}
+                                  </span>
+                                </div>
+                              )}
+                              <span className="text-xs text-muted-foreground ml-1">collaborators</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* View Details Button */}
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="w-full opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => navigate(`/projects/${project.id}`)}
+                        >
+                          <Eye className="h-3 w-3 mr-2" />
+                          View Details
+                        </Button>
+                      </div>
                     </CardContent>
                   </Card>
                 ))}
@@ -253,12 +276,12 @@ export default function ProjectsDashboard() {
             ) : (
               <div className="text-center py-8">
                 <p className="text-muted-foreground mb-4">
-                  {projects.length === 0 ? "Nenhum projeto encontrado." : "Nenhum projeto corresponde aos filtros aplicados."}
+                  {projects.length === 0 ? "No projects found." : "No projects match the applied filters."}
                 </p>
                 {projects.length === 0 && (
                   <Button onClick={handleCreateProject}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Criar Primeiro Projeto
+                    Create First Project
                   </Button>
                 )}
               </div>
