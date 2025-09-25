@@ -125,14 +125,24 @@ export function useProjectDetails(projectId: string) {
 
       if (projectError) throw projectError;
 
-      // Fetch agents that have responses for this project
+      // Fetch all available agents
+      const { data: allAgentsData, error: allAgentsError } = await supabase
+        .from('agents')
+        .select('*')
+        .eq('status', 'available')
+        .order('category', { ascending: true });
+
+      if (allAgentsError) {
+        console.error('Error fetching agents:', allAgentsError);
+      }
+
+      // Fetch agents that have responses for this project to show their status
       const { data: agentResponsesData, error: agentResponsesError } = await supabase
         .from('agent_responses')
         .select(`
           agent_id,
           status,
-          created_at,
-          agents(id, name, description, category)
+          created_at
         `)
         .eq('project_id', projectId)
         .order('created_at', { ascending: false });
@@ -141,32 +151,40 @@ export function useProjectDetails(projectId: string) {
         console.error('Error fetching agent responses:', agentResponsesError);
       }
 
-      // Group agent responses by agent_id and get the latest status
-      const agentMap = new Map();
+      // Create a map of agent responses to get the latest status for each agent
+      const responseMap = new Map();
       (agentResponsesData || []).forEach((response: any) => {
-        if (!agentMap.has(response.agent_id)) {
-          agentMap.set(response.agent_id, {
-            id: response.agent_id,
-            agent_id: response.agent_id,
+        if (!responseMap.has(response.agent_id)) {
+          responseMap.set(response.agent_id, {
             status: response.status,
-            progress_percentage: response.status === 'generated' ? 100 : 0,
             last_activity: response.created_at,
-            results_generated: 1,
-            agent: {
-              id: response.agents.id,
-              name: response.agents.name,
-              description: response.agents.description || '',
-              category: response.agents.category,
-              status: response.status,
-              capabilities: [],
-              color: '',
-              icon: ''
-            }
+            results_generated: 1
           });
         }
       });
 
-      const projectAgents = Array.from(agentMap.values());
+      // Transform all agents into ProjectAgent format
+      const projectAgents = (allAgentsData || []).map((agent: any) => {
+        const responseData = responseMap.get(agent.id);
+        return {
+          id: `project_agent_${agent.id}`,
+          agent_id: agent.id,
+          status: responseData?.status || 'available',
+          progress_percentage: responseData?.status === 'generated' ? 100 : 0,
+          last_activity: responseData?.last_activity || agent.created_at,
+          results_generated: responseData?.results_generated || 0,
+          agent: {
+            id: agent.id,
+            name: agent.name,
+            description: agent.description || '',
+            category: agent.category,
+            status: agent.status,
+            capabilities: agent.capabilities || [],
+            color: agent.color || '#6366f1',
+            icon: agent.icon || 'brain'
+          }
+        };
+      });
 
       if (projectData) {
         const transformedProject: ProjectDetails = {
