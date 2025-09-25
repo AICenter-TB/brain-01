@@ -37,17 +37,41 @@ export function useProjectActions(projectId: string) {
       const { data: actionsData, error: actionsError } = await supabase
         .from('project_actions')
         .select(`
-          *,
-          agents(*)
+          id,
+          title,
+          description,
+          priority,
+          status,
+          required_info,
+          estimated_duration,
+          external_research_type,
+          agent_id
         `)
         .eq('project_id', projectId);
 
       if (actionsError) throw actionsError;
 
-      setActions((actionsData || []).map(action => ({
-        ...action,
-        agents: action.agents || { id: '', name: '', category: '' }
-      })));
+      // Transform actions to include agent data
+      const actionsWithAgents = await Promise.all(
+        (actionsData || []).map(async (action) => {
+          const { data: agentData } = await supabase
+            .from('agents')
+            .select('id, name, description, category, prompt')
+            .eq('id', action.agent_id)
+            .single();
+
+          return {
+            ...action,
+            agents: agentData || { 
+              id: action.agent_id, 
+              name: 'Unknown Agent', 
+              category: 'general' 
+            }
+          };
+        })
+      );
+
+      setActions(actionsWithAgents);
     } catch (err) {
       console.error('Error fetching project actions:', err);
       setError(err instanceof Error ? err.message : 'Error loading project actions');
