@@ -14,7 +14,8 @@ interface SummaryCardProps {
 
 const SummaryCard = ({ title, icon: Icon, editLink, hasError = false, children }: SummaryCardProps) => {
   const handleEdit = () => {
-    window.location.href = editLink;
+    // Use hash-based navigation to avoid page reload
+    window.location.hash = editLink;
   };
 
   return (
