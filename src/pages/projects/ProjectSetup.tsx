@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Header from "@/components/Header";
@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useProjectSave } from "@/hooks/useProjectSave";
 import { buildProjectPayload } from "@/lib/project/buildPayload";
 import { useProjectSetup } from "@/hooks/useProjectSetup";
+import { useProjectDetails } from "@/hooks/useProjectDetails";
 import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
 import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm";
@@ -15,9 +16,13 @@ import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
 
 const ProjectSetup = () => {
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { saveActive, isLoading } = useProjectSave();
+  
+  // Load existing project data if editing
+  const { project, isLoading: projectLoading, error: projectError } = useProjectDetails(id || '');
   
   const {
     currentStep,
@@ -38,6 +43,111 @@ const ProjectSetup = () => {
     isValidProject,
     reset
   } = useProjectSetup();
+
+  const isEditing = Boolean(id);
+
+  // Load project data when editing
+  useEffect(() => {
+    if (isEditing && project && !projectLoading) {
+      // Load basic info
+      if (project.nome) {
+        setBasicInfo({
+          nomeProjeto: project.nome,
+          cliente: project.cliente || '',
+          tipoProjeto: project.tipo_projeto || '',
+          descricao: project.descricao || ''
+        });
+        setStepValid('basicInfoValid', true);
+      }
+
+      // Load scope and objectives
+      if (project.objectives?.length || project.scope_areas?.length || project.priorities?.length) {
+        setScopeObjectives({
+          areasFoco: project.scope_areas?.map(area => area.area) || [],
+          objetivosEspecificos: project.objectives?.map(obj => obj.objetivo) || [],
+          prioridades: project.priorities?.map(priority => priority.prioridade) || [],
+          dataInicio: '',
+          dataFimPrevista: ''
+        });
+        setStepValid('scopeValid', true);
+      }
+
+      // Load team config
+      if (project.team_members?.length) {
+        setTeamConfig({
+          membros: project.team_members.map((member: any) => ({
+            nome: member.nome,
+            email: member.email,
+            papel: member.papel,
+            permissoes: []
+          }))
+        });
+        setStepValid('teamValid', true);
+      }
+
+      // Load stages/etapas
+      if (project.stages?.length) {
+        const loadedEtapas = project.stages.map((stage: any) => ({
+          id: stage.id,
+          nome: stage.nome,
+          descricao: stage.descricao || '',
+          inicio: stage.inicio,
+          fimPrevisto: stage.fim_previsto,
+          responsavelEmail: stage.responsavel_email || '',
+          agentesIA: stage.agentes_ia || []
+        }));
+        setEtapas(loadedEtapas);
+        setStepValid('scheduleValid', true);
+      }
+
+      // Load preferences
+      if (project.preferences?.length) {
+        const comunicacaoStyle = project.preferences[0]?.estilo_comunicacao || 'formal';
+        setPreferences({
+          comunicacao: comunicacaoStyle as "formal" | "informal" | "mista"
+        });
+        setStepValid('preferencesValid', true);
+      }
+    }
+  }, [project, projectLoading, isEditing, setBasicInfo, setScopeObjectives, setTeamConfig, setEtapas, setPreferences, setStepValid]);
+
+  // Show loading while fetching project data for editing
+  if (isEditing && projectLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container mx-auto px-4 py-8">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center">
+              <h1 className="text-3xl font-bold text-foreground mb-2">Loading Project...</h1>
+              <div className="animate-pulse bg-muted h-4 w-48 mx-auto rounded"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error if project not found
+  if (isEditing && projectError) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container mx-auto px-4 py-8">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center">
+              <h1 className="text-3xl font-bold text-foreground mb-2">Project Not Found</h1>
+              <p className="text-muted-foreground mb-4">The project you're trying to edit doesn't exist or you don't have permission to access it.</p>
+              <Button onClick={() => navigate("/")} variant="outline">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Dashboard
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const forceScrollToTop = () => {
     // Force immediate scroll to top with multiple attempts
@@ -69,7 +179,7 @@ const ProjectSetup = () => {
       toast({
         variant: "destructive",
         title: "Incomplete data",
-        description: "Please complete all steps before creating the project."
+        description: "Please complete all steps before saving the project."
       });
       return;
     }
@@ -89,23 +199,23 @@ const ProjectSetup = () => {
       
       if (result.success) {
         toast({
-          title: "Project Created",
-          description: "Your project has been created successfully!"
+          title: isEditing ? "Project Updated" : "Project Created",
+          description: `Your project has been ${isEditing ? "updated" : "created"} successfully!`
         });
-        reset();
-        navigate("/");
+        if (!isEditing) reset();
+        navigate(isEditing ? `/projects/${id}` : "/");
       } else {
         toast({
           variant: "destructive",
           title: "Error",
-          description: result.error || "An error occurred while creating the project."
+          description: result.error || `An error occurred while ${isEditing ? "updating" : "creating"} the project.`
         });
       }
     } catch (error) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "An unexpected error occurred while creating the project. Please try again."
+        description: `An unexpected error occurred while ${isEditing ? "updating" : "creating"} the project. Please try again.`
       });
     }
   };
@@ -190,7 +300,7 @@ const ProjectSetup = () => {
             <div className="text-center">
               <h3 className="text-xl font-semibold mb-4">Project Summary</h3>
               <p className="text-muted-foreground mb-6">
-                Review your project configuration before creating
+                Review your project configuration before {isEditing ? "saving" : "creating"}
               </p>
             </div>
             
@@ -233,7 +343,7 @@ const ProjectSetup = () => {
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              Create New Project
+              {isEditing ? "Edit Project" : "Create New Project"}
             </h1>
             <p className="text-muted-foreground">
               Step {currentStep} of {totalSteps}
@@ -276,7 +386,7 @@ const ProjectSetup = () => {
                 disabled={!isValidProject() || isLoading}
                 className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
               >
-                {isLoading ? "Creating..." : "Create Project"}
+                {isLoading ? (isEditing ? "Saving..." : "Creating...") : (isEditing ? "Save Changes" : "Create Project")}
                 <ArrowRight className="w-4 h-4" />
               </Button>
             )}
