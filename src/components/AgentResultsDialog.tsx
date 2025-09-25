@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Eye, Calendar, FileText } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { FormattedText } from "@/components/FormattedText";
 
 interface AgentResponse {
   id: string;
@@ -98,11 +99,10 @@ export function AgentResultsDialog({ agentId, agentName, projectId }: AgentResul
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <div className="prose prose-sm max-w-none">
-                      <div className="whitespace-pre-wrap text-sm">
-                        {result.response_content}
-                      </div>
-                    </div>
+                    <FormattedText 
+                      text={result.response_content} 
+                      className="prose prose-sm max-w-none"
+                    />
                     
                     {result.metadata?.user_message && (
                       <div className="mt-4 p-3 bg-muted rounded-lg">

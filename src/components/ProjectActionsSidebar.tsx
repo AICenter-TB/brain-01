@@ -22,6 +22,7 @@ interface ProjectActionsSidebarProps {
   projectId: string;
   actions: ProjectAction[];
   onActionStart: (actionId: string) => void;
+  updateActionStatus: (actionId: string, status: string) => void;
 }
 
 const priorityColors = {
@@ -36,7 +37,7 @@ const statusColors = {
   completed: "text-green-600"
 };
 
-export function ProjectActionsSidebar({ projectId, actions, onActionStart }: ProjectActionsSidebarProps) {
+export function ProjectActionsSidebar({ projectId, actions, onActionStart, updateActionStatus }: ProjectActionsSidebarProps) {
   const [startingActions, setStartingActions] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
@@ -46,6 +47,9 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart }: Pro
     try {
       console.log('Starting agent for action:', actionId);
       
+      // Update status to running
+      updateActionStatus(actionId, 'running');
+      
       // Call edge function to generate agent response
       const { data, error } = await supabase.functions.invoke('generate-agent-response', {
         body: { project_action_id: actionId }
@@ -53,10 +57,15 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart }: Pro
 
       if (error) {
         console.error('Edge function error:', error);
+        // Reset status to pending on error
+        updateActionStatus(actionId, 'pending');
         throw error;
       }
 
       console.log('Agent response generated:', data);
+      
+      // Update status to completed
+      updateActionStatus(actionId, 'completed');
 
       toast({
         title: "Agent Completed",

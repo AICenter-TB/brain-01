@@ -27,6 +27,26 @@ export function useProjectActions(projectId: string) {
   const [error, setError] = useState<string | null>(null);
   const { user } = useAuth();
 
+  const updateActionStatus = async (actionId: string, status: string) => {
+    try {
+      const { error } = await supabase
+        .from('project_actions')
+        .update({ status })
+        .eq('id', actionId);
+
+      if (error) throw error;
+      
+      // Update local state
+      setActions(prev => 
+        prev.map(action => 
+          action.id === actionId ? { ...action, status } : action
+        )
+      );
+    } catch (err) {
+      console.error('Error updating action status:', err);
+    }
+  };
+
   const fetchProjectActions = async () => {
     if (!user || !projectId) return;
 
@@ -88,6 +108,7 @@ export function useProjectActions(projectId: string) {
     actions,
     isLoading,
     error,
-    refetch: fetchProjectActions
+    refetch: fetchProjectActions,
+    updateActionStatus
   };
 }

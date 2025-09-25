@@ -50,7 +50,7 @@ export default function ProjectDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { project, isLoading, error } = useProjectDetails(id!);
-  const { actions, isLoading: actionsLoading, refetch: refetchActions } = useProjectActions(id!);
+  const { actions, isLoading: actionsLoading, refetch: refetchActions, updateActionStatus } = useProjectActions(id!);
 
   if (isLoading) {
     return (
@@ -355,6 +355,7 @@ export default function ProjectDetails() {
               console.log('Action completed:', actionId);
               refetchActions(); // Refresh actions to update status
             }}
+            updateActionStatus={updateActionStatus}
           />
         </div>
       </main>

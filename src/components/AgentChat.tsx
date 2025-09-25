@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageCircle, Send, Loader2, FileText, X } from "lucide-react";
 import { Agent } from "@/hooks/useProjectDetails";
+import { FormattedText } from "@/components/FormattedText";
 
 interface ChatMessage {
   id: string;
@@ -229,7 +230,7 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           Chat
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+      <DialogContent className="max-w-4xl h-[80vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3">
             <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white text-sm font-semibold">
@@ -240,10 +241,10 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 flex gap-4">
+        <div className="flex-1 flex gap-4 min-h-0">
           {/* Chat Area */}
-          <div className="flex-1 flex flex-col">
-            <ScrollArea className="flex-1 p-4 border rounded-lg">
+          <div className="flex-1 flex flex-col min-h-0">
+            <ScrollArea className="flex-1 p-4 border rounded-lg max-h-[50vh]">
               <div className="space-y-4">
                 {messages.length === 0 ? (
                   <div className="text-center text-muted-foreground py-8">
@@ -262,9 +263,13 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
                           message.role === 'user'
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        <p className="text-sm">{message.content}</p>
+                         }`}
+                       >
+                         {message.role === 'assistant' ? (
+                           <FormattedText text={message.content} />
+                         ) : (
+                           <p className="text-sm">{message.content}</p>
+                         )}
                         <p className="text-xs opacity-70 mt-1">
                           {message.timestamp.toLocaleTimeString()}
                         </p>
