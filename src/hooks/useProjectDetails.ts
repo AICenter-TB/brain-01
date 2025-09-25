@@ -125,6 +125,49 @@ export function useProjectDetails(projectId: string) {
 
       if (projectError) throw projectError;
 
+      // Fetch agents that have responses for this project
+      const { data: agentResponsesData, error: agentResponsesError } = await supabase
+        .from('agent_responses')
+        .select(`
+          agent_id,
+          status,
+          created_at,
+          agents(id, name, description, category)
+        `)
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+
+      if (agentResponsesError) {
+        console.error('Error fetching agent responses:', agentResponsesError);
+      }
+
+      // Group agent responses by agent_id and get the latest status
+      const agentMap = new Map();
+      (agentResponsesData || []).forEach((response: any) => {
+        if (!agentMap.has(response.agent_id)) {
+          agentMap.set(response.agent_id, {
+            id: response.agent_id,
+            agent_id: response.agent_id,
+            status: response.status,
+            progress_percentage: response.status === 'generated' ? 100 : 0,
+            last_activity: response.created_at,
+            results_generated: 1,
+            agent: {
+              id: response.agents.id,
+              name: response.agents.name,
+              description: response.agents.description || '',
+              category: response.agents.category,
+              status: response.status,
+              capabilities: [],
+              color: '',
+              icon: ''
+            }
+          });
+        }
+      });
+
+      const projectAgents = Array.from(agentMap.values());
+
       if (projectData) {
         const transformedProject: ProjectDetails = {
           ...projectData,
@@ -134,7 +177,7 @@ export function useProjectDetails(projectId: string) {
           scope_areas: projectData.project_scope_areas || [],
           priorities: projectData.project_priorities || [],
           preferences: projectData.project_preferences || [],
-          project_agents: [],
+          project_agents: projectAgents,
           documents: projectData.documents || [],
           project_actions: []
         };
