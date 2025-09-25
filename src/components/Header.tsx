@@ -67,9 +67,9 @@ const Header = () => {
                   {isAdmin() && (
                     <>
                       <DropdownMenuItem asChild>
-                        <Link to="/admin/users" className="w-full">
+                        <Link to="/admin" className="w-full">
                           <Settings className="mr-2 h-4 w-4" />
-                          Administração
+                          Admin Panel
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
