@@ -12,75 +12,134 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
     const formatted: React.ReactNode[] = [];
     
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
+      const line = lines[i];
       
-      if (!line) {
+      if (!line.trim()) {
         // Empty line - add spacing
         formatted.push(<br key={`br-${i}`} />);
         continue;
       }
       
-      // Detect numbered lists (1., 2., 3., etc.)
-      const numberedListMatch = line.match(/^(\d+\.)\s*(.+)$/);
-      if (numberedListMatch) {
+      // Detect markdown headers (###, ##, #)
+      const headerMatch = line.match(/^(#{1,6})\s*(.+)$/);
+      if (headerMatch) {
+        const level = headerMatch[1].length;
+        const text = headerMatch[2];
+        const HeaderTag = `h${Math.min(level + 1, 6)}` as keyof JSX.IntrinsicElements;
+        const sizeClasses = {
+          1: "text-2xl font-bold mb-4 mt-6 text-foreground",
+          2: "text-xl font-bold mb-3 mt-5 text-foreground", 
+          3: "text-lg font-bold mb-3 mt-4 text-foreground",
+          4: "text-base font-bold mb-2 mt-3 text-foreground",
+          5: "text-sm font-bold mb-2 mt-3 text-foreground",
+          6: "text-sm font-semibold mb-2 mt-2 text-foreground"
+        };
+        
         formatted.push(
-          <div key={i} className="mb-2 flex items-start gap-2">
-            <span className="font-semibold text-primary shrink-0">
-              {numberedListMatch[1]}
+          React.createElement(HeaderTag, {
+            key: i,
+            className: sizeClasses[level as keyof typeof sizeClasses] || sizeClasses[6]
+          }, text)
+        );
+        continue;
+      }
+      
+      // Detect numbered lists (1., 2., 3., etc.)
+      const numberedListMatch = line.match(/^(\s*)?(\d+\.)\s*(.+)$/);
+      if (numberedListMatch) {
+        const indent = numberedListMatch[1] || '';
+        const marginLeft = indent.length * 1.5; // 1.5rem per indent level
+        formatted.push(
+          <div key={i} className="mb-2 flex items-start gap-3" style={{ marginLeft: `${marginLeft}rem` }}>
+            <span className="font-semibold text-primary shrink-0 min-w-[1.5rem]">
+              {numberedListMatch[2]}
             </span>
-            <span>{numberedListMatch[2]}</span>
+            <span className="flex-1">{formatInlineMarkdown(numberedListMatch[3])}</span>
           </div>
         );
         continue;
       }
       
       // Detect bullet points (-, *, •)
-      const bulletMatch = line.match(/^[-\*•]\s*(.+)$/);
+      const bulletMatch = line.match(/^(\s*)?[-\*•]\s*(.+)$/);
       if (bulletMatch) {
+        const indent = bulletMatch[1] || '';
+        const marginLeft = indent.length * 1.5; // 1.5rem per indent level
         formatted.push(
-          <div key={i} className="mb-2 flex items-start gap-2">
-            <span className="text-primary shrink-0">•</span>
-            <span>{bulletMatch[1]}</span>
+          <div key={i} className="mb-2 flex items-start gap-3" style={{ marginLeft: `${marginLeft}rem` }}>
+            <span className="text-primary shrink-0 min-w-[0.75rem]">•</span>
+            <span className="flex-1">{formatInlineMarkdown(bulletMatch[2])}</span>
           </div>
         );
         continue;
       }
       
-      // Detect questions (lines ending with ?)
-      if (line.endsWith('?')) {
+      // Detect code blocks (```)
+      if (line.startsWith('```')) {
+        // Find the end of the code block
+        let codeContent = '';
+        let j = i + 1;
+        while (j < lines.length && !lines[j].startsWith('```')) {
+          codeContent += lines[j] + '\n';
+          j++;
+        }
+        
         formatted.push(
-          <p key={i} className="mb-2 font-medium text-foreground">
-            {line}
-          </p>
+          <div key={i} className="mb-4 mt-2">
+            <pre className="bg-muted p-3 rounded-md overflow-x-auto text-sm">
+              <code className="text-foreground">{codeContent.trim()}</code>
+            </pre>
+          </div>
         );
+        
+        i = j; // Skip to after the closing ```
         continue;
       }
       
-      // Detect titles/headers (lines that are all caps or start with uppercase and contain keywords)
-      const titleMatch = line.match(/^[A-Z][A-Z\s:]+$/) || 
-                        line.match(/^(OBJETIVO|META|ESTRATÉGIA|ANÁLISE|RECOMENDAÇÃO|PRÓXIMOS PASSOS)/i);
-      if (titleMatch) {
+      // Detect blockquotes (>)
+      const blockquoteMatch = line.match(/^>\s*(.+)$/);
+      if (blockquoteMatch) {
         formatted.push(
-          <h4 key={i} className="mb-3 mt-4 font-bold text-foreground text-base">
-            {line}
-          </h4>
+          <blockquote key={i} className="mb-3 pl-4 border-l-4 border-primary/30 bg-muted/50 py-2 italic">
+            {formatInlineMarkdown(blockquoteMatch[1])}
+          </blockquote>
         );
         continue;
       }
       
       // Regular paragraph
-      formatted.push(
-        <p key={i} className="mb-2 leading-relaxed">
-          {line}
-        </p>
-      );
+      if (line.trim()) {
+        formatted.push(
+          <p key={i} className="mb-3 leading-relaxed text-foreground">
+            {formatInlineMarkdown(line)}
+          </p>
+        );
+      }
     }
     
     return formatted;
   };
 
+  const formatInlineMarkdown = (text: string): React.ReactNode => {
+    // Handle bold (**text** or __text__)
+    text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/__(.*?)__/g, '<strong>$1</strong>');
+    
+    // Handle italic (*text* or _text_)
+    text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    text = text.replace(/_(.*?)_/g, '<em>$1</em>');
+    
+    // Handle inline code (`code`)
+    text = text.replace(/`(.*?)`/g, '<code class="bg-muted px-1 py-0.5 rounded text-sm font-mono">$1</code>');
+    
+    // Handle links [text](url)
+    text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" class="text-primary hover:underline" target="_blank" rel="noopener noreferrer">$1</a>');
+    
+    return <span dangerouslySetInnerHTML={{ __html: text }} />;
+  };
+
   return (
-    <div className={`text-sm leading-relaxed ${className}`}>
+    <div className={`text-sm leading-relaxed space-y-1 ${className}`}>
       {formatText(text)}
     </div>
   );
