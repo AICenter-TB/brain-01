@@ -1,3 +1,4 @@
+import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
@@ -24,13 +25,15 @@ import {
   Activity,
   TrendingUp,
   RefreshCw,
-  MapPin
+  MapPin,
+  Edit
 } from "lucide-react";
 import { AgentChat } from "@/components/AgentChat";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
+import { useProjectActionsGenerator } from "@/hooks/useProjectActionsGenerator";
 
 const stageStatusColors = {
   completed: "text-green-600 bg-green-50 border-green-200",
@@ -55,6 +58,14 @@ export default function ProjectDetails() {
   const { project, isLoading, error } = useProjectDetails(id!);
   const { actions, isLoading: actionsLoading, refetch: refetchActions, updateActionStatus } = useProjectActions(id!);
   const { vectorizeProject, isVectorizing } = useProjectVectorization();
+  const { generateActionsForProject } = useProjectActionsGenerator();
+
+  // Generate actions if project exists but no actions
+  React.useEffect(() => {
+    if (project && actions.length === 0 && !actionsLoading) {
+      generateActionsForProject(id!);
+    }
+  }, [project, actions.length, actionsLoading, id, generateActionsForProject]);
 
   if (isLoading) {
     return (
@@ -150,6 +161,14 @@ export default function ProjectDetails() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => navigate(`/projects/${id}/setup`)}
+            >
+              <Edit className="h-4 w-4 mr-2" />
+              Edit
+            </Button>
             <Button 
               variant="outline" 
               size="sm"
