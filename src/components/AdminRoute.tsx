@@ -1,4 +1,4 @@
-import { useAuth } from '@/hooks/useAuth';
+import { useUserProfile } from '@/hooks/useUserProfile';
 import { Navigate } from 'react-router-dom';
 
 interface AdminRouteProps {
@@ -6,18 +6,16 @@ interface AdminRouteProps {
 }
 
 export default function AdminRoute({ children }: AdminRouteProps) {
-  const { user, loading, rolesLoading, isAdmin, userRoles } = useAuth();
+  const { profile, loading, isAdmin } = useUserProfile();
 
   console.log('AdminRoute state:', { 
-    user: !!user, 
+    profile: !!profile, 
     loading, 
-    rolesLoading, 
-    userRoles,
-    isAdmin: isAdmin() 
+    isAdmin 
   });
 
-  // Wait for both auth and roles to load
-  if (loading || rolesLoading) {
+  // Wait for profile to load
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex items-center gap-2">
@@ -28,25 +26,12 @@ export default function AdminRoute({ children }: AdminRouteProps) {
     );
   }
 
-  if (!user) {
-    console.log('No user, redirecting to auth');
+  if (!profile) {
+    console.log('No profile, redirecting to auth');
     return <Navigate to="/auth" replace />;
   }
 
-  // Wait for user to have roles loaded (important for existing sessions)
-  if (user && userRoles.length === 0 && !rolesLoading) {
-    console.log('User has no roles loaded yet, waiting...');
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <span>Carregando permissões...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAdmin()) {
+  if (!isAdmin) {
     console.log('User is not admin, redirecting to home');
     return <Navigate to="/" replace />;
   }
