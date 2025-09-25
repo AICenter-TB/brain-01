@@ -24,6 +24,8 @@ import {
   Activity,
   TrendingUp
 } from "lucide-react";
+import { AgentChat } from "@/components/AgentChat";
+import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 
@@ -273,10 +275,20 @@ export default function ProjectDetails() {
                           </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <Button variant="outline" size="sm">
-                          View Results
-                        </Button>
+                      <div className="flex items-center gap-2">
+                        <AgentResultsDialog 
+                          agentId={projectAgent.agent_id}
+                          agentName={projectAgent.agent.name}
+                          projectId={id!}
+                        />
+                        <AgentChat 
+                          agent={projectAgent.agent}
+                          projectId={id!}
+                          onNewResult={() => {
+                            // Recarregar dados quando novo resultado for gerado
+                            window.location.reload();
+                          }}
+                        />
                       </div>
                     </div>
                   ))
