@@ -54,6 +54,8 @@ export function useProjectActions(projectId: string) {
       setIsLoading(true);
       setError(null);
 
+      console.log('Fetching project actions for project:', projectId);
+
       const { data: actionsData, error: actionsError } = await supabase
         .from('project_actions')
         .select(`
@@ -67,9 +69,15 @@ export function useProjectActions(projectId: string) {
           external_research_type,
           agent_id
         `)
-        .eq('project_id', projectId);
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: true });
 
-      if (actionsError) throw actionsError;
+      if (actionsError) {
+        console.error('Error fetching project actions:', actionsError);
+        throw actionsError;
+      }
+
+      console.log('Fetched actions data:', actionsData);
 
       // Transform actions to include agent data
       const actionsWithAgents = await Promise.all(
@@ -91,6 +99,7 @@ export function useProjectActions(projectId: string) {
         })
       );
 
+      console.log('Actions with agents:', actionsWithAgents);
       setActions(actionsWithAgents);
     } catch (err) {
       console.error('Error fetching project actions:', err);
