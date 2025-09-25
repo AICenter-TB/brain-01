@@ -284,6 +284,7 @@ export type Database = {
           email: string | null
           id: string
           updated_at: string
+          user_type: Database["public"]["Enums"]["user_type"] | null
         }
         Insert: {
           created_at?: string
@@ -291,6 +292,7 @@ export type Database = {
           email?: string | null
           id: string
           updated_at?: string
+          user_type?: Database["public"]["Enums"]["user_type"] | null
         }
         Update: {
           created_at?: string
@@ -298,6 +300,7 @@ export type Database = {
           email?: string | null
           id?: string
           updated_at?: string
+          user_type?: Database["public"]["Enums"]["user_type"] | null
         }
         Relationships: []
       }
@@ -877,6 +880,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      get_user_profile_with_type: {
+        Args: { user_id_param: string }
+        Returns: {
+          display_name: string
+          email: string
+          id: string
+          system_role: Database["public"]["Enums"]["app_role"]
+          user_type: Database["public"]["Enums"]["user_type"]
+        }[]
+      }
       get_user_project_role: {
         Args: { project_id: string; user_id: string }
         Returns: Database["public"]["Enums"]["project_role_enum"]
@@ -1004,6 +1017,12 @@ export type Database = {
     Enums: {
       app_role: "admin" | "user"
       project_role_enum: "owner" | "manager" | "member" | "viewer" | "guest"
+      user_type:
+        | "admin"
+        | "project_manager"
+        | "client"
+        | "agent_user"
+        | "viewer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1133,6 +1152,7 @@ export const Constants = {
     Enums: {
       app_role: ["admin", "user"],
       project_role_enum: ["owner", "manager", "member", "viewer", "guest"],
+      user_type: ["admin", "project_manager", "client", "agent_user", "viewer"],
     },
   },
 } as const

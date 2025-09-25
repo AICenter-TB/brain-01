@@ -24,11 +24,13 @@ import { UserPlus, Edit, Trash2, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
+import { UserType } from '@/lib/types/userTypes';
 
 interface User {
   id: string;
   email: string;
   display_name: string | null;
+  user_type: UserType;
   created_at: string;
   roles: Array<{ role: string }>;
   project_roles: Array<{ 
@@ -55,6 +57,7 @@ export default function AdminUsers() {
           id,
           email,
           display_name,
+          user_type,
           created_at
         `)
         .order('created_at', { ascending: false });
@@ -177,6 +180,7 @@ export default function AdminUsers() {
               <TableHeader>
                 <TableRow>
                   <TableHead>User</TableHead>
+                  <TableHead>User Type</TableHead>
                   <TableHead>System Role</TableHead>
                   <TableHead>Project Roles</TableHead>
                   <TableHead>Created</TableHead>
@@ -195,6 +199,11 @@ export default function AdminUsers() {
                           {user.email}
                         </div>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="default" className="capitalize">
+                        {user.user_type?.replace('_', ' ')}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       {user.roles?.map((role, index) => (

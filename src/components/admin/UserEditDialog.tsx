@@ -15,11 +15,14 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import UserTypeSelect from '@/components/admin/UserTypeSelect';
+import { UserType } from '@/lib/types/userTypes';
 
 interface User {
   id: string;
   email: string;
   display_name: string | null;
+  user_type: UserType;
   created_at: string;
   roles: Array<{ role: string }>;
   project_roles: Array<{ 
@@ -38,6 +41,7 @@ interface UserEditDialogProps {
 
 export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: UserEditDialogProps) {
   const [displayName, setDisplayName] = useState(user.display_name || '');
+  const [userType, setUserType] = useState<UserType>(user.user_type || 'agent_user');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
   const { toast } = useToast();
@@ -57,10 +61,17 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, displayName }: { userId: string; displayName: string }) => {
+    mutationFn: async ({ userId, displayName, userType }: { 
+      userId: string; 
+      displayName: string; 
+      userType: UserType;
+    }) => {
       const { error } = await supabase
         .from('profiles')
-        .update({ display_name: displayName })
+        .update({ 
+          display_name: displayName,
+          user_type: userType 
+        })
         .eq('id', userId);
 
       if (error) throw error;
@@ -138,7 +149,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const handleSaveUser = () => {
-    updateUserMutation.mutate({ userId: user.id, displayName });
+    updateUserMutation.mutate({ 
+      userId: user.id, 
+      displayName,
+      userType 
+    });
   };
 
   const handleAssignRole = () => {
@@ -180,6 +195,10 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <Label>Email</Label>
               <Input value={user.email} disabled />
             </div>
+            <UserTypeSelect 
+              value={userType}
+              onValueChange={setUserType}
+            />
             <div>
               <Label>System Role</Label>
               <div className="flex gap-2">
