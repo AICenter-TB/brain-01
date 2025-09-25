@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -45,6 +45,52 @@ const ProjectSetup = () => {
   } = useProjectSetup();
 
   const isEditing = Boolean(id);
+
+  // Memoize validation handlers to prevent infinite loops
+  const handleBasicInfoValidation = useCallback((isValid: boolean, data?: any) => {
+    setStepValid('basicInfoValid', isValid);
+    if (isValid && data) setBasicInfo(data);
+  }, [setStepValid, setBasicInfo]);
+
+  const handleScopeValidation = useCallback((isValid: boolean, data?: any) => {
+    setStepValid('scopeValid', isValid);
+    if (isValid && data) setScopeObjectives(data);
+  }, [setStepValid, setScopeObjectives]);
+
+  const handleScheduleValidation = useCallback((isValid: boolean, data?: any) => {
+    setStepValid('scheduleValid', isValid);
+    if (isValid && data) setEtapas(data);
+  }, [setStepValid, setEtapas]);
+
+  const handlePreferencesValidation = useCallback((isValid: boolean, data?: any) => {
+    setStepValid('preferencesValid', isValid);
+    if (isValid && data) setPreferences(data);
+  }, [setStepValid, setPreferences]);
+
+  const handleBasicInfoSubmit = useCallback((data: any) => {
+    setBasicInfo(data);
+    setStepValid('basicInfoValid', true);
+  }, [setBasicInfo, setStepValid]);
+
+  const handleScopeSubmit = useCallback((data: any) => {
+    setScopeObjectives(data);
+    setStepValid('scopeValid', true);
+  }, [setScopeObjectives, setStepValid]);
+
+  const handleTeamSubmit = useCallback((data: any) => {
+    setTeamConfig(data);
+    setStepValid('teamValid', true);
+  }, [setTeamConfig, setStepValid]);
+
+  const handleScheduleSubmit = useCallback((data: any) => {
+    setEtapas(data);
+    setStepValid('scheduleValid', true);
+  }, [setEtapas, setStepValid]);
+
+  const handlePreferencesSubmit = useCallback((data: any) => {
+    setPreferences(data);
+    setStepValid('preferencesValid', true);
+  }, [setPreferences, setStepValid]);
 
   // Load project data when editing
   useEffect(() => {
@@ -225,29 +271,17 @@ const ProjectSetup = () => {
       case 1:
         return (
           <BasicInfoForm
-            onSubmit={(data) => {
-              setBasicInfo(data);
-              setStepValid('basicInfoValid', true);
-            }}
+            onSubmit={handleBasicInfoSubmit}
             defaultValues={basicInfo || undefined}
-            onValidationChange={(isValid, data) => {
-              setStepValid('basicInfoValid', isValid);
-              if (isValid && data) setBasicInfo(data);
-            }}
+            onValidationChange={handleBasicInfoValidation}
           />
         );
       
       case 2:
         return (
           <ScopeObjectivesForm
-            onSubmit={(data) => {
-              setScopeObjectives(data);
-              setStepValid('scopeValid', true);
-            }}
-            onValidationChange={(isValid, data) => {
-              setStepValid('scopeValid', isValid);
-              if (isValid && data) setScopeObjectives(data);
-            }}
+            onSubmit={handleScopeSubmit}
+            onValidationChange={handleScopeValidation}
             defaultValues={scopeObjectives || undefined}
           />
         );
@@ -255,10 +289,7 @@ const ProjectSetup = () => {
       case 3:
         return (
           <TeamForm
-            onSubmit={(data) => {
-              setTeamConfig(data);
-              setStepValid('teamValid', true);
-            }}
+            onSubmit={handleTeamSubmit}
             defaultValues={teamConfig || undefined}
           />
         );
@@ -266,14 +297,8 @@ const ProjectSetup = () => {
       case 4:
         return (
           <ScheduleForm
-            onSubmit={(data) => {
-              setEtapas(data);
-              setStepValid('scheduleValid', true);
-            }}
-            onValidationChange={(isValid, data) => {
-              setStepValid('scheduleValid', isValid);
-              if (isValid && data) setEtapas(data);
-            }}
+            onSubmit={handleScheduleSubmit}
+            onValidationChange={handleScheduleValidation}
             defaultValues={etapas || []}
             hasTeamMembers={teamConfig?.membros?.length > 0}
           />
@@ -282,14 +307,8 @@ const ProjectSetup = () => {
       case 5:
         return (
           <PreferencesForm
-            onSubmit={(data) => {
-              setPreferences(data);
-              setStepValid('preferencesValid', true);
-            }}
-            onValidationChange={(isValid, data) => {
-              setStepValid('preferencesValid', isValid);
-              if (isValid && data) setPreferences(data);
-            }}
+            onSubmit={handlePreferencesSubmit}
+            onValidationChange={handlePreferencesValidation}
             defaultValues={preferences || undefined}
           />
         );

@@ -66,6 +66,7 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
       onValidationChange(formIsValid, formIsValid ? currentFormData : null);
     }
   }, [
+    onValidationChange,
     isValid, 
     watchedValues.nomeProjeto,
     watchedValues.tipoProjeto, 
