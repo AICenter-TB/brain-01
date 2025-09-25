@@ -22,12 +22,15 @@ import {
   BarChart3,
   Zap,
   Activity,
-  TrendingUp
+  TrendingUp,
+  RefreshCw,
+  MapPin
 } from "lucide-react";
 import { AgentChat } from "@/components/AgentChat";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
+import { useProjectVectorization } from "@/hooks/useProjectVectorization";
 
 const stageStatusColors = {
   completed: "text-green-600 bg-green-50 border-green-200",
@@ -51,6 +54,7 @@ export default function ProjectDetails() {
   const navigate = useNavigate();
   const { project, isLoading, error } = useProjectDetails(id!);
   const { actions, isLoading: actionsLoading, refetch: refetchActions, updateActionStatus } = useProjectActions(id!);
+  const { vectorizeProject, isVectorizing } = useProjectVectorization();
 
   if (isLoading) {
     return (
@@ -146,6 +150,15 @@ export default function ProjectDetails() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              disabled={isVectorizing}
+              onClick={() => vectorizeProject(id!)}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${isVectorizing ? 'animate-spin' : ''}`} />
+              {isVectorizing ? 'Vectorizing...' : 'Re-vectorize'}
+            </Button>
             <Button variant="outline" size="sm">
               <Share className="h-4 w-4 mr-2" />
               Share
@@ -160,14 +173,19 @@ export default function ProjectDetails() {
         <div className="flex gap-8">
           <div className="flex-1">
             <div className="space-y-6">
-            {/* Project Timeline */}
+            {/* Project Stages */}
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <Activity className="h-4 w-4 text-primary" />
+                    <MapPin className="h-4 w-4 text-primary" />
                   </div>
-                  <CardTitle>Project Timeline</CardTitle>
+                  <div className="flex-1">
+                    <CardTitle>Project Stages</CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      {project.stages.length} stages • {overallProgress}% complete
+                    </p>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">

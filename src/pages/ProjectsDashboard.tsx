@@ -9,10 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Search, Filter, FileText, Clock, Users, Activity, Eye } from "lucide-react";
+import { Plus, Search, Filter, FileText, Clock, Users, Activity, Eye, RefreshCw, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
+import { useProjectVectorization } from "@/hooks/useProjectVectorization";
 
 const stageColors = {
   "Internal Diagnosis": "bg-purple-100 text-purple-800 border-purple-200",
@@ -35,6 +36,7 @@ const stageColors = {
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
   const { projects, isLoading } = useProjects();
+  const { vectorizeProject, isVectorizing } = useProjectVectorization();
   
   // Estados dos filtros
   const [stageFilter, setStageFilter] = useState("all");
@@ -44,6 +46,11 @@ export default function ProjectsDashboard() {
 
   const handleCreateProject = () => {
     navigate("/projects/new");
+  };
+
+  const handleVectorizeProject = async (projectId: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Evita navegação do card
+    await vectorizeProject(projectId);
   };
 
   // Filtrar e ordenar projetos
@@ -213,6 +220,32 @@ export default function ProjectsDashboard() {
                         <Progress value={project.progress || 0} className="h-2" />
                       </div>
 
+                      {/* Stages */}
+                      {project.stages && project.stages.length > 0 && (
+                        <div className="mb-4">
+                          <div className="flex items-center gap-1 mb-2">
+                            <MapPin className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-sm font-medium">Stages ({project.stages.length})</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {project.stages.slice(0, 3).map((stage) => (
+                              <Badge 
+                                key={stage.id} 
+                                variant="outline" 
+                                className="text-xs px-2 py-0.5"
+                              >
+                                {stage.nome}
+                              </Badge>
+                            ))}
+                            {project.stages.length > 3 && (
+                              <Badge variant="outline" className="text-xs px-2 py-0.5">
+                                +{project.stages.length - 3} more
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {/* Card Footer */}
                       <div className="space-y-3">
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -258,16 +291,26 @@ export default function ProjectsDashboard() {
                           </div>
                         )}
 
-                        {/* View Details Button */}
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="w-full opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => navigate(`/projects/${project.id}`)}
-                        >
-                          <Eye className="h-3 w-3 mr-2" />
-                          View Details
-                        </Button>
+                        {/* Action Buttons */}
+                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="flex-1"
+                            onClick={() => navigate(`/projects/${project.id}`)}
+                          >
+                            <Eye className="h-3 w-3 mr-2" />
+                            View Details
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            disabled={isVectorizing}
+                            onClick={(e) => handleVectorizeProject(project.id, e)}
+                          >
+                            <RefreshCw className={`h-3 w-3 ${isVectorizing ? 'animate-spin' : ''}`} />
+                          </Button>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>

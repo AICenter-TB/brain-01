@@ -51,25 +51,31 @@ serve(async (req) => {
 
     console.log('Project data retrieved:', projectData.project_name);
 
-    // Preparar conteúdo para vetorização
+    // Preparar conteúdo resumido para vetorização (evitar limite de tokens)
+    const summarizeArray = (arr: any[], maxItems = 3) => {
+      if (!arr || arr.length === 0) return 'Não especificado';
+      if (arr.length <= maxItems) return JSON.stringify(arr);
+      return JSON.stringify(arr.slice(0, maxItems)) + ` (e mais ${arr.length - maxItems} itens)`;
+    };
+
     const projectContent = `
       Projeto: ${projectData.project_name}
       Cliente: ${projectData.client || 'Não especificado'}
       Tipo: ${projectData.project_type || 'Não especificado'}
-      Descrição: ${projectData.description || 'Não especificado'}
+      Descrição: ${projectData.description?.substring(0, 200) || 'Não especificado'}
       Status: ${projectData.status}
       
-      Áreas de Escopo: ${projectData.scope_areas ? JSON.stringify(projectData.scope_areas) : 'Não especificado'}
+      Áreas de Escopo: ${summarizeArray(projectData.scope_areas, 3)}
       
-      Objetivos: ${projectData.objectives ? JSON.stringify(projectData.objectives) : 'Não especificado'}
+      Objetivos: ${summarizeArray(projectData.objectives, 3)}
       
-      Prioridades: ${projectData.priorities ? JSON.stringify(projectData.priorities) : 'Não especificado'}
+      Prioridades: ${summarizeArray(projectData.priorities, 3)}
       
-      Equipe: ${projectData.team_members ? JSON.stringify(projectData.team_members) : 'Não especificado'}
+      Equipe: ${summarizeArray(projectData.team_members, 5)}
       
-      Etapas: ${projectData.stages ? JSON.stringify(projectData.stages) : 'Não especificado'}
+      Etapas: ${summarizeArray(projectData.stages, 4)}
       
-      Preferências: ${projectData.preferences ? JSON.stringify(projectData.preferences) : 'Não especificado'}
+      Preferências: ${projectData.preferences ? JSON.stringify(projectData.preferences).substring(0, 300) : 'Não especificado'}
     `;
 
     console.log('Content prepared for embedding, length:', projectContent.length);
