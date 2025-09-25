@@ -24,6 +24,7 @@ export type Database = {
           icon: string | null
           id: string
           name: string
+          prompt: string | null
           status: string
           updated_at: string
         }
@@ -36,6 +37,7 @@ export type Database = {
           icon?: string | null
           id?: string
           name: string
+          prompt?: string | null
           status?: string
           updated_at?: string
         }
@@ -48,6 +50,7 @@ export type Database = {
           icon?: string | null
           id?: string
           name?: string
+          prompt?: string | null
           status?: string
           updated_at?: string
         }
@@ -229,6 +232,54 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      project_actions: {
+        Row: {
+          agent_id: string
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          estimated_duration: string | null
+          external_research_type: string | null
+          id: string
+          priority: string
+          project_id: string
+          required_info: string[] | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          estimated_duration?: string | null
+          external_research_type?: string | null
+          id?: string
+          priority?: string
+          project_id: string
+          required_info?: string[] | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          estimated_duration?: string | null
+          external_research_type?: string | null
+          id?: string
+          priority?: string
+          project_id?: string
+          required_info?: string[] | null
+          status?: string
+          title?: string
           updated_at?: string
         }
         Relationships: []
