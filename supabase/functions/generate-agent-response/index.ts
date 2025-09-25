@@ -37,14 +37,10 @@ serve(async (req) => {
       throw new Error('project_action_id is required');
     }
 
-    // Get project action details with agent and project info
+    // Get project action details
     const { data: actionData, error: actionError } = await supabase
       .from('project_actions')
-      .select(`
-        *,
-        agents(*),
-        projects(*)
-      `)
+      .select('*')
       .eq('id', project_action_id)
       .single();
 
@@ -54,6 +50,18 @@ serve(async (req) => {
     }
 
     console.log('Action data retrieved:', actionData.title);
+
+    // Get agent details
+    const { data: agentData, error: agentError } = await supabase
+      .from('agents')
+      .select('*')
+      .eq('id', actionData.agent_id)
+      .single();
+
+    if (agentError) {
+      console.error('Error fetching agent:', agentError);
+      throw new Error('Agent not found');
+    }
 
     // Get complete project data from project_complete_view
     const { data: projectData, error: projectError } = await supabase
@@ -93,7 +101,7 @@ serve(async (req) => {
     `;
 
     // Create the prompt for OpenAI
-    const prompt = `${actionData.agents.prompt}
+    const prompt = `${agentData.prompt}
 
 PROJECT CONTEXT:
 ${projectContext}
