@@ -67,8 +67,8 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in create-embedding function:', error);
     return new Response(JSON.stringify({ 
-      error: error.message,
-      success: false 
+      error: error instanceof Error ? error.message : 'Unknown error',
+      success: false
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

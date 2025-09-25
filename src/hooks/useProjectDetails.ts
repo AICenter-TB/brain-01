@@ -73,6 +73,24 @@ export interface ProjectDetails {
     metadata: any;
     created_at: string;
   }>;
+  project_actions: Array<{
+    id: string;
+    title: string;
+    description: string;
+    priority: string;
+    status: string;
+    required_info: string[];
+    estimated_duration: string;
+    external_research_type: string;
+    agent_id: string;
+    agents: {
+      id: string;
+      name: string;
+      description?: string;
+      category: string;
+      prompt?: string;
+    };
+  }>;
 }
 
 export function useProjectDetails(projectId: string) {
@@ -117,7 +135,8 @@ export function useProjectDetails(projectId: string) {
           priorities: projectData.project_priorities || [],
           preferences: projectData.project_preferences || [],
           project_agents: [],
-          documents: projectData.documents || []
+          documents: projectData.documents || [],
+          project_actions: []
         };
 
         setProject(transformedProject);

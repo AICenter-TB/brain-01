@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
+import { useProjectActions } from "@/hooks/useProjectActions";
+import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { 
   ArrowLeft, 
   Calendar, 
@@ -46,6 +48,7 @@ export default function ProjectDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { project, isLoading, error } = useProjectDetails(id!);
+  const { actions, isLoading: actionsLoading } = useProjectActions(id!);
 
   if (isLoading) {
     return (
@@ -152,9 +155,9 @@ export default function ProjectDetails() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left Column - Timeline */}
-          <div className="lg:col-span-2 space-y-6">
+        <div className="flex gap-8">
+          <div className="flex-1">
+            <div className="space-y-6">
             {/* Project Timeline */}
             <Card>
               <CardHeader>
@@ -329,123 +332,17 @@ export default function ProjectDetails() {
                 )}
               </CardContent>
             </Card>
+            </div>
           </div>
 
-          {/* Right Column - Stats & Info */}
-          <div className="space-y-6">
-            {/* Project Progress */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <TrendingUp className="h-4 w-4 text-primary" />
-                  </div>
-                  <CardTitle>Project Progress</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span>Overall Progress</span>
-                    <span className="font-semibold">{overallProgress}%</span>
-                  </div>
-                  <Progress value={overallProgress} className="h-2" />
-                </div>
-                
-                <div className="pt-2 border-t">
-                  <div className="text-sm font-medium mb-2">Current Stage</div>
-                  <div className="text-sm text-muted-foreground">
-                    {currentStage?.nome || 'Planning'}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Next Actions */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <Target className="h-4 w-4 text-primary" />
-                  </div>
-                  <CardTitle>Next Actions</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {project.project_agents.slice(0, 3).map((projectAgent) => (
-                  <div key={projectAgent.id} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="text-sm font-medium">{projectAgent.agent.category}</div>
-                      <Badge 
-                        variant="outline" 
-                        className="text-xs bg-green-50 text-green-700 border-green-200"
-                      >
-                        Next
-                      </Badge>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      Continue with {projectAgent.agent.name.toLowerCase()} analysis
-                    </div>
-                    <Button size="sm" className="w-full">
-                      <Zap className="h-3 w-3 mr-2" />
-                      Start Agent
-                    </Button>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            {/* Quick Stats */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <BarChart3 className="h-4 w-4 text-primary" />
-                  </div>
-                  <CardTitle>Quick Stats</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-primary">{project.objectives.length}</div>
-                    <div className="text-xs text-muted-foreground">Objectives</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-primary">{project.stages.length}</div>
-                    <div className="text-xs text-muted-foreground">Stages</div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Available Agents */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Available Agents</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {['Internal Diagnostic', 'Recruitment', 'Digital Transformation', 'Business'].map((agent, index) => (
-                  <div key={agent} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-6 h-6 rounded-full ${
-                        index === 0 ? 'bg-gray-800' : 
-                        index === 1 ? 'bg-purple-500' :
-                        index === 2 ? 'bg-yellow-500' :
-                        index === 3 ? 'bg-blue-500' : 'bg-red-500'
-                      } text-white text-xs flex items-center justify-center`}>
-                        {agent.charAt(0)}
-                      </div>
-                      <span className="text-sm">{agent}</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {index < 2 ? '4 models' : '1 models'}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
+          {/* Right Sidebar - Project Actions */}
+          <ProjectActionsSidebar 
+            projectId={id!}
+            actions={actions}
+            onActionStart={(actionId) => {
+              console.log('Starting action:', actionId);
+            }}
+          />
         </div>
       </main>
     </div>
