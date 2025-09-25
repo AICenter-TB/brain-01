@@ -20,7 +20,7 @@ export type Database = {
           created_at: string
           id: string
           metadata: Json | null
-          project_action_id: string
+          project_action_id: string | null
           project_id: string
           response_content: string
           status: string
@@ -31,7 +31,7 @@ export type Database = {
           created_at?: string
           id?: string
           metadata?: Json | null
-          project_action_id: string
+          project_action_id?: string | null
           project_id: string
           response_content: string
           status?: string
@@ -42,7 +42,7 @@ export type Database = {
           created_at?: string
           id?: string
           metadata?: Json | null
-          project_action_id?: string
+          project_action_id?: string | null
           project_id?: string
           response_content?: string
           status?: string
