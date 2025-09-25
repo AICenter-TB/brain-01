@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   teamConfigSchema, 
   type TeamConfigFormData, 
@@ -53,15 +53,22 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   }, [teamMembers, setValue, trigger]);
 
   // Sync with parent component when team changes and is valid
+  const onSubmitRef = useRef(onSubmit);
+  onSubmitRef.current = onSubmit;
+  
   useEffect(() => {
     if (teamMembers.length > 0) {
       const formData = { membros: teamMembers };
       const validation = teamConfigSchema.safeParse(formData);
       if (validation.success) {
-        onSubmit(validation.data);
+        // Use timeout to prevent infinite loops during form initialization
+        const timer = setTimeout(() => {
+          onSubmitRef.current(validation.data);
+        }, 0);
+        return () => clearTimeout(timer);
       }
     }
-  }, [teamMembers]); // Remove onSubmit from dependencies to prevent infinite loop
+  }, [teamMembers]);
 
   // Auto-populate permissions when role is selected
   useEffect(() => {
@@ -342,7 +349,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
               </SelectTrigger>
               <SelectContent>
                 {PROJECT_ROLES.map((role) => (
-                  <SelectItem key={`role-${role}`} value={role}>
+                  <SelectItem key={role} value={role}>
                     {role}
                   </SelectItem>
                 ))}
@@ -358,7 +365,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             <div className="flex flex-wrap gap-2">
               {PERMISSIONS.map((permission) => (
                 <Badge
-                  key={`permission-${permission}`}
+                  key={permission}
                   variant={permissoes.includes(permission) ? "default" : "outline"}
                   className={`cursor-pointer transition-colors ${
                     permissoes.includes(permission)

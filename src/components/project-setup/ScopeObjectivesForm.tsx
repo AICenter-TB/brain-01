@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   scopeObjectivesSchema, 
   type ScopeObjectivesFormData
@@ -56,9 +56,13 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   // Watch form values for validation
   const watchedValues = watch();
 
+  // Stable validation change callback
+  const onValidationChangeRef = useRef(onValidationChange);
+  onValidationChangeRef.current = onValidationChange;
+
   // Communicate validation state to parent using a simple trigger
   useEffect(() => {
-    if (onValidationChange) {
+    if (onValidationChangeRef.current) {
       const timer = setTimeout(() => {
         const prioridadeValues = prioridades.map(p => p.value).filter(v => v.trim());
         const objetivoValues = objetivos.map(o => o.value).filter(v => v.trim());
@@ -72,7 +76,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
         
         const formIsValid = isValid && hasRequiredFields;
         
-        onValidationChange(formIsValid, formIsValid ? { 
+        onValidationChangeRef.current?.(formIsValid, formIsValid ? { 
           ...watchedValues, 
           prioridades: prioridadeValues, 
           objetivosEspecificos: objetivoValues

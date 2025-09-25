@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -46,94 +46,103 @@ const ProjectSetup = () => {
 
   const isEditing = Boolean(id);
 
-  // Memoize validation handlers to prevent infinite loops
+  // Stable callback references to prevent infinite loops
   const handleBasicInfoValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('basicInfoValid', isValid);
     if (isValid && data) setBasicInfo(data);
-  }, [setStepValid, setBasicInfo]);
+  }, []); // Empty dependency array - these functions don't need to change
 
   const handleScopeValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('scopeValid', isValid);
     if (isValid && data) setScopeObjectives(data);
-  }, [setStepValid, setScopeObjectives]);
+  }, []);
 
   const handleScheduleValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('scheduleValid', isValid);
     if (isValid && data) setEtapas(data);
-  }, [setStepValid, setEtapas]);
+  }, []);
 
   const handlePreferencesValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('preferencesValid', isValid);
     if (isValid && data) setPreferences(data);
-  }, [setStepValid, setPreferences]);
+  }, []);
 
   const handleBasicInfoSubmit = useCallback((data: any) => {
     setBasicInfo(data);
     setStepValid('basicInfoValid', true);
-  }, [setBasicInfo, setStepValid]);
+  }, []);
 
   const handleScopeSubmit = useCallback((data: any) => {
     setScopeObjectives(data);
     setStepValid('scopeValid', true);
-  }, [setScopeObjectives, setStepValid]);
+  }, []);
 
   const handleTeamSubmit = useCallback((data: any) => {
     setTeamConfig(data);
     setStepValid('teamValid', true);
-  }, [setTeamConfig, setStepValid]);
+  }, []);
 
   const handleScheduleSubmit = useCallback((data: any) => {
     setEtapas(data);
     setStepValid('scheduleValid', true);
-  }, [setEtapas, setStepValid]);
+  }, []);
 
   const handlePreferencesSubmit = useCallback((data: any) => {
     setPreferences(data);
     setStepValid('preferencesValid', true);
-  }, [setPreferences, setStepValid]);
+  }, []);
 
-  // Load project data when editing
+  // Load project data when editing - prevent infinite loops with ref
+  const dataLoadedRef = useRef(false);
+  
   useEffect(() => {
-    if (isEditing && project && !projectLoading) {
+    if (isEditing && project && !projectLoading && !dataLoadedRef.current) {
+      dataLoadedRef.current = true;
+      
       // Load basic info
       if (project.nome) {
-        setBasicInfo({
+        const basicInfoData = {
           nomeProjeto: project.nome,
           cliente: project.cliente || '',
           tipoProjeto: project.tipo_projeto || '',
           descricao: project.descricao || ''
-        });
+        };
+        setBasicInfo(basicInfoData);
         setStepValid('basicInfoValid', true);
       }
 
-      // Load scope and objectives
-      if (project.objectives?.length || project.scope_areas?.length || project.priorities?.length) {
-        setScopeObjectives({
+      // Load scope and objectives with proper date formatting
+      if (project.objectives?.length || project.scope_areas?.length || project.priorities?.length || project.stages?.length) {
+        // Get dates from first stage if available
+        const firstStage = project.stages?.[0];
+        const scopeData = {
           areasFoco: project.scope_areas?.map(area => area.area) || [],
           objetivosEspecificos: project.objectives?.map(obj => obj.objetivo) || [],
           prioridades: project.priorities?.map(priority => priority.prioridade) || [],
-          dataInicio: '',
-          dataFimPrevista: ''
-        });
+          dataInicio: firstStage?.inicio || '',
+          dataFimPrevista: firstStage?.fim_previsto || ''
+        };
+        setScopeObjectives(scopeData);
         setStepValid('scopeValid', true);
       }
 
       // Load team config
       if (project.team_members?.length) {
-        setTeamConfig({
+        const teamData = {
           membros: project.team_members.map((member: any) => ({
             nome: member.nome,
             email: member.email,
             papel: member.papel,
-            permissoes: []
+            permissoes: [] // Load permissions if available
           }))
-        });
+        };
+        setTeamConfig(teamData);
         setStepValid('teamValid', true);
       }
 
       // Load stages/etapas
       if (project.stages?.length) {
-        const loadedEtapas = project.stages.map((stage: any) => ({
+        const etapasData = project.stages.map((stage: any) => ({
           id: stage.id,
           nome: stage.nome,
           descricao: stage.descricao || '',
@@ -142,20 +151,21 @@ const ProjectSetup = () => {
           responsavelEmail: stage.responsavel_email || '',
           agentesIA: stage.agentes_ia || []
         }));
-        setEtapas(loadedEtapas);
+        setEtapas(etapasData);
         setStepValid('scheduleValid', true);
       }
 
       // Load preferences
       if (project.preferences?.length) {
         const comunicacaoStyle = project.preferences[0]?.estilo_comunicacao || 'formal';
-        setPreferences({
+        const preferencesData = {
           comunicacao: comunicacaoStyle as "formal" | "informal" | "mista"
-        });
+        };
+        setPreferences(preferencesData);
         setStepValid('preferencesValid', true);
       }
     }
-  }, [project, projectLoading, isEditing, setBasicInfo, setScopeObjectives, setTeamConfig, setEtapas, setPreferences, setStepValid]);
+  }, [project, projectLoading, isEditing]);
 
   // Show loading while fetching project data for editing
   if (isEditing && projectLoading) {
