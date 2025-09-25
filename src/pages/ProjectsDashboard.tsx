@@ -14,10 +14,9 @@ import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
-
 const stageColors = {
   "Internal Diagnosis": "bg-purple-100 text-purple-800 border-purple-200",
-  "Development": "bg-blue-100 text-blue-800 border-blue-200", 
+  "Development": "bg-blue-100 text-blue-800 border-blue-200",
   "Competency Mapping": "bg-yellow-100 text-yellow-800 border-yellow-200",
   "Planning": "bg-gray-100 text-gray-800 border-gray-200",
   "Execution": "bg-green-100 text-green-800 border-green-200",
@@ -32,60 +31,59 @@ const stageColors = {
   "Monitoramento": "bg-orange-100 text-orange-800 border-orange-200",
   "Finalização": "bg-slate-100 text-slate-800 border-slate-200"
 };
-
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
-  const { projects, isLoading } = useProjects();
-  const { vectorizeProject, isVectorizing } = useProjectVectorization();
-  
+  const {
+    projects,
+    isLoading
+  } = useProjects();
+  const {
+    vectorizeProject,
+    isVectorizing
+  } = useProjectVectorization();
+
   // Estados dos filtros
   const [stageFilter, setStageFilter] = useState("all");
   const [sortBy, setSortBy] = useState("updated_at");
   const [progressRange, setProgressRange] = useState([0, 100]);
   const [searchTerm, setSearchTerm] = useState("");
-
   const handleCreateProject = () => {
     navigate("/projects/new");
   };
-
   const handleVectorizeProject = async (projectId: string, e: React.MouseEvent) => {
     e.stopPropagation(); // Evita navegação do card
     await vectorizeProject(projectId);
   };
 
   // Filtrar e ordenar projetos
-  const filteredProjects = projects
-    .filter(project => {
-      // Filtro por estágio
-      if (stageFilter !== "all" && project.stage !== stageFilter) return false;
-      
-      // Filtro por progresso
-      const progress = project.progress || 0;
-      if (progress < progressRange[0] || progress > progressRange[1]) return false;
-      
-      // Filter by title search
-      if (searchTerm && !project.nome.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-      
-      return true;
-    })
-    .sort((a, b) => {
-      switch (sortBy) {
-        case "name":
-          return a.nome.localeCompare(b.nome);
-        case "progress":
-          return (b.progress || 0) - (a.progress || 0);
-        case "created_at":
-          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-        default: // updated_at
-          return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-      }
-    });
+  const filteredProjects = projects.filter(project => {
+    // Filtro por estágio
+    if (stageFilter !== "all" && project.stage !== stageFilter) return false;
+
+    // Filtro por progresso
+    const progress = project.progress || 0;
+    if (progress < progressRange[0] || progress > progressRange[1]) return false;
+
+    // Filter by title search
+    if (searchTerm && !project.nome.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+    return true;
+  }).sort((a, b) => {
+    switch (sortBy) {
+      case "name":
+        return a.nome.localeCompare(b.nome);
+      case "progress":
+        return (b.progress || 0) - (a.progress || 0);
+      case "created_at":
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      default:
+        // updated_at
+        return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    }
+  });
 
   // Extrair estágios únicos para o filtro
   const uniqueStages = Array.from(new Set(projects.map(p => p.stage).filter(Boolean)));
-
-  return (
-    <div className="min-h-screen bg-background">
+  return <div className="min-h-screen bg-background">
       <Header />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
@@ -137,9 +135,7 @@ export default function ProjectsDashboard() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All stages</SelectItem>
-                        {uniqueStages.map(stage => (
-                          <SelectItem key={stage} value={stage}>{stage}</SelectItem>
-                        ))}
+                        {uniqueStages.map(stage => <SelectItem key={stage} value={stage}>{stage}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -165,48 +161,30 @@ export default function ProjectsDashboard() {
                     <label className="text-sm font-medium mb-2 block">
                       Progress ({progressRange[0]}% - {progressRange[1]}%)
                     </label>
-                    <Slider
-                      value={progressRange}
-                      onValueChange={setProgressRange}
-                      max={100}
-                      min={0}
-                      step={5}
-                      className="mt-2"
-                    />
+                    <Slider value={progressRange} onValueChange={setProgressRange} max={100} min={0} step={5} className="mt-2" />
                   </div>
 
                   {/* Search by title */}
                   <div>
                     <label className="text-sm font-medium mb-2 block">Search by title</label>
-                    <Input
-                      placeholder="Type to search..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                    <Input placeholder="Type to search..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
                   </div>
                 </div>
               </CardContent>
             </Card>
 
             {/* Project List */}
-            {isLoading ? (
-              <div className="text-center py-8">
+            {isLoading ? <div className="text-center py-8">
                 <p className="text-muted-foreground">Loading projects...</p>
-              </div>
-            ) : filteredProjects.length > 0 ? (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {filteredProjects.map((project) => (
-                  <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer group">
+              </div> : filteredProjects.length > 0 ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {filteredProjects.map(project => <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer group">
                     <CardContent className="p-6">
                       {/* Card Header */}
                       <div className="mb-4">
                         <h3 className="font-semibold text-lg mb-1">
                           {project.nome} {project.cliente && `- ${project.cliente}`}
                         </h3>
-                        <Badge 
-                          variant="outline" 
-                          className={stageColors[project.stage as keyof typeof stageColors] || stageColors["Planning"]}
-                        >
+                        <Badge variant="outline" className={stageColors[project.stage as keyof typeof stageColors] || stageColors["Planning"]}>
                           {project.stage}
                         </Badge>
                       </div>
@@ -221,30 +199,20 @@ export default function ProjectsDashboard() {
                       </div>
 
                       {/* Stages */}
-                      {project.stages && project.stages.length > 0 && (
-                        <div className="mb-4">
+                      {project.stages && project.stages.length > 0 && <div className="mb-4">
                           <div className="flex items-center gap-1 mb-2">
                             <MapPin className="h-3 w-3 text-muted-foreground" />
                             <span className="text-sm font-medium">Stages ({project.stages.length})</span>
                           </div>
                           <div className="flex flex-wrap gap-1">
-                            {project.stages.slice(0, 3).map((stage) => (
-                              <Badge 
-                                key={stage.id} 
-                                variant="outline" 
-                                className="text-xs px-2 py-0.5"
-                              >
+                            {project.stages.slice(0, 3).map(stage => <Badge key={stage.id} variant="outline" className="text-xs px-2 py-0.5">
                                 {stage.nome}
-                              </Badge>
-                            ))}
-                            {project.stages.length > 3 && (
-                              <Badge variant="outline" className="text-xs px-2 py-0.5">
+                              </Badge>)}
+                            {project.stages.length > 3 && <Badge variant="outline" className="text-xs px-2 py-0.5">
                                 +{project.stages.length - 3} more
-                              </Badge>
-                            )}
+                              </Badge>}
                           </div>
-                        </div>
-                      )}
+                        </div>}
 
                       {/* Card Footer */}
                       <div className="space-y-3">
@@ -252,10 +220,10 @@ export default function ProjectsDashboard() {
                           <div className="flex items-center gap-4">
                             <div className="flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              {formatDistanceToNow(new Date(project.updated_at), { 
-                                addSuffix: true, 
-                                locale: enUS 
-                              })}
+                              {formatDistanceToNow(new Date(project.updated_at), {
+                          addSuffix: true,
+                          locale: enUS
+                        })}
                             </div>
                             <div className="flex items-center gap-1">
                               <Users className="h-3 w-3" />
@@ -269,69 +237,44 @@ export default function ProjectsDashboard() {
                         </div>
 
                         {/* Team member avatars */}
-                        {project.team_members.length > 0 && (
-                          <div className="flex items-center gap-1 justify-between">
+                        {project.team_members.length > 0 && <div className="flex items-center gap-1 justify-between">
                             <div className="flex items-center gap-1">
-                              {project.team_members.slice(0, 4).map((member, index) => (
-                                <Avatar key={member.id} className="h-6 w-6 border-2 border-background">
+                              {project.team_members.slice(0, 4).map((member, index) => <Avatar key={member.id} className="h-6 w-6 border-2 border-background">
                                   <AvatarFallback className="text-xs bg-primary/10 text-primary">
                                     {member.nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
                                   </AvatarFallback>
-                                </Avatar>
-                              ))}
-                              {project.team_members.length > 4 && (
-                                <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center">
+                                </Avatar>)}
+                              {project.team_members.length > 4 && <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center">
                                   <span className="text-xs text-muted-foreground">
                                     +{project.team_members.length - 4}
                                   </span>
-                                </div>
-                              )}
+                                </div>}
                               <span className="text-xs text-muted-foreground ml-1">collaborators</span>
                             </div>
-                          </div>
-                        )}
+                          </div>}
 
                         {/* Action Buttons */}
                         <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
-                            className="flex-1"
-                            onClick={() => navigate(`/projects/${project.id}`)}
-                          >
+                          <Button variant="outline" size="sm" className="flex-1" onClick={() => navigate(`/projects/${project.id}`)}>
                             <Eye className="h-3 w-3 mr-2" />
                             View Details
                           </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
-                            disabled={isVectorizing}
-                            onClick={(e) => handleVectorizeProject(project.id, e)}
-                          >
-                            <RefreshCw className={`h-3 w-3 ${isVectorizing ? 'animate-spin' : ''}`} />
-                          </Button>
+                          
                         </div>
                       </div>
                     </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8">
+                  </Card>)}
+              </div> : <div className="text-center py-8">
                 <p className="text-muted-foreground mb-4">
                   {projects.length === 0 ? "No projects found." : "No projects match the applied filters."}
                 </p>
-                {projects.length === 0 && (
-                  <Button onClick={handleCreateProject}>
+                {projects.length === 0 && <Button onClick={handleCreateProject}>
                     <Plus className="h-4 w-4 mr-2" />
                     Create First Project
-                  </Button>
-                )}
-              </div>
-            )}
+                  </Button>}
+              </div>}
           </CardContent>
         </Card>
       </main>
-    </div>
-  );
+    </div>;
 }
