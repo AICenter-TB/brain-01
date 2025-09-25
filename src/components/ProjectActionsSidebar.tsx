@@ -44,20 +44,23 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart }: Pro
     setStartingActions(prev => new Set(prev).add(actionId));
     
     try {
-      // Update action status to running
-      const { error } = await supabase
-        .from('project_actions')
-        .update({ 
-          status: 'running',
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', actionId);
+      console.log('Starting agent for action:', actionId);
+      
+      // Call edge function to generate agent response
+      const { data, error } = await supabase.functions.invoke('generate-agent-response', {
+        body: { project_action_id: actionId }
+      });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Edge function error:', error);
+        throw error;
+      }
+
+      console.log('Agent response generated:', data);
 
       toast({
-        title: "Agent Started",
-        description: "The agent has been started and is now working on your project."
+        title: "Agent Completed",
+        description: "The agent has completed the analysis and generated a response."
       });
 
       onActionStart(actionId);

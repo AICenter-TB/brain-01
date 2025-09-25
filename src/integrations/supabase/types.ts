@@ -14,6 +14,71 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_responses: {
+        Row: {
+          agent_id: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          project_action_id: string
+          project_id: string
+          response_content: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          project_action_id: string
+          project_id: string
+          response_content: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          project_action_id?: string
+          project_id?: string
+          response_content?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_agent_responses_agent"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_agent_responses_project"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "fk_agent_responses_project"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_agent_responses_project_action"
+            columns: ["project_action_id"]
+            isOneToOne: false
+            referencedRelation: "project_actions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agents: {
         Row: {
           capabilities: string[] | null

@@ -48,7 +48,7 @@ export default function ProjectDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { project, isLoading, error } = useProjectDetails(id!);
-  const { actions, isLoading: actionsLoading } = useProjectActions(id!);
+  const { actions, isLoading: actionsLoading, refetch: refetchActions } = useProjectActions(id!);
 
   if (isLoading) {
     return (
@@ -340,7 +340,8 @@ export default function ProjectDetails() {
             projectId={id!}
             actions={actions}
             onActionStart={(actionId) => {
-              console.log('Starting action:', actionId);
+              console.log('Action completed:', actionId);
+              refetchActions(); // Refresh actions to update status
             }}
           />
         </div>
