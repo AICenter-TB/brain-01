@@ -205,10 +205,11 @@ Gerado por ${agentData.name} (${agentData.category})
             .from('agent_documents')
             .insert({
               project_id: project_id,
+              agent_id: agent_id,
               agent_response_id: savedResponse.id,
               document_type: 'txt',
-              document_name: filename,
-              file_path: filename,
+              title: `${agentData.name} - Análise`,
+              content: documentContent,
               file_url: publicUrl,
               metadata: {
                 agent_name: agentData.name,
