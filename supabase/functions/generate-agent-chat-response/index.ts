@@ -149,26 +149,27 @@ Responda sempre em português brasileiro.`;
 
     console.log('Resposta salva com sucesso:', savedResponse.id);
 
-    // Save response as document when save_document flag is true
-    if (save_document && generate_result) {
-      console.log('Salvando resposta como documento...');
+    // Generate PDF document if save_document is requested
+    if (save_document && savedResponse) {
+      console.log('Gerando documento PDF...');
       
-      const { data: documentData, error: documentError } = await supabase
-        .from('agent_documents')
-        .insert({
-          project_id: project_id,
-          agent_id: agent_id,
-          title: `${agentData.name} - ${new Date().toLocaleDateString('pt-BR')}`,
-          content: responseContent,
-          document_type: 'analysis'
-        })
-        .select()
-        .single();
+      try {
+        const { data: pdfData, error: pdfError } = await supabase.functions.invoke('generate-agent-pdf', {
+          body: {
+            response_id: savedResponse.id,
+            content: responseContent,
+            agent_name: agentData.name,
+            project_id: project_id
+          }
+        });
 
-      if (documentError) {
-        console.error('Erro ao salvar documento:', documentError);
-      } else {
-        console.log('Documento salvo:', documentData.id);
+        if (pdfError) {
+          console.error('Erro ao gerar PDF:', pdfError);
+        } else {
+          console.log('PDF gerado com sucesso:', pdfData?.filename);
+        }
+      } catch (error) {
+        console.error('Erro ao chamar função de geração de PDF:', error);
       }
     }
 

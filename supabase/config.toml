@@ -80,6 +80,12 @@ verify_jwt = true
 [functions.create-embedding]
 verify_jwt = true
 
+[functions.generate-agent-pdf]
+verify_jwt = true
+
+[functions.transcribe-audio]
+verify_jwt = true
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
