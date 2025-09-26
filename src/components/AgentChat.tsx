@@ -12,6 +12,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageCircle, Send, Loader2, FileText, X } from "lucide-react";
 import { Agent } from "@/hooks/useProjectDetails";
 import { FormattedText } from "@/components/FormattedText";
+import { AudioRecorder } from "@/components/AudioRecorder";
 
 interface ChatMessage {
   id: string;
@@ -128,13 +129,14 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
 
       // Criar uma nova resposta do agente usando o contexto dos documentos
       const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
-        body: {
-          agent_id: agent.id,
-          project_id: projectId,
-          user_message: newMessage,
-          documents_context: documentsContext,
-          chat_history: messages.slice(-10) // Últimas 10 mensagens para contexto
-        }
+    body: {
+      agent_id: agent.id,
+      project_id: projectId,
+      user_message: newMessage,
+      documents_context: documentsContext,
+      chat_history: messages.slice(-10),
+      save_document: true // Add flag to save as document
+    }
       });
 
       if (error) throw error;
@@ -230,8 +232,8 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           Chat
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl h-[80vh] flex flex-col overflow-hidden">
-        <DialogHeader>
+      <DialogContent className="max-w-4xl h-[85vh] flex flex-col overflow-hidden">
+        <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-3">
             <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white text-sm font-semibold">
               {agent.name.charAt(0)}
@@ -241,10 +243,12 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 flex gap-4 min-h-0">
+        <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
           {/* Chat Area */}
-          <div className="flex-1 flex flex-col min-h-0">
-            <ScrollArea className="flex-1 p-4 border rounded-lg max-h-[50vh]">
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 p-4 border rounded-lg"
+              style={{ maxHeight: 'calc(100vh - 300px)' }}
+            >
               <div className="space-y-4">
                 {messages.length === 0 ? (
                   <div className="text-center text-muted-foreground py-8">
@@ -282,13 +286,17 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
             </ScrollArea>
 
             {/* Message Input */}
-            <div className="flex gap-2 mt-4">
+            <div className="flex gap-2 mt-4 pb-4">
               <Input
-                placeholder="Digite sua mensagem..."
+                placeholder="Digite sua mensagem ou use o microfone..."
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
                 disabled={isLoading}
+                className="flex-1"
+              />
+              <AudioRecorder 
+                onTranscription={(text) => setNewMessage(prev => prev + (prev ? ' ' : '') + text)}
               />
               <Button onClick={handleSendMessage} disabled={isLoading || !newMessage.trim()}>
                 {isLoading ? (
@@ -301,7 +309,9 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           </div>
 
           {/* Sidebar */}
-          <div className="w-80 space-y-4">
+          <div className="w-80 space-y-4 overflow-hidden flex flex-col"
+            style={{ maxHeight: 'calc(100vh - 200px)' }}
+          >
             {/* Quick Actions */}
             <Card>
               <CardHeader className="pb-3">
@@ -325,26 +335,29 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
             </Card>
 
             {/* Project Documents */}
-            <Card>
+            <Card className="flex-1 overflow-hidden">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm">Documentos Disponíveis</CardTitle>
               </CardHeader>
-              <CardContent>
-                <ScrollArea className="h-40">
-                  <div className="space-y-2">
+              <CardContent className="overflow-hidden">
+                <ScrollArea className="h-full">
+                  <div className="space-y-2 pr-4">
                     {projectDocuments.length > 0 ? (
                       projectDocuments.map((doc) => (
-                        <div key={doc.id} className="p-2 border rounded text-xs">
-                          <div className="font-medium">{doc.document_type}</div>
-                          <div className="text-muted-foreground truncate">
-                            {doc.content.substring(0, 50)}...
+                        <div key={doc.id} className="p-3 border rounded-lg text-xs hover:bg-muted/50 transition-colors">
+                          <div className="font-medium text-sm mb-1">{doc.document_type}</div>
+                          <div className="text-muted-foreground line-clamp-3">
+                            {doc.content.substring(0, 120)}...
                           </div>
                         </div>
                       ))
                     ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Nenhum documento encontrado
-                      </p>
+                      <div className="text-center py-8">
+                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p className="text-sm text-muted-foreground">
+                          Nenhum documento encontrado
+                        </p>
+                      </div>
                     )}
                   </div>
                 </ScrollArea>

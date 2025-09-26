@@ -1,0 +1,216 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { FileText, Download, ExternalLink } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+
+interface AgentDocument {
+  id: string;
+  title: string;
+  content: string;
+  document_type: string;
+  file_url?: string;
+  created_at: string;
+  agent_id: string;
+  agents?: {
+    name: string;
+    category: string;
+    color?: string;
+  };
+}
+
+interface GeneratedDocumentsProps {
+  projectId: string;
+}
+
+export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
+  const [documents, setDocuments] = useState<AgentDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [groupedDocuments, setGroupedDocuments] = useState<Record<string, AgentDocument[]>>({});
+
+  useEffect(() => {
+    loadDocuments();
+  }, [projectId]);
+
+  const loadDocuments = async () => {
+    try {
+      // First get documents
+      const { data: documentsData, error: docsError } = await supabase
+        .from('agent_documents')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: true });
+
+      if (docsError) throw docsError;
+
+      // Then get agents separately
+      const agentIds = [...new Set(documentsData?.map(doc => doc.agent_id) || [])];
+      const { data: agentsData, error: agentsError } = await supabase
+        .from('agents')
+        .select('id, name, category, color')
+        .in('id', agentIds);
+
+      if (agentsError) throw agentsError;
+
+      // Combine the data
+      const documentsWithAgents = (documentsData || []).map(doc => ({
+        ...doc,
+        agents: agentsData?.find(agent => agent.id === doc.agent_id) || {
+          name: 'Unknown Agent',
+          category: 'Unknown',
+          color: '#6366f1'
+        }
+      }));
+
+      setDocuments(documentsWithAgents);
+      
+      // Group documents by agent
+      const grouped = documentsWithAgents.reduce((acc, doc) => {
+        const agentId = doc.agent_id;
+        if (!acc[agentId]) {
+          acc[agentId] = [];
+        }
+        acc[agentId].push(doc);
+        return acc;
+      }, {} as Record<string, AgentDocument[]>);
+
+      setGroupedDocuments(grouped);
+    } catch (error) {
+      console.error('Erro ao carregar documentos:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownload = async (document: AgentDocument) => {
+    if (document.file_url) {
+      window.open(document.file_url, '_blank');
+    } else {
+      // Create a text file from content
+      const blob = new Blob([document.content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = `${document.title}.txt`;
+      window.document.body.appendChild(link);
+      link.click();
+      window.document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    return format(new Date(dateString), "dd 'de' MMMM 'de' yyyy 'às' HH:mm", {
+      locale: ptBR
+    });
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Documentos Gerados
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground">Carregando documentos...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (documents.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Documentos Gerados
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground">
+            Nenhum documento gerado ainda. Os agentes criarão documentos quando executarem análises.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <FileText className="h-5 w-5" />
+          Documentos Gerados ({documents.length})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ScrollArea className="h-96">
+          <div className="space-y-6">
+            {Object.entries(groupedDocuments).map(([agentId, agentDocs]) => {
+              const agent = agentDocs[0]?.agents;
+              if (!agent) return null;
+
+              return (
+                <div key={agentId} className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: agent.color || '#6366f1' }}
+                    />
+                    <h4 className="font-medium">{agent.name}</h4>
+                    <Badge variant="secondary">{agent.category}</Badge>
+                    <Badge variant="outline">{agentDocs.length} docs</Badge>
+                  </div>
+                  
+                  <div className="space-y-2 ml-5">
+                    {agentDocs.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <h5 className="font-medium truncate">{doc.title}</h5>
+                          <p className="text-sm text-muted-foreground truncate">
+                            {doc.content.substring(0, 100)}...
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {formatDate(doc.created_at)}
+                          </p>
+                        </div>
+                        
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs">
+                            {doc.document_type}
+                          </Badge>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownload(doc)}
+                          >
+                            {doc.file_url ? (
+                              <ExternalLink className="h-4 w-4" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </ScrollArea>
+      </CardContent>
+    </Card>
+  );
+}

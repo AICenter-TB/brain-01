@@ -29,7 +29,8 @@ serve(async (req) => {
       user_message, 
       documents_context, 
       chat_history = [],
-      generate_result = false 
+      generate_result = false,
+      save_document = false
     } = await req.json();
 
     console.log('Gerando resposta do agente:', { agent_id, project_id, user_message });
@@ -147,6 +148,29 @@ Responda sempre em português brasileiro.`;
     }
 
     console.log('Resposta salva com sucesso:', savedResponse.id);
+
+    // Save response as document when save_document flag is true
+    if (save_document && generate_result) {
+      console.log('Salvando resposta como documento...');
+      
+      const { data: documentData, error: documentError } = await supabase
+        .from('agent_documents')
+        .insert({
+          project_id: project_id,
+          agent_id: agent_id,
+          title: `${agentData.name} - ${new Date().toLocaleDateString('pt-BR')}`,
+          content: responseContent,
+          document_type: 'analysis'
+        })
+        .select()
+        .single();
+
+      if (documentError) {
+        console.error('Erro ao salvar documento:', documentError);
+      } else {
+        console.log('Documento salvo:', documentData.id);
+      }
+    }
 
     return new Response(JSON.stringify({
       success: true,

@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { useProjectActions } from "@/hooks/useProjectActions";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
+import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { 
   ArrowLeft, 
   Calendar, 
@@ -381,6 +382,9 @@ export default function ProjectDetails() {
                 )}
               </CardContent>
             </Card>
+            
+            {/* Generated Documents by Agents */}
+            <GeneratedDocuments projectId={id!} />
             </div>
           </div>
 
