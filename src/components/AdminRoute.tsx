@@ -11,7 +11,9 @@ export default function AdminRoute({ children }: AdminRouteProps) {
   console.log('AdminRoute state:', { 
     profile: !!profile, 
     loading, 
-    isAdmin 
+    isAdmin,
+    userType: profile?.user_type,
+    systemRole: profile?.system_role
   });
 
   // Wait for profile to load

@@ -11,8 +11,12 @@ export function useAuthRedirect() {
   useEffect(() => {
     if (loading || !profile) return;
 
-    // Don't redirect if already on auth page or if coming from specific routes
-    if (location.pathname === '/auth' || location.pathname.startsWith('/admin')) {
+    // Don't redirect if already on auth page, admin routes, or other protected routes
+    if (location.pathname === '/auth' || 
+        location.pathname.startsWith('/admin') ||
+        location.pathname.startsWith('/projects') ||
+        location.pathname.startsWith('/planning') ||
+        location.pathname.startsWith('/marketing')) {
       return;
     }
 

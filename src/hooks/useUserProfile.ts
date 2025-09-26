@@ -81,7 +81,7 @@ export function useUserProfile() {
     loading: loading || authLoading,
     error,
     updateUserType,
-    isAdmin: profile?.system_role === 'admin',
+    isAdmin: profile?.system_role === 'admin' || profile?.user_type === 'admin',
     userType: profile?.user_type || 'agent_user'
   };
 }
