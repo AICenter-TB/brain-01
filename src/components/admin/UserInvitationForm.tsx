@@ -126,7 +126,7 @@ export default function UserInvitationForm() {
             Crie uma conta direta para o usuário no sistema
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-h-[70vh] overflow-y-auto">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <Label htmlFor="email">Email *</Label>

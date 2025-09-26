@@ -39,7 +39,7 @@ serve(async (req) => {
 
     const userPassword = password || generatePassword()
 
-    // Create user with admin privileges
+    // Create user with admin privileges (without sending email)
     const { data: userData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: userPassword,

@@ -32,7 +32,8 @@ const Header = () => {
             <img
               src={theme === 'dark' ? "/brand/brain-logo-dark.png" : "/brand/brain-logo-light.png"}
               alt="BRAIN — Bakery's repository for AI Network"
-              className="h-8 sm:h-10 w-auto"
+              className="h-8 sm:h-10 w-auto transition-none"
+              style={{ imageRendering: 'crisp-edges' }}
             />
           </Link>
 
