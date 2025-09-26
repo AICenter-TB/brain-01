@@ -91,8 +91,8 @@ export default function UserInvitationForm() {
 
     if (result.success) {
       toast({
-        title: "Convite enviado!",
-        description: `Convite enviado para ${formData.email} com sucesso.`
+        title: "Usuário criado!",
+        description: `Usuário criado para ${formData.email} com sucesso. Senha temporária: ${result.temporaryPassword}`
       });
       
       // Reset form
@@ -105,7 +105,7 @@ export default function UserInvitationForm() {
       setProjectAssignments([]);
     } else {
       toast({
-        title: "Erro ao enviar convite",
+        title: "Erro ao criar usuário",
         description: result.error,
         variant: "destructive"
       });

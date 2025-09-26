@@ -12,9 +12,16 @@ export interface InvitationData {
   email: string;
   display_name: string;
   system_role: 'admin' | 'user';
-  user_type: 'admin' | 'project_manager' | 'client' | 'agent_user' | 'viewer';
+  user_type: 'admin' | 'project_manager' | 'client' | 'agent_user' | 'viewer' | 'ai_center';
   project_assignments: ProjectAssignment[];
   expires_in_days?: number;
+}
+
+export interface CreateUserResponse {
+  success: boolean;
+  error?: string;
+  user?: any;
+  temporaryPassword?: string;
 }
 
 export interface PendingInvitation {
@@ -31,40 +38,84 @@ export interface PendingInvitation {
 }
 
 class InvitationService {
-  async createInvitation(data: InvitationData): Promise<{ success: boolean; error?: string; invitation?: any }> {
+  async createInvitation(data: InvitationData): Promise<CreateUserResponse> {
     try {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) {
         return { success: false, error: 'Not authenticated' };
       }
 
-      const expirationDays = data.expires_in_days || 7;
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + expirationDays);
-      
-      const token = this.generateInvitationToken();
+      // Generate a temporary password
+      const tempPassword = this.generateTemporaryPassword();
 
-      const { data: invitation, error } = await supabase
-        .from('user_invitations')
-        .insert({
-          email: data.email,
+      // Create user in auth.users table
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+        email: data.email,
+        password: tempPassword,
+        email_confirm: true,
+        user_metadata: {
           display_name: data.display_name,
-          system_role: data.system_role,
-          project_assignments: data.project_assignments as any,
-          token,
-          expires_at: expiresAt.toISOString(),
-          invited_by: userData.user.id,
-        })
-        .select()
-        .single();
+          user_type: data.user_type,
+          invited_by: userData.user.id
+        }
+      });
 
-      if (error) {
-        return { success: false, error: error.message };
+      if (authError || !authData.user) {
+        return { success: false, error: authError?.message || 'Failed to create user' };
       }
 
-      return { success: true, invitation };
+      // Update profile with user_type
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ 
+          user_type: data.user_type as any,
+          display_name: data.display_name 
+        })
+        .eq('id', authData.user.id);
+
+      if (profileError) {
+        console.error('Error updating profile:', profileError);
+      }
+
+      // Assign system role
+      if (data.system_role === 'admin') {
+        const { error: roleError } = await supabase
+          .from('user_roles')
+          .update({ role: 'admin' })
+          .eq('user_id', authData.user.id);
+
+        if (roleError) {
+          console.error('Error assigning admin role:', roleError);
+        }
+      }
+
+      // Create project role assignments
+      if (data.project_assignments && data.project_assignments.length > 0) {
+        const projectRoles = data.project_assignments.map((assignment: any) => ({
+          user_id: authData.user.id,
+          project_id: assignment.project_id,
+          role: assignment.role,
+          custom_permissions: assignment.custom_permissions || [],
+          assigned_by: userData.user.id,
+        }));
+
+        const { error: projectRoleError } = await supabase
+          .from('project_roles')
+          .insert(projectRoles);
+
+        if (projectRoleError) {
+          console.error('Error assigning project roles:', projectRoleError);
+        }
+      }
+
+      return { 
+        success: true, 
+        user: authData.user,
+        temporaryPassword: tempPassword 
+      };
     } catch (error) {
-      return { success: false, error: 'Failed to create invitation' };
+      console.error('Error creating user:', error);
+      return { success: false, error: 'Failed to create user' };
     }
   }
 
@@ -206,6 +257,15 @@ class InvitationService {
     const array = new Uint8Array(32);
     crypto.getRandomValues(array);
     return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  private generateTemporaryPassword(): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+    let password = '';
+    for (let i = 0; i < 12; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
   }
 }
 
