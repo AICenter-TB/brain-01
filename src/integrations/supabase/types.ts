@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_requests: {
+        Row: {
+          agent_id: string
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          estimated_completion: string | null
+          id: string
+          priority: string
+          project_id: string | null
+          request_type: string
+          requested_data: Json | null
+          response_data: Json | null
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          estimated_completion?: string | null
+          id?: string
+          priority?: string
+          project_id?: string | null
+          request_type?: string
+          requested_data?: Json | null
+          response_data?: Json | null
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          estimated_completion?: string | null
+          id?: string
+          priority?: string
+          project_id?: string | null
+          request_type?: string
+          requested_data?: Json | null
+          response_data?: Json | null
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       agent_responses: {
         Row: {
           agent_id: string

@@ -1,34 +1,142 @@
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Bot, Shield, Activity } from 'lucide-react';
+import { Users, Bot, Shield, Activity, MessageSquare } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+
+interface DashboardStats {
+  totalUsers: number;
+  activeAgents: number;
+  totalProjects: number;
+  pendingRequests: number;
+}
+
+interface RecentActivity {
+  id: string;
+  type: string;
+  description: string;
+  time: string;
+}
 
 export default function AdminDashboard() {
   const { user } = useAuth();
+  const [stats, setStats] = useState<DashboardStats>({
+    totalUsers: 0,
+    activeAgents: 0,
+    totalProjects: 0,
+    pendingRequests: 0
+  });
+  const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const stats = [
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      
+      // Load stats in parallel
+      const [usersCount, agentsCount, projectsCount, requestsCount] = await Promise.all([
+        supabase.from('profiles').select('id', { count: 'exact' }),
+        supabase.from('agents').select('id', { count: 'exact' }).eq('status', 'available'),
+        supabase.from('projects').select('id', { count: 'exact' }),
+        supabase.from('agent_requests').select('id', { count: 'exact' }).eq('status', 'pending')
+      ]);
+
+      setStats({
+        totalUsers: usersCount.count || 0,
+        activeAgents: agentsCount.count || 0,
+        totalProjects: projectsCount.count || 0,
+        pendingRequests: requestsCount.count || 0
+      });
+
+      // Load recent activity
+      const { data: recentProjects } = await supabase
+        .from('projects')
+        .select('id, nome, created_at')
+        .order('created_at', { ascending: false })
+        .limit(3);
+
+      const { data: recentUsers } = await supabase
+        .from('profiles')
+        .select('id, email, created_at')
+        .order('created_at', { ascending: false })
+        .limit(2);
+
+      const activities: RecentActivity[] = [];
+      
+      if (recentProjects) {
+        recentProjects.forEach(project => {
+          activities.push({
+            id: project.id,
+            type: 'project',
+            description: `New project "${project.nome}" created`,
+            time: getTimeAgo(project.created_at)
+          });
+        });
+      }
+
+      if (recentUsers) {
+        recentUsers.forEach(userProfile => {
+          activities.push({
+            id: userProfile.id,
+            type: 'user',
+            description: `${userProfile.email} joined the platform`,
+            time: getTimeAgo(userProfile.created_at)
+          });
+        });
+      }
+
+      // Sort activities by time
+      activities.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+      setRecentActivity(activities.slice(0, 5));
+
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getTimeAgo = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+    
+    if (diffInMinutes < 1) return 'just now';
+    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
+    return `${Math.floor(diffInMinutes / 1440)}d ago`;
+  };
+
+  const dashboardStats = [
     {
       title: 'Total Users',
-      value: '245',
+      value: loading ? '...' : stats.totalUsers.toString(),
       icon: Users,
-      description: 'Active users in the system'
+      description: 'Registered users in the system'
     },
     {
       title: 'Active Agents',
-      value: '12',
+      value: loading ? '...' : stats.activeAgents.toString(),
       icon: Bot,
-      description: 'Currently enabled AI agents'
+      description: 'Currently available AI agents'
     },
     {
       title: 'Projects',
-      value: '89',
+      value: loading ? '...' : stats.totalProjects.toString(),
       icon: Shield,
       description: 'Projects being managed'
     },
     {
-      title: 'System Status',
-      value: 'Healthy',
-      icon: Activity,
-      description: 'All systems operational'
+      title: 'Pending Requests',
+      value: loading ? '...' : stats.pendingRequests.toString(),
+      icon: MessageSquare,
+      description: 'Agent requests awaiting processing'
     }
   ];
 
@@ -42,7 +150,7 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => {
+        {dashboardStats.map((stat) => {
           const Icon = stat.icon;
           return (
             <Card key={stat.title}>
@@ -69,39 +177,29 @@ export default function AdminDashboard() {
             <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center">
-              <div className="ml-4 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  New user registration
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  john.doe@example.com joined the platform
-                </p>
+            {loading ? (
+              <div className="text-sm text-muted-foreground">
+                Loading recent activity...
               </div>
-              <div className="ml-auto font-medium">2m ago</div>
-            </div>
-            <div className="flex items-center">
-              <div className="ml-4 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  Agent deployed
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Marketing AI agent activated
-                </p>
+            ) : recentActivity.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                No recent activity found
               </div>
-              <div className="ml-auto font-medium">1h ago</div>
-            </div>
-            <div className="flex items-center">
-              <div className="ml-4 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  Project created
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  New project "Brand Campaign" initiated
-                </p>
-              </div>
-              <div className="ml-auto font-medium">3h ago</div>
-            </div>
+            ) : (
+              recentActivity.map((activity) => (
+                <div key={activity.id} className="flex items-center">
+                  <div className="ml-4 space-y-1">
+                    <p className="text-sm font-medium leading-none">
+                      {activity.type === 'project' ? 'Project created' : 'New user registration'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {activity.description}
+                    </p>
+                  </div>
+                  <div className="ml-auto font-medium">{activity.time}</div>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
         <Card className="col-span-3">
