@@ -23,59 +23,62 @@ serve(async (req) => {
     
     console.log('Processing PDF generation for response:', response_id);
 
-    // Generate PDF using jsPDF
-    const jsPDFModule = await import('https://esm.sh/jspdf@2.5.1');
-    const jsPDF = jsPDFModule.jsPDF;
+    // Generate PDF using PDFKit compatible with Deno
+    const PDFDocument = (await import('https://esm.sh/pdfkit@0.13.0')).default;
     
     // Create new PDF document
-    const pdf = new jsPDF();
+    const doc = new PDFDocument();
     
-    // Set up the document
-    pdf.setFontSize(20);
-    pdf.text(`${agent_name} Analysis Report`, 20, 30);
+    // Buffer to collect PDF data
+    const chunks: Uint8Array[] = [];
     
-    pdf.setFontSize(12);
-    pdf.text(`Generated on: ${new Date().toLocaleDateString()}`, 20, 50);
+    // Collect data
+    doc.on('data', (chunk: Uint8Array) => {
+      chunks.push(chunk);
+    });
     
-    // Split content into lines that fit the page width
-    const pageWidth = pdf.internal.pageSize.width;
-    const marginLeft = 20;
-    const marginRight = 20;
-    const maxWidth = pageWidth - marginLeft - marginRight;
+    // Wait for PDF generation to complete
+    const pdfPromise = new Promise<Uint8Array>((resolve) => {
+      doc.on('end', () => {
+        const buffer = new Uint8Array(chunks.reduce((acc, chunk) => acc + chunk.length, 0));
+        let offset = 0;
+        for (const chunk of chunks) {
+          buffer.set(chunk, offset);
+          offset += chunk.length;
+        }
+        resolve(buffer);
+      });
+    });
+
+    // Add content to PDF
+    doc.fontSize(20).text(`${agent_name} Analysis Report`, { align: 'center' });
+    doc.moveDown();
+    doc.fontSize(12).text(`Generated on: ${new Date().toLocaleDateString()}`);
+    doc.moveDown(2);
+    doc.fontSize(11).text(content, { align: 'left' });
     
-    const lines = pdf.splitTextToSize(content, maxWidth);
+    // Finalize the PDF
+    doc.end();
     
-    let y = 70;
-    const lineHeight = 7;
-    const pageHeight = pdf.internal.pageSize.height;
-    const marginBottom = 20;
-    
-    for (const line of lines) {
-      if (y + lineHeight > pageHeight - marginBottom) {
-        pdf.addPage();
-        y = 30;
-      }
-      
-      pdf.text(line, marginLeft, y);
-      y += lineHeight;
-    }
-    
-    // Generate PDF as base64
-    const pdfData = pdf.output('arraybuffer');
+    // Wait for PDF to be generated
+    const pdfBuffer = await pdfPromise;
     
     // Generate filename
     const timestamp = new Date().toISOString().split('T')[0];
     const filename = `${agent_name.toLowerCase().replace(/\s+/g, '-')}-analysis-${timestamp}.pdf`;
     
+    console.log('PDF generated, uploading to storage:', filename);
+    
     // Upload to storage
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from('agent-documents')
-      .upload(filename, pdfData, {
+      .upload(filename, pdfBuffer, {
         contentType: 'application/pdf',
         upsert: true
       });
 
     if (uploadError) {
+      console.error('Upload error:', uploadError);
       throw uploadError;
     }
     
@@ -85,6 +88,8 @@ serve(async (req) => {
     const { data: { publicUrl } } = supabase.storage
       .from('agent-documents')
       .getPublicUrl(filename);
+    
+    console.log('Public URL generated:', publicUrl);
     
     // Save document record
     const { data: docData, error: docError } = await supabase
@@ -106,6 +111,7 @@ serve(async (req) => {
       .single();
       
     if (docError) {
+      console.error('Database error:', docError);
       throw docError;
     }
     

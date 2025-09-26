@@ -80,6 +80,12 @@ verify_jwt = true
 [functions.create-embedding]
 verify_jwt = true
 
+[functions.generate-agent-response]
+verify_jwt = true
+
+[functions.generate-agent-chat-response]
+verify_jwt = true
+
 [functions.generate-agent-pdf]
 verify_jwt = true
 
