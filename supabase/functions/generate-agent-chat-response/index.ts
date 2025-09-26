@@ -149,27 +149,84 @@ Responda sempre em português brasileiro.`;
 
     console.log('Resposta salva com sucesso:', savedResponse.id);
 
-    // Generate PDF document if save_document is requested
+    // Generate document if save_document is requested
     if (save_document && savedResponse) {
-      console.log('Gerando documento PDF...');
+      console.log('Gerando documento...');
       
       try {
-        const { data: pdfData, error: pdfError } = await supabase.functions.invoke('generate-agent-pdf', {
-          body: {
-            response_id: savedResponse.id,
-            content: responseContent,
-            agent_name: agentData.name,
-            project_id: project_id
-          }
-        });
+        // Create document content
+        const documentContent = `${agentData.name} - Relatório de Análise
 
-        if (pdfError) {
-          console.error('Erro ao gerar PDF:', pdfError);
+Gerado em: ${new Date().toLocaleDateString('pt-BR')}
+Projeto: ${projectData.nome}
+Cliente: ${projectData.cliente || 'Não especificado'}
+
+=====================================
+
+${responseContent}
+
+=====================================
+
+Gerado por ${agentData.name} (${agentData.category})
+`;
+        
+        // Convert to Uint8Array
+        const encoder = new TextEncoder();
+        const data = encoder.encode(documentContent);
+        
+        // Generate filename
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `${agentData.name.toLowerCase().replace(/\s+/g, '-')}-analysis-${timestamp}.txt`;
+        
+        console.log('Fazendo upload do documento:', filename);
+        
+        // Upload to storage
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('agent-documents')
+          .upload(filename, data, {
+            contentType: 'text/plain',
+            upsert: true
+          });
+
+        if (uploadError) {
+          console.error('Erro no upload:', uploadError);
         } else {
-          console.log('PDF gerado com sucesso:', pdfData?.filename);
+          console.log('Documento uploaded com sucesso:', filename);
+          
+          // Get public URL
+          const { data: { publicUrl } } = supabase.storage
+            .from('agent-documents')
+            .getPublicUrl(filename);
+          
+          console.log('URL público gerado:', publicUrl);
+          
+          // Save document record
+          const { data: docData, error: docError } = await supabase
+            .from('agent_documents')
+            .insert({
+              project_id: project_id,
+              agent_response_id: savedResponse.id,
+              document_type: 'txt',
+              document_name: filename,
+              file_path: filename,
+              file_url: publicUrl,
+              metadata: {
+                agent_name: agentData.name,
+                generated_at: new Date().toISOString(),
+                content_preview: responseContent.substring(0, 500)
+              }
+            })
+            .select()
+            .single();
+            
+          if (docError) {
+            console.error('Erro na base de dados:', docError);
+          } else {
+            console.log('Registro do documento salvo:', docData.id);
+          }
         }
       } catch (error) {
-        console.error('Erro ao chamar função de geração de PDF:', error);
+        console.error('Erro ao gerar documento:', error);
       }
     }
 
