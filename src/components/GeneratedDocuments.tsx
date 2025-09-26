@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { FileText, Download, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale';
 
 interface AgentDocument {
   id: string;
@@ -80,7 +80,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
       setGroupedDocuments(grouped);
     } catch (error) {
-      console.error('Erro ao carregar documentos:', error);
+      console.error('Error loading documents:', error);
     } finally {
       setLoading(false);
     }
@@ -104,8 +104,8 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   };
 
   const formatDate = (dateString: string) => {
-    return format(new Date(dateString), "dd 'de' MMMM 'de' yyyy 'às' HH:mm", {
-      locale: ptBR
+    return format(new Date(dateString), "MMM dd, yyyy 'at' HH:mm", {
+      locale: enUS
     });
   };
 
@@ -115,11 +115,11 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Documentos Gerados
+            Generated Documents
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">Carregando documentos...</p>
+          <p className="text-muted-foreground">Loading documents...</p>
         </CardContent>
       </Card>
     );
@@ -131,12 +131,12 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Documentos Gerados
+            Generated Documents
           </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">
-            Nenhum documento gerado ainda. Os agentes criarão documentos quando executarem análises.
+            No documents generated yet. Agents will create documents when performing analyses.
           </p>
         </CardContent>
       </Card>
@@ -146,10 +146,10 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5" />
-          Documentos Gerados ({documents.length})
-        </CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Generated Documents ({documents.length})
+          </CardTitle>
       </CardHeader>
       <CardContent>
         <ScrollArea className="h-96">

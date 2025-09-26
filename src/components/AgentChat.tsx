@@ -187,7 +187,8 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           project_id: projectId,
           user_message: "Gere um novo resultado baseado nos documentos do projeto",
           documents_context: documentsContext,
-          generate_result: true
+          generate_result: true,
+          save_document: true // Add flag to save as document
         }
       });
 
