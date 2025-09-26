@@ -1,0 +1,2 @@
+-- Create an Edge Function to handle user creation with admin privileges
+-- This will be handled in the Edge Function instead of client-side

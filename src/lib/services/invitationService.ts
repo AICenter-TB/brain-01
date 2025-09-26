@@ -40,78 +40,28 @@ export interface PendingInvitation {
 class InvitationService {
   async createInvitation(data: InvitationData): Promise<CreateUserResponse> {
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) {
-        return { success: false, error: 'Not authenticated' };
-      }
-
-      // Generate a temporary password
-      const tempPassword = this.generateTemporaryPassword();
-
-      // Create user in auth.users table
-      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-        email: data.email,
-        password: tempPassword,
-        email_confirm: true,
-        user_metadata: {
+      const { data: authData, error } = await supabase.functions.invoke('create-user', {
+        body: {
+          email: data.email,
           display_name: data.display_name,
           user_type: data.user_type,
-          invited_by: userData.user.id
+          system_role: data.system_role,
+          project_assignments: data.project_assignments
         }
       });
 
-      if (authError || !authData.user) {
-        return { success: false, error: authError?.message || 'Failed to create user' };
+      if (error) {
+        return { success: false, error: error.message };
       }
 
-      // Update profile with user_type
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ 
-          user_type: data.user_type as any,
-          display_name: data.display_name 
-        })
-        .eq('id', authData.user.id);
-
-      if (profileError) {
-        console.error('Error updating profile:', profileError);
-      }
-
-      // Assign system role
-      if (data.system_role === 'admin') {
-        const { error: roleError } = await supabase
-          .from('user_roles')
-          .update({ role: 'admin' })
-          .eq('user_id', authData.user.id);
-
-        if (roleError) {
-          console.error('Error assigning admin role:', roleError);
-        }
-      }
-
-      // Create project role assignments
-      if (data.project_assignments && data.project_assignments.length > 0) {
-        const projectRoles = data.project_assignments.map((assignment: any) => ({
-          user_id: authData.user.id,
-          project_id: assignment.project_id,
-          role: assignment.role,
-          custom_permissions: assignment.custom_permissions || [],
-          assigned_by: userData.user.id,
-        }));
-
-        const { error: projectRoleError } = await supabase
-          .from('project_roles')
-          .insert(projectRoles);
-
-        if (projectRoleError) {
-          console.error('Error assigning project roles:', projectRoleError);
-        }
+      if (!authData.success) {
+        return { success: false, error: authData.error };
       }
 
       return { 
         success: true, 
         user: authData.user,
-        temporaryPassword: tempPassword 
+        temporaryPassword: authData.temporaryPassword 
       };
     } catch (error) {
       console.error('Error creating user:', error);

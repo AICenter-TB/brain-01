@@ -118,9 +118,9 @@ export default function UserInvitationForm() {
     <div className="w-full max-w-md">
       <Card>
         <CardHeader>
-          <CardTitle>Convidar Novo Usuário</CardTitle>
+          <CardTitle>Criar Novo Usuário</CardTitle>
           <CardDescription>
-            Configure o tipo de usuário e projetos
+            Crie uma conta direta para o usuário no sistema
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -238,7 +238,7 @@ export default function UserInvitationForm() {
                 Limpar
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Enviando...' : 'Enviar Convite'}
+                {isSubmitting ? 'Criando...' : 'Criar Usuário'}
               </Button>
             </div>
           </form>

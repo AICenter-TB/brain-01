@@ -128,12 +128,12 @@ export default function AdminUsers() {
           <DialogTrigger asChild>
             <Button>
               <UserPlus className="mr-2 h-4 w-4" />
-              Invite User
+              Criar Usuário
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Invite New User</DialogTitle>
+              <DialogTitle>Criar Novo Usuário</DialogTitle>
             </DialogHeader>
             <UserInvitationForm />
           </DialogContent>
