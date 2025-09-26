@@ -20,11 +20,11 @@ export default function UserTypeSelect({ value, onValueChange, disabled }: UserT
         <SelectTrigger id="userType">
           <SelectValue placeholder="Select user type" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="bg-popover">
           {Object.entries(USER_TYPE_LABELS).map(([type, label]) => (
-            <SelectItem key={type} value={type}>
+            <SelectItem key={type} value={type} className="hover:bg-accent hover:text-accent-foreground">
               <div>
-                <div className="font-medium">{label}</div>
+                <div className="font-medium text-popover-foreground">{label}</div>
                 <div className="text-xs text-muted-foreground">
                   {USER_TYPE_DESCRIPTIONS[type as UserType]}
                 </div>

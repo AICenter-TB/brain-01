@@ -12,6 +12,7 @@ export interface InvitationData {
   email: string;
   display_name: string;
   system_role: 'admin' | 'user';
+  user_type: 'admin' | 'project_manager' | 'client' | 'agent_user' | 'viewer';
   project_assignments: ProjectAssignment[];
   expires_in_days?: number;
 }

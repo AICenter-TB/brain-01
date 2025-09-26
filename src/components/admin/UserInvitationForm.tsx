@@ -4,16 +4,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { invitationService, InvitationData, ProjectAssignment } from '@/lib/services/invitationService';
 import { ProjectRole } from '@/hooks/usePermissions';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, X } from 'lucide-react';
+import UserTypeSelect from '@/components/admin/UserTypeSelect';
+import { UserType } from '@/lib/types/userTypes';
 
 const ROLE_DESCRIPTIONS = {
   owner: 'Controle total do projeto',
@@ -23,38 +21,14 @@ const ROLE_DESCRIPTIONS = {
   guest: 'Acesso limitado e temporário'
 };
 
-const ROLE_TEMPLATES = {
-  'project-manager': {
-    name: 'Gerente de Projeto',
-    system_role: 'user' as const,
-    default_project_role: 'manager' as ProjectRole
-  },
-  'technical-collaborator': {
-    name: 'Colaborador Técnico',
-    system_role: 'user' as const,
-    default_project_role: 'member' as ProjectRole
-  },
-  'stakeholder': {
-    name: 'Stakeholder',
-    system_role: 'user' as const,
-    default_project_role: 'viewer' as ProjectRole
-  },
-  'temporary-consultant': {
-    name: 'Consultor Temporário',
-    system_role: 'user' as const,
-    default_project_role: 'guest' as ProjectRole
-  }
-};
-
 export default function UserInvitationForm() {
   const [formData, setFormData] = useState({
     email: '',
     display_name: '',
-    system_role: 'user' as 'admin' | 'user',
+    user_type: 'agent_user' as UserType,
     expires_in_days: 7
   });
   const [projectAssignments, setProjectAssignments] = useState<ProjectAssignment[]>([]);
-  const [selectedTemplate, setSelectedTemplate] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -90,21 +64,6 @@ export default function UserInvitationForm() {
     setProjectAssignments(updated);
   };
 
-  const applyTemplate = (templateKey: string) => {
-    const template = ROLE_TEMPLATES[templateKey as keyof typeof ROLE_TEMPLATES];
-    if (!template) return;
-
-    setFormData(prev => ({
-      ...prev,
-      system_role: template.system_role
-    }));
-
-    // Apply template to existing project assignments
-    setProjectAssignments(prev => prev.map(assignment => ({
-      ...assignment,
-      role: template.default_project_role
-    })));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,7 +79,11 @@ export default function UserInvitationForm() {
     setIsSubmitting(true);
 
     const invitationData: InvitationData = {
-      ...formData,
+      email: formData.email,
+      display_name: formData.display_name,
+      system_role: 'user' as const,
+      user_type: formData.user_type,
+      expires_in_days: formData.expires_in_days,
       project_assignments: projectAssignments.filter(p => p.project_id)
     };
 
@@ -136,11 +99,10 @@ export default function UserInvitationForm() {
       setFormData({
         email: '',
         display_name: '',
-        system_role: 'user',
+        user_type: 'agent_user',
         expires_in_days: 7
       });
       setProjectAssignments([]);
-      setSelectedTemplate('');
     } else {
       toast({
         title: "Erro ao enviar convite",
@@ -153,216 +115,135 @@ export default function UserInvitationForm() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Convidar Novo Usuário</CardTitle>
-        <CardDescription>
-          Configure as permissões e projetos para o novo usuário
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <Tabs defaultValue="basic" className="w-full">
-            <TabsList>
-              <TabsTrigger value="basic">Informações Básicas</TabsTrigger>
-              <TabsTrigger value="projects">Projetos</TabsTrigger>
-              <TabsTrigger value="templates">Templates</TabsTrigger>
-            </TabsList>
+    <div className="w-full max-w-md">
+      <Card>
+        <CardHeader>
+          <CardTitle>Convidar Novo Usuário</CardTitle>
+          <CardDescription>
+            Configure o tipo de usuário e projetos
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <Label htmlFor="email">Email *</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="usuario@exemplo.com"
+                required
+              />
+            </div>
 
-            <TabsContent value="basic" className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="email">Email *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                    placeholder="usuario@exemplo.com"
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="display_name">Nome de Exibição *</Label>
-                  <Input
-                    id="display_name"
-                    value={formData.display_name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, display_name: e.target.value }))}
-                    placeholder="Nome do Usuário"
-                    required
-                  />
-                </div>
-              </div>
+            <div>
+              <Label htmlFor="display_name">Nome de Exibição *</Label>
+              <Input
+                id="display_name"
+                value={formData.display_name}
+                onChange={(e) => setFormData(prev => ({ ...prev, display_name: e.target.value }))}
+                placeholder="Nome do Usuário"
+                required
+              />
+            </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="system_role">Role do Sistema</Label>
-                  <Select 
-                    value={formData.system_role} 
-                    onValueChange={(value: 'admin' | 'user') => 
-                      setFormData(prev => ({ ...prev, system_role: value }))
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="user">Usuário</SelectItem>
-                      <SelectItem value="admin">Administrador</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label htmlFor="expires_in_days">Expira em (dias)</Label>
-                  <Input
-                    id="expires_in_days"
-                    type="number"
-                    min="1"
-                    max="365"
-                    value={formData.expires_in_days}
-                    onChange={(e) => setFormData(prev => ({ ...prev, expires_in_days: parseInt(e.target.value) }))}
-                  />
-                </div>
-              </div>
-            </TabsContent>
+            <UserTypeSelect 
+              value={formData.user_type}
+              onValueChange={(value) => setFormData(prev => ({ ...prev, user_type: value }))}
+            />
 
-            <TabsContent value="projects" className="space-y-4">
-              <div className="flex justify-between items-center">
-                <h3 className="text-lg font-medium">Atribuições de Projeto</h3>
-                <Button type="button" onClick={handleAddProjectAssignment} size="sm">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Adicionar Projeto
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <Label>Projetos</Label>
+                <Button type="button" onClick={handleAddProjectAssignment} size="sm" variant="outline">
+                  <Plus className="w-4 h-4" />
                 </Button>
               </div>
 
               {projectAssignments.map((assignment, index) => (
-                <Card key={index}>
-                  <CardContent className="pt-4">
-                    <div className="flex justify-between items-start mb-4">
-                      <h4 className="font-medium">Projeto #{index + 1}</h4>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveProjectAssignment(index)}
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor={`project-${index}`}>Projeto</Label>
-                        <Select
-                          value={assignment.project_id}
-                          onValueChange={(value) => handleProjectAssignmentChange(index, 'project_id', value)}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione um projeto" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {projects.map((project) => (
-                              <SelectItem key={project.id} value={project.id}>
-                                {project.nome} {project.cliente && `(${project.cliente})`}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label htmlFor={`role-${index}`}>Role</Label>
-                        <Select
-                          value={assignment.role}
-                          onValueChange={(value: ProjectRole) => handleProjectAssignmentChange(index, 'role', value)}
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(ROLE_DESCRIPTIONS).map(([role, description]) => (
-                              <SelectItem key={role} value={role}>
-                                <div>
-                                  <div className="font-medium capitalize">{role}</div>
-                                  <div className="text-sm text-muted-foreground">{description}</div>
-                                </div>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                <div key={index} className="space-y-2 p-3 border rounded-lg">
+                  <div className="flex justify-between items-start">
+                    <span className="text-sm font-medium">Projeto #{index + 1}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemoveProjectAssignment(index)}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Select
+                      value={assignment.project_id}
+                      onValueChange={(value) => handleProjectAssignmentChange(index, 'project_id', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione um projeto" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {projects.map((project) => (
+                          <SelectItem key={project.id} value={project.id}>
+                            {project.nome} {project.cliente && `(${project.cliente})`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={assignment.role}
+                      onValueChange={(value: ProjectRole) => handleProjectAssignmentChange(index, 'role', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(ROLE_DESCRIPTIONS).map(([role, description]) => (
+                          <SelectItem key={role} value={role}>
+                            <div>
+                              <div className="font-medium capitalize">{role}</div>
+                              <div className="text-sm text-muted-foreground">{description}</div>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               ))}
 
               {projectAssignments.length === 0 && (
-                <Card className="border-dashed">
-                  <CardContent className="pt-6 text-center text-muted-foreground">
-                    <p>Nenhum projeto atribuído</p>
-                    <p className="text-sm">Clique em "Adicionar Projeto" para começar</p>
-                  </CardContent>
-                </Card>
-              )}
-            </TabsContent>
-
-            <TabsContent value="templates" className="space-y-4">
-              <div>
-                <h3 className="text-lg font-medium mb-4">Templates de Role</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  {Object.entries(ROLE_TEMPLATES).map(([key, template]) => (
-                    <Card 
-                      key={key} 
-                      className={`cursor-pointer transition-colors ${
-                        selectedTemplate === key ? 'border-primary bg-primary/5' : 'hover:border-primary/50'
-                      }`}
-                      onClick={() => {
-                        setSelectedTemplate(key);
-                        applyTemplate(key);
-                      }}
-                    >
-                      <CardContent className="pt-4">
-                        <div className="flex items-center justify-between mb-2">
-                          <h4 className="font-medium">{template.name}</h4>
-                          <Badge variant="outline" className="text-xs">
-                            {template.default_project_role}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          Role: {template.system_role} | Projeto: {template.default_project_role}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  ))}
+                <div className="text-center text-muted-foreground text-sm py-4 border border-dashed rounded-lg">
+                  Nenhum projeto selecionado
                 </div>
-              </div>
-            </TabsContent>
-          </Tabs>
+              )}
+            </div>
 
-          <Separator />
-
-          <div className="flex justify-end gap-3">
-            <Button 
-              type="button" 
-              variant="outline"
-              onClick={() => {
-                setFormData({
-                  email: '',
-                  display_name: '',
-                  system_role: 'user',
-                  expires_in_days: 7
-                });
-                setProjectAssignments([]);
-                setSelectedTemplate('');
-              }}
-            >
-              Limpar
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Enviando...' : 'Enviar Convite'}
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+            <div className="flex justify-end gap-3 pt-4">
+              <Button 
+                type="button" 
+                variant="outline"
+                onClick={() => {
+                  setFormData({
+                    email: '',
+                    display_name: '',
+                    user_type: 'agent_user',
+                    expires_in_days: 7
+                  });
+                  setProjectAssignments([]);
+                }}
+              >
+                Limpar
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Enviando...' : 'Enviar Convite'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
