@@ -5,12 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Moon, Sun } from 'lucide-react';
+import { Loader2, Moon, Sun, ArrowLeft } from 'lucide-react';
 import { useTheme } from 'next-themes';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
   const {
     signIn,
     user
@@ -20,6 +24,7 @@ export default function Auth() {
     theme,
     setTheme
   } = useTheme();
+  const { toast } = useToast();
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -39,6 +44,32 @@ export default function Auth() {
     }
     setIsLoading(false);
   };
+
+  const handlePasswordRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recoveryEmail) return;
+    
+    setIsLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, {
+      redirectTo: `${window.location.origin}/auth?recovery=true`
+    });
+    
+    if (error) {
+      toast({
+        title: "Erro",
+        description: error.message,
+        variant: "destructive"
+      });
+    } else {
+      toast({
+        title: "Email enviado",
+        description: "Verifique seu email para redefinir a senha."
+      });
+      setShowRecovery(false);
+      setRecoveryEmail('');
+    }
+    setIsLoading(false);
+  };
   return <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <div className="w-full max-w-md">
         {/* Theme Toggle */}
@@ -55,28 +86,82 @@ export default function Auth() {
 
         <Card>
           <CardHeader className="text-center">
-            <CardTitle>Welcome</CardTitle>
+            <CardTitle>{showRecovery ? 'Recuperar Senha' : 'Welcome'}</CardTitle>
             <CardDescription>
-              Acesse sua conta com credenciais autorizadas
+              {showRecovery 
+                ? 'Digite seu email para receber instruções de recuperação'
+                : 'Acesse sua conta com credenciais autorizadas'
+              }
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSignIn} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" placeholder="your@email.com" value={email} onChange={e => setEmail(e.target.value)} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required />
-              </div>
-              <Button type="submit" className="w-full bg-coral hover:bg-coral/90" disabled={isLoading || !email || !password}>
-                {isLoading ? <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Signing in...
-                  </> : 'Sign In'}
-              </Button>
-            </form>
+            {showRecovery ? (
+              <form onSubmit={handlePasswordRecovery} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="recoveryEmail">Email</Label>
+                  <Input 
+                    id="recoveryEmail" 
+                    type="email" 
+                    placeholder="your@email.com" 
+                    value={recoveryEmail} 
+                    onChange={e => setRecoveryEmail(e.target.value)} 
+                    required 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Button type="submit" className="w-full bg-coral hover:bg-coral/90" disabled={isLoading || !recoveryEmail}>
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Enviando...
+                      </>
+                    ) : (
+                      'Enviar Email de Recuperação'
+                    )}
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    className="w-full" 
+                    onClick={() => setShowRecovery(false)}
+                  >
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Voltar ao Login
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleSignIn} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" placeholder="your@email.com" value={email} onChange={e => setEmail(e.target.value)} required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input id="password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required />
+                </div>
+                <div className="space-y-2">
+                  <Button type="submit" className="w-full bg-coral hover:bg-coral/90" disabled={isLoading || !email || !password}>
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Signing in...
+                      </>
+                    ) : (
+                      'Sign In'
+                    )}
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="link" 
+                    className="w-full text-sm text-muted-foreground" 
+                    onClick={() => setShowRecovery(true)}
+                  >
+                    Esqueceu sua senha?
+                  </Button>
+                </div>
+              </form>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -25,6 +25,7 @@ export default function UserInvitationForm() {
   const [formData, setFormData] = useState({
     email: '',
     display_name: '',
+    password: '',
     user_type: 'agent_user' as UserType,
     expires_in_days: 7
   });
@@ -67,7 +68,7 @@ export default function UserInvitationForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.email || !formData.display_name) {
+    if (!formData.email || !formData.display_name || !formData.password) {
       toast({
         title: "Erro",
         description: "Por favor, preencha todos os campos obrigatórios.",
@@ -81,6 +82,7 @@ export default function UserInvitationForm() {
     const invitationData: InvitationData = {
       email: formData.email,
       display_name: formData.display_name,
+      password: formData.password,
       system_role: 'user' as const,
       user_type: formData.user_type as any,
       expires_in_days: formData.expires_in_days,
@@ -99,6 +101,7 @@ export default function UserInvitationForm() {
       setFormData({
         email: '',
         display_name: '',
+        password: '',
         user_type: 'agent_user',
         expires_in_days: 7
       });
@@ -144,6 +147,18 @@ export default function UserInvitationForm() {
                 value={formData.display_name}
                 onChange={(e) => setFormData(prev => ({ ...prev, display_name: e.target.value }))}
                 placeholder="Nome do Usuário"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="password">Senha *</Label>
+              <Input
+                id="password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                placeholder="••••••••"
                 required
               />
             </div>
@@ -229,6 +244,7 @@ export default function UserInvitationForm() {
                   setFormData({
                     email: '',
                     display_name: '',
+                    password: '',
                     user_type: 'agent_user',
                     expires_in_days: 7
                   });

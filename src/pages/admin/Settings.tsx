@@ -17,9 +17,11 @@ import {
   Globe,
   Save,
   AlertTriangle,
-  CheckCircle
+  CheckCircle,
+  LogOut
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SystemSettings {
   app_name: string;
@@ -44,6 +46,7 @@ export default function AdminSettings() {
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { signOut } = useAuth();
 
   // Database statistics
   const { data: dbStats } = useQuery({
@@ -102,10 +105,16 @@ export default function AdminSettings() {
             Manage system configuration and preferences
           </p>
         </div>
-        <Button onClick={handleSaveSettings} disabled={saveSettingsMutation.isPending}>
-          <Save className="mr-2 h-4 w-4" />
-          {saveSettingsMutation.isPending ? 'Saving...' : 'Save Changes'}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => signOut()}>
+            <LogOut className="mr-2 h-4 w-4" />
+            Sair
+          </Button>
+          <Button onClick={handleSaveSettings} disabled={saveSettingsMutation.isPending}>
+            <Save className="mr-2 h-4 w-4" />
+            {saveSettingsMutation.isPending ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </div>
       </div>
 
       {/* System Status */}

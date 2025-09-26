@@ -13,7 +13,7 @@ serve(async (req) => {
   }
 
   try {
-    const { email, display_name, user_type, system_role, project_assignments } = await req.json()
+    const { email, display_name, password, user_type, system_role, project_assignments } = await req.json()
 
     // Create Supabase admin client
     const supabaseAdmin = createClient(
@@ -37,12 +37,12 @@ serve(async (req) => {
       return password
     }
 
-    const tempPassword = generatePassword()
+    const userPassword = password || generatePassword()
 
     // Create user with admin privileges
     const { data: userData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
-      password: tempPassword,
+      password: userPassword,
       email_confirm: true,
       user_metadata: {
         display_name,
@@ -101,7 +101,7 @@ serve(async (req) => {
       JSON.stringify({ 
         success: true, 
         user: userData.user,
-        temporaryPassword: tempPassword 
+        temporaryPassword: password ? undefined : userPassword // Only return generated password
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -114,7 +114,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: error.message 
+        error: error instanceof Error ? error.message : 'Unknown error occurred'
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

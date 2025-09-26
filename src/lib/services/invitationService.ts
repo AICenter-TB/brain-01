@@ -11,6 +11,7 @@ export interface ProjectAssignment {
 export interface InvitationData {
   email: string;
   display_name: string;
+  password?: string;
   system_role: 'admin' | 'user';
   user_type: 'admin' | 'project_manager' | 'client' | 'agent_user' | 'viewer' | 'ai_center';
   project_assignments: ProjectAssignment[];
@@ -44,6 +45,7 @@ class InvitationService {
         body: {
           email: data.email,
           display_name: data.display_name,
+          password: data.password,
           user_type: data.user_type,
           system_role: data.system_role,
           project_assignments: data.project_assignments
