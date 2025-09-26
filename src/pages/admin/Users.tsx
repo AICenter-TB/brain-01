@@ -33,11 +33,6 @@ interface User {
   user_type: UserType;
   created_at: string;
   roles: Array<{ role: string }>;
-  project_roles: Array<{ 
-    project_id: string; 
-    role: string; 
-    project: { nome: string } 
-  }>;
 }
 
 export default function AdminUsers() {
@@ -72,23 +67,9 @@ export default function AdminUsers() {
             .select('role')
             .eq('user_id', user.id);
 
-          const { data: projectRoles } = await supabase
-            .from('project_roles')
-            .select(`
-              project_id,
-              role,
-              projects(nome)
-            `)
-            .eq('user_id', user.id);
-
           return {
             ...user,
-            roles: userRoles || [],
-            project_roles: (projectRoles || []).map(pr => ({
-              project_id: pr.project_id,
-              role: pr.role,
-              project: pr.projects
-            }))
+            roles: userRoles || []
           };
         })
       );
@@ -182,7 +163,6 @@ export default function AdminUsers() {
                   <TableHead>User</TableHead>
                   <TableHead>User Type</TableHead>
                   <TableHead>System Role</TableHead>
-                  <TableHead>Project Roles</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -211,20 +191,6 @@ export default function AdminUsers() {
                           {role.role}
                         </Badge>
                       ))}
-                    </TableCell>
-                    <TableCell>
-                      <div className="space-y-1">
-                        {user.project_roles?.slice(0, 2).map((projectRole, index) => (
-                          <Badge key={index} variant="outline" className="text-xs">
-                            {projectRole.project?.nome}: {projectRole.role}
-                          </Badge>
-                        ))}
-                        {user.project_roles?.length > 2 && (
-                          <Badge variant="outline" className="text-xs">
-                            +{user.project_roles.length - 2} more
-                          </Badge>
-                        )}
-                      </div>
                     </TableCell>
                     <TableCell>
                       {new Date(user.created_at).toLocaleDateString()}

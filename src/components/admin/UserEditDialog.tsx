@@ -25,11 +25,6 @@ interface User {
   user_type: UserType;
   created_at: string;
   roles: Array<{ role: string }>;
-  project_roles: Array<{ 
-    project_id: string; 
-    role: string; 
-    project: { nome: string } 
-  }>;
 }
 
 interface UserEditDialogProps {
@@ -174,7 +169,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit User: {user.email}</DialogTitle>
         </DialogHeader>
@@ -224,26 +219,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <div>
                 <Label>Current Project Roles</Label>
                 <div className="space-y-2 mt-2">
-                  {user.project_roles?.map((projectRole, index) => (
-                    <div key={index} className="flex items-center justify-between p-2 border rounded">
-                      <div>
-                        <span className="font-medium">{projectRole.project?.nome}</span>
-                        <Badge variant="outline" className="ml-2">
-                          {projectRole.role}
-                        </Badge>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleRemoveRole(projectRole.project_id)}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                  {(!user.project_roles || user.project_roles.length === 0) && (
-                    <p className="text-muted-foreground text-sm">No project roles assigned</p>
-                  )}
+                  <p className="text-muted-foreground text-sm">Project roles management will be available in a future update</p>
                 </div>
               </div>
 

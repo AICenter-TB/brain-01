@@ -217,7 +217,7 @@ export default function AdminAgents() {
                     <TableCell>
                       <div className="flex items-center space-x-3">
                         <div 
-                          className="w-10 h-10 rounded-lg flex items-center justify-center text-white"
+                          className="w-10 h-10 rounded-md flex items-center justify-center text-white flex-shrink-0"
                           style={{ backgroundColor: agent.color }}
                         >
                           <Bot className="h-5 w-5" />
