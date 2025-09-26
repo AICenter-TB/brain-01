@@ -82,7 +82,7 @@ export default function UserInvitationForm() {
       email: formData.email,
       display_name: formData.display_name,
       system_role: 'user' as const,
-      user_type: formData.user_type,
+      user_type: formData.user_type as any,
       expires_in_days: formData.expires_in_days,
       project_assignments: projectAssignments.filter(p => p.project_id)
     };

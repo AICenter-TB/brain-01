@@ -65,7 +65,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         .from('profiles')
         .update({ 
           display_name: displayName,
-          user_type: userType 
+          user_type: userType as any
         })
         .eq('id', userId);
 

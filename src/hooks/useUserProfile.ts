@@ -62,7 +62,7 @@ export function useUserProfile() {
     try {
       const { error } = await supabase
         .from('profiles')
-        .update({ user_type: newUserType })
+        .update({ user_type: newUserType as any })
         .eq('id', user.id);
 
       if (error) throw error;
