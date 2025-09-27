@@ -1,14 +1,20 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Brain, Settings, Layers, Target, Moon, Sun } from "lucide-react";
+import { Brain, Settings, Layers, Target, Moon, Sun, LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useAuth } from "@/hooks/useAuth";
 import { AgentsManagement } from "@/components/ai-center/AgentsManagement";
 import { StageCategoriesManagement } from "@/components/ai-center/StageCategoriesManagement";
 import { StagesManagement } from "@/components/ai-center/StagesManagement";
 
 export default function AICenter() {
   const { theme, setTheme } = useTheme();
+  const { user, signOut } = useAuth();
+
+  const handleSignOut = () => {
+    signOut();
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -21,19 +27,35 @@ export default function AICenter() {
               Manage AI agents, stage categories and system stages
             </p>
           </div>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="h-9 w-9"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
+          <div className="flex items-center gap-2">
+            {/* Theme Toggle */}
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="h-9 w-9"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+              <span className="sr-only">Toggle theme</span>
+            </Button>
+            
+            {/* Logout Icon - visible when user is authenticated */}
+            {user && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-9 w-9"
+                onClick={handleSignOut}
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="sr-only">Logout</span>
+              </Button>
             )}
-            <span className="sr-only">Toggle theme</span>
-          </Button>
+          </div>
         </div>
 
         <Tabs defaultValue="agents" className="space-y-6">
