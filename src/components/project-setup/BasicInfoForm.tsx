@@ -8,40 +8,44 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { 
-  basicInfoSchema, 
-  type BasicInfoFormData, 
-  PROJECT_TYPES, 
-  SECTORS 
-} from "@/lib/validation/projectSchemas";
+import { basicInfoSchema, type BasicInfoFormData, PROJECT_TYPES, SECTORS } from "@/lib/validation/projectSchemas";
 import DocumentationSupport from "./DocumentationSupport";
 import { useClients } from "@/hooks/useClients";
-
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
   defaultValues?: Partial<BasicInfoFormData>;
   onValidationChange?: (isValid: boolean, data?: BasicInfoFormData | null) => void;
 }
-
-const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInfoFormProps) => {
-  const { toast } = useToast();
-  const { clients, isLoading: clientsLoading, createClient } = useClients();
+const BasicInfoForm = ({
+  onSubmit,
+  defaultValues,
+  onValidationChange
+}: BasicInfoFormProps) => {
+  const {
+    toast
+  } = useToast();
+  const {
+    clients,
+    isLoading: clientsLoading,
+    createClient
+  } = useClients();
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
-  
   const {
     register,
     handleSubmit,
     setValue,
     watch,
-    formState: { errors, isValid },
+    formState: {
+      errors,
+      isValid
+    },
     reset
   } = useForm<BasicInfoFormData>({
     resolver: zodResolver(basicInfoSchema),
     defaultValues,
     mode: "onChange"
   });
-
   const watchedValues = watch();
 
   // Communicate validation state and form data to parent
@@ -49,34 +53,17 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
     if (onValidationChange) {
       // Consider new client name when creating a new client
       const clientValue = isCreatingNewClient ? newClientName.trim() : watchedValues.cliente;
-      
-      const hasAllRequiredFields = !!(watchedValues.nomeProjeto && 
-                                      watchedValues.tipoProjeto && 
-                                      clientValue && 
-                                      watchedValues.setor && 
-                                      watchedValues.descricao);
-      
+      const hasAllRequiredFields = !!(watchedValues.nomeProjeto && watchedValues.tipoProjeto && clientValue && watchedValues.setor && watchedValues.descricao);
       const formIsValid = isValid && hasAllRequiredFields;
-      
+
       // Create form data with current client value for validation
-      const currentFormData = isCreatingNewClient && newClientName.trim() 
-        ? { ...watchedValues, cliente: newClientName.trim() }
-        : watchedValues;
-      
+      const currentFormData = isCreatingNewClient && newClientName.trim() ? {
+        ...watchedValues,
+        cliente: newClientName.trim()
+      } : watchedValues;
       onValidationChange(formIsValid, formIsValid ? currentFormData : null);
     }
-  }, [
-    onValidationChange,
-    isValid, 
-    watchedValues.nomeProjeto,
-    watchedValues.tipoProjeto, 
-    watchedValues.cliente,
-    watchedValues.setor,
-    watchedValues.descricao,
-    isCreatingNewClient, 
-    newClientName
-  ]);
-
+  }, [onValidationChange, isValid, watchedValues.nomeProjeto, watchedValues.tipoProjeto, watchedValues.cliente, watchedValues.setor, watchedValues.descricao, isCreatingNewClient, newClientName]);
   const handleCreateNewClient = async () => {
     if (newClientName.trim()) {
       const newClient = await createClient(newClientName.trim());
@@ -87,7 +74,6 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
       }
     }
   };
-
   const handleClientChange = (value: string) => {
     if (value === "create-new") {
       setIsCreatingNewClient(true);
@@ -97,11 +83,9 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
       setIsCreatingNewClient(false);
     }
   };
-
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
@@ -110,26 +94,24 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
       });
       return;
     }
-
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = e => {
       try {
         const jsonData = JSON.parse(e.target?.result as string);
-        
+
         // Validate and populate form fields
         if (jsonData.nomeProjeto) setValue("nomeProjeto", jsonData.nomeProjeto);
         if (jsonData.tipoProjeto) setValue("tipoProjeto", jsonData.tipoProjeto);
         if (jsonData.cliente) setValue("cliente", jsonData.cliente);
         if (jsonData.setor) setValue("setor", jsonData.setor);
         if (jsonData.descricao) setValue("descricao", jsonData.descricao);
-
         toast({
           title: "Success",
           description: "Information loaded successfully."
         });
       } catch (error) {
         toast({
-          variant: "destructive", 
+          variant: "destructive",
           title: "File error",
           description: "Invalid file. Use a JSON in the expected format."
         });
@@ -140,32 +122,13 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
     // Reset file input
     event.target.value = "";
   };
-
-  return (
-    <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
+  return <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-semibold text-foreground">
           1 – Basic Information
         </h2>
-        <div>
-          <input
-            type="file"
-            accept=".json"
-            onChange={handleFileUpload}
-            className="hidden"
-            id="upload-info"
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
-            onClick={() => document.getElementById("upload-info")?.click()}
-          >
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Information
-          </Button>
-        </div>
+        
       </div>
 
       {/* Form */}
@@ -177,15 +140,8 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
             <Label htmlFor="nomeProjeto" className="text-sm font-medium text-foreground">
               Project Name *
             </Label>
-            <Input
-              id="nomeProjeto"
-              {...register("nomeProjeto")}
-              placeholder="Ex: Digital Diagnosis Company ABC"
-              className={errors.nomeProjeto ? "border-destructive" : ""}
-            />
-            {errors.nomeProjeto && (
-              <p className="text-destructive text-sm">{errors.nomeProjeto.message}</p>
-            )}
+            <Input id="nomeProjeto" {...register("nomeProjeto")} placeholder="Ex: Digital Diagnosis Company ABC" className={errors.nomeProjeto ? "border-destructive" : ""} />
+            {errors.nomeProjeto && <p className="text-destructive text-sm">{errors.nomeProjeto.message}</p>}
           </div>
 
           {/* Tipo de Projeto */}
@@ -193,21 +149,17 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
             <Label htmlFor="tipoProjeto" className="text-sm font-medium text-foreground">
               Project Type *
             </Label>
-            <Select value={watchedValues.tipoProjeto} onValueChange={(value) => setValue("tipoProjeto", value)}>
+            <Select value={watchedValues.tipoProjeto} onValueChange={value => setValue("tipoProjeto", value)}>
               <SelectTrigger className={errors.tipoProjeto ? "border-destructive" : ""}>
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
-                {PROJECT_TYPES.map((type) => (
-                  <SelectItem key={`project-type-${type}`} value={type}>
+                {PROJECT_TYPES.map(type => <SelectItem key={`project-type-${type}`} value={type}>
                     {type}
-                  </SelectItem>
-                ))}
+                  </SelectItem>)}
               </SelectContent>
             </Select>
-            {errors.tipoProjeto && (
-              <p className="text-destructive text-sm">{errors.tipoProjeto.message}</p>
-            )}
+            {errors.tipoProjeto && <p className="text-destructive text-sm">{errors.tipoProjeto.message}</p>}
           </div>
         </div>
 
@@ -218,61 +170,36 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
             <Label htmlFor="cliente" className="text-sm font-medium text-foreground">
               Client *
             </Label>
-            {!isCreatingNewClient ? (
-              <Select onValueChange={handleClientChange} value={watchedValues.cliente || ""} disabled={clientsLoading}>
+            {!isCreatingNewClient ? <Select onValueChange={handleClientChange} value={watchedValues.cliente || ""} disabled={clientsLoading}>
                 <SelectTrigger className={errors.cliente ? "border-destructive" : ""}>
                   <SelectValue placeholder={clientsLoading ? "Loading clients..." : "Select client"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {clients.map((client) => (
-                    <SelectItem key={`client-${client.id}`} value={client.name}>
+                  {clients.map(client => <SelectItem key={`client-${client.id}`} value={client.name}>
                       {client.name}
-                    </SelectItem>
-                  ))}
+                    </SelectItem>)}
                   <SelectItem value="create-new">
                     + Create new client
                   </SelectItem>
                 </SelectContent>
-              </Select>
-            ) : (
-              <div className="flex gap-2">
-                <Input
-                  value={newClientName}
-                  onChange={(e) => setNewClientName(e.target.value)}
-                  placeholder="Enter new client name"
-                  className={errors.cliente ? "border-destructive" : ""}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleCreateNewClient();
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={handleCreateNewClient}
-                  disabled={!newClientName.trim()}
-                >
+              </Select> : <div className="flex gap-2">
+                <Input value={newClientName} onChange={e => setNewClientName(e.target.value)} placeholder="Enter new client name" className={errors.cliente ? "border-destructive" : ""} onKeyDown={e => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleCreateNewClient();
+              }
+            }} />
+                <Button type="button" variant="outline" size="icon" onClick={handleCreateNewClient} disabled={!newClientName.trim()}>
                   <Plus className="w-4 h-4" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setIsCreatingNewClient(false);
-                    setNewClientName("");
-                  }}
-                >
+                <Button type="button" variant="ghost" size="sm" onClick={() => {
+              setIsCreatingNewClient(false);
+              setNewClientName("");
+            }}>
                   Cancel
                 </Button>
-              </div>
-            )}
-            {errors.cliente && (
-              <p className="text-destructive text-sm">{errors.cliente.message}</p>
-            )}
+              </div>}
+            {errors.cliente && <p className="text-destructive text-sm">{errors.cliente.message}</p>}
           </div>
 
           {/* Setor/Indústria */}
@@ -280,21 +207,17 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
             <Label htmlFor="setor" className="text-sm font-medium text-foreground">
               Sector/Industry *
             </Label>
-            <Select value={watchedValues.setor} onValueChange={(value) => setValue("setor", value)}>
+            <Select value={watchedValues.setor} onValueChange={value => setValue("setor", value)}>
               <SelectTrigger className={errors.setor ? "border-destructive" : ""}>
                 <SelectValue placeholder="Select sector" />
               </SelectTrigger>
               <SelectContent>
-                {SECTORS.map((sector) => (
-                  <SelectItem key={`sector-${sector}`} value={sector}>
+                {SECTORS.map(sector => <SelectItem key={`sector-${sector}`} value={sector}>
                     {sector}
-                  </SelectItem>
-                ))}
+                  </SelectItem>)}
               </SelectContent>
             </Select>
-            {errors.setor && (
-              <p className="text-destructive text-sm">{errors.setor.message}</p>
-            )}
+            {errors.setor && <p className="text-destructive text-sm">{errors.setor.message}</p>}
           </div>
         </div>
 
@@ -303,15 +226,8 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
           <Label htmlFor="descricao" className="text-sm font-medium text-foreground">
             Project Description *
           </Label>
-          <Textarea
-            id="descricao"
-            {...register("descricao")}
-            placeholder="Describe the main objectives and context of the project"
-            className={`min-h-[150px] ${errors.descricao ? "border-destructive" : ""}`}
-          />
-          {errors.descricao && (
-            <p className="text-destructive text-sm">{errors.descricao.message}</p>
-          )}
+          <Textarea id="descricao" {...register("descricao")} placeholder="Describe the main objectives and context of the project" className={`min-h-[150px] ${errors.descricao ? "border-destructive" : ""}`} />
+          {errors.descricao && <p className="text-destructive text-sm">{errors.descricao.message}</p>}
         </div>
 
         {/* Documentation Support */}
@@ -328,8 +244,6 @@ const BasicInfoForm = ({ onSubmit, defaultValues, onValidationChange }: BasicInf
 
         {/* Form submission is handled by parent component */}
       </form>
-    </div>
-  );
+    </div>;
 };
-
 export default BasicInfoForm;
