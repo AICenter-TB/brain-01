@@ -114,30 +114,63 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
 
     try {
       // Get project documents for context
-      const { data: documents, error } = await supabase
+      const { data: documents, error: documentsError } = await supabase
         .from('documents')
         .select('content')
         .eq('project_id', selectedProjectId);
 
-      if (error) throw error;
+      if (documentsError) {
+        console.error('Error loading documents:', documentsError);
+      }
 
-      const projectContext = documents?.map(doc => doc.content).join('\n\n') || '';
+      const documentsContext = documents?.map(doc => `[Documento: ${doc.content}]`).join('\n\n') || '';
       
-      const mockResponse = `Based on the project context, I (${agent.name}) would analyze: "${userMessage}". 
+      // Call the actual edge function
+      const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
+        body: {
+          agent_id: agent.id,
+          project_id: selectedProjectId,
+          user_message: userMessage,
+          documents_context: documentsContext,
+          chat_history: messages,
+          generate_result: false,
+          save_document: false
+        }
+      });
 
-Project has ${documents?.length || 0} documents available for analysis.
+      if (error) {
+        console.error('Error from edge function:', error);
+        throw error;
+      }
 
-This is a test response. In a real implementation, I would use my prompt: "${agent.prompt?.substring(0, 200)}..." along with the project's vectorized data to provide detailed insights.
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to generate response');
+      }
 
-Sample context available: ${projectContext.substring(0, 300)}${projectContext.length > 300 ? '...' : ''}`;
-      
-      setMessages(prev => [...prev, { role: 'assistant', content: mockResponse }]);
-    } catch (error) {
-      console.error('Error sending message:', error);
       setMessages(prev => [...prev, { 
         role: 'assistant', 
-        content: 'Sorry, there was an error processing your message. Please try again.' 
+        content: data.response_content 
       }]);
+
+      toast({
+        title: "Response generated",
+        description: "Agent responded successfully!"
+      });
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      
+      setMessages(prev => [...prev, { 
+        role: 'assistant', 
+        content: `Sorry, there was an error processing your message: ${errorMessage}. Please try again.` 
+      }]);
+
+      toast({
+        variant: "destructive",
+        title: "Error sending message",
+        description: errorMessage
+      });
     } finally {
       setIsLoading(false);
     }
@@ -260,7 +293,7 @@ Sample context available: ${projectContext.substring(0, 300)}${projectContext.le
           </div>
 
           <div className="text-xs text-muted-foreground">
-            <strong>Note:</strong> This is a test interface. Messages are simulated and don't actually use the agent's full capabilities.
+            <strong>Note:</strong> This is a test interface using real agent responses with project context.
           </div>
         </div>
       </DialogContent>
