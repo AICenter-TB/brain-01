@@ -33,6 +33,6 @@ export const USER_TYPE_REDIRECTS: Record<UserType, string> = {
   project_manager: '/projects',
   client: '/projects', // Could be a client-specific dashboard
   agent_user: '/', // Main dashboard
-  ai_center: '/', // AI Center dashboard
+  ai_center: '/ai-center', // AI Center dashboard
   viewer: '/projects' // Read-only project view
 };

@@ -830,6 +830,86 @@ export type Database = {
         }
         Relationships: []
       }
+      stage_categories: {
+        Row: {
+          color: string | null
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      stages: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          deliverables: string[] | null
+          description: string | null
+          estimated_duration: string | null
+          id: string
+          name: string
+          order_index: number | null
+          required_agents: string[] | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          deliverables?: string[] | null
+          description?: string | null
+          estimated_duration?: string | null
+          id?: string
+          name: string
+          order_index?: number | null
+          required_agents?: string[] | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          deliverables?: string[] | null
+          description?: string | null
+          estimated_duration?: string | null
+          id?: string
+          name?: string
+          order_index?: number | null
+          required_agents?: string[] | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stages_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "stage_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_invitations: {
         Row: {
           accepted_at: string | null

@@ -18,6 +18,8 @@ import ProjectDetails from "./pages/ProjectDetails";
 
 import AdminRoute from "./components/AdminRoute";
 import Admin from "./pages/admin/Admin";
+import AICenter from "./pages/AICenter";
+import AICenterRoute from "./components/AICenterRoute";
 import ProjectSetup from "./pages/projects/ProjectSetup";
 
 const queryClient = new QueryClient({
@@ -54,6 +56,7 @@ const App: React.FC = () => {
             <Route path="/projects/:id/setup" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+            <Route path="/ai-center" element={<AICenterRoute><AICenter /></AICenterRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
