@@ -169,12 +169,26 @@ export function AgentsManagement() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div 
-                  className="w-10 h-10 rounded-full flex items-center justify-center"
+                  className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden"
                   style={{ backgroundColor: agent.color || '#6366f1' }}
                 >
-                  <span className="text-white font-medium">
-                    {agent.name.charAt(0).toUpperCase()}
-                  </span>
+                  {agent.icone_url ? (
+                    <img 
+                      src={agent.icone_url} 
+                      alt={agent.name}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.style.display = 'none';
+                        const parent = target.parentElement!;
+                        parent.innerHTML = `<span class="text-white font-medium">${agent.name.charAt(0).toUpperCase()}</span>`;
+                      }}
+                    />
+                  ) : (
+                    <span className="text-white font-medium">
+                      {agent.name.charAt(0).toUpperCase()}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <h3 className="font-semibold">{agent.name}</h3>

@@ -236,8 +236,22 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
       <DialogContent className="max-w-4xl h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white text-sm font-semibold">
-              {agent.name.charAt(0)}
+            <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white text-sm font-semibold overflow-hidden">
+              {agent.icone_url ? (
+                <img 
+                  src={agent.icone_url} 
+                  alt={agent.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.style.display = 'none';
+                    const parent = target.parentElement!;
+                    parent.innerHTML = agent.name.charAt(0);
+                  }}
+                />
+              ) : (
+                agent.name.charAt(0)
+              )}
             </div>
             Conversa com {agent.name}
             <Badge variant="secondary">{agent.category}</Badge>

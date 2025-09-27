@@ -11,6 +11,7 @@ export interface Agent {
   capabilities: string[];
   color: string;
   icon: string;
+  icone_url?: string | null;
 }
 
 export interface ProjectAgent {
@@ -181,7 +182,8 @@ export function useProjectDetails(projectId: string) {
             status: agent.status,
             capabilities: agent.capabilities || [],
             color: agent.color || '#6366f1',
-            icon: agent.icon || 'brain'
+            icon: agent.icon || 'brain',
+            icone_url: agent.icone_url
           }
         };
       });

@@ -245,8 +245,22 @@ export default function ProjectDetails() {
               <CardContent className="space-y-4">
                 {project.project_agents.length > 0 ? project.project_agents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-gray-500'} flex items-center justify-center text-white text-sm font-semibold`}>
-                          {projectAgent.agent.name.charAt(0)}
+                        <div className={`w-10 h-10 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-gray-500'} flex items-center justify-center text-white text-sm font-semibold overflow-hidden`}>
+                          {projectAgent.agent.icone_url ? (
+                            <img 
+                              src={projectAgent.agent.icone_url} 
+                              alt={projectAgent.agent.name}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.style.display = 'none';
+                                const parent = target.parentElement!;
+                                parent.innerHTML = projectAgent.agent.name.charAt(0);
+                              }}
+                            />
+                          ) : (
+                            projectAgent.agent.name.charAt(0)
+                          )}
                         </div>
                         <div>
                           <div className="font-medium">{projectAgent.agent.name}</div>
