@@ -124,7 +124,7 @@ export function AudioRecorder({ onTranscription }: AudioRecorderProps) {
       {isTranscribing ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : isRecording ? (
-        <MicOff className="h-4 w-4" />
+        "STOP"
       ) : (
         <Mic className="h-4 w-4" />
       )}

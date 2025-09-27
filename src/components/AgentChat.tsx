@@ -260,7 +260,9 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
 
         <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
           {/* Chat Area */}
-          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden"
+            style={{ maxHeight: 'calc(100vh - 200px)' }}
+          >
             <ScrollArea className="flex-1 p-4 border rounded-lg"
               style={{ maxHeight: 'calc(100vh - 300px)' }}
             >
