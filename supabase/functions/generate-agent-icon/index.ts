@@ -47,7 +47,7 @@ serve(async (req) => {
     
     The icon should represent the agent's purpose while maintaining a cohesive technological aesthetic with pastel tones.`;
 
-    // Generate image using OpenAI
+    // Generate image using OpenAI DALL-E 3 (more stable than gpt-image-1)
     const imageResponse = await fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST',
       headers: {
@@ -55,12 +55,12 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-image-1',
+        model: 'dall-e-3',
         prompt: iconPrompt,
         n: 1,
-        size: '512x512',
-        quality: 'high',
-        output_format: 'png'
+        size: '1024x1024',
+        quality: 'standard',
+        style: 'vivid'
       }),
     });
 
@@ -71,17 +71,26 @@ serve(async (req) => {
     }
 
     const imageData = await imageResponse.json();
-    const imageBase64 = imageData.data[0].b64_json;
+    
+    if (!imageData.data || !imageData.data[0]) {
+      throw new Error('No image data received from OpenAI');
+    }
+    
+    const imageUrl = imageData.data[0].url;
     
     console.log('Image generated successfully');
 
+    // Download the image from OpenAI URL
+    const imageDownloadResponse = await fetch(imageUrl);
+    if (!imageDownloadResponse.ok) {
+      throw new Error(`Failed to download image: ${imageDownloadResponse.status}`);
+    }
+    
+    const imageBlob = await imageDownloadResponse.arrayBuffer();
+    const fileName = `agent-icon-${agentId}-${Date.now()}.png`;
+    
     // Upload to Supabase Storage
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
-    
-    // Convert base64 to blob
-    const imageBlob = Uint8Array.from(atob(imageBase64), c => c.charCodeAt(0));
-    
-    const fileName = `agent-icon-${agentId}-${Date.now()}.png`;
     
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from('agent-documents')
