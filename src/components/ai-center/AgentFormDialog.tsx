@@ -57,6 +57,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     status: 'available'
   });
   const [isGeneratingIcon, setIsGeneratingIcon] = useState(false);
+  const [currentIconUrl, setCurrentIconUrl] = useState<string | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -73,6 +74,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         capabilities: agent.capabilities?.join(', ') || '',
         status: agent.status
       });
+      setCurrentIconUrl(agent.icone_url);
     } else {
       setFormData({
         name: '',
@@ -84,6 +86,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         capabilities: '',
         status: 'available'
       });
+      setCurrentIconUrl(null);
     }
   }, [agent]);
 
@@ -121,16 +124,16 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
       
-      // If creating a new agent, generate icon
+      // Only generate icon for new agents (not updates)
       if (!agent && data?.id) {
         await generateAgentIcon(data.id);
+      } else {
+        toast({
+          title: agent ? "Agent updated" : "Agent created",
+          description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
+        });
+        onClose();
       }
-      
-      toast({
-        title: agent ? "Agent updated" : "Agent created",
-        description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
-      });
-      onClose();
     },
     onError: () => {
       toast({
@@ -141,12 +144,15 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     }
   });
 
-  const generateAgentIcon = async (agentId: string) => {
+  const generateAgentIcon = async (agentId?: string) => {
+    const targetId = agentId || agent?.id;
+    if (!targetId) return;
+
     setIsGeneratingIcon(true);
     try {
       const { data, error } = await supabase.functions.invoke('generate-agent-icon', {
         body: {
-          agentId,
+          agentId: targetId,
           agentName: formData.name,
           agentDescription: formData.description,
           agentCategory: formData.category
@@ -156,11 +162,17 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
       if (error) throw error;
 
       if (data.success) {
+        setCurrentIconUrl(data.iconUrl);
         toast({
           title: "Icon generated successfully",
           description: "AI-generated icon has been saved for the agent."
         });
         queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
+        
+        // If this was for a new agent, close the dialog
+        if (!agent) {
+          onClose();
+        }
       } else {
         throw new Error(data.error || 'Failed to generate icon');
       }
@@ -261,6 +273,57 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
               onChange={(e) => setFormData(prev => ({ ...prev, capabilities: e.target.value }))}
               placeholder="Capabilities separated by commas"
             />
+          </div>
+
+          {/* AI Icon Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label>AI Generated Icon</Label>
+              {agent && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => generateAgentIcon()}
+                  disabled={isGeneratingIcon || !formData.name}
+                >
+                  {isGeneratingIcon ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Generate New Icon
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+            
+            {currentIconUrl ? (
+              <div className="flex items-center gap-4 p-4 border rounded-lg bg-muted/50">
+                <img 
+                  src={currentIconUrl} 
+                  alt="Agent Icon" 
+                  className="w-16 h-16 rounded-lg object-cover border"
+                />
+                <div className="flex-1">
+                  <p className="text-sm font-medium">AI Generated Icon</p>
+                  <p className="text-xs text-muted-foreground">
+                    Unique icon created with artificial intelligence
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 border-2 border-dashed rounded-lg text-center text-muted-foreground">
+                <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">
+                  {agent ? "No icon generated yet" : "Icon will be generated automatically after creation"}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-4">
