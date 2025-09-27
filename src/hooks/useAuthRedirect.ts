@@ -16,7 +16,8 @@ export function useAuthRedirect() {
         location.pathname.startsWith('/admin') ||
         location.pathname.startsWith('/projects') ||
         location.pathname.startsWith('/planning') ||
-        location.pathname.startsWith('/marketing')) {
+        location.pathname.startsWith('/marketing') ||
+        location.pathname.startsWith('/ai-center')) {
       return;
     }
 

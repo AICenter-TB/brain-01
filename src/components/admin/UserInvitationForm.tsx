@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import { invitationService, InvitationData, ProjectAssignment } from '@/lib/services/invitationService';
 import { ProjectRole } from '@/hooks/usePermissions';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, X } from 'lucide-react';
 import UserTypeSelect from '@/components/admin/UserTypeSelect';
@@ -32,6 +32,7 @@ export default function UserInvitationForm() {
   const [projectAssignments, setProjectAssignments] = useState<ProjectAssignment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   // Fetch available projects
   const { data: projects = [] } = useQuery({
@@ -106,6 +107,9 @@ export default function UserInvitationForm() {
         expires_in_days: 7
       });
       setProjectAssignments([]);
+      
+      // Invalidate users query to refresh the list
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     } else {
       toast({
         title: "Erro ao criar usuário",
