@@ -209,9 +209,9 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
               </SelectTrigger>
               <SelectContent>
                 {loadingProjects ? (
-                  <SelectItem value="" disabled>Loading projects...</SelectItem>
+                  <SelectItem value="loading" disabled>Loading projects...</SelectItem>
                 ) : projects.length === 0 ? (
-                  <SelectItem value="" disabled>No projects found</SelectItem>
+                  <SelectItem value="no-projects" disabled>No projects found</SelectItem>
                 ) : (
                   projects.map((project) => (
                     <SelectItem key={project.id} value={project.id}>
