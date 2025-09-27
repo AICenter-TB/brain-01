@@ -53,20 +53,6 @@ const Header = () => {
               )}
               <span className="sr-only">Alternar tema</span>
             </Button>
-
-            {/* Logout Button - Only show if user is authenticated */}
-            {user && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="h-9 w-9 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
-                onClick={handleSignOut}
-                title="Sair"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="sr-only">Sair</span>
-              </Button>
-            )}
             
             {user ? (
               <DropdownMenu>
