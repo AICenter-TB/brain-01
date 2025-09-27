@@ -171,7 +171,9 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         
         // If this was for a new agent, close the dialog
         if (!agent) {
-          onClose();
+          setTimeout(() => {
+            onClose();
+          }, 1000); // Give time to see the success message
         }
       } else {
         throw new Error(data.error || 'Failed to generate icon');
@@ -308,11 +310,18 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
                   src={currentIconUrl} 
                   alt="Agent Icon" 
                   className="w-16 h-16 rounded-lg object-cover border"
+                  onError={(e) => {
+                    console.error('Error loading image:', currentIconUrl);
+                    e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0yOCAyOGg4djhoLTh2LTh6IiBmaWxsPSIjOWNhM2FmIi8+Cjwvc3ZnPgo=';
+                  }}
                 />
                 <div className="flex-1">
                   <p className="text-sm font-medium">AI Generated Icon</p>
                   <p className="text-xs text-muted-foreground">
                     Unique icon created with artificial intelligence
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1 font-mono">
+                    {currentIconUrl?.slice(-20)}...
                   </p>
                 </div>
               </div>
