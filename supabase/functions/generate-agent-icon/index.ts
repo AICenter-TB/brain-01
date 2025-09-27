@@ -31,21 +31,14 @@ serve(async (req) => {
     console.log(`Generating icon for agent: ${agentName}`);
 
     // Create the prompt for generating the agent icon
-    const iconPrompt = `Create a modern, minimalist icon for an AI agent named "${agentName}". 
-    Category: ${agentCategory || 'General'}
-    Description: ${agentDescription || 'AI Assistant'}
+    const iconPrompt = `3D icon, half human brain connected to a futuristic AI microchip, bright vibrant colors, smooth plastic material, cartoonish style, glossy reflections, technology and artificial intelligence concept, clean white background, minimalistic, high resolution.
     
-    Style requirements:
-    - Clean, geometric design with soft pastel colors
-    - Technology-inspired elements (circuits, neural networks, digital patterns)
-    - Professional and approachable appearance
-    - Simple iconography suitable for UI/UX
-    - Pastel color palette: soft blues, gentle purples, warm pinks, mint greens
-    - Modern flat design or subtle gradients
-    - Square format, centered composition
-    - No text or letters in the icon
+    Agent Details:
+    - Name: "${agentName}"
+    - Category: ${agentCategory || 'General'}
+    - Description: ${agentDescription || 'AI Assistant'}
     
-    The icon should represent the agent's purpose while maintaining a cohesive technological aesthetic with pastel tones.`;
+    Customize the brain-microchip design to represent this specific agent's purpose while maintaining the 3D cartoonish aesthetic with bright vibrant colors and glossy reflections.`;
 
     // Generate image using OpenAI DALL-E 3 (more stable than gpt-image-1)
     const imageResponse = await fetch('https://api.openai.com/v1/images/generations', {
