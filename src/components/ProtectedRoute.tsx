@@ -12,8 +12,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   
-  // Use auth redirect hook for user type-based redirection
-  useAuthRedirect();
+  // Removed useAuthRedirect to prevent unwanted redirects during admin operations
 
   useEffect(() => {
     if (!loading && !user) {

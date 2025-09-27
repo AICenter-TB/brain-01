@@ -6,10 +6,14 @@ import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import FeatureHighlights from "@/components/FeatureHighlights";
 import ActionCard from "@/components/ActionCard";
+import { useAuthRedirect } from "@/hooks/useAuthRedirect";
 
 const Index = () => {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  
+  // Handle user type-based redirects only on the home page
+  useAuthRedirect();
   
   const handleCreateProject = () => {
     navigate("/projects/new");
