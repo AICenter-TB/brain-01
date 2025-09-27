@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MessageCircle, Send, X, Loader2 } from "lucide-react";
+import { MessageCircle, Send, X, Loader2, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -33,6 +33,7 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   // Load projects when dialog opens
   useEffect(() => {
     if (isOpen) {
+      console.log('AgentTestChat opened, loading projects...');
       loadProjects();
       setMessages([]);
       setSelectedProjectId("");
@@ -54,13 +55,43 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   const loadProjects = async () => {
     setLoadingProjects(true);
     try {
+      console.log('Loading projects for AI Center...');
+      
+      // Try to get current user first
+      const { data: user, error: userError } = await supabase.auth.getUser();
+      console.log('Current user:', user?.user?.id);
+      
+      if (userError) {
+        console.error('User error:', userError);
+      }
+
+      // Get projects - for AI Center users, they should be able to see all projects for testing
       const { data, error } = await supabase
         .from('projects')
-        .select('id, nome')
+        .select('id, nome, user_id')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
-      setProjects(data || []);
+      console.log('Projects query result:', { data, error });
+
+      if (error) {
+        console.error('Error loading projects:', error);
+        // Try a more verbose error log
+        toast({
+          variant: "destructive",
+          title: "Error loading projects", 
+          description: `Failed to load projects: ${error.message}`
+        });
+      } else {
+        console.log('Projects loaded successfully:', data?.length || 0, 'projects');
+        setProjects(data || []);
+        
+        if (!data || data.length === 0) {
+          toast({
+            title: "No projects found",
+            description: "No projects are available for testing. Please create a project first."
+          });
+        }
+      }
     } catch (error) {
       console.error('Error loading projects:', error);
       toast({
@@ -134,22 +165,39 @@ Sample context available: ${projectContext.substring(0, 300)}${projectContext.le
           <label className="text-sm font-medium text-foreground mb-2 block">
             Select Project for Testing
           </label>
-          <Select 
-            value={selectedProjectId} 
-            onValueChange={setSelectedProjectId}
-            disabled={loadingProjects}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder={loadingProjects ? "Loading projects..." : "Choose a project"} />
-            </SelectTrigger>
-            <SelectContent>
-              {projects.map((project) => (
-                <SelectItem key={project.id} value={project.id}>
-                  {project.nome}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex gap-2">
+            <Select 
+              value={selectedProjectId} 
+              onValueChange={setSelectedProjectId}
+              disabled={loadingProjects}
+            >
+              <SelectTrigger className="flex-1">
+                <SelectValue placeholder={loadingProjects ? "Loading projects..." : "Choose a project"} />
+              </SelectTrigger>
+              <SelectContent>
+                {loadingProjects ? (
+                  <SelectItem value="" disabled>Loading projects...</SelectItem>
+                ) : projects.length === 0 ? (
+                  <SelectItem value="" disabled>No projects found</SelectItem>
+                ) : (
+                  projects.map((project) => (
+                    <SelectItem key={project.id} value={project.id}>
+                      {project.nome}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={loadProjects}
+              disabled={loadingProjects}
+              title="Reload projects"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingProjects ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
           {!selectedProjectId && (
             <p className="text-xs text-muted-foreground mt-1">
               Select a project to enable chat testing with vectorized data
