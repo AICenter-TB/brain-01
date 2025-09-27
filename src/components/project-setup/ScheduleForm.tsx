@@ -61,10 +61,32 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
     onSubmit(etapas);
   }, [etapas, onSubmit]);
 
+  // Convert selected stages to etapas when stages change
+  useEffect(() => {
+    if (selectedStages.length > 0) {
+      const stageEtapas = selectedStages.map(stage => ({
+        id: crypto.randomUUID(),
+        nome: stage.name,
+        descricao: stage.description || '',
+        inicio: new Date().toISOString().split('T')[0],
+        fimPrevisto: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days from now
+        responsavelEmail: undefined,
+        agentesIA: stage.required_agents || []
+      }));
+      
+      // Merge with existing manual etapas
+      const manualEtapas = etapas.filter(etapa => 
+        !selectedStages.some(stage => stage.name === etapa.nome)
+      );
+      
+      setEtapas([...stageEtapas, ...manualEtapas]);
+    }
+  }, [selectedStages]);
+
   // Communicate validation state to parent
   useEffect(() => {
     if (onValidationChange) {
-      const hasValidEtapas = etapas.length > 0 && 
+      const hasValidEtapas = (etapas.length > 0 || selectedStages.length > 0) && 
         etapas.every(etapa => 
           etapa.nome && 
           etapa.inicio && 
@@ -74,7 +96,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       
       onValidationChange(hasValidEtapas, hasValidEtapas ? etapas : null);
     }
-  }, [etapas, onValidationChange]);
+  }, [etapas, selectedStages, onValidationChange]);
 
   const resetEtapaForm = () => {
     setNome("");

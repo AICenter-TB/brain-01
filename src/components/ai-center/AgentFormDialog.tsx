@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { Sparkles, Loader2, ExternalLink } from "lucide-react";
 
 interface Agent {
   id: string;
@@ -19,6 +20,7 @@ interface Agent {
   color: string | null;
   icon: string | null;
   prompt: string | null;
+  icone_url: string | null;
 }
 
 interface AgentFormDialogProps {
@@ -54,6 +56,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     capabilities: '',
     status: 'available'
   });
+  const [isGeneratingIcon, setIsGeneratingIcon] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -94,7 +97,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         icon: data.icon,
         prompt: data.prompt || null,
         capabilities: data.capabilities.split(',').map(c => c.trim()).filter(Boolean),
-        status: data.status
+        status: data.status,
+        icone_url: null
       };
 
       if (agent) {
@@ -103,15 +107,25 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
           .update(agentData)
           .eq('id', agent.id);
         if (error) throw error;
+        return null;
       } else {
-        const { error } = await supabase
+        const { data: insertData, error } = await supabase
           .from('agents')
-          .insert(agentData);
+          .insert(agentData)
+          .select('id')
+          .single();
         if (error) throw error;
+        return insertData;
       }
     },
-    onSuccess: () => {
+    onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
+      
+      // If creating a new agent, generate icon
+      if (!agent && data?.id) {
+        await generateAgentIcon(data.id);
+      }
+      
       toast({
         title: agent ? "Agent updated" : "Agent created",
         description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
@@ -127,12 +141,47 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     }
   });
 
+  const generateAgentIcon = async (agentId: string) => {
+    setIsGeneratingIcon(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-agent-icon', {
+        body: {
+          agentId,
+          agentName: formData.name,
+          agentDescription: formData.description,
+          agentCategory: formData.category
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.success) {
+        toast({
+          title: "Icon generated successfully",
+          description: "AI-generated icon has been saved for the agent."
+        });
+        queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
+      } else {
+        throw new Error(data.error || 'Failed to generate icon');
+      }
+    } catch (error) {
+      console.error('Error generating icon:', error);
+      toast({
+        variant: "destructive",
+        title: "Error generating icon",
+        description: "Failed to generate AI icon. You can try again later."
+      });
+    } finally {
+      setIsGeneratingIcon(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.category) {
       toast({
-        title: "Campos obrigatórios",
-        description: "Nome e categoria são obrigatórios",
+        title: "Required fields",
+        description: "Name and category are required",
         variant: "destructive",
       });
       return;
@@ -234,12 +283,24 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
 
             <div>
               <Label htmlFor="icon">Icon</Label>
-              <Input
-                id="icon"
-                value={formData.icon}
-                onChange={(e) => setFormData(prev => ({ ...prev, icon: e.target.value }))}
-                placeholder="Icon name"
-              />
+              <div className="space-y-2">
+                <Input
+                  id="icon"
+                  value={formData.icon}
+                  onChange={(e) => setFormData(prev => ({ ...prev, icon: e.target.value }))}
+                  placeholder="Icon name (lucide-react)"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => window.open('https://lucide.dev/icons', '_blank')}
+                >
+                  <ExternalLink className="w-3 h-3 mr-1" />
+                  Browse Icons
+                </Button>
+              </div>
             </div>
 
             <div>
@@ -263,8 +324,26 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Saving...' : agent ? 'Update' : 'Create'}
+            <Button 
+              type="submit" 
+              disabled={mutation.isPending || isGeneratingIcon}
+            >
+              {mutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : isGeneratingIcon ? (
+                <>
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  Generating Icon...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  {agent ? 'Update' : 'Create'} Agent
+                </>
+              )}
             </Button>
           </div>
         </form>

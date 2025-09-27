@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MessageCircle, Send, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MessageCircle, Send, X, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 interface Agent {
   id: string;
@@ -19,17 +22,59 @@ interface AgentTestChatProps {
 }
 
 export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([
-    {
-      role: 'assistant',
-      content: `Hello! I'm ${agent.name}. ${agent.description || 'How can I help you today?'}`
-    }
-  ]);
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [projects, setProjects] = useState<Array<{ id: string; nome: string }>>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [loadingProjects, setLoadingProjects] = useState(false);
+  const { toast } = useToast();
+
+  // Load projects when dialog opens
+  useEffect(() => {
+    if (isOpen) {
+      loadProjects();
+      setMessages([]);
+      setSelectedProjectId("");
+      setInputMessage("");
+    }
+  }, [isOpen]);
+
+  // Update initial message when project is selected
+  useEffect(() => {
+    if (selectedProjectId) {
+      const selectedProject = projects.find(p => p.id === selectedProjectId);
+      setMessages([{
+        role: 'assistant',
+        content: `Hello! I'm ${agent.name}. I'm now connected to project "${selectedProject?.nome}". ${agent.description || 'How can I help you analyze this project?'}`
+      }]);
+    }
+  }, [selectedProjectId, agent.name, agent.description, projects]);
+
+  const loadProjects = async () => {
+    setLoadingProjects(true);
+    try {
+      const { data, error } = await supabase
+        .from('projects')
+        .select('id, nome')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setProjects(data || []);
+    } catch (error) {
+      console.error('Error loading projects:', error);
+      toast({
+        variant: "destructive",
+        title: "Error loading projects",
+        description: "Failed to load projects for testing."
+      });
+    } finally {
+      setLoadingProjects(false);
+    }
+  };
 
   const sendMessage = async () => {
-    if (!inputMessage.trim()) return;
+    if (!inputMessage.trim() || !selectedProjectId) return;
 
     const userMessage = inputMessage.trim();
     setInputMessage("");
@@ -37,13 +82,27 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
     setIsLoading(true);
 
     try {
-      // This is a test simulation - in real implementation, this would call the agent
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Get project documents for context
+      const { data: documents, error } = await supabase
+        .from('documents')
+        .select('content')
+        .eq('project_id', selectedProjectId);
+
+      if (error) throw error;
+
+      const projectContext = documents?.map(doc => doc.content).join('\n\n') || '';
       
-      const mockResponse = `Thank you for your message: "${userMessage}". This is a test response from ${agent.name}. In a real implementation, this would be processed using the agent's prompt: ${agent.prompt?.substring(0, 100)}...`;
+      const mockResponse = `Based on the project context, I (${agent.name}) would analyze: "${userMessage}". 
+
+Project has ${documents?.length || 0} documents available for analysis.
+
+This is a test response. In a real implementation, I would use my prompt: "${agent.prompt?.substring(0, 200)}..." along with the project's vectorized data to provide detailed insights.
+
+Sample context available: ${projectContext.substring(0, 300)}${projectContext.length > 300 ? '...' : ''}`;
       
       setMessages(prev => [...prev, { role: 'assistant', content: mockResponse }]);
     } catch (error) {
+      console.error('Error sending message:', error);
       setMessages(prev => [...prev, { 
         role: 'assistant', 
         content: 'Sorry, there was an error processing your message. Please try again.' 
@@ -69,6 +128,34 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
             Test Chat - {agent.name}
           </DialogTitle>
         </DialogHeader>
+
+        {/* Project Selection */}
+        <div className="mb-4">
+          <label className="text-sm font-medium text-foreground mb-2 block">
+            Select Project for Testing
+          </label>
+          <Select 
+            value={selectedProjectId} 
+            onValueChange={setSelectedProjectId}
+            disabled={loadingProjects}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={loadingProjects ? "Loading projects..." : "Choose a project"} />
+            </SelectTrigger>
+            <SelectContent>
+              {projects.map((project) => (
+                <SelectItem key={project.id} value={project.id}>
+                  {project.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {!selectedProjectId && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Select a project to enable chat testing with vectorized data
+            </p>
+          )}
+        </div>
 
         <div className="flex-1 flex flex-col gap-4">
           {/* Messages */}
@@ -108,12 +195,19 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="Type your message..."
-              disabled={isLoading}
+              placeholder={selectedProjectId ? "Type your message..." : "Select a project first..."}
+              disabled={isLoading || !selectedProjectId}
               className="flex-1"
             />
-            <Button onClick={sendMessage} disabled={isLoading || !inputMessage.trim()}>
-              <Send className="w-4 h-4" />
+            <Button 
+              onClick={sendMessage} 
+              disabled={isLoading || !inputMessage.trim() || !selectedProjectId}
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
             </Button>
           </div>
 

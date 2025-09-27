@@ -20,6 +20,7 @@ interface Agent {
   color: string | null;
   icon: string | null;
   prompt: string | null;
+  icone_url: string | null;
   created_at: string;
 }
 
