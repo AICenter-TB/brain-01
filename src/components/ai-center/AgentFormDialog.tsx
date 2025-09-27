@@ -101,7 +101,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         prompt: data.prompt || null,
         capabilities: data.capabilities.split(',').map(c => c.trim()).filter(Boolean),
         status: data.status,
-        icone_url: null
+        icone_url: currentIconUrl || (agent?.icone_url || null)
       };
 
       if (agent) {
