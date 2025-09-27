@@ -41,7 +41,8 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
     estimated_duration: '',
     required_agents: '',
     deliverables: '',
-    status: 'active'
+    status: 'active',
+    icon: ''
   });
 
   const { toast } = useToast();
@@ -70,7 +71,8 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
         estimated_duration: stage.estimated_duration || '',
         required_agents: stage.required_agents?.join(', ') || '',
         deliverables: stage.deliverables?.join(', ') || '',
-        status: stage.status
+        status: stage.status,
+        icon: (stage as any).icon || ''
       });
     } else {
       setFormData({
@@ -81,7 +83,8 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
         estimated_duration: '',
         required_agents: '',
         deliverables: '',
-        status: 'active'
+        status: 'active',
+        icon: ''
       });
     }
   }, [stage]);
@@ -115,15 +118,15 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stages'] });
       toast({
-        title: stage ? "Etapa atualizada" : "Etapa criada",
-        description: stage ? "Etapa foi atualizada com sucesso" : "Nova etapa foi criada com sucesso",
+        title: stage ? "Stage updated" : "Stage created",
+        description: stage ? "Stage has been updated successfully" : "New stage has been created successfully",
       });
       onClose();
     },
     onError: () => {
       toast({
-        title: "Erro",
-        description: "Erro ao salvar etapa",
+        title: "Error",
+        description: "Error saving stage",
         variant: "destructive",
       });
     }
@@ -133,8 +136,8 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
     e.preventDefault();
     if (!formData.name) {
       toast({
-        title: "Campo obrigatório",
-        description: "Nome é obrigatório",
+        title: "Required field",
+        description: "Name is required",
         variant: "destructive",
       });
       return;
@@ -147,31 +150,31 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {stage ? 'Editar Etapa' : 'Nova Etapa'}
+            {stage ? 'Edit Stage' : 'New Stage'}
           </DialogTitle>
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="name">Nome *</Label>
+              <Label htmlFor="name">Name *</Label>
               <Input
                 id="name"
                 value={formData.name}
                 onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="Nome da etapa"
+                placeholder="Stage name"
                 required
               />
             </div>
             
             <div>
-              <Label htmlFor="category">Categoria</Label>
+              <Label htmlFor="category">Category</Label>
               <Select 
                 value={formData.category_id} 
                 onValueChange={(value) => setFormData(prev => ({ ...prev, category_id: value }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione uma categoria" />
+                  <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
                   {categories?.map(category => (
@@ -185,19 +188,19 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
           </div>
 
           <div>
-            <Label htmlFor="description">Descrição</Label>
+            <Label htmlFor="description">Description</Label>
             <Textarea
               id="description"
               value={formData.description}
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-              placeholder="Descrição da etapa"
+              placeholder="Stage description"
               rows={3}
             />
           </div>
 
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <Label htmlFor="order_index">Ordem</Label>
+              <Label htmlFor="order_index">Order</Label>
               <Input
                 id="order_index"
                 type="number"
@@ -208,12 +211,12 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
             </div>
 
             <div>
-              <Label htmlFor="estimated_duration">Duração Estimada</Label>
+              <Label htmlFor="estimated_duration">Estimated Duration</Label>
               <Input
                 id="estimated_duration"
                 value={formData.estimated_duration}
                 onChange={(e) => setFormData(prev => ({ ...prev, estimated_duration: e.target.value }))}
-                placeholder="Ex: 2-3 dias"
+                placeholder="e.g. 2-3 days"
               />
             </div>
 
@@ -227,39 +230,60 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Ativo</SelectItem>
-                  <SelectItem value="inactive">Inativo</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div>
-            <Label htmlFor="required_agents">Agentes Necessários</Label>
+            <Label htmlFor="required_agents">Required Agents</Label>
             <Input
               id="required_agents"
               value={formData.required_agents}
               onChange={(e) => setFormData(prev => ({ ...prev, required_agents: e.target.value }))}
-              placeholder="Agentes separados por vírgula"
+              placeholder="Agents separated by comma"
             />
           </div>
 
           <div>
-            <Label htmlFor="deliverables">Entregáveis</Label>
+            <Label htmlFor="deliverables">Deliverables</Label>
             <Input
               id="deliverables"
               value={formData.deliverables}
               onChange={(e) => setFormData(prev => ({ ...prev, deliverables: e.target.value }))}
-              placeholder="Entregáveis separados por vírgula"
+              placeholder="Deliverables separated by comma"
             />
+          </div>
+
+          <div>
+            <Label htmlFor="icon">Icon</Label>
+            <div className="flex gap-2">
+              <Input
+                id="icon"
+                value={formData.icon || ''}
+                onChange={(e) => setFormData(prev => ({ ...prev, icon: e.target.value }))}
+                placeholder="Icon name (e.g., search, target, lightbulb)"
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => window.open('https://lucide.dev/icons/', '_blank')}
+                className="shrink-0"
+              >
+                Browse Icons
+              </Button>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
+              Cancel
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Salvando...' : stage ? 'Atualizar' : 'Criar'}
+              {mutation.isPending ? 'Saving...' : stage ? 'Update' : 'Create'}
             </Button>
           </div>
         </form>

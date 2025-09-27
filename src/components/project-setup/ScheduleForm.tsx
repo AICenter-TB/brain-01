@@ -15,6 +15,7 @@ import {
 } from "@/lib/validation/projectSchemas";
 import { useProjectSetupStore, type EtapaProjeto } from "@/lib/stores/projectSetupStore";
 import EtapasList from "./EtapasList";
+import { StageSelector } from "./StageSelector";
 
 interface ScheduleFormProps {
   onSubmit: (data: EtapaProjeto[]) => void;
@@ -23,24 +24,17 @@ interface ScheduleFormProps {
   hasTeamMembers: boolean;
 }
 
-// Predefined stages list
-const PREDEFINED_STAGES = [
-  "Interview Co-Creator",
-  "Interview Analysis", 
-  "Capabilities Mapping",
-  "Internal Strategic Challenges Mapping",
-  "Innovation Readiness",
-  "Internal Diagnosis Overview",
-  "Benchmark",
-  "Market Research",
-  "Trends",
-  "Ecosystem Mapping",
-  "Ideation Session",
-  "Innovation Horizons",
-  "Business Model",
-  "Maturity Level",
-  "UX/UI Assistant"
-];
+interface Stage {
+  id: string;
+  name: string;
+  description: string | null;
+  category_id: string | null;
+  order_index: number;
+  estimated_duration: string | null;
+  required_agents: string[];
+  deliverables: string[] | null;
+  status: string;
+}
 
 const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTeamMembers }: ScheduleFormProps) => {
   const { toast } = useToast();
@@ -49,6 +43,8 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
   
   const [etapas, setEtapas] = useState<EtapaProjeto[]>(defaultValues);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [selectedStages, setSelectedStages] = useState<Stage[]>([]);
+  const [showManualForm, setShowManualForm] = useState(false);
   
   // Form for adding individual etapas
   const [nome, setNome] = useState("");
@@ -280,32 +276,47 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
         </div>
       </div>
 
-      {/* Add Etapa Section */}
+      {/* Stage Selection Section */}
       <div className="mb-8">
-        <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-          <Plus className="w-5 h-5 text-coral" />
-          {editingIndex !== null ? "Edit Stage" : "Add Stage"}
-        </h3>
-        
-        <div className="space-y-4">
-          {/* First Row: Nome da Etapa */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium text-foreground">
-              Stage Name *
-            </Label>
-            <Select value={nome} onValueChange={setNome}>
-              <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-coral/40">
-                <SelectValue placeholder="Select a stage" />
-              </SelectTrigger>
-              <SelectContent>
-                {PREDEFINED_STAGES.map((stage) => (
-                  <SelectItem key={`stage-${stage}`} value={stage}>
-                    {stage}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Plus className="w-5 h-5 text-coral" />
+            Project Stages
+          </h3>
+          <Button
+            variant="outline"
+            onClick={() => setShowManualForm(!showManualForm)}
+            size="sm"
+          >
+            {showManualForm ? "Use Stage Selector" : "Add Custom Stage"}
+          </Button>
+        </div>
+
+        {!showManualForm ? (
+          <StageSelector 
+            onStagesChange={setSelectedStages}
+            selectedStages={selectedStages}
+          />
+        ) : (
+          <div>
+            <h4 className="text-md font-semibold text-foreground mb-4 flex items-center gap-2">
+              <Plus className="w-4 h-4 text-coral" />
+              {editingIndex !== null ? "Edit Stage" : "Add Custom Stage"}
+            </h4>
+            
+            <div className="space-y-4">
+              {/* First Row: Nome da Etapa */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-foreground">
+                  Stage Name *
+                </Label>
+                <Input
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  placeholder="Enter custom stage name"
+                  className="focus-visible:ring-2 focus-visible:ring-coral/40"
+                />
+              </div>
 
           {/* Second Row: Descrição */}
           <div className="space-y-2">
@@ -397,16 +408,18 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
             {editingIndex !== null ? "Save Changes" : "+ Add Stage"}
           </Button>
 
-          {editingIndex !== null && (
-            <Button
-              variant="outline"
-              onClick={resetEtapaForm}
-              className="w-full"
-            >
-              Cancel Edit
-            </Button>
-          )}
-        </div>
+              {editingIndex !== null && (
+                <Button
+                  variant="outline"
+                  onClick={resetEtapaForm}
+                  className="w-full"
+                >
+                  Cancel Edit
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Etapas List */}
