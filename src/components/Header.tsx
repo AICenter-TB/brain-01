@@ -54,6 +54,19 @@ const Header = () => {
               <span className="sr-only">Alternar tema</span>
             </Button>
             
+            {/* Logout Icon - visible when user is authenticated */}
+            {user && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-9 w-9"
+                onClick={handleSignOut}
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="sr-only">Logout</span>
+              </Button>
+            )}
+            
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
