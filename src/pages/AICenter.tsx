@@ -1,34 +1,54 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Brain, Settings, Layers, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Brain, Settings, Layers, Target, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 import { AgentsManagement } from "@/components/ai-center/AgentsManagement";
 import { StageCategoriesManagement } from "@/components/ai-center/StageCategoriesManagement";
 import { StagesManagement } from "@/components/ai-center/StagesManagement";
 
 export default function AICenter() {
+  const { theme, setTheme } = useTheme();
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-6">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">AI Center</h1>
-          <p className="text-muted-foreground">
-            Gerencie agentes de IA, categorias de etapas e etapas do sistema
-          </p>
+        {/* Header with theme toggle */}
+        <div className="mb-8 flex justify-between items-start">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground mb-2">AI Center</h1>
+            <p className="text-muted-foreground">
+              Manage AI agents, stage categories and system stages
+            </p>
+          </div>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="h-9 w-9"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+            <span className="sr-only">Toggle theme</span>
+          </Button>
         </div>
 
         <Tabs defaultValue="agents" className="space-y-6">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="agents" className="flex items-center gap-2">
               <Brain className="w-4 h-4" />
-              Agentes
+              Agents
             </TabsTrigger>
             <TabsTrigger value="stage-categories" className="flex items-center gap-2">
               <Layers className="w-4 h-4" />
-              Categorias de Etapas
+              Stage Categories
             </TabsTrigger>
             <TabsTrigger value="stages" className="flex items-center gap-2">
               <Target className="w-4 h-4" />
-              Etapas
+              Stages
             </TabsTrigger>
           </TabsList>
 
@@ -37,10 +57,10 @@ export default function AICenter() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Brain className="w-5 h-5" />
-                  Gerenciamento de Agentes
+                  Agents Management
                 </CardTitle>
                 <CardDescription>
-                  Crie, edite e gerencie agentes de IA do sistema
+                  Create, edit and manage AI agents in the system
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -54,10 +74,10 @@ export default function AICenter() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Layers className="w-5 h-5" />
-                  Categorias de Etapas
+                  Stage Categories
                 </CardTitle>
                 <CardDescription>
-                  Organize etapas em categorias para melhor estruturação
+                  Organize stages into categories for better structure
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -71,10 +91,10 @@ export default function AICenter() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Target className="w-5 h-5" />
-                  Gerenciamento de Etapas
+                  Stages Management
                 </CardTitle>
                 <CardDescription>
-                  Configure etapas do processo e seus requisitos
+                  Configure process stages and their requirements
                 </CardDescription>
               </CardHeader>
               <CardContent>

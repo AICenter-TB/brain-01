@@ -48,14 +48,14 @@ export function StageCategoriesManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stage-categories'] });
       toast({
-        title: "Categoria excluída",
-        description: "Categoria foi excluída com sucesso",
+        title: "Category deleted",
+        description: "Category has been deleted successfully",
       });
     },
     onError: () => {
       toast({
-        title: "Erro",
-        description: "Erro ao excluir categoria",
+        title: "Error",
+        description: "Error deleting category",
         variant: "destructive",
       });
     }
@@ -71,7 +71,7 @@ export function StageCategoriesManagement() {
   };
 
   const handleDelete = (category: StageCategory) => {
-    if (confirm(`Tem certeza que deseja excluir a categoria "${category.name}"?`)) {
+    if (confirm(`Are you sure you want to delete the category "${category.name}"?`)) {
       deleteCategoryMutation.mutate(category.id);
     }
   };
@@ -87,7 +87,7 @@ export function StageCategoriesManagement() {
   };
 
   if (isLoading) {
-    return <div>Carregando categorias...</div>;
+    return <div>Loading categories...</div>;
   }
 
   return (
@@ -96,7 +96,7 @@ export function StageCategoriesManagement() {
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
           <Input
-            placeholder="Buscar categorias..."
+            placeholder="Search categories..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -104,7 +104,7 @@ export function StageCategoriesManagement() {
         </div>
         <Button onClick={handleCreateNew}>
           <Plus className="w-4 h-4 mr-2" />
-          Nova Categoria
+          New Category
         </Button>
       </div>
 
@@ -136,7 +136,7 @@ export function StageCategoriesManagement() {
                   onClick={() => handleEdit(category)}
                 >
                   <Pencil className="w-3 h-3 mr-1" />
-                  Editar
+                  Edit
                 </Button>
                 <Button
                   variant="outline"
@@ -145,7 +145,7 @@ export function StageCategoriesManagement() {
                   className="text-red-600 hover:text-red-700"
                 >
                   <Trash2 className="w-3 h-3 mr-1" />
-                  Excluir
+                  Delete
                 </Button>
               </div>
             </div>

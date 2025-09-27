@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, MessageCircle } from "lucide-react";
 import { AgentFormDialog } from "./AgentFormDialog";
+import { AgentTestChat } from "./AgentTestChat";
 import { useToast } from "@/hooks/use-toast";
 
 interface Agent {
@@ -26,6 +27,8 @@ export function AgentsManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatAgent, setChatAgent] = useState<Agent | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -54,14 +57,14 @@ export function AgentsManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
       toast({
-        title: "Status atualizado",
-        description: "Status do agente foi alterado com sucesso",
+        title: "Status updated",
+        description: "Agent status has been changed successfully",
       });
     },
     onError: () => {
       toast({
-        title: "Erro",
-        description: "Erro ao alterar status do agente",
+        title: "Error",
+        description: "Error changing agent status",
         variant: "destructive",
       });
     }
@@ -79,14 +82,14 @@ export function AgentsManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
       toast({
-        title: "Agente excluído",
-        description: "Agente foi excluído com sucesso",
+        title: "Agent deleted",
+        description: "Agent has been deleted successfully",
       });
     },
     onError: () => {
       toast({
-        title: "Erro",
-        description: "Erro ao excluir agente",
+        title: "Error",
+        description: "Error deleting agent",
         variant: "destructive",
       });
     }
@@ -108,7 +111,7 @@ export function AgentsManagement() {
   };
 
   const handleDelete = (agent: Agent) => {
-    if (confirm(`Tem certeza que deseja excluir o agente "${agent.name}"?`)) {
+    if (confirm(`Are you sure you want to delete the agent "${agent.name}"?`)) {
       deleteAgentMutation.mutate(agent.id);
     }
   };
@@ -123,12 +126,22 @@ export function AgentsManagement() {
     setEditingAgent(null);
   };
 
+  const handleTestAgent = (agent: Agent) => {
+    setChatAgent(agent);
+    setIsChatOpen(true);
+  };
+
+  const handleCloseChatDialog = () => {
+    setIsChatOpen(false);
+    setChatAgent(null);
+  };
+
   const getStatusColor = (status: string) => {
     return status === 'available' ? 'bg-green-500' : 'bg-red-500';
   };
 
   if (isLoading) {
-    return <div>Carregando agentes...</div>;
+    return <div>Loading agents...</div>;
   }
 
   return (
@@ -137,7 +150,7 @@ export function AgentsManagement() {
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
           <Input
-            placeholder="Buscar agentes..."
+            placeholder="Search agents..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -145,7 +158,7 @@ export function AgentsManagement() {
         </div>
         <Button onClick={handleCreateNew}>
           <Plus className="w-4 h-4 mr-2" />
-          Novo Agente
+          New Agent
         </Button>
       </div>
 
@@ -172,7 +185,7 @@ export function AgentsManagement() {
                   variant="secondary" 
                   className={`text-white ${getStatusColor(agent.status)}`}
                 >
-                  {agent.status === 'available' ? 'Ativo' : 'Inativo'}
+                  {agent.status === 'available' ? 'Active' : 'Inactive'}
                 </Badge>
                 <Switch
                   checked={agent.status === 'available'}
@@ -199,10 +212,18 @@ export function AgentsManagement() {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={() => handleTestAgent(agent)}
+              >
+                <MessageCircle className="w-3 h-3 mr-1" />
+                Test Chat
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => handleEdit(agent)}
               >
                 <Pencil className="w-3 h-3 mr-1" />
-                Editar
+                Edit
               </Button>
               <Button
                 variant="outline"
@@ -211,7 +232,7 @@ export function AgentsManagement() {
                 className="text-red-600 hover:text-red-700"
               >
                 <Trash2 className="w-3 h-3 mr-1" />
-                Excluir
+                Delete
               </Button>
             </div>
           </div>
@@ -223,6 +244,14 @@ export function AgentsManagement() {
         onClose={handleCloseDialog}
         agent={editingAgent}
       />
+
+      {chatAgent && (
+        <AgentTestChat
+          agent={chatAgent}
+          isOpen={isChatOpen}
+          onClose={handleCloseChatDialog}
+        />
+      )}
     </div>
   );
 }

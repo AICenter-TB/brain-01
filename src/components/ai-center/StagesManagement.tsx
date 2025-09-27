@@ -63,14 +63,14 @@ export function StagesManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stages'] });
       toast({
-        title: "Etapa excluída",
-        description: "Etapa foi excluída com sucesso",
+        title: "Stage deleted",
+        description: "Stage has been deleted successfully",
       });
     },
     onError: () => {
       toast({
-        title: "Erro",
-        description: "Erro ao excluir etapa",
+        title: "Error",
+        description: "Error deleting stage",
         variant: "destructive",
       });
     }
@@ -86,7 +86,7 @@ export function StagesManagement() {
   };
 
   const handleDelete = (stage: Stage) => {
-    if (confirm(`Tem certeza que deseja excluir a etapa "${stage.name}"?`)) {
+    if (confirm(`Are you sure you want to delete the stage "${stage.name}"?`)) {
       deleteStageMutation.mutate(stage.id);
     }
   };
@@ -106,7 +106,7 @@ export function StagesManagement() {
   };
 
   if (isLoading) {
-    return <div>Carregando etapas...</div>;
+    return <div>Loading stages...</div>;
   }
 
   return (
@@ -115,7 +115,7 @@ export function StagesManagement() {
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
           <Input
-            placeholder="Buscar etapas..."
+            placeholder="Search stages..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -123,7 +123,7 @@ export function StagesManagement() {
         </div>
         <Button onClick={handleCreateNew}>
           <Plus className="w-4 h-4 mr-2" />
-          Nova Etapa
+          New Stage
         </Button>
       </div>
 
@@ -148,7 +148,7 @@ export function StagesManagement() {
                     variant="secondary" 
                     className={`text-white ${getStatusColor(stage.status)}`}
                   >
-                    {stage.status === 'active' ? 'Ativo' : 'Inativo'}
+                    {stage.status === 'active' ? 'Active' : 'Inactive'}
                   </Badge>
                 </div>
                 
@@ -158,7 +158,7 @@ export function StagesManagement() {
                 
                 {stage.estimated_duration && (
                   <p className="text-xs text-muted-foreground">
-                    Duração estimada: {stage.estimated_duration}
+                    Estimated duration: {stage.estimated_duration}
                   </p>
                 )}
               </div>
@@ -170,7 +170,7 @@ export function StagesManagement() {
                   onClick={() => handleEdit(stage)}
                 >
                   <Pencil className="w-3 h-3 mr-1" />
-                  Editar
+                  Edit
                 </Button>
                 <Button
                   variant="outline"
@@ -179,14 +179,14 @@ export function StagesManagement() {
                   className="text-red-600 hover:text-red-700"
                 >
                   <Trash2 className="w-3 h-3 mr-1" />
-                  Excluir
+                  Delete
                 </Button>
               </div>
             </div>
             
             {stage.required_agents && stage.required_agents.length > 0 && (
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Agentes necessários:</p>
+                <p className="text-xs text-muted-foreground mb-1">Required agents:</p>
                 <div className="flex flex-wrap gap-1">
                   {stage.required_agents.map((agent, index) => (
                     <Badge key={index} variant="outline" className="text-xs">
@@ -199,7 +199,7 @@ export function StagesManagement() {
             
             {stage.deliverables && stage.deliverables.length > 0 && (
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Entregáveis:</p>
+                <p className="text-xs text-muted-foreground mb-1">Deliverables:</p>
                 <div className="flex flex-wrap gap-1">
                   {stage.deliverables.map((deliverable, index) => (
                     <Badge key={index} variant="outline" className="text-xs">

@@ -29,13 +29,13 @@ interface AgentFormDialogProps {
 
 const AGENT_CATEGORIES = [
   'Marketing',
-  'Vendas', 
-  'Atendimento',
-  'Análise',
-  'Criação',
-  'Planejamento',
-  'Pesquisa',
-  'Outro'
+  'Sales', 
+  'Customer Service',
+  'Analysis',
+  'Content Creation',
+  'Planning',
+  'Research',
+  'Other'
 ];
 
 const AVAILABLE_COLORS = [
@@ -113,15 +113,15 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
       toast({
-        title: agent ? "Agente atualizado" : "Agente criado",
-        description: agent ? "Agente foi atualizado com sucesso" : "Novo agente foi criado com sucesso",
+        title: agent ? "Agent updated" : "Agent created",
+        description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
       });
       onClose();
     },
     onError: () => {
       toast({
-        title: "Erro",
-        description: "Erro ao salvar agente",
+        title: "Error",
+        description: "Error saving agent",
         variant: "destructive",
       });
     }
@@ -145,31 +145,31 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {agent ? 'Editar Agente' : 'Novo Agente'}
+            {agent ? 'Edit Agent' : 'New Agent'}
           </DialogTitle>
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="name">Nome *</Label>
+              <Label htmlFor="name">Name *</Label>
               <Input
                 id="name"
                 value={formData.name}
                 onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="Nome do agente"
+                placeholder="Agent name"
                 required
               />
             </div>
             
             <div>
-              <Label htmlFor="category">Categoria *</Label>
+              <Label htmlFor="category">Category *</Label>
               <Select 
                 value={formData.category} 
                 onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione uma categoria" />
+                  <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
                   {AGENT_CATEGORIES.map(category => (
@@ -183,40 +183,40 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
           </div>
 
           <div>
-            <Label htmlFor="description">Descrição</Label>
+            <Label htmlFor="description">Description</Label>
             <Textarea
               id="description"
               value={formData.description}
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-              placeholder="Descrição do agente"
+              placeholder="Agent description"
               rows={3}
             />
           </div>
 
           <div>
-            <Label htmlFor="prompt">Prompt do Sistema</Label>
+            <Label htmlFor="prompt">System Prompt</Label>
             <Textarea
               id="prompt"
               value={formData.prompt}
               onChange={(e) => setFormData(prev => ({ ...prev, prompt: e.target.value }))}
-              placeholder="Prompt que define o comportamento do agente"
+              placeholder="Prompt that defines the agent's behavior"
               rows={5}
             />
           </div>
 
           <div>
-            <Label htmlFor="capabilities">Capacidades</Label>
+            <Label htmlFor="capabilities">Capabilities</Label>
             <Input
               id="capabilities"
               value={formData.capabilities}
               onChange={(e) => setFormData(prev => ({ ...prev, capabilities: e.target.value }))}
-              placeholder="Capacidades separadas por vírgula"
+              placeholder="Capabilities separated by commas"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <Label htmlFor="color">Cor</Label>
+              <Label htmlFor="color">Color</Label>
               <div className="flex gap-2 mt-2">
                 {AVAILABLE_COLORS.map(color => (
                   <button
@@ -233,12 +233,12 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
             </div>
 
             <div>
-              <Label htmlFor="icon">Ícone</Label>
+              <Label htmlFor="icon">Icon</Label>
               <Input
                 id="icon"
                 value={formData.icon}
                 onChange={(e) => setFormData(prev => ({ ...prev, icon: e.target.value }))}
-                placeholder="Nome do ícone"
+                placeholder="Icon name"
               />
             </div>
 
@@ -252,8 +252,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="available">Ativo</SelectItem>
-                  <SelectItem value="disabled">Inativo</SelectItem>
+                  <SelectItem value="available">Active</SelectItem>
+                  <SelectItem value="disabled">Inactive</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -261,10 +261,10 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
 
           <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
+              Cancel
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Salvando...' : agent ? 'Atualizar' : 'Criar'}
+              {mutation.isPending ? 'Saving...' : agent ? 'Update' : 'Create'}
             </Button>
           </div>
         </form>
