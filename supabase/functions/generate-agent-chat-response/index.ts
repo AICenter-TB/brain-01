@@ -18,7 +18,7 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!openAIApiKey || !supabaseUrl || !supabaseServiceKey) {
-      throw new Error('Chaves de API necessárias não configuradas');
+      throw new Error('Required API keys not configured');
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -27,15 +27,15 @@ serve(async (req) => {
       agent_id, 
       project_id, 
       user_message, 
-      documents_context, 
+      document_context = [], 
       chat_history = [],
-      generate_result = false,
-      save_document = false
+      save_as_document = false,
+      selected_documents = []
     } = await req.json();
 
-    console.log('Gerando resposta do agente:', { agent_id, project_id, user_message });
+    console.log('Generating agent response:', { agent_id, project_id, user_message });
 
-    // Buscar dados do agente
+    // Fetch agent data
     const { data: agentData, error: agentError } = await supabase
       .from('agents')
       .select('*')
@@ -43,11 +43,11 @@ serve(async (req) => {
       .single();
 
     if (agentError) {
-      console.error('Erro ao buscar agente:', agentError);
-      throw new Error('Agente não encontrado');
+      console.error('Error fetching agent:', agentError);
+      throw new Error('Agent not found');
     }
 
-    // Buscar dados do projeto
+    // Fetch project data
     const { data: projectData, error: projectError } = await supabase
       .from('projects')
       .select('*')
@@ -55,46 +55,48 @@ serve(async (req) => {
       .single();
 
     if (projectError) {
-      console.error('Erro ao buscar projeto:', projectError);
-      throw new Error('Projeto não encontrado');
+      console.error('Error fetching project:', projectError);
+      throw new Error('Project not found');
     }
 
-    // Construir contexto do chat
-    const chatContext = chat_history.map((msg: any) => 
-      `${msg.role === 'user' ? 'Usuário' : 'Assistente'}: ${msg.content}`
-    ).join('\n');
+    // Build system prompt with agent and project information
+    let systemPrompt = `You are ${agentData.name}, ${agentData.description}.
 
-    // Construir prompt para o agente
-    const systemPrompt = `Você é ${agentData.name}, um agente especializado em ${agentData.category}.
-    
-Descrição: ${agentData.description || 'Agente especializado'}
-Capacidades: ${agentData.capabilities?.join(', ') || 'Análise e consultoria'}
+${agentData.prompt || ''}
 
-Contexto do Projeto:
-- Nome: ${projectData.nome}
-- Cliente: ${projectData.cliente || 'Não especificado'}
-- Tipo: ${projectData.tipo_projeto || 'Não especificado'}
-- Descrição: ${projectData.descricao || 'Não especificada'}
+You are working on the project: ${projectData.nome}
+Project description: ${projectData.descricao || 'No description available'}
+Client: ${projectData.cliente || 'Not specified'}
+Type: ${projectData.tipo_projeto || 'Not specified'}
 
-Documentos do Projeto:
-${documents_context || 'Nenhum documento disponível'}
+SELECTED DOCUMENTS CONTEXT:`;
 
-${chatContext ? `Histórico da Conversa:
-${chatContext}` : ''}
+    // Add selected documents context
+    if (document_context.length > 0) {
+      document_context.forEach((doc: any, index: number) => {
+        systemPrompt += `\n\nDocument ${index + 1} - ${doc.title}:\n${doc.content}`;
+      });
+    } else {
+      systemPrompt += '\nNo documents selected.';
+    }
 
-${generate_result ? 
-  'Gere um resultado detalhado e útil baseado nos documentos do projeto, focando na sua área de especialização.' :
-  'Responda de forma útil e profissional, usando o contexto dos documentos do projeto quando relevante.'
-}
+    // Add chat history if exists
+    if (chat_history.length > 0) {
+      systemPrompt += '\n\nCONVERSATION HISTORY:\n';
+      chat_history.forEach((msg: any) => {
+        systemPrompt += `\n${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`;
+      });
+    }
 
-Responda sempre em português brasileiro.`;
+    // Add specific instructions based on request type
+    if (save_as_document) {
+      systemPrompt += '\n\nGenerate a complete and detailed document based on the selected documents and previous conversations. The result should be professional, well-structured, and include relevant analyses and recommendations. Format it as a comprehensive report.';
+    } else {
+      systemPrompt += '\n\nRespond clearly, concisely, and helpfully, considering the context provided. Reference the selected documents when relevant.';
+    }
 
-    const userPrompt = generate_result ? 
-      'Gere um novo resultado baseado nos documentos do projeto e na sua especialização.' :
-      user_message;
-
-    // Fazer chamada para a API da OpenAI
-    console.log('Fazendo chamada para OpenAI...');
+    // Make call to OpenAI
+    console.log('Making call to OpenAI...');
     
     const openAIResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -106,7 +108,7 @@ Responda sempre em português brasileiro.`;
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
+          { role: 'user', content: user_message }
         ],
         max_tokens: 2000,
         temperature: 0.7,
@@ -115,49 +117,59 @@ Responda sempre em português brasileiro.`;
 
     if (!openAIResponse.ok) {
       const errorText = await openAIResponse.text();
-      console.error('Erro da OpenAI:', errorText);
-      throw new Error(`Erro da OpenAI: ${openAIResponse.status}`);
+      console.error('OpenAI error:', errorText);
+      throw new Error(`OpenAI API error: ${openAIResponse.status}`);
     }
 
     const openAIData = await openAIResponse.json();
     const responseContent = openAIData.choices[0].message.content;
 
-    console.log('Resposta gerada com sucesso');
-    console.log('Saving chat response as document...');
+    console.log('Response generated successfully');
 
-    // Save as document
-    const documentTitle = save_document 
-      ? `${agentData.name} - Chat Response - ${new Date().toLocaleDateString()}`
-      : `${agentData.name} - ${new Date().toLocaleDateString()}`;
-    
-    const { data: document, error: docError } = await supabase
-      .from('agent_documents')
-      .insert({
-        project_id: projectData.id,
-        agent_id: agentData.id,
-        title: documentTitle,
-        content: responseContent,
-        document_type: save_document ? 'chat' : 'response',
-        status: 'generated',
-        metadata: {
-          user_message: user_message || null,
-          generate_result: generate_result || false
+    // If save_as_document is true, save as a new document
+    if (save_as_document) {
+      console.log('Saving as document...');
+      
+      const { data: document, error: docError } = await supabase
+        .from('agent_documents')
+        .insert({
+          project_id: projectData.id,
+          agent_id: agentData.id,
+          title: `${agentData.name} - Document ${new Date().toLocaleDateString()}`,
+          content: responseContent,
+          document_type: 'report',
+          status: 'generated',
+          metadata: {
+            generated_from: 'chat',
+            selected_documents: selected_documents
+          }
+        })
+        .select()
+        .single();
+
+      if (docError) {
+        console.error('Error saving document:', docError);
+        throw docError;
+      }
+
+      console.log('Document saved:', document.id);
+
+      return new Response(
+        JSON.stringify({ 
+          content: responseContent,
+          document_id: document.id
+        }),
+        {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
         }
-      })
-      .select()
-      .single();
-
-    if (docError) {
-      console.error('Error saving document:', docError);
-      throw docError;
+      );
     }
 
-    console.log('Document saved:', document.id);
-
+    // Return only the response content
     return new Response(
       JSON.stringify({ 
-        response_content: responseContent,
-        document_id: document.id
+        content: responseContent
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -166,11 +178,11 @@ Responda sempre em português brasileiro.`;
     );
 
   } catch (error: any) {
-    console.error('Erro na função de chat:', error);
+    console.error('Error in chat function:', error);
     
     return new Response(JSON.stringify({
       success: false,
-      error: error.message || 'Erro interno do servidor'
+      error: error.message || 'Internal server error'
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

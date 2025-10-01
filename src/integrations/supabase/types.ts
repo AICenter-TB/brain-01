@@ -14,6 +14,61 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_chat_messages: {
+        Row: {
+          agent_id: string
+          content: string
+          created_at: string | null
+          id: string
+          project_id: string
+          role: string
+          selected_documents: string[] | null
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          content: string
+          created_at?: string | null
+          id?: string
+          project_id: string
+          role: string
+          selected_documents?: string[] | null
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          content?: string
+          created_at?: string | null
+          id?: string
+          project_id?: string
+          role?: string
+          selected_documents?: string[] | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_chat_messages_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_chat_messages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "agent_chat_messages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_documents: {
         Row: {
           agent_id: string
@@ -183,63 +238,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      marketing_agent: {
-        Row: {
-          id: number
-          message: Json
-          session_id: string
-        }
-        Insert: {
-          id?: number
-          message: Json
-          session_id: string
-        }
-        Update: {
-          id?: number
-          message?: Json
-          session_id?: string
-        }
-        Relationships: []
-      }
-      marketing_plans: {
-        Row: {
-          briefing_data: Json | null
-          content: string
-          created_at: string
-          id: string
-          session_id: string
-          status: string
-          title: string
-          type: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          briefing_data?: Json | null
-          content: string
-          created_at?: string
-          id?: string
-          session_id: string
-          status?: string
-          title: string
-          type?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          briefing_data?: Json | null
-          content?: string
-          created_at?: string
-          id?: string
-          session_id?: string
-          status?: string
-          title?: string
-          type?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
       }
       permissions: {
         Row: {
@@ -833,81 +831,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      user_invitations: {
-        Row: {
-          accepted_at: string | null
-          created_at: string | null
-          display_name: string | null
-          email: string
-          expires_at: string
-          id: string
-          invited_by: string
-          project_assignments: Json | null
-          status: string | null
-          system_role: Database["public"]["Enums"]["app_role"] | null
-          token: string
-        }
-        Insert: {
-          accepted_at?: string | null
-          created_at?: string | null
-          display_name?: string | null
-          email: string
-          expires_at: string
-          id?: string
-          invited_by: string
-          project_assignments?: Json | null
-          status?: string | null
-          system_role?: Database["public"]["Enums"]["app_role"] | null
-          token: string
-        }
-        Update: {
-          accepted_at?: string | null
-          created_at?: string | null
-          display_name?: string | null
-          email?: string
-          expires_at?: string
-          id?: string
-          invited_by?: string
-          project_assignments?: Json | null
-          status?: string | null
-          system_role?: Database["public"]["Enums"]["app_role"] | null
-          token?: string
-        }
-        Relationships: []
-      }
-      user_invites: {
-        Row: {
-          accepted_at: string | null
-          created_at: string
-          email: string
-          expires_at: string
-          id: string
-          invited_by: string
-          role: Database["public"]["Enums"]["app_role"]
-          token: string
-        }
-        Insert: {
-          accepted_at?: string | null
-          created_at?: string
-          email: string
-          expires_at: string
-          id?: string
-          invited_by: string
-          role?: Database["public"]["Enums"]["app_role"]
-          token: string
-        }
-        Update: {
-          accepted_at?: string | null
-          created_at?: string
-          email?: string
-          expires_at?: string
-          id?: string
-          invited_by?: string
-          role?: Database["public"]["Enums"]["app_role"]
-          token?: string
-        }
-        Relationships: []
       }
       user_roles: {
         Row: {
