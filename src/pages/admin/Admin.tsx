@@ -25,30 +25,28 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
 interface User {
   id: string;
   email: string;
   display_name: string | null;
   user_type: UserType;
   created_at: string;
-  roles: Array<{ role: string }>;
+  roles: Array<{
+    role: string;
+  }>;
 }
-
 interface DashboardStats {
   totalUsers: number;
   activeAgents: number;
   totalProjects: number;
   pendingRequests: number;
 }
-
 interface RecentActivity {
   id: string;
   action: string;
   user: string;
   timestamp: string;
 }
-
 interface SystemSettings {
   appName: string;
   appDescription: string;
@@ -58,9 +56,10 @@ interface SystemSettings {
   maxFileSize: number;
   defaultUserType: string;
 }
-
 export default function Admin() {
-  const { signOut } = useAuth();
+  const {
+    signOut
+  } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('dashboard');
 
@@ -69,7 +68,7 @@ export default function Admin() {
     totalUsers: 0,
     activeAgents: 0,
     totalProjects: 0,
-    pendingRequests: 0,
+    pendingRequests: 0
   });
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
@@ -87,51 +86,50 @@ export default function Admin() {
     allowRegistrations: true,
     enableEmailNotifications: true,
     maxFileSize: 10,
-    defaultUserType: 'client',
+    defaultUserType: 'client'
   });
 
   // Load dashboard data
   const loadDashboardData = async () => {
     try {
       setLoadingDashboard(true);
-      
+
       // Query users count
-      const usersResult: any = await supabase.from('profiles').select('id', { count: 'exact', head: true });
-      
+      const usersResult: any = await supabase.from('profiles').select('id', {
+        count: 'exact',
+        head: true
+      });
+
       // Query agents count
-      const agentsResult: any = await supabase.from('agents').select('id', { count: 'exact', head: true });
-      
+      const agentsResult: any = await supabase.from('agents').select('id', {
+        count: 'exact',
+        head: true
+      });
+
       // Query projects count
-      const projectsResult: any = await supabase.from('projects').select('id', { count: 'exact', head: true });
+      const projectsResult: any = await supabase.from('projects').select('id', {
+        count: 'exact',
+        head: true
+      });
 
       // Query active agents with status
-      const activeAgentsResult: any = await supabase
-        .from('agents')
-        .select('id')
-        .eq('status', 'available');
-
+      const activeAgentsResult: any = await supabase.from('agents').select('id').eq('status', 'available');
       setStats({
         totalUsers: usersResult.count || 0,
         activeAgents: activeAgentsResult.data?.length || 0,
         totalProjects: projectsResult.count || 0,
-        pendingRequests: 0,
+        pendingRequests: 0
       });
-
-      const activitiesResult: any = await supabase
-        .from('profiles')
-        .select('id, email, created_at')
-        .order('created_at', { ascending: false })
-        .limit(5);
-
+      const activitiesResult: any = await supabase.from('profiles').select('id, email, created_at').order('created_at', {
+        ascending: false
+      }).limit(5);
       if (activitiesResult.data) {
-        setRecentActivity(
-          activitiesResult.data.map((activity: any) => ({
-            id: activity.id,
-            action: 'User registered',
-            user: activity.email || 'Unknown',
-            timestamp: activity.created_at,
-          }))
-        );
+        setRecentActivity(activitiesResult.data.map((activity: any) => ({
+          id: activity.id,
+          action: 'User registered',
+          user: activity.email || 'Unknown',
+          timestamp: activity.created_at
+        })));
       }
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -142,55 +140,66 @@ export default function Admin() {
   };
 
   // Users queries
-  const { data: users, isLoading: loadingUsers, refetch: refetchUsers } = useQuery({
+  const {
+    data: users,
+    isLoading: loadingUsers,
+    refetch: refetchUsers
+  } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, email, display_name, user_type, created_at')
-        .order('created_at', { ascending: false });
-
+      const {
+        data,
+        error
+      } = await supabase.from('profiles').select('id, email, display_name, user_type, created_at').order('created_at', {
+        ascending: false
+      });
       if (error) throw error;
       return data?.map(user => ({
         ...user,
         roles: []
       })) as User[];
-    },
+    }
   });
-
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const { error } = await supabase.from('profiles').delete().eq('id', userId);
+      const {
+        error
+      } = await supabase.from('profiles').delete().eq('id', userId);
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success('User deleted successfully');
       refetchUsers();
     },
-    onError: (error) => {
+    onError: error => {
       console.error('Error deleting user:', error);
       toast.error('Failed to delete user');
-    },
+    }
   });
 
   // Settings queries
-  const { data: dbStats } = useQuery({
+  const {
+    data: dbStats
+  } = useQuery({
     queryKey: ['admin-db-stats'],
     queryFn: async () => {
-      const [usersResult, projectsResult, agentsResult] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('projects').select('id', { count: 'exact', head: true }),
-        supabase.from('agents').select('id', { count: 'exact', head: true }),
-      ]);
-
+      const [usersResult, projectsResult, agentsResult] = await Promise.all([supabase.from('profiles').select('id', {
+        count: 'exact',
+        head: true
+      }), supabase.from('projects').select('id', {
+        count: 'exact',
+        head: true
+      }), supabase.from('agents').select('id', {
+        count: 'exact',
+        head: true
+      })]);
       return {
         totalUsers: usersResult.count || 0,
         totalProjects: projectsResult.count || 0,
-        totalAgents: agentsResult.count || 0,
+        totalAgents: agentsResult.count || 0
       };
-    },
+    }
   });
-
   const saveSettingsMutation = useMutation({
     mutationFn: async (newSettings: SystemSettings) => {
       console.log('Saving settings:', newSettings);
@@ -201,7 +210,7 @@ export default function Admin() {
     },
     onError: () => {
       toast.error('Failed to save settings');
-    },
+    }
   });
 
   // Load dashboard data when tab changes
@@ -211,38 +220,39 @@ export default function Admin() {
       loadDashboardData();
     }
   };
-
-  const filteredUsers = users?.filter((user) =>
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
+  const filteredUsers = users?.filter(user => user.email.toLowerCase().includes(searchTerm.toLowerCase()));
   const handleEditUser = (user: User) => {
     setSelectedUser(user);
   };
-
   const handleDeleteUser = (userId: string) => {
     deleteUserMutation.mutate(userId);
   };
-
   const getTimeAgo = (timestamp: string) => {
     const now = new Date();
     const past = new Date(timestamp);
     const diffInMinutes = Math.floor((now.getTime() - past.getTime()) / (1000 * 60));
-
     if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
     return `${Math.floor(diffInMinutes / 1440)}d ago`;
   };
-
-  const dashboardStats = [
-    { name: 'Total Users', value: stats.totalUsers, icon: Users },
-    { name: 'Active Agents', value: stats.activeAgents, icon: Bot },
-    { name: 'Total Projects', value: stats.totalProjects, icon: LayoutDashboard },
-    { name: 'Pending Requests', value: stats.pendingRequests, icon: Settings },
-  ];
-
-  return (
-    <div className="min-h-screen bg-background">
+  const dashboardStats = [{
+    name: 'Total Users',
+    value: stats.totalUsers,
+    icon: Users
+  }, {
+    name: 'Active Agents',
+    value: stats.activeAgents,
+    icon: Bot
+  }, {
+    name: 'Total Projects',
+    value: stats.totalProjects,
+    icon: LayoutDashboard
+  }, {
+    name: 'Pending Requests',
+    value: stats.pendingRequests,
+    icon: Settings
+  }];
+  return <div className="min-h-screen bg-background">
       <div className="flex">
         {/* Sidebar */}
         <div className="w-64 bg-card border-r min-h-screen">
@@ -250,45 +260,24 @@ export default function Admin() {
             <h2 className="text-lg font-semibold">Admin Panel</h2>
           </div>
           <nav className="space-y-2 p-4">
-            <Button
-              variant={activeTab === 'dashboard' ? 'default' : 'ghost'}
-              className="w-full justify-start"
-              onClick={() => handleTabChange('dashboard')}
-            >
+            <Button variant={activeTab === 'dashboard' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('dashboard')}>
               <LayoutDashboard className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
-            <Button
-              variant={activeTab === 'users' ? 'default' : 'ghost'}
-              className="w-full justify-start"
-              onClick={() => handleTabChange('users')}
-            >
+            <Button variant={activeTab === 'users' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('users')}>
               <Users className="mr-2 h-4 w-4" />
               Users
             </Button>
-            <Button
-              variant={activeTab === 'ai-center' ? 'default' : 'ghost'}
-              className="w-full justify-start"
-              onClick={() => handleTabChange('ai-center')}
-            >
+            <Button variant={activeTab === 'ai-center' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('ai-center')}>
               <Bot className="mr-2 h-4 w-4" />
               AI Center
             </Button>
-            <Button
-              variant={activeTab === 'settings' ? 'default' : 'ghost'}
-              className="w-full justify-start"
-              onClick={() => handleTabChange('settings')}
-            >
+            <Button variant={activeTab === 'settings' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('settings')}>
               <Settings className="mr-2 h-4 w-4" />
               Settings
             </Button>
           </nav>
-          <div className="absolute bottom-4 left-4 right-4 px-4">
-            <Button variant="outline" className="w-full" onClick={() => signOut()}>
-              <LogOut className="mr-2 h-4 w-4" />
-              Sign Out
-            </Button>
-          </div>
+          
         </div>
 
         {/* Main content */}
@@ -302,25 +291,19 @@ export default function Admin() {
                   <p className="text-muted-foreground">Welcome to the admin dashboard</p>
                 </div>
 
-                {loadingDashboard ? (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    {[1, 2, 3, 4].map((i) => (
-                      <Card key={i}>
+                {loadingDashboard ? <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    {[1, 2, 3, 4].map(i => <Card key={i}>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                           <div className="h-4 w-20 bg-muted animate-pulse rounded" />
                         </CardHeader>
                         <CardContent>
                           <div className="h-8 w-16 bg-muted animate-pulse rounded" />
                         </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    {dashboardStats.map((stat) => {
-                      const Icon = stat.icon;
-                      return (
-                        <Card key={stat.name}>
+                      </Card>)}
+                  </div> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    {dashboardStats.map(stat => {
+                  const Icon = stat.icon;
+                  return <Card key={stat.name}>
                           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
                             <Icon className="h-4 w-4 text-muted-foreground" />
@@ -328,11 +311,9 @@ export default function Admin() {
                           <CardContent>
                             <div className="text-2xl font-bold">{stat.value}</div>
                           </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                )}
+                        </Card>;
+                })}
+                  </div>}
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <Card>
@@ -340,12 +321,8 @@ export default function Admin() {
                       <CardTitle>Recent Activity</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      {recentActivity.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No recent activity</p>
-                      ) : (
-                        <div className="space-y-4">
-                          {recentActivity.map((activity) => (
-                            <div key={activity.id} className="flex items-center justify-between">
+                      {recentActivity.length === 0 ? <p className="text-sm text-muted-foreground">No recent activity</p> : <div className="space-y-4">
+                          {recentActivity.map(activity => <div key={activity.id} className="flex items-center justify-between">
                               <div>
                                 <p className="text-sm font-medium">{activity.action}</p>
                                 <p className="text-sm text-muted-foreground">{activity.user}</p>
@@ -353,10 +330,8 @@ export default function Admin() {
                               <span className="text-sm text-muted-foreground">
                                 {getTimeAgo(activity.timestamp)}
                               </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                            </div>)}
+                        </div>}
                     </CardContent>
                   </Card>
 
@@ -396,12 +371,7 @@ export default function Admin() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <Input
-                    placeholder="Search users..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="max-w-sm"
-                  />
+                  <Input placeholder="Search users..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="max-w-sm" />
                 </div>
 
                 <Card>
@@ -416,21 +386,15 @@ export default function Admin() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {loadingUsers ? (
-                        <TableRow>
+                      {loadingUsers ? <TableRow>
                           <TableCell colSpan={5} className="text-center">
                             Loading...
                           </TableCell>
-                        </TableRow>
-                      ) : filteredUsers?.length === 0 ? (
-                        <TableRow>
+                        </TableRow> : filteredUsers?.length === 0 ? <TableRow>
                           <TableCell colSpan={5} className="text-center">
                             No users found
                           </TableCell>
-                        </TableRow>
-                      ) : (
-                        filteredUsers?.map((user) => (
-                          <TableRow key={user.id}>
+                        </TableRow> : filteredUsers?.map(user => <TableRow key={user.id}>
                             <TableCell>{user.email}</TableCell>
                             <TableCell>{user.display_name || '-'}</TableCell>
                             <TableCell>
@@ -439,11 +403,7 @@ export default function Admin() {
                             <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleEditUser(user)}
-                                >
+                                <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)}>
                                   <Pencil className="h-4 w-4" />
                                 </Button>
                                 <AlertDialog>
@@ -469,9 +429,7 @@ export default function Admin() {
                                 </AlertDialog>
                               </div>
                             </TableCell>
-                          </TableRow>
-                        ))
-                      )}
+                          </TableRow>)}
                     </TableBody>
                   </Table>
                 </Card>
@@ -485,14 +443,7 @@ export default function Admin() {
                   </DialogContent>
                 </Dialog>
 
-                {selectedUser && (
-                  <UserEditDialog
-                    user={selectedUser}
-                    open={!!selectedUser}
-                    onOpenChange={(open) => !open && setSelectedUser(null)}
-                    onSuccess={refetchUsers}
-                  />
-                )}
+                {selectedUser && <UserEditDialog user={selectedUser} open={!!selectedUser} onOpenChange={open => !open && setSelectedUser(null)} onSuccess={refetchUsers} />}
               </TabsContent>
 
               {/* AI Center Tab */}
@@ -593,35 +544,31 @@ export default function Admin() {
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="appName">Application Name</Label>
-                      <Input
-                        id="appName"
-                        value={settings.appName}
-                        onChange={(e) => setSettings({ ...settings, appName: e.target.value })}
-                      />
+                      <Input id="appName" value={settings.appName} onChange={e => setSettings({
+                      ...settings,
+                      appName: e.target.value
+                    })} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="appDescription">Description</Label>
-                      <Input
-                        id="appDescription"
-                        value={settings.appDescription}
-                        onChange={(e) => setSettings({ ...settings, appDescription: e.target.value })}
-                      />
+                      <Input id="appDescription" value={settings.appDescription} onChange={e => setSettings({
+                      ...settings,
+                      appDescription: e.target.value
+                    })} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="maxFileSize">Max File Size (MB)</Label>
-                      <Input
-                        id="maxFileSize"
-                        type="number"
-                        value={settings.maxFileSize}
-                        onChange={(e) => setSettings({ ...settings, maxFileSize: parseInt(e.target.value) })}
-                      />
+                      <Input id="maxFileSize" type="number" value={settings.maxFileSize} onChange={e => setSettings({
+                      ...settings,
+                      maxFileSize: parseInt(e.target.value)
+                    })} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="defaultUserType">Default User Type</Label>
-                      <Select
-                        value={settings.defaultUserType}
-                        onValueChange={(value) => setSettings({ ...settings, defaultUserType: value })}
-                      >
+                      <Select value={settings.defaultUserType} onValueChange={value => setSettings({
+                      ...settings,
+                      defaultUserType: value
+                    })}>
                         <SelectTrigger id="defaultUserType">
                           <SelectValue />
                         </SelectTrigger>
@@ -648,12 +595,10 @@ export default function Admin() {
                           Disable access to the application
                         </p>
                       </div>
-                      <Switch
-                        checked={settings.maintenanceMode}
-                        onCheckedChange={(checked) =>
-                          setSettings({ ...settings, maintenanceMode: checked })
-                        }
-                      />
+                      <Switch checked={settings.maintenanceMode} onCheckedChange={checked => setSettings({
+                      ...settings,
+                      maintenanceMode: checked
+                    })} />
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
@@ -662,12 +607,10 @@ export default function Admin() {
                           Allow new users to register
                         </p>
                       </div>
-                      <Switch
-                        checked={settings.allowRegistrations}
-                        onCheckedChange={(checked) =>
-                          setSettings({ ...settings, allowRegistrations: checked })
-                        }
-                      />
+                      <Switch checked={settings.allowRegistrations} onCheckedChange={checked => setSettings({
+                      ...settings,
+                      allowRegistrations: checked
+                    })} />
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
@@ -676,12 +619,10 @@ export default function Admin() {
                           Send email notifications to users
                         </p>
                       </div>
-                      <Switch
-                        checked={settings.enableEmailNotifications}
-                        onCheckedChange={(checked) =>
-                          setSettings({ ...settings, enableEmailNotifications: checked })
-                        }
-                      />
+                      <Switch checked={settings.enableEmailNotifications} onCheckedChange={checked => setSettings({
+                      ...settings,
+                      enableEmailNotifications: checked
+                    })} />
                     </div>
                   </CardContent>
                 </Card>
@@ -712,6 +653,5 @@ export default function Admin() {
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>;
 }
