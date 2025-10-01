@@ -153,16 +153,20 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
           .from('stages')
           .update(stageData)
           .eq('id', stage.id)
-          .select();
+          .select('*, agents(name, category)')
+          .single();
         console.log('Update result:', { result, error });
         if (error) throw error;
+        return result;
       } else {
         const { data: result, error } = await supabase
           .from('stages')
           .insert(stageData)
-          .select();
+          .select('*, agents(name, category)')
+          .single();
         console.log('Insert result:', { result, error });
         if (error) throw error;
+        return result;
       }
     },
     onSuccess: () => {
