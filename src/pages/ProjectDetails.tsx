@@ -108,9 +108,9 @@ export default function ProjectDetails() {
       
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}
-        <div className="flex items-start justify-between">
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
+        <div className="flex flex-col lg:flex-row items-start justify-between gap-4">
+          <div className="space-y-4 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
               <Button variant="ghost" size="sm" onClick={() => navigate('/projects')} className="text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="h-4 w-4 mr-1" />
                 Back
@@ -122,11 +122,11 @@ export default function ProjectDetails() {
             </div>
             
             <div className="space-y-2">
-              <h1 className="text-3xl font-bold text-foreground">
+              <h1 className="text-2xl lg:text-3xl font-bold text-foreground break-words">
                 {project.nome}
                 {project.cliente && ` - ${project.cliente}`}
               </h1>
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3 lg:gap-4 text-sm text-muted-foreground">
                 <div className="flex items-center gap-1">
                   <Calendar className="h-4 w-4" />
                   {project.stages.length} stages
@@ -145,8 +145,8 @@ export default function ProjectDetails() {
 
         </div>
 
-        <div className="flex gap-8">
-          <div className="flex-1">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
+          <div className="flex-1 min-w-0">
             <div className="space-y-6">
             {/* Project Stages */}
             <Card>
@@ -276,10 +276,12 @@ export default function ProjectDetails() {
           </div>
 
           {/* Right Sidebar - Project Actions */}
-          <ProjectActionsSidebar projectId={id!} actions={actions} onActionStart={actionId => {
-          console.log('Action completed:', actionId);
-          refetchActions(); // Refresh actions to update status
-        }} updateActionStatus={updateActionStatus} />
+          <div className="lg:sticky lg:top-4 lg:self-start">
+            <ProjectActionsSidebar projectId={id!} actions={actions} onActionStart={actionId => {
+            console.log('Action completed:', actionId);
+            refetchActions(); // Refresh actions to update status
+          }} updateActionStatus={updateActionStatus} />
+          </div>
         </div>
       </main>
     </div>;

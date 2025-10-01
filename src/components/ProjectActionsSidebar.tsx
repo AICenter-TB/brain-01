@@ -109,21 +109,21 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
   };
 
   return (
-    <div className="w-80 bg-background border-l border-border h-full overflow-y-auto">
-      <div className="p-6">
-        <div className="flex items-center gap-2 mb-6">
+    <div className="w-full lg:w-96 lg:min-w-[384px] xl:w-[420px] bg-background border-l border-border h-full overflow-y-auto">
+      <div className="p-4 lg:p-6">
+        <div className="flex items-center gap-2 mb-4 lg:mb-6">
           <div className="w-6 h-6 bg-primary/10 rounded flex items-center justify-center">
             <Play className="h-3 w-3 text-primary" />
           </div>
-          <h2 className="text-lg font-semibold">Next Actions</h2>
+          <h2 className="text-base lg:text-lg font-semibold">Next Actions</h2>
         </div>
 
         <div className="space-y-4">
           {actions.map((action) => (
             <Card key={action.id} className="border border-border">
-              <CardHeader className="pb-3">
+              <CardHeader className="pb-2 lg:pb-3">
                 <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="text-sm font-medium leading-tight">
+                  <CardTitle className="text-sm lg:text-base font-medium leading-tight flex-1 min-w-0">
                     {action.title}
                   </CardTitle>
                   <Badge 
@@ -133,7 +133,7 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
                     {action.priority.charAt(0).toUpperCase() + action.priority.slice(1)}
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed mt-1">
                   {action.description}
                 </p>
               </CardHeader>
