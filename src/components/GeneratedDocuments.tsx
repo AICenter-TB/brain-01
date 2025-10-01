@@ -86,6 +86,11 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     }
   };
 
+  const handleViewDocument = (document: AgentDocument) => {
+    // Open document in new tab
+    window.open(`/documents/${document.id}`, '_blank');
+  };
+
   const handleDownload = async (document: AgentDocument) => {
     if (document.file_url) {
       window.open(document.file_url, '_blank');
@@ -174,16 +179,24 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                     {agentDocs.map((doc) => (
                       <div
                         key={doc.id}
-                        className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                        className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
+                        onClick={() => handleViewDocument(doc)}
                       >
-                        <div className="flex-1 min-w-0">
-                          <h5 className="font-medium truncate">{doc.title}</h5>
-                          <p className="text-sm text-muted-foreground truncate">
-                            {doc.content.substring(0, 100)}...
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {formatDate(doc.created_at)}
-                          </p>
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
+                            <FileText className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h5 className="font-medium truncate group-hover:text-primary transition-colors">
+                              {doc.title}
+                            </h5>
+                            <p className="text-sm text-muted-foreground truncate">
+                              {doc.content.substring(0, 100)}...
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {formatDate(doc.created_at)}
+                            </p>
+                          </div>
                         </div>
                         
                         <div className="flex items-center gap-2">
@@ -193,13 +206,22 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleDownload(doc)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDownload(doc);
+                            }}
                           >
-                            {doc.file_url ? (
-                              <ExternalLink className="h-4 w-4" />
-                            ) : (
-                              <Download className="h-4 w-4" />
-                            )}
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleViewDocument(doc);
+                            }}
+                          >
+                            <ExternalLink className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>

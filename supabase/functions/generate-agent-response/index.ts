@@ -75,6 +75,25 @@ serve(async (req) => {
       throw new Error('Project data not found');
     }
 
+    // Get vectorized documents for this project
+    console.log('Fetching vectorized documents for project:', actionData.project_id);
+    const { data: vectorizedDocs, error: docsError } = await supabase
+      .from('documents')
+      .select('content, metadata, document_type')
+      .eq('project_id', actionData.project_id)
+      .order('created_at', { ascending: false })
+      .limit(5);
+
+    if (docsError) {
+      console.error('Error fetching vectorized documents:', docsError);
+    }
+
+    const vectorizedContext = vectorizedDocs && vectorizedDocs.length > 0
+      ? `\n\nVECTORIZED PROJECT DATA:\n${vectorizedDocs.map((doc, idx) => 
+          `\nDocument ${idx + 1} (${doc.document_type}):\n${doc.content}`
+        ).join('\n')}`
+      : '\n\nNo vectorized documents available for this project yet.';
+
     // Prepare context for the AI agent
     const projectContext = `
       Project: ${projectData.project_name}
@@ -105,11 +124,12 @@ serve(async (req) => {
 
 PROJECT CONTEXT:
 ${projectContext}
+${vectorizedContext}
 
 CURRENT ACTION:
 ${actionContext}
 
-Based on the project context and your specialized role, provide a comprehensive analysis and actionable recommendations for this specific action. Structure your response with clear sections covering:
+Based on the project context, vectorized project data, and your specialized role, provide a comprehensive analysis and actionable recommendations for this specific action. Structure your response with clear sections covering:
 
 1. **Analysis Overview** - Your assessment of the current situation
 2. **Key Findings** - Important insights relevant to this action
@@ -154,7 +174,7 @@ Please provide detailed, professional insights that directly address the action 
 
     const responseContent = aiData.choices[0].message.content;
 
-    // Save the response to database
+    // Save the response to agent_responses table
     const { data: responseData, error: saveError } = await supabase
       .from('agent_responses')
       .insert({
@@ -174,6 +194,26 @@ Please provide detailed, professional insights that directly address the action 
     if (saveError) {
       console.error('Error saving response:', saveError);
       throw saveError;
+    }
+
+    // Save the document to agent_documents table
+    const documentTitle = `${agentData.name} - ${actionData.title}`;
+    const { data: documentData, error: documentError } = await supabase
+      .from('agent_documents')
+      .insert({
+        agent_id: actionData.agent_id,
+        project_id: actionData.project_id,
+        title: documentTitle,
+        content: responseContent,
+        document_type: 'analysis',
+      })
+      .select();
+
+    if (documentError) {
+      console.error('Error saving document:', documentError);
+      // Don't throw error here, response was saved successfully
+    } else {
+      console.log('Document saved successfully:', documentData[0]?.id);
     }
 
     // Update action status to completed
