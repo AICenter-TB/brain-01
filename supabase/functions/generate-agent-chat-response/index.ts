@@ -123,121 +123,47 @@ Responda sempre em português brasileiro.`;
     const responseContent = openAIData.choices[0].message.content;
 
     console.log('Resposta gerada com sucesso');
+    console.log('Saving chat response as document...');
 
-    // Salvar a resposta na base de dados
-    const { data: savedResponse, error: saveError } = await supabase
-      .from('agent_responses')
+    // Save as document
+    const documentTitle = save_document 
+      ? `${agentData.name} - Chat Response - ${new Date().toLocaleDateString()}`
+      : `${agentData.name} - ${new Date().toLocaleDateString()}`;
+    
+    const { data: document, error: docError } = await supabase
+      .from('agent_documents')
       .insert({
-        agent_id: agent_id,
-        project_id: project_id,
-        response_content: responseContent,
+        project_id: projectData.id,
+        agent_id: agentData.id,
+        title: documentTitle,
+        content: responseContent,
+        document_type: save_document ? 'chat' : 'response',
         status: 'generated',
         metadata: {
-          user_message: generate_result ? null : user_message,
-          generated_via_chat: true,
-          is_result: generate_result,
-          documents_count: documents_context ? documents_context.split('[').length - 1 : 0
+          user_message: user_message || null,
+          generate_result: generate_result || false
         }
       })
       .select()
       .single();
 
-    if (saveError) {
-      console.error('Erro ao salvar resposta:', saveError);
-      throw saveError;
+    if (docError) {
+      console.error('Error saving document:', docError);
+      throw docError;
     }
 
-    console.log('Resposta salva com sucesso:', savedResponse.id);
+    console.log('Document saved:', document.id);
 
-    // Generate document if save_document is requested
-    if (save_document && savedResponse) {
-      console.log('Gerando documento...');
-      
-      try {
-        // Create document content
-        const documentContent = `${agentData.name} - Relatório de Análise
-
-Gerado em: ${new Date().toLocaleDateString('pt-BR')}
-Projeto: ${projectData.nome}
-Cliente: ${projectData.cliente || 'Não especificado'}
-
-=====================================
-
-${responseContent}
-
-=====================================
-
-Gerado por ${agentData.name} (${agentData.category})
-`;
-        
-        // Convert to Uint8Array
-        const encoder = new TextEncoder();
-        const data = encoder.encode(documentContent);
-        
-        // Generate filename
-        const timestamp = new Date().toISOString().split('T')[0];
-        const filename = `${agentData.name.toLowerCase().replace(/\s+/g, '-')}-analysis-${timestamp}.txt`;
-        
-        console.log('Fazendo upload do documento:', filename);
-        
-        // Upload to storage
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('agent-documents')
-          .upload(filename, data, {
-            contentType: 'text/plain',
-            upsert: true
-          });
-
-        if (uploadError) {
-          console.error('Erro no upload:', uploadError);
-        } else {
-          console.log('Documento uploaded com sucesso:', filename);
-          
-          // Get public URL
-          const { data: { publicUrl } } = supabase.storage
-            .from('agent-documents')
-            .getPublicUrl(filename);
-          
-          console.log('URL público gerado:', publicUrl);
-          
-          // Save document record
-          const { data: docData, error: docError } = await supabase
-            .from('agent_documents')
-            .insert({
-              project_id: project_id,
-              agent_id: agent_id,
-              agent_response_id: savedResponse.id,
-              document_type: 'txt',
-              title: `${agentData.name} - Análise`,
-              content: documentContent,
-              file_url: publicUrl,
-              metadata: {
-                agent_name: agentData.name,
-                generated_at: new Date().toISOString(),
-                content_preview: responseContent.substring(0, 500)
-              }
-            })
-            .select()
-            .single();
-            
-          if (docError) {
-            console.error('Erro na base de dados:', docError);
-          } else {
-            console.log('Registro do documento salvo:', docData.id);
-          }
-        }
-      } catch (error) {
-        console.error('Erro ao gerar documento:', error);
+    return new Response(
+      JSON.stringify({ 
+        response_content: responseContent,
+        document_id: document.id
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
       }
-    }
-
-    return new Response(JSON.stringify({
-      success: true,
-      response_content: responseContent,
-      response_id: savedResponse.id
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    );
 
   } catch (error: any) {
     console.error('Erro na função de chat:', error);

@@ -182,73 +182,51 @@ Please provide detailed, professional insights that directly address the action 
 
     const responseContent = aiData.choices[0].message.content;
 
-    // Save the response to agent_responses table
-    const { data: responseData, error: saveError } = await supabase
-      .from('agent_responses')
-      .insert({
-        project_action_id: project_action_id,
-        agent_id: actionData.agent_id,
-        project_id: actionData.project_id,
-        response_content: responseContent,
-        status: 'generated',
-        metadata: {
-          model: 'gpt-4o-mini',
-          tokens_used: aiData.usage?.total_tokens || 0,
-          generated_at: new Date().toISOString()
-        }
-      })
-      .select();
-
-    if (saveError) {
-      console.error('Error saving response:', saveError);
-      throw saveError;
-    }
-
-    // Save the document to agent_documents table
-    const documentTitle = `${agentData.name} - ${actionData.title}`;
-    const { data: documentData, error: documentError } = await supabase
+    // Save the response as a document for the user to view/download
+    const documentTitle = `${agentData.name} - ${projectData.project_name} - ${new Date().toLocaleDateString()}`;
+    const { data: document, error: docError } = await supabase
       .from('agent_documents')
       .insert({
-        agent_id: actionData.agent_id,
-        project_id: actionData.project_id,
+        project_id: projectData.project_id,
+        agent_id: agentData.id,
         title: documentTitle,
         content: responseContent,
-        document_type: 'analysis',
+        document_type: 'report',
+        project_action_id,
+        status: 'generated',
+        metadata: {
+          additional_documents: additional_documents || []
+        }
       })
-      .select();
+      .select()
+      .single();
 
-    if (documentError) {
-      console.error('Error saving document:', documentError);
-      // Don't throw error here, response was saved successfully
-    } else {
-      console.log('Document saved successfully:', documentData[0]?.id);
+    if (docError) {
+      console.error('Error saving document:', docError);
+      throw docError;
     }
 
-    // Update action status to completed
-    const { error: updateError } = await supabase
-      .from('project_actions')
-      .update({ 
-        status: 'completed',
-        completed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', project_action_id);
+    console.log('Document saved:', document.id);
 
-    if (updateError) {
-      console.error('Error updating action status:', updateError);
-      // Don't throw error here, response was saved successfully
+    // Update project_action status to completed
+    if (project_action_id) {
+      await supabase
+        .from('project_actions')
+        .update({ status: 'completed', completed_at: new Date().toISOString() })
+        .eq('id', project_action_id);
     }
 
-    console.log('Response saved successfully:', responseData[0]?.id);
-
-    return new Response(JSON.stringify({ 
-      success: true, 
-      response_id: responseData[0]?.id,
-      response_content: responseContent,
-      message: 'Agent response generated successfully!'
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return new Response(
+      JSON.stringify({
+        success: true,
+        document_id: document.id,
+        response_content: responseContent
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      }
+    );
 
   } catch (error) {
     console.error('Error in generate-agent-response function:', error);

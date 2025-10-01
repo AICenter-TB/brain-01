@@ -72,32 +72,33 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
   const loadChatHistory = async () => {
     try {
       const { data, error } = await supabase
-        .from('agent_responses')
+        .from('agent_documents')
         .select('*')
         .eq('project_id', projectId)
         .eq('agent_id', agent.id)
+        .in('document_type', ['chat', 'response'])
         .order('created_at', { ascending: true });
 
       if (error) throw error;
 
-      // Converter responses para formato de chat
+      // Converter documents para formato de chat
       const chatMessages: ChatMessage[] = [];
-      data?.forEach(response => {
-        const metadata = response.metadata as any;
+      data?.forEach(doc => {
+        const metadata = doc.metadata as any;
         if (metadata?.user_message) {
           chatMessages.push({
-            id: `user-${response.id}`,
+            id: `user-${doc.id}`,
             content: metadata.user_message,
             role: 'user',
-            timestamp: new Date(response.created_at)
+            timestamp: new Date(doc.created_at)
           });
         }
         chatMessages.push({
-          id: `assistant-${response.id}`,
-          content: response.response_content,
+          id: `assistant-${doc.id}`,
+          content: doc.content,
           role: 'assistant',
-          timestamp: new Date(response.created_at),
-          response_id: response.id
+          timestamp: new Date(doc.created_at),
+          response_id: doc.id
         });
       });
 
@@ -142,11 +143,11 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
       if (error) throw error;
 
       const assistantMessage: ChatMessage = {
-        id: `assistant-${data.response_id}`,
+        id: `assistant-${data.document_id}`,
         content: data.response_content,
         role: 'assistant',
         timestamp: new Date(),
-        response_id: data.response_id
+        response_id: data.document_id
       };
 
       setMessages(prev => [...prev, assistantMessage]);
@@ -195,11 +196,11 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
       if (error) throw error;
 
       const newResultMessage: ChatMessage = {
-        id: `result-${data.response_id}`,
+        id: `result-${data.document_id}`,
         content: data.response_content,
         role: 'assistant',
         timestamp: new Date(),
-        response_id: data.response_id
+        response_id: data.document_id
       };
 
       setMessages(prev => [...prev, newResultMessage]);

@@ -21,7 +21,10 @@ export type Database = {
           created_at: string
           document_type: string
           id: string
+          metadata: Json | null
+          project_action_id: string | null
           project_id: string
+          status: string | null
           title: string
           updated_at: string
         }
@@ -31,7 +34,10 @@ export type Database = {
           created_at?: string
           document_type?: string
           id?: string
+          metadata?: Json | null
+          project_action_id?: string | null
           project_id: string
+          status?: string | null
           title: string
           updated_at?: string
         }
@@ -41,70 +47,16 @@ export type Database = {
           created_at?: string
           document_type?: string
           id?: string
+          metadata?: Json | null
+          project_action_id?: string | null
           project_id?: string
+          status?: string | null
           title?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      agent_responses: {
-        Row: {
-          agent_id: string
-          created_at: string
-          id: string
-          metadata: Json | null
-          project_action_id: string | null
-          project_id: string
-          response_content: string
-          status: string
-          updated_at: string
-        }
-        Insert: {
-          agent_id: string
-          created_at?: string
-          id?: string
-          metadata?: Json | null
-          project_action_id?: string | null
-          project_id: string
-          response_content: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          agent_id?: string
-          created_at?: string
-          id?: string
-          metadata?: Json | null
-          project_action_id?: string | null
-          project_id?: string
-          response_content?: string
-          status?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "fk_agent_responses_agent"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fk_agent_responses_project"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "project_complete_view"
-            referencedColumns: ["project_id"]
-          },
-          {
-            foreignKeyName: "fk_agent_responses_project"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fk_agent_responses_project_action"
+            foreignKeyName: "agent_documents_project_action_id_fkey"
             columns: ["project_action_id"]
             isOneToOne: false
             referencedRelation: "project_actions"

@@ -10,9 +10,10 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { FormattedText } from "@/components/FormattedText";
 
-interface AgentResponse {
+interface AgentDocument {
   id: string;
-  response_content: string;
+  title: string;
+  content: string;
   status: string;
   created_at: string;
   metadata: any;
@@ -26,7 +27,7 @@ interface AgentResultsDialogProps {
 
 export function AgentResultsDialog({ agentId, agentName, projectId }: AgentResultsDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [results, setResults] = useState<AgentResponse[]>([]);
+  const [results, setResults] = useState<AgentDocument[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function AgentResultsDialog({ agentId, agentName, projectId }: AgentResul
     setIsLoading(true);
     try {
       const { data, error } = await supabase
-        .from('agent_responses')
+        .from('agent_documents')
         .select('*')
         .eq('agent_id', agentId)
         .eq('project_id', projectId)
@@ -82,7 +83,7 @@ export function AgentResultsDialog({ agentId, agentName, projectId }: AgentResul
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <CardTitle className="text-base">
-                        Resultado Gerado
+                        {result.title}
                       </CardTitle>
                       <div className="flex items-center gap-2">
                         <Badge variant={result.status === 'generated' ? 'default' : 'secondary'}>
@@ -100,7 +101,7 @@ export function AgentResultsDialog({ agentId, agentName, projectId }: AgentResul
                   </CardHeader>
                   <CardContent>
                     <FormattedText 
-                      text={result.response_content} 
+                      text={result.content} 
                       className="prose prose-sm max-w-none"
                     />
                     

@@ -41,7 +41,7 @@ export default function DashboardBackOffice() {
   });
 
   // Fetch documents
-  const { data: documents, isLoading: loadingDocuments } = useQuery({
+  const { data: totalDocuments, isLoading: loadingAllDocuments } = useQuery({
     queryKey: ['backoffice-documents'],
     queryFn: async () => {
       const [docsResult, agentDocsResult] = await Promise.all([
@@ -84,15 +84,15 @@ export default function DashboardBackOffice() {
     }
   });
 
-  // Fetch agent responses by month for chart
-  const { data: agentResponses, isLoading: loadingResponses } = useQuery({
-    queryKey: ['backoffice-agent-responses'],
+  // Fetch agent documents by month for chart
+  const { data: agentDocuments, isLoading: loadingAgentDocs } = useQuery({
+    queryKey: ['backoffice-agent-documents'],
     queryFn: async () => {
       const sixMonthsAgo = new Date();
       sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
       
       const { data, error } = await supabase
-        .from('agent_responses')
+        .from('agent_documents')
         .select('created_at')
         .gte('created_at', sixMonthsAgo.toISOString());
       
@@ -145,13 +145,13 @@ export default function DashboardBackOffice() {
 
   // Calculate agent usage chart data
   const agentUsageData = useMemo(() => {
-    if (!agentResponses) return [];
+    if (!agentDocuments) return [];
 
     const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
     const monthCounts: { [key: string]: number } = {};
 
-    agentResponses.forEach(response => {
-      const date = new Date(response.created_at);
+    agentDocuments.forEach(doc => {
+      const date = new Date(doc.created_at);
       const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
       monthCounts[monthKey] = (monthCounts[monthKey] || 0) + 1;
     });
@@ -171,12 +171,12 @@ export default function DashboardBackOffice() {
     }
 
     return last6Months;
-  }, [agentResponses]);
+  }, [agentDocuments]);
 
   // Active projects count
   const activeProjectsCount = projects?.filter(p => p.status === 'active').length || 0;
 
-  const isLoading = loadingProjects || loadingPlans || loadingDocuments || loadingUsers || loadingStages || loadingResponses;
+  const isLoading = loadingProjects || loadingPlans || loadingAllDocuments || loadingUsers || loadingStages || loadingAgentDocs;
 
   return (
     <div className="min-h-screen bg-background">
@@ -350,7 +350,7 @@ export default function DashboardBackOffice() {
               },
               { 
                 title: "Documentos", 
-                value: isLoading ? "..." : (documents || 0).toString(), 
+                value: isLoading ? "..." : (totalDocuments || 0).toString(), 
                 icon: Database, 
                 iconColor: "text-indigo-700" 
               },

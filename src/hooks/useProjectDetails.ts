@@ -137,9 +137,9 @@ export function useProjectDetails(projectId: string) {
         console.error('Error fetching agents:', allAgentsError);
       }
 
-      // Fetch agents that have responses for this project to show their status
-      const { data: agentResponsesData, error: agentResponsesError } = await supabase
-        .from('agent_responses')
+      // Fetch agents that have documents for this project to show their status
+      const { data: agentDocsData, error: agentDocsError } = await supabase
+        .from('agent_documents')
         .select(`
           agent_id,
           status,
@@ -148,17 +148,17 @@ export function useProjectDetails(projectId: string) {
         .eq('project_id', projectId)
         .order('created_at', { ascending: false });
 
-      if (agentResponsesError) {
-        console.error('Error fetching agent responses:', agentResponsesError);
+      if (agentDocsError) {
+        console.error('Error fetching agent documents:', agentDocsError);
       }
 
-      // Create a map of agent responses to get the latest status for each agent
-      const responseMap = new Map();
-      (agentResponsesData || []).forEach((response: any) => {
-        if (!responseMap.has(response.agent_id)) {
-          responseMap.set(response.agent_id, {
-            status: response.status,
-            last_activity: response.created_at,
+      // Create a map of agent documents to get the latest status for each agent
+      const docsMap = new Map();
+      (agentDocsData || []).forEach((doc: any) => {
+        if (!docsMap.has(doc.agent_id)) {
+          docsMap.set(doc.agent_id, {
+            status: doc.status,
+            last_activity: doc.created_at,
             results_generated: 1
           });
         }
@@ -166,14 +166,14 @@ export function useProjectDetails(projectId: string) {
 
       // Transform all agents into ProjectAgent format
       const projectAgents = (allAgentsData || []).map((agent: any) => {
-        const responseData = responseMap.get(agent.id);
+        const docData = docsMap.get(agent.id);
         return {
           id: `project_agent_${agent.id}`,
           agent_id: agent.id,
-          status: responseData?.status || 'available',
-          progress_percentage: responseData?.status === 'generated' ? 100 : 0,
-          last_activity: responseData?.last_activity || agent.created_at,
-          results_generated: responseData?.results_generated || 0,
+          status: docData?.status || 'available',
+          progress_percentage: docData?.status === 'generated' ? 100 : 0,
+          last_activity: docData?.last_activity || agent.created_at,
+          results_generated: docData?.results_generated || 0,
           agent: {
             id: agent.id,
             name: agent.name,
