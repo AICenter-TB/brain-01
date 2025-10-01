@@ -31,12 +31,8 @@ export default function Auth() {
     e.preventDefault();
     if (!email || !password) return;
     setIsLoading(true);
-    const {
-      error
-    } = await signIn(email, password);
-    if (!error) {
-      navigate('/');
-    }
+    const { error } = await signIn(email, password);
+    // Don't navigate manually - let the useEffect handle it
     setIsLoading(false);
   };
 

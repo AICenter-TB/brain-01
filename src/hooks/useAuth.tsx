@@ -51,45 +51,42 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   useEffect(() => {
-    let isInitialized = false;
+    let mounted = true;
+    let lastUserId: string | null = null;
 
-    // Check for existing session first
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-      isInitialized = true;
-      
-      // Fetch roles for existing session
-      if (session?.user) {
-        fetchUserRoles(session.user.id);
-      }
-    });
-
-    // Set up auth state listener
+    // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        if (!mounted) return;
+        
+        // Only update state if session actually changed
         setSession(session);
         setUser(session?.user ?? null);
         
-        if (!isInitialized) {
-          setLoading(false);
-        }
-        
-        // Fetch user roles only on state changes after initialization
-        if (session?.user && isInitialized) {
+        // Fetch roles only if user changed and not on initial load
+        if (session?.user && session.user.id !== lastUserId) {
+          lastUserId = session.user.id;
           setTimeout(() => {
-            fetchUserRoles(session.user.id);
+            if (mounted) fetchUserRoles(session.user.id);
           }, 0);
         } else if (!session?.user) {
-          // Clear roles when user logs out
+          lastUserId = null;
           setUserRoles([]);
           setRolesLoading(false);
         }
       }
     );
 
-    return () => subscription.unsubscribe();
+    // THEN check for existing session (this will trigger onAuthStateChange)
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      setLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const isAdmin = () => {
