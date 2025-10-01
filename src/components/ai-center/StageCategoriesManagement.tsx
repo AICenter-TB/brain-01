@@ -114,10 +114,10 @@ export function StageCategoriesManagement() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div 
-                  className="w-10 h-10 rounded-full flex items-center justify-center"
+                  className="w-10 h-10 min-w-10 min-h-10 aspect-square rounded-full flex items-center justify-center flex-shrink-0"
                   style={{ backgroundColor: category.color || '#6366f1' }}
                 >
-                  <span className="text-white font-medium">
+                  <span className="text-white font-medium text-sm">
                     {category.name.charAt(0).toUpperCase()}
                   </span>
                 </div>
