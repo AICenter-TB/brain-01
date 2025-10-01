@@ -30,7 +30,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const fetchUserRoles = async (userId: string) => {
     setRolesLoading(true);
-    console.log('Fetching roles for user:', userId);
     try {
       const { data, error } = await supabase
         .from('user_roles')
@@ -41,7 +40,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
         console.error('Error fetching user roles:', error);
         setUserRoles([]);
       } else {
-        console.log('User roles fetched:', data);
         setUserRoles(data?.map(r => r.role) || []);
       }
     } catch (error) {
@@ -53,39 +51,43 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        console.log('Auth state change:', event, !!session?.user);
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
-        
-        // Fetch user roles when user logs in
-        if (session?.user) {
-          setTimeout(() => {
-            fetchUserRoles(session.user.id);
-          }, 0);
-        } else {
-          // Clear roles when user logs out
-          setUserRoles([]);
-          setRolesLoading(false);
-        }
-      }
-    );
+    let isInitialized = false;
 
-    // THEN check for existing session
+    // Check for existing session first
     supabase.auth.getSession().then(({ data: { session } }) => {
-      console.log('Initial session check:', !!session?.user);
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      isInitialized = true;
       
       // Fetch roles for existing session
       if (session?.user) {
         fetchUserRoles(session.user.id);
       }
     });
+
+    // Set up auth state listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        
+        if (!isInitialized) {
+          setLoading(false);
+        }
+        
+        // Fetch user roles only on state changes after initialization
+        if (session?.user && isInitialized) {
+          setTimeout(() => {
+            fetchUserRoles(session.user.id);
+          }, 0);
+        } else if (!session?.user) {
+          // Clear roles when user logs out
+          setUserRoles([]);
+          setRolesLoading(false);
+        }
+      }
+    );
 
     return () => subscription.unsubscribe();
   }, []);

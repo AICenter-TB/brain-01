@@ -9,27 +9,22 @@ import { Loader2, Moon, Sun, ArrowLeft } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+
 export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
-  const {
-    signIn,
-    user
-  } = useAuth();
+  const { signIn, user } = useAuth();
   const navigate = useNavigate();
-  const {
-    theme,
-    setTheme
-  } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { toast } = useToast();
 
-  // Redirect if already authenticated
+  // Single redirect check on mount and when user changes
   useEffect(() => {
     if (user) {
-      navigate('/');
+      navigate('/', { replace: true });
     }
   }, [user, navigate]);
   const handleSignIn = async (e: React.FormEvent) => {
