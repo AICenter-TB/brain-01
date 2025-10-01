@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { UserType } from '@/lib/types/userTypes';
@@ -11,75 +11,60 @@ interface UserProfile {
   system_role: 'admin' | 'user';
 }
 
+const fetchUserProfile = async (userId: string): Promise<UserProfile | null> => {
+  const { data, error } = await supabase
+    .rpc('get_user_profile_with_type', { 
+      user_id_param: userId 
+    });
+
+  if (error) throw error;
+  
+  return data && data.length > 0 ? (data[0] as UserProfile) : null;
+};
+
 export function useUserProfile() {
   const { user, loading: authLoading } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (!user) {
-        setProfile(null);
-        setLoading(false);
-        return;
-      }
+  const { data: profile, isLoading: profileLoading, error } = useQuery({
+    queryKey: ['user-profile', user?.id],
+    queryFn: () => fetchUserProfile(user!.id),
+    enabled: !!user && !authLoading,
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
+  });
 
-      try {
-        setLoading(true);
-        setError(null);
-        
-        const { data, error } = await supabase
-          .rpc('get_user_profile_with_type', { 
-            user_id_param: user.id 
-          });
+  const updateUserTypeMutation = useMutation({
+    mutationFn: async (newUserType: UserType) => {
+      if (!user) throw new Error('No user');
 
-        if (error) {
-          throw error;
-        }
-
-        if (data && data.length > 0) {
-          setProfile(data[0] as UserProfile);
-        } else {
-          setProfile(null);
-        }
-      } catch (err) {
-        console.error('Error fetching user profile:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch profile');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (!authLoading) {
-      fetchProfile();
-    }
-  }, [user, authLoading]);
-
-  const updateUserType = async (newUserType: UserType) => {
-    if (!user || !profile) return false;
-
-    try {
       const { error } = await supabase
         .from('profiles')
         .update({ user_type: newUserType as any })
         .eq('id', user.id);
 
       if (error) throw error;
+      return newUserType;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-profile', user?.id] });
+    },
+  });
 
-      setProfile(prev => prev ? { ...prev, user_type: newUserType } : null);
+  const updateUserType = async (newUserType: UserType) => {
+    try {
+      await updateUserTypeMutation.mutateAsync(newUserType);
       return true;
     } catch (err) {
       console.error('Error updating user type:', err);
-      setError(err instanceof Error ? err.message : 'Failed to update user type');
       return false;
     }
   };
 
   return {
-    profile,
-    loading: loading || authLoading,
-    error,
+    profile: profile ?? null,
+    loading: authLoading || profileLoading,
+    error: error ? (error instanceof Error ? error.message : 'Failed to fetch profile') : null,
     updateUserType,
     isAdmin: profile?.system_role === 'admin' || profile?.user_type === 'admin',
     userType: profile?.user_type || 'agent_user'

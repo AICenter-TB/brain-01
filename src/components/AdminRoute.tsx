@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { Navigate } from 'react-router-dom';
 
@@ -5,16 +6,8 @@ interface AdminRouteProps {
   children: React.ReactNode;
 }
 
-export default function AdminRoute({ children }: AdminRouteProps) {
+function AdminRouteComponent({ children }: AdminRouteProps) {
   const { profile, loading, isAdmin } = useUserProfile();
-
-  console.log('AdminRoute state:', { 
-    profile: !!profile, 
-    loading, 
-    isAdmin,
-    userType: profile?.user_type,
-    systemRole: profile?.system_role
-  });
 
   // Wait for profile to load
   if (loading) {
@@ -29,15 +22,14 @@ export default function AdminRoute({ children }: AdminRouteProps) {
   }
 
   if (!profile) {
-    console.log('No profile, redirecting to auth');
     return <Navigate to="/auth" replace />;
   }
 
   if (!isAdmin) {
-    console.log('User is not admin, redirecting to home');
     return <Navigate to="/" replace />;
   }
 
-  console.log('User is admin, rendering children');
   return <>{children}</>;
 }
+
+export default memo(AdminRouteComponent);

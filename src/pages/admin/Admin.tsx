@@ -77,7 +77,6 @@ export default function Admin() {
     pendingRequests: 0
   });
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
-  const [loadingDashboard, setLoadingDashboard] = useState(true);
 
   // Users state
   const [searchTerm, setSearchTerm] = useState('');
@@ -108,55 +107,45 @@ export default function Admin() {
     }
   });
 
-  // Load dashboard data
-  const loadDashboardData = async () => {
-    try {
-      setLoadingDashboard(true);
+  // Use React Query for dashboard data
+  const { data: dashboardData, isLoading: loadingDashboard } = useQuery({
+    queryKey: ['admin-dashboard-stats'],
+    queryFn: async () => {
+      const [usersResult, agentsResult, projectsResult, activeAgentsResult, activitiesResult] = await Promise.all([
+        supabase.from('profiles').select('id', { count: 'exact', head: true }),
+        supabase.from('agents').select('id', { count: 'exact', head: true }),
+        supabase.from('projects').select('id', { count: 'exact', head: true }),
+        supabase.from('agents').select('id').eq('status', 'available'),
+        supabase.from('profiles').select('id, email, created_at').order('created_at', { ascending: false }).limit(5)
+      ]);
 
-      // Query users count
-      const usersResult: any = await supabase.from('profiles').select('id', {
-        count: 'exact',
-        head: true
-      });
-
-      // Query agents count
-      const agentsResult: any = await supabase.from('agents').select('id', {
-        count: 'exact',
-        head: true
-      });
-
-      // Query projects count
-      const projectsResult: any = await supabase.from('projects').select('id', {
-        count: 'exact',
-        head: true
-      });
-
-      // Query active agents with status
-      const activeAgentsResult: any = await supabase.from('agents').select('id').eq('status', 'available');
-      setStats({
+      const stats = {
         totalUsers: usersResult.count || 0,
         activeAgents: activeAgentsResult.data?.length || 0,
         totalProjects: projectsResult.count || 0,
         pendingRequests: 0
-      });
-      const activitiesResult: any = await supabase.from('profiles').select('id, email, created_at').order('created_at', {
-        ascending: false
-      }).limit(5);
-      if (activitiesResult.data) {
-        setRecentActivity(activitiesResult.data.map((activity: any) => ({
-          id: activity.id,
-          action: 'User registered',
-          user: activity.email || 'Unknown',
-          timestamp: activity.created_at
-        })));
-      }
-    } catch (error) {
-      console.error('Error loading dashboard data:', error);
-      toast.error('Failed to load dashboard data');
-    } finally {
-      setLoadingDashboard(false);
+      };
+
+      const activities = activitiesResult.data?.map((activity: any) => ({
+        id: activity.id,
+        action: 'User registered',
+        user: activity.email || 'Unknown',
+        timestamp: activity.created_at
+      })) || [];
+
+      return { stats, activities };
+    },
+    enabled: activeTab === 'dashboard',
+    staleTime: 2 * 60 * 1000, // Cache for 2 minutes
+  });
+
+  // Update local state when query data changes
+  useEffect(() => {
+    if (dashboardData) {
+      setStats(dashboardData.stats);
+      setRecentActivity(dashboardData.activities);
     }
-  };
+  }, [dashboardData]);
 
   // Users queries
   const {
@@ -206,12 +195,9 @@ export default function Admin() {
     }
   }, [profile]);
 
-  // Load dashboard data when tab changes
+  // Handle tab changes
   const handleTabChange = (value: string) => {
     setActiveTab(value);
-    if (value === 'dashboard' && stats.totalUsers === 0) {
-      loadDashboardData();
-    }
   };
   const filteredUsers = users?.filter(user => user.email.toLowerCase().includes(searchTerm.toLowerCase()));
   const handleEditUser = (user: User) => {
