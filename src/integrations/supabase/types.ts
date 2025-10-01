@@ -20,7 +20,6 @@ export type Database = {
           content: string
           created_at: string
           document_type: string
-          file_url: string | null
           id: string
           project_id: string
           title: string
@@ -31,7 +30,6 @@ export type Database = {
           content: string
           created_at?: string
           document_type?: string
-          file_url?: string | null
           id?: string
           project_id: string
           title: string
@@ -42,7 +40,6 @@ export type Database = {
           content?: string
           created_at?: string
           document_type?: string
-          file_url?: string | null
           id?: string
           project_id?: string
           title?: string

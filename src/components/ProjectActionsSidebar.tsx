@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Play, ExternalLink, CheckCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { AgentDocumentSelector } from "./AgentDocumentSelector";
 
 interface ProjectAction {
   id: string;
@@ -39,40 +40,57 @@ const statusColors = {
 
 export function ProjectActionsSidebar({ projectId, actions, onActionStart, updateActionStatus }: ProjectActionsSidebarProps) {
   const [startingActions, setStartingActions] = useState<Set<string>>(new Set());
+  const [selectorOpen, setSelectorOpen] = useState(false);
+  const [selectedActionId, setSelectedActionId] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const handleStartAgent = async (actionId: string) => {
-    setStartingActions(prev => new Set(prev).add(actionId));
+  const handleStartAgentClick = (actionId: string) => {
+    setSelectedActionId(actionId);
+    setSelectorOpen(true);
+  };
+
+  const handleDocumentsSelected = async (selectedDocuments: any[]) => {
+    if (!selectedActionId) return;
+    
+    setSelectorOpen(false);
+    setStartingActions(prev => new Set(prev).add(selectedActionId));
     
     try {
-      console.log('Starting agent for action:', actionId);
+      console.log('Starting agent for action:', selectedActionId);
+      console.log('With selected documents:', selectedDocuments);
       
       // Update status to running
-      updateActionStatus(actionId, 'running');
+      updateActionStatus(selectedActionId, 'running');
       
-      // Call edge function to generate agent response
+      // Call edge function to generate agent response with additional documents
       const { data, error } = await supabase.functions.invoke('generate-agent-response', {
-        body: { project_action_id: actionId }
+        body: { 
+          project_action_id: selectedActionId,
+          additional_documents: selectedDocuments.map(doc => ({
+            title: doc.title,
+            content: doc.content,
+            agent_name: doc.agents?.name
+          }))
+        }
       });
 
       if (error) {
         console.error('Edge function error:', error);
-        // Reset status to pending on error
-        updateActionStatus(actionId, 'pending');
+        updateActionStatus(selectedActionId, 'pending');
         throw error;
       }
 
       console.log('Agent response generated:', data);
       
       // Update status to completed
-      updateActionStatus(actionId, 'completed');
+      updateActionStatus(selectedActionId, 'completed');
 
       toast({
         title: "Agent Completed",
         description: "The agent has completed the analysis and generated a response."
       });
 
-      onActionStart(actionId);
+      onActionStart(selectedActionId);
     } catch (error) {
       console.error('Error starting agent:', error);
       toast({
@@ -83,9 +101,10 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
     } finally {
       setStartingActions(prev => {
         const newSet = new Set(prev);
-        newSet.delete(actionId);
+        newSet.delete(selectedActionId);
         return newSet;
       });
+      setSelectedActionId(null);
     }
   };
 
@@ -160,7 +179,7 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
                     <Button 
                       size="sm" 
                       className="w-full text-xs h-8 bg-red-500 hover:bg-red-600 text-white"
-                      onClick={() => handleStartAgent(action.id)}
+                      onClick={() => handleStartAgentClick(action.id)}
                       disabled={startingActions.has(action.id)}
                     >
                       <Play className="h-3 w-3 mr-1" />
@@ -181,6 +200,13 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
           )}
         </div>
       </div>
+
+      <AgentDocumentSelector
+        open={selectorOpen}
+        onOpenChange={setSelectorOpen}
+        projectId={projectId}
+        onConfirm={handleDocumentsSelected}
+      />
     </div>
   );
 }

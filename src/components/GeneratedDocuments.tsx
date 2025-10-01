@@ -34,6 +34,28 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
   useEffect(() => {
     loadDocuments();
+
+    // Subscribe to new documents
+    const channel = supabase
+      .channel('agent_documents_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'agent_documents',
+          filter: `project_id=eq.${projectId}`
+        },
+        () => {
+          console.log('New document created, reloading...');
+          loadDocuments();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [projectId]);
 
   const loadDocuments = async () => {

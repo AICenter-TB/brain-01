@@ -30,8 +30,9 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseKey);
     
-    const { project_action_id } = await req.json();
+    const { project_action_id, additional_documents } = await req.json();
     console.log('Processing project_action_id:', project_action_id);
+    console.log('Additional documents:', additional_documents?.length || 0);
     
     if (!project_action_id) {
       throw new Error('project_action_id is required');
@@ -94,6 +95,12 @@ serve(async (req) => {
         ).join('\n')}`
       : '\n\nNo vectorized documents available for this project yet.';
 
+    const additionalDocsContext = additional_documents && additional_documents.length > 0
+      ? `\n\nADDITIONAL AGENT DOCUMENTS:\n${additional_documents.map((doc: any, idx: number) => 
+          `\nDocument ${idx + 1} - ${doc.title} (by ${doc.agent_name}):\n${doc.content}`
+        ).join('\n')}`
+      : '';
+
     // Prepare context for the AI agent
     const projectContext = `
       Project: ${projectData.project_name}
@@ -125,6 +132,7 @@ serve(async (req) => {
 PROJECT CONTEXT:
 ${projectContext}
 ${vectorizedContext}
+${additionalDocsContext}
 
 CURRENT ACTION:
 ${actionContext}
