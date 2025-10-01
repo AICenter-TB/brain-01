@@ -135,36 +135,37 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
       const stageData = {
-        name: data.name,
-        description: data.description || null,
-        category_id: data.category_id || null,
-        order_index: data.order_index,
-        estimated_duration: data.estimated_duration || null,
         agent_id: data.agent_id || null,
-        required_agents: data.required_agents.split(',').map(a => a.trim()).filter(Boolean),
-        deliverables: data.deliverables.split(',').map(d => d.trim()).filter(Boolean),
-        status: data.status
       };
 
-      console.log('Saving stage with data:', stageData);
+      console.log('Updating stage agent_id:', stageData, 'for stage:', stage?.id);
 
       if (stage) {
-        const { data: result, error } = await supabase
+        const { error } = await supabase
           .from('stages')
           .update(stageData)
-          .eq('id', stage.id)
-          .select('*, agents(name, category)');
-        console.log('Update result:', { result, error });
+          .eq('id', stage.id);
+        
+        console.log('Update result:', { error });
         if (error) throw error;
-        return result?.[0];
       } else {
-        const { data: result, error } = await supabase
+        const fullStageData = {
+          name: data.name,
+          description: data.description || null,
+          category_id: data.category_id || null,
+          order_index: data.order_index,
+          estimated_duration: data.estimated_duration || null,
+          agent_id: data.agent_id || null,
+          required_agents: data.required_agents.split(',').map(a => a.trim()).filter(Boolean),
+          deliverables: data.deliverables.split(',').map(d => d.trim()).filter(Boolean),
+          status: data.status
+        };
+        
+        const { error } = await supabase
           .from('stages')
-          .insert(stageData)
-          .select('*, agents(name, category)');
-        console.log('Insert result:', { result, error });
+          .insert(fullStageData);
+        
         if (error) throw error;
-        return result?.[0];
       }
     },
     onSuccess: () => {
