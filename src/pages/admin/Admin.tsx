@@ -248,11 +248,11 @@ export default function Admin() {
   return <div className="min-h-screen bg-background">
       <div className="flex">
         {/* Sidebar */}
-        <div className="w-64 bg-card border-r min-h-screen">
+        <div className="w-64 bg-card border-r min-h-screen relative flex flex-col">
           <div className="flex h-16 items-center border-b px-6">
             <h2 className="text-lg font-semibold">Admin Panel</h2>
           </div>
-          <nav className="space-y-2 p-4">
+          <nav className="space-y-2 p-4 flex-1">
             <Button variant={activeTab === 'dashboard' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('dashboard')}>
               <LayoutDashboard className="mr-2 h-4 w-4" />
               Dashboard
@@ -272,7 +272,7 @@ export default function Admin() {
           </nav>
           
           {/* Logout button at bottom */}
-          <div className="absolute bottom-4 left-4 right-4">
+          <div className="p-4 mt-auto">
             <Button
               variant="outline"
               className="w-full justify-start"
