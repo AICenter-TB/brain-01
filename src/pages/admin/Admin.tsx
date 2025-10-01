@@ -104,12 +104,15 @@ export default function Admin() {
       // Query projects count
       const projectsResult: any = await supabase.from('projects').select('id', { count: 'exact', head: true });
 
-      // Query active agents
-      const activeAgents: any = await supabase.from('agents').select('id').eq('is_active', true);
+      // Query active agents with status
+      const activeAgentsResult: any = await supabase
+        .from('agents')
+        .select('id')
+        .eq('status', 'available');
 
       setStats({
         totalUsers: usersResult.count || 0,
-        activeAgents: activeAgents.data?.length || 0,
+        activeAgents: activeAgentsResult.data?.length || 0,
         totalProjects: projectsResult.count || 0,
         pendingRequests: 0,
       });
@@ -122,7 +125,7 @@ export default function Admin() {
 
       if (activitiesResult.data) {
         setRecentActivity(
-          activities.map((activity) => ({
+          activitiesResult.data.map((activity: any) => ({
             id: activity.id,
             action: 'User registered',
             user: activity.email || 'Unknown',
