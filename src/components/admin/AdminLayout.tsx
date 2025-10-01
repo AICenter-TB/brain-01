@@ -18,7 +18,7 @@ interface AdminLayoutProps {
 const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Users', href: '/admin/users', icon: Users },
-  { name: 'Agents', href: '/admin/agents', icon: Bot },
+  { name: 'AI Center', href: '/admin/ai-center', icon: Bot },
   { name: 'Requests', href: '/admin/requests', icon: MessageSquare },
   { name: 'Settings', href: '/admin/settings', icon: Settings },
 ];
