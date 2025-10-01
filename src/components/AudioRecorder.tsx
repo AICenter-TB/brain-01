@@ -6,9 +6,10 @@ import { useToast } from '@/hooks/use-toast';
 
 interface AudioRecorderProps {
   onTranscription: (text: string) => void;
+  disabled?: boolean;
 }
 
-export function AudioRecorder({ onTranscription }: AudioRecorderProps) {
+export function AudioRecorder({ onTranscription, disabled = false }: AudioRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -116,10 +117,9 @@ export function AudioRecorder({ onTranscription }: AudioRecorderProps) {
   return (
     <Button
       onClick={handleToggleRecording}
-      disabled={isTranscribing}
+      disabled={isTranscribing || disabled}
       variant={isRecording ? "destructive" : "outline"}
-      size="sm"
-      className="ml-2"
+      size="icon"
     >
       {isTranscribing ? (
         <Loader2 className="h-4 w-4 animate-spin" />

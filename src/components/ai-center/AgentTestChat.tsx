@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MessageCircle, Send, X, Loader2, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { AudioRecorder } from "@/components/AudioRecorder";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -29,6 +31,15 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [loadingProjects, setLoadingProjects] = useState(false);
   const { toast } = useToast();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
   // Load projects when dialog opens
   useEffect(() => {
@@ -183,6 +194,14 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
     }
   };
 
+  const handleTranscription = (text: string) => {
+    setInputMessage(text);
+    toast({
+      title: "Audio transcrito",
+      description: "O texto foi adicionado ao campo de mensagem."
+    });
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl h-[600px] flex flex-col">
@@ -238,47 +257,54 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
           )}
         </div>
 
-        <div className="flex-1 flex flex-col gap-4">
+        <div className="flex-1 flex flex-col gap-4 min-h-0">
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto space-y-4 pr-2">
-            {messages.map((message, index) => (
-              <div
-                key={index}
-                className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
+          <ScrollArea className="flex-1 pr-2">
+            <div className="space-y-4">
+              {messages.map((message, index) => (
                 <div
-                  className={`max-w-[80%] rounded-lg p-3 ${
-                    message.role === 'user'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  }`}
+                  key={index}
+                  className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  <p className="text-sm">{message.content}</p>
-                </div>
-              </div>
-            ))}
-            {isLoading && (
-              <div className="flex justify-start">
-                <div className="bg-muted text-muted-foreground rounded-lg p-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 bg-current rounded-full animate-bounce" />
-                    <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-100" />
-                    <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-200" />
+                  <div
+                    className={`max-w-[80%] rounded-lg p-3 ${
+                      message.role === 'user'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    <p className="text-sm whitespace-pre-wrap">{message.content}</p>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              ))}
+              {isLoading && (
+                <div className="flex justify-start">
+                  <div className="bg-muted text-muted-foreground rounded-lg p-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-current rounded-full animate-bounce" />
+                      <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-100" />
+                      <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-200" />
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+          </ScrollArea>
 
           {/* Input */}
-          <div className="flex gap-2">
+          <div className="flex gap-2 items-end">
             <Input
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder={selectedProjectId ? "Type your message..." : "Select a project first..."}
+              placeholder={selectedProjectId ? "Digite sua mensagem ou grave um áudio..." : "Selecione um projeto primeiro..."}
               disabled={isLoading || !selectedProjectId}
               className="flex-1"
+            />
+            <AudioRecorder 
+              onTranscription={handleTranscription}
+              disabled={!selectedProjectId || isLoading}
             />
             <Button 
               onClick={sendMessage} 
@@ -293,7 +319,7 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
           </div>
 
           <div className="text-xs text-muted-foreground">
-            <strong>Note:</strong> This is a test interface using real agent responses with project context.
+            <strong>Nota:</strong> Interface de teste usando respostas reais do agente com contexto do projeto.
           </div>
         </div>
       </DialogContent>
