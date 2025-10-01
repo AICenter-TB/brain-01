@@ -31,7 +31,7 @@ export interface PendingInvitation {
   display_name: string;
   system_role: 'admin' | 'user';
   project_assignments: any; // JSON from database
-  token: string;
+  invitation_token: string;
   expires_at: string;
   status: 'pending' | 'accepted' | 'expired' | 'cancelled';
   created_at: string;
@@ -81,7 +81,7 @@ class InvitationService {
           display_name,
           system_role,
           project_assignments,
-          token,
+          invitation_token,
           expires_at,
           status,
           created_at,
@@ -128,7 +128,7 @@ class InvitationService {
       const { error } = await supabase
         .from('user_invitations')
         .update({ 
-          token: newToken,
+          invitation_token: newToken,
           expires_at: expiresAt.toISOString(),
           status: 'pending'
         })
@@ -150,7 +150,7 @@ class InvitationService {
       const { data: invitation, error: fetchError } = await supabase
         .from('user_invitations')
         .select('*')
-        .eq('token', token)
+        .eq('invitation_token', token)
         .eq('status', 'pending')
         .single();
 

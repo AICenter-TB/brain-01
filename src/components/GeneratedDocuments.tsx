@@ -197,22 +197,22 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                     <Badge variant="outline">{agentDocs.length} docs</Badge>
                   </div>
                   
-                  <div className="space-y-2 ml-5">
+                  <div className="space-y-2 ml-0 md:ml-5">
                     {agentDocs.map((doc) => (
                       <div
                         key={doc.id}
-                        className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
+                        className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
                         onClick={() => handleViewDocument(doc)}
                       >
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <div className="flex items-start gap-3 flex-1 min-w-0">
                           <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
                             <FileText className="h-5 w-5 text-primary" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <h5 className="font-medium truncate group-hover:text-primary transition-colors">
+                            <h5 className="font-medium break-words group-hover:text-primary transition-colors">
                               {doc.title}
                             </h5>
-                            <p className="text-sm text-muted-foreground truncate">
+                            <p className="text-sm text-muted-foreground line-clamp-2">
                               {doc.content.substring(0, 100)}...
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
@@ -221,30 +221,32 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                           </div>
                         </div>
                         
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="text-xs">
+                        <div className="flex items-center gap-2 sm:flex-col sm:items-end">
+                          <Badge variant="outline" className="text-xs whitespace-nowrap">
                             {doc.document_type}
                           </Badge>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDownload(doc);
-                            }}
-                          >
-                            <Download className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleViewDocument(doc);
-                            }}
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDownload(doc);
+                              }}
+                            >
+                              <Download className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleViewDocument(doc);
+                              }}
+                            >
+                              <ExternalLink className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     ))}
