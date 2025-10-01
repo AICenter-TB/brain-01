@@ -162,7 +162,7 @@ export function StagesManagement() {
                     variant="secondary" 
                     className={`text-white ${getStatusColor(stage.status)}`}
                   >
-                    {stage.status === 'active' ? 'Active' : 'Inactive'}
+                    {stage.status === 'active' ? 'Ativo' : 'Inativo'}
                   </Badge>
                 </div>
                 
@@ -172,7 +172,7 @@ export function StagesManagement() {
                 
                 {stage.estimated_duration && (
                   <p className="text-xs text-muted-foreground">
-                    Estimated duration: {stage.estimated_duration}
+                    Duração estimada: {stage.estimated_duration}
                   </p>
                 )}
               </div>
@@ -197,19 +197,6 @@ export function StagesManagement() {
                 </Button>
               </div>
             </div>
-            
-            {stage.required_agents && stage.required_agents.length > 0 && (
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Required agents:</p>
-                <div className="flex flex-wrap gap-1">
-                  {stage.required_agents.map((agent, index) => (
-                    <Badge key={index} variant="outline" className="text-xs">
-                      {agent}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
             
             {stage.deliverables && stage.deliverables.length > 0 && (
               <div>

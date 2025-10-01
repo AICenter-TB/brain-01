@@ -135,10 +135,15 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
       const stageData = {
+        name: data.name,
+        description: data.description || null,
+        category_id: data.category_id || null,
+        order_index: data.order_index,
+        estimated_duration: data.estimated_duration || null,
         agent_id: data.agent_id || null,
+        deliverables: data.deliverables.split(',').map(d => d.trim()).filter(Boolean),
+        status: data.status
       };
-
-      console.log('Updating stage agent_id:', stageData, 'for stage:', stage?.id);
 
       if (stage) {
         const { error } = await supabase
@@ -146,24 +151,11 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
           .update(stageData)
           .eq('id', stage.id);
         
-        console.log('Update result:', { error });
         if (error) throw error;
       } else {
-        const fullStageData = {
-          name: data.name,
-          description: data.description || null,
-          category_id: data.category_id || null,
-          order_index: data.order_index,
-          estimated_duration: data.estimated_duration || null,
-          agent_id: data.agent_id || null,
-          required_agents: data.required_agents.split(',').map(a => a.trim()).filter(Boolean),
-          deliverables: data.deliverables.split(',').map(d => d.trim()).filter(Boolean),
-          status: data.status
-        };
-        
         const { error } = await supabase
           .from('stages')
-          .insert(fullStageData);
+          .insert(stageData);
         
         if (error) throw error;
       }
@@ -347,18 +339,8 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
               </Button>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Cada stage deve estar vinculado a um agente
+              Cada stage deve estar vinculado a um único agente
             </p>
-          </div>
-
-          <div>
-            <Label htmlFor="required_agents">Agentes Adicionais (opcional)</Label>
-            <Input
-              id="required_agents"
-              value={formData.required_agents}
-              onChange={(e) => setFormData(prev => ({ ...prev, required_agents: e.target.value }))}
-              placeholder="Agentes separados por vírgula"
-            />
           </div>
 
           <div>
