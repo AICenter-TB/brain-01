@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { LogOut, LayoutDashboard, Users, Bot, Settings } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
 
 // Import the content components (without AdminLayout wrapper)
@@ -61,7 +62,12 @@ export default function Admin() {
     signOut
   } = useAuth();
   const navigate = useNavigate();
+  const { profile, loading: profileLoading } = useUserProfile();
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [profileData, setProfileData] = useState({
+    display_name: '',
+    email: ''
+  });
 
   // Dashboard state
   const [stats, setStats] = useState<DashboardStats>({
@@ -78,15 +84,28 @@ export default function Admin() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showUserDialog, setShowUserDialog] = useState(false);
 
-  // Settings state
-  const [settings, setSettings] = useState<SystemSettings>({
-    appName: 'Brain Agency Platform',
-    appDescription: 'AI-powered marketing platform',
-    maintenanceMode: false,
-    allowRegistrations: true,
-    enableEmailNotifications: true,
-    maxFileSize: 10,
-    defaultUserType: 'client'
+  // Settings state - profile form
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: { display_name: string; email: string }) => {
+      if (!profile?.id) throw new Error('No user profile');
+      
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          display_name: data.display_name,
+          email: data.email
+        })
+        .eq('id', profile.id);
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Profile updated successfully');
+    },
+    onError: (error) => {
+      console.error('Error updating profile:', error);
+      toast.error('Failed to update profile');
+    }
   });
 
   // Load dashboard data
@@ -177,41 +196,15 @@ export default function Admin() {
     }
   });
 
-  // Settings queries
-  const {
-    data: dbStats
-  } = useQuery({
-    queryKey: ['admin-db-stats'],
-    queryFn: async () => {
-      const [usersResult, projectsResult, agentsResult] = await Promise.all([supabase.from('profiles').select('id', {
-        count: 'exact',
-        head: true
-      }), supabase.from('projects').select('id', {
-        count: 'exact',
-        head: true
-      }), supabase.from('agents').select('id', {
-        count: 'exact',
-        head: true
-      })]);
-      return {
-        totalUsers: usersResult.count || 0,
-        totalProjects: projectsResult.count || 0,
-        totalAgents: agentsResult.count || 0
-      };
+  // Load profile data when available
+  useEffect(() => {
+    if (profile) {
+      setProfileData({
+        display_name: profile.display_name || '',
+        email: profile.email || ''
+      });
     }
-  });
-  const saveSettingsMutation = useMutation({
-    mutationFn: async (newSettings: SystemSettings) => {
-      console.log('Saving settings:', newSettings);
-      return newSettings;
-    },
-    onSuccess: () => {
-      toast.success('Settings saved successfully');
-    },
-    onError: () => {
-      toast.error('Failed to save settings');
-    }
-  });
+  }, [profile]);
 
   // Load dashboard data when tab changes
   const handleTabChange = (value: string) => {
@@ -278,6 +271,17 @@ export default function Admin() {
             </Button>
           </nav>
           
+          {/* Logout button at bottom */}
+          <div className="absolute bottom-4 left-4 right-4">
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => signOut()}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
+            </Button>
+          </div>
         </div>
 
         {/* Main content */}
@@ -498,156 +502,78 @@ export default function Admin() {
                 </Tabs>
               </TabsContent>
 
-              {/* Settings Tab */}
+              {/* Settings Tab - User Profile */}
               <TabsContent value="settings" className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h1 className="text-3xl font-bold">Settings</h1>
-                    <p className="text-muted-foreground">Configure system settings</p>
-                  </div>
-                  <Button onClick={() => saveSettingsMutation.mutate(settings)}>
-                    Save Settings
-                  </Button>
+                <div>
+                  <h1 className="text-3xl font-bold">Perfil do Usuário</h1>
+                  <p className="text-muted-foreground">Edite suas informações pessoais</p>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-3">
+                {profileLoading ? (
                   <Card>
-                    <CardHeader>
-                      <CardTitle>Total Users</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{dbStats?.totalUsers || 0}</div>
+                    <CardContent className="p-6">
+                      <div className="space-y-4">
+                        <div className="h-4 w-32 bg-muted animate-pulse rounded" />
+                        <div className="h-10 w-full bg-muted animate-pulse rounded" />
+                        <div className="h-4 w-32 bg-muted animate-pulse rounded" />
+                        <div className="h-10 w-full bg-muted animate-pulse rounded" />
+                      </div>
                     </CardContent>
                   </Card>
+                ) : (
                   <Card>
                     <CardHeader>
-                      <CardTitle>Total Projects</CardTitle>
+                      <CardTitle>Informações do Perfil</CardTitle>
+                      <CardDescription>
+                        Atualize seu nome de exibição e email
+                      </CardDescription>
                     </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{dbStats?.totalProjects || 0}</div>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="displayName">Nome de Exibição</Label>
+                        <Input
+                          id="displayName"
+                          value={profileData.display_name}
+                          onChange={(e) =>
+                            setProfileData({
+                              ...profileData,
+                              display_name: e.target.value
+                            })
+                          }
+                          placeholder="Seu nome"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          value={profileData.email}
+                          onChange={(e) =>
+                            setProfileData({
+                              ...profileData,
+                              email: e.target.value
+                            })
+                          }
+                          placeholder="seu@email.com"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Tipo de Usuário</Label>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{profile?.user_type}</Badge>
+                          <Badge variant="secondary">{profile?.system_role}</Badge>
+                        </div>
+                      </div>
+                      <Button
+                        onClick={() => updateProfileMutation.mutate(profileData)}
+                        disabled={updateProfileMutation.isPending}
+                      >
+                        {updateProfileMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
+                      </Button>
                     </CardContent>
                   </Card>
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Total Agents</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{dbStats?.totalAgents || 0}</div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>General Settings</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="appName">Application Name</Label>
-                      <Input id="appName" value={settings.appName} onChange={e => setSettings({
-                      ...settings,
-                      appName: e.target.value
-                    })} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="appDescription">Description</Label>
-                      <Input id="appDescription" value={settings.appDescription} onChange={e => setSettings({
-                      ...settings,
-                      appDescription: e.target.value
-                    })} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="maxFileSize">Max File Size (MB)</Label>
-                      <Input id="maxFileSize" type="number" value={settings.maxFileSize} onChange={e => setSettings({
-                      ...settings,
-                      maxFileSize: parseInt(e.target.value)
-                    })} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="defaultUserType">Default User Type</Label>
-                      <Select value={settings.defaultUserType} onValueChange={value => setSettings({
-                      ...settings,
-                      defaultUserType: value
-                    })}>
-                        <SelectTrigger id="defaultUserType">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="client">Client</SelectItem>
-                          <SelectItem value="backoffice">Back Office</SelectItem>
-                          <SelectItem value="marketing">Marketing</SelectItem>
-                          <SelectItem value="planning">Planning</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Security & Access</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label>Maintenance Mode</Label>
-                        <p className="text-sm text-muted-foreground">
-                          Disable access to the application
-                        </p>
-                      </div>
-                      <Switch checked={settings.maintenanceMode} onCheckedChange={checked => setSettings({
-                      ...settings,
-                      maintenanceMode: checked
-                    })} />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label>Allow Registrations</Label>
-                        <p className="text-sm text-muted-foreground">
-                          Allow new users to register
-                        </p>
-                      </div>
-                      <Switch checked={settings.allowRegistrations} onCheckedChange={checked => setSettings({
-                      ...settings,
-                      allowRegistrations: checked
-                    })} />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label>Email Notifications</Label>
-                        <p className="text-sm text-muted-foreground">
-                          Send email notifications to users
-                        </p>
-                      </div>
-                      <Switch checked={settings.enableEmailNotifications} onCheckedChange={checked => setSettings({
-                      ...settings,
-                      enableEmailNotifications: checked
-                    })} />
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>System Status</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span>Database</span>
-                        <Badge variant="default">Connected</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span>Storage</span>
-                        <Badge variant="default">Connected</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span>AI Services</span>
-                        <Badge variant="default">Operational</Badge>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                )}
               </TabsContent>
             </Tabs>
           </div>
