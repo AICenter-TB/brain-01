@@ -89,35 +89,36 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
   });
 
   useEffect(() => {
-    if (stage) {
-      setFormData({
-        name: stage.name,
-        description: stage.description || '',
-        category_id: stage.category_id || '',
-        order_index: stage.order_index,
-        estimated_duration: stage.estimated_duration || '',
-        agent_id: stage.agent_id || '',
-        required_agents: stage.required_agents?.join(', ') || '',
-        deliverables: stage.deliverables?.join(', ') || '',
-        status: stage.status,
-        icon: (stage as any).icon || ''
-      });
-    } else {
-      setFormData({
-        name: '',
-        description: '',
-        category_id: '',
-        order_index: 0,
-        estimated_duration: '',
-        agent_id: '',
-        required_agents: '',
-        deliverables: '',
-        status: 'active',
-        icon: ''
-      });
+    if (isOpen) {
+      if (stage) {
+        setFormData({
+          name: stage.name,
+          description: stage.description || '',
+          category_id: stage.category_id || '',
+          order_index: stage.order_index,
+          estimated_duration: stage.estimated_duration || '',
+          agent_id: stage.agent_id || '',
+          required_agents: stage.required_agents?.join(', ') || '',
+          deliverables: stage.deliverables?.join(', ') || '',
+          status: stage.status,
+          icon: (stage as any).icon || ''
+        });
+      } else if (!pendingAgentSelection) {
+        setFormData({
+          name: '',
+          description: '',
+          category_id: '',
+          order_index: 0,
+          estimated_duration: '',
+          agent_id: '',
+          required_agents: '',
+          deliverables: '',
+          status: 'active',
+          icon: ''
+        });
+      }
     }
-    setPendingAgentSelection(false);
-  }, [stage]);
+  }, [stage, isOpen, pendingAgentSelection]);
 
   useEffect(() => {
     if (pendingAgentSelection && agents && agents.length > 0) {
@@ -125,7 +126,7 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
       setFormData(prev => ({ ...prev, agent_id: lastAgent.id }));
       setPendingAgentSelection(false);
       toast({
-        title: "Agent selecionado",
+        title: "Agente selecionado",
         description: `${lastAgent.name} foi vinculado ao stage`,
       });
     }
@@ -202,8 +203,11 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
 
   const handleAgentDialogClose = () => {
     setIsAgentDialogOpen(false);
-    queryClient.invalidateQueries({ queryKey: ['agents-for-stages'] });
     setPendingAgentSelection(true);
+    // Invalidate queries after a short delay to ensure the new agent is available
+    setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ['agents-for-stages'] });
+    }, 100);
   };
 
   return (
@@ -211,9 +215,16 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {stage ? 'Edit Stage' : 'New Stage'}
+            {stage ? 'Editar Stage' : 'Novo Stage'}
           </DialogTitle>
         </DialogHeader>
+        
+        {/* Debug info */}
+        {process.env.NODE_ENV === 'development' && (
+          <div className="text-xs text-muted-foreground p-2 bg-muted/50 rounded">
+            Agent ID selecionado: {formData.agent_id || 'nenhum'}
+          </div>
+        )}
         
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
