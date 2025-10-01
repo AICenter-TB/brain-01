@@ -10,7 +10,7 @@ import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { useProjectActions } from "@/hooks/useProjectActions";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, Download, Share, BarChart3, Zap, Activity, TrendingUp, RefreshCw, MapPin, Edit } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin } from "lucide-react";
 import { AgentChat } from "@/components/AgentChat";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
@@ -143,24 +143,6 @@ export default function ProjectDetails() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/projects/${id}/setup`)}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
-            <Button variant="outline" size="sm" disabled={isVectorizing} onClick={() => vectorizeProject(id!)}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${isVectorizing ? 'animate-spin' : ''}`} />
-              {isVectorizing ? 'Vectorizing...' : 'Re-vectorize'}
-            </Button>
-            <Button variant="outline" size="sm">
-              <Share className="h-4 w-4 mr-2" />
-              Share
-            </Button>
-            <Button variant="outline" size="sm">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
-          </div>
         </div>
 
         <div className="flex gap-8">
