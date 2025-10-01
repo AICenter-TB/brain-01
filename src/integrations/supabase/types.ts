@@ -239,6 +239,45 @@ export type Database = {
           },
         ]
       }
+      marketing_plans: {
+        Row: {
+          briefing_data: Json | null
+          content: string
+          created_at: string
+          id: string
+          session_id: string
+          status: string
+          title: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          briefing_data?: Json | null
+          content: string
+          created_at?: string
+          id?: string
+          session_id: string
+          status?: string
+          title: string
+          type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          briefing_data?: Json | null
+          content?: string
+          created_at?: string
+          id?: string
+          session_id?: string
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       permissions: {
         Row: {
           category: string
@@ -831,6 +870,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_invitations: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          email: string
+          expires_at: string
+          id: string
+          invitation_token: string
+          invited_by: string
+          project_assignments: Json | null
+          status: string
+          system_role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_type: Database["public"]["Enums"]["user_type"]
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          email: string
+          expires_at: string
+          id?: string
+          invitation_token: string
+          invited_by: string
+          project_assignments?: Json | null
+          status?: string
+          system_role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_type?: Database["public"]["Enums"]["user_type"]
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          expires_at?: string
+          id?: string
+          invitation_token?: string
+          invited_by?: string
+          project_assignments?: Json | null
+          status?: string
+          system_role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_type?: Database["public"]["Enums"]["user_type"]
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
