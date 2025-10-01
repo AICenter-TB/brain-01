@@ -2,6 +2,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ChevronLeft, ChevronRight, Clock, Users, FileText, ArrowRight, Sparkles } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
@@ -130,19 +132,46 @@ export default function ProjectPreview({ project, onPrevious, onNext, hasMultipl
               )}
             </div>
 
-            {/* Last Activity */}
-            {project.last_activity && (
+            {/* Team Members */}
+            {project.team_members && project.team_members.length > 0 && (
               <Card className="bg-muted/30">
                 <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-center gap-3 mb-3">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                      <Clock className="h-4 w-4 text-primary" />
+                      <Users className="h-4 w-4 text-primary" />
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground mb-1">Last Activity</p>
-                      <p className="text-sm text-muted-foreground">{project.last_activity}</p>
-                    </div>
+                    <p className="text-sm font-semibold text-foreground">Team Members</p>
                   </div>
+                  <TooltipProvider>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {project.team_members.slice(0, 6).map((member: any, index: number) => (
+                        <Tooltip key={member.id || index}>
+                          <TooltipTrigger asChild>
+                            <Avatar className="h-9 w-9 border-2 border-background cursor-pointer hover:scale-110 transition-transform">
+                              <AvatarImage src={`https://api.dicebear.com/7.x/initials/svg?seed=${member.nome}`} />
+                              <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                                {member.nome.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <div className="text-left">
+                              <p className="font-semibold">{member.nome}</p>
+                              <p className="text-xs text-muted-foreground">{member.cargo}</p>
+                              <p className="text-xs text-muted-foreground">{member.email}</p>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      ))}
+                      {project.team_members.length > 6 && (
+                        <div className="h-9 w-9 rounded-full bg-muted border-2 border-background flex items-center justify-center">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            +{project.team_members.length - 6}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </TooltipProvider>
                 </CardContent>
               </Card>
             )}
