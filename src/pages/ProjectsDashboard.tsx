@@ -9,27 +9,27 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Search, Filter, FileText, Clock, Users, Activity, Eye, RefreshCw, MapPin } from "lucide-react";
+import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
+import ProjectPreview from "@/components/ProjectPreview";
 const stageColors = {
-  "Internal Diagnosis": "bg-purple-100 text-purple-800 border-purple-200",
-  "Development": "bg-blue-100 text-blue-800 border-blue-200",
-  "Competency Mapping": "bg-yellow-100 text-yellow-800 border-yellow-200",
-  "Planning": "bg-gray-100 text-gray-800 border-gray-200",
-  "Execution": "bg-green-100 text-green-800 border-green-200",
-  "Monitoring": "bg-orange-100 text-orange-800 border-orange-200",
-  "Finalization": "bg-slate-100 text-slate-800 border-slate-200",
-  // Portuguese fallbacks
-  "Diagnóstico Interno": "bg-purple-100 text-purple-800 border-purple-200",
-  "Desenvolvimento": "bg-blue-100 text-blue-800 border-blue-200",
-  "Mapeamento de Competências": "bg-yellow-100 text-yellow-800 border-yellow-200",
-  "Planejamento": "bg-gray-100 text-gray-800 border-gray-200",
-  "Execução": "bg-green-100 text-green-800 border-green-200",
-  "Monitoramento": "bg-orange-100 text-orange-800 border-orange-200",
-  "Finalização": "bg-slate-100 text-slate-800 border-slate-200"
+  "Internal Diagnosis": "bg-gradient-to-r from-purple-500 to-purple-600 text-white border-0",
+  "Development": "bg-gradient-to-r from-blue-500 to-blue-600 text-white border-0",
+  "Competency Mapping": "bg-gradient-to-r from-yellow-500 to-yellow-600 text-white border-0",
+  "Planning": "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0",
+  "Execution": "bg-gradient-to-r from-green-500 to-green-600 text-white border-0",
+  "Monitoring": "bg-gradient-to-r from-orange-500 to-orange-600 text-white border-0",
+  "Finalization": "bg-gradient-to-r from-slate-500 to-slate-600 text-white border-0",
+  "Diagnóstico Interno": "bg-gradient-to-r from-purple-500 to-purple-600 text-white border-0",
+  "Desenvolvimento": "bg-gradient-to-r from-blue-500 to-blue-600 text-white border-0",
+  "Mapeamento de Competências": "bg-gradient-to-r from-yellow-500 to-yellow-600 text-white border-0",
+  "Planejamento": "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0",
+  "Execução": "bg-gradient-to-r from-green-500 to-green-600 text-white border-0",
+  "Monitoramento": "bg-gradient-to-r from-orange-500 to-orange-600 text-white border-0",
+  "Finalização": "bg-gradient-to-r from-slate-500 to-slate-600 text-white border-0"
 };
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
@@ -47,6 +47,7 @@ export default function ProjectsDashboard() {
   const [sortBy, setSortBy] = useState("updated_at");
   const [progressRange, setProgressRange] = useState([0, 100]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [previewIndex, setPreviewIndex] = useState(0);
   const handleCreateProject = () => {
     navigate("/projects/new");
   };
@@ -83,6 +84,20 @@ export default function ProjectsDashboard() {
 
   // Extrair estágios únicos para o filtro
   const uniqueStages = Array.from(new Set(projects.map(p => p.stage).filter(Boolean)));
+
+  // Get most recent project for preview
+  const recentProjects = [...projects].sort((a, b) => 
+    new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+  );
+  const previewProject = recentProjects[previewIndex];
+
+  const handlePreviousProject = () => {
+    setPreviewIndex((prev) => (prev > 0 ? prev - 1 : recentProjects.length - 1));
+  };
+
+  const handleNextProject = () => {
+    setPreviewIndex((prev) => (prev < recentProjects.length - 1 ? prev + 1 : 0));
+  };
   return <div className="min-h-screen bg-background">
       <Header />
       
@@ -93,12 +108,31 @@ export default function ProjectsDashboard() {
             <h1 className="text-4xl font-bold text-foreground mb-2">
               Projects Dashboard
             </h1>
+            <p className="text-muted-foreground">
+              Track and manage all your projects
+            </p>
           </div>
           <Button onClick={handleCreateProject} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             New Project
           </Button>
         </div>
+
+        {/* Continue from where you stopped - Recent Project Preview */}
+        {previewProject && (
+          <div>
+            <div className="mb-4">
+              <h2 className="text-2xl font-bold text-foreground mb-1">Continue Where You Stopped</h2>
+              <p className="text-sm text-muted-foreground">Your most recent project is waiting for you</p>
+            </div>
+            <ProjectPreview 
+              project={previewProject}
+              onPrevious={handlePreviousProject}
+              onNext={handleNextProject}
+              hasMultiple={recentProjects.length > 1}
+            />
+          </div>
+        )}
 
         {/* Projects Section */}
         <Card>

@@ -21,6 +21,7 @@ import Admin from "./pages/admin/Admin";
 import AICenter from "./pages/AICenter";
 import AICenterRoute from "./components/AICenterRoute";
 import ProjectSetup from "./pages/projects/ProjectSetup";
+import ScrollToTop from "./components/ScrollToTop";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,6 +46,7 @@ const App: React.FC = () => {
           <Toaster />
           <Sonner />
           <BrowserRouter>
+          <ScrollToTop />
           <Routes>
             <Route path="/auth" element={<Auth />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
