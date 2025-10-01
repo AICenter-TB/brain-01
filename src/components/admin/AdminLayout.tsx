@@ -5,8 +5,7 @@ import {
   Users, 
   Bot, 
   Settings,
-  LogOut,
-  MessageSquare
+  LogOut
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,11 +14,10 @@ interface AdminLayoutProps {
   children: React.ReactNode;
 }
 
-const navigation = [
+  const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Users', href: '/admin/users', icon: Users },
   { name: 'AI Center', href: '/admin/ai-center', icon: Bot },
-  { name: 'Requests', href: '/admin/requests', icon: MessageSquare },
   { name: 'Settings', href: '/admin/settings', icon: Settings },
 ];
 

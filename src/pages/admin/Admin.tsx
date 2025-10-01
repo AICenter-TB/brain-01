@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, Bot, Settings, MessageSquare, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, Settings, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import AdminDashboard from './Dashboard';
 import AdminUsers from './Users';
-import AdminAgents from './Agents';
-import AdminRequests from './Requests';
 import AdminSettings from './Settings';
 export default function Admin() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -32,14 +30,6 @@ export default function Admin() {
                   <Users className="h-4 w-4" />
                   Users
                 </TabsTrigger>
-                <TabsTrigger value="agents" className="w-full justify-start gap-3 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <Bot className="h-4 w-4" />
-                  Agents
-                </TabsTrigger>
-                <TabsTrigger value="requests" className="w-full justify-start gap-3 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <MessageSquare className="h-4 w-4" />
-                  Requests
-                </TabsTrigger>
                 <TabsTrigger value="settings" className="w-full justify-start gap-3 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                   <Settings className="h-4 w-4" />
                   Settings
@@ -60,12 +50,6 @@ export default function Admin() {
               </TabsContent>
               <TabsContent value="users" className="mt-0">
                 <AdminUsers />
-              </TabsContent>
-              <TabsContent value="agents" className="mt-0">
-                <AdminAgents />
-              </TabsContent>
-              <TabsContent value="requests" className="mt-0">
-                <AdminRequests />
               </TabsContent>
               <TabsContent value="settings" className="mt-0">
                 <AdminSettings />

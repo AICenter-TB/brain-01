@@ -39,18 +39,17 @@ export default function AdminDashboard() {
       setLoading(true);
       
       // Load stats in parallel
-      const [usersCount, agentsCount, projectsCount, requestsCount] = await Promise.all([
+      const [usersCount, agentsCount, projectsCount] = await Promise.all([
         supabase.from('profiles').select('id', { count: 'exact' }),
         supabase.from('agents').select('id', { count: 'exact' }).eq('status', 'available'),
-        supabase.from('projects').select('id', { count: 'exact' }),
-        supabase.from('agent_requests').select('id', { count: 'exact' }).eq('status', 'pending')
+        supabase.from('projects').select('id', { count: 'exact' })
       ]);
 
       setStats({
         totalUsers: usersCount.count || 0,
         activeAgents: agentsCount.count || 0,
         totalProjects: projectsCount.count || 0,
-        pendingRequests: requestsCount.count || 0
+        pendingRequests: 0
       });
 
       // Load recent activity
