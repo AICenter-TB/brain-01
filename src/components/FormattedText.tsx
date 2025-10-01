@@ -39,7 +39,7 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
           React.createElement(HeaderTag, {
             key: i,
             className: sizeClasses[level as keyof typeof sizeClasses] || sizeClasses[6]
-          }, text)
+          }, formatInlineMarkdown(text))
         );
         continue;
       }
