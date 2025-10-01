@@ -3,7 +3,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { FileText, Download, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
@@ -179,8 +178,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           </CardTitle>
       </CardHeader>
       <CardContent>
-        <ScrollArea className="h-96">
-          <div className="space-y-6">
+        <div className="space-y-6">
             {Object.entries(groupedDocuments).map(([agentId, agentDocs]) => {
               const agent = agentDocs[0]?.agents;
               if (!agent) return null;
@@ -254,8 +252,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                 </div>
               );
             })}
-          </div>
-        </ScrollArea>
+        </div>
       </CardContent>
     </Card>
   );
