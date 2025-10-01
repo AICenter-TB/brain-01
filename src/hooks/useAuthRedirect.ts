@@ -11,23 +11,8 @@ export function useAuthRedirect() {
   useEffect(() => {
     if (loading || !profile) return;
 
-    // Don't redirect if already on auth page, admin routes, or other protected routes
-    if (location.pathname === '/auth' || 
-        location.pathname.startsWith('/admin') ||
-        location.pathname.startsWith('/projects') ||
-        location.pathname.startsWith('/planning') ||
-        location.pathname.startsWith('/marketing') ||
-        location.pathname.startsWith('/ai-center')) {
-      return;
-    }
-
-    // Only redirect on initial login (when on root path)
-    if (location.pathname === '/') {
-      const redirectPath = USER_TYPE_REDIRECTS[profile.user_type];
-      if (redirectPath && redirectPath !== location.pathname) {
-        navigate(redirectPath);
-      }
-    }
+    // Don't redirect - let users navigate freely
+    // All users go to the main dashboard (/) by default from Auth page
   }, [profile, loading, navigate, location.pathname]);
 
   return {

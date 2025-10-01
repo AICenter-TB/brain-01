@@ -27,12 +27,12 @@ export const USER_TYPE_DESCRIPTIONS: Record<UserType, string> = {
   viewer: 'Read-only access to assigned content'
 };
 
-// Default redirect routes for each user type
+// Default redirect routes for each user type - all redirect to main dashboard
 export const USER_TYPE_REDIRECTS: Record<UserType, string> = {
-  admin: '/admin',
-  project_manager: '/projects',
-  client: '/projects', // Could be a client-specific dashboard
-  agent_user: '/', // Main dashboard
-  ai_center: '/ai-center', // AI Center dashboard
-  viewer: '/projects' // Read-only project view
+  admin: '/',
+  project_manager: '/',
+  client: '/',
+  agent_user: '/',
+  ai_center: '/',
+  viewer: '/'
 };
