@@ -15,6 +15,7 @@ interface Stage {
   category_id: string | null;
   order_index: number;
   estimated_duration: string | null;
+  agent_id: string | null;
   required_agents: string[];
   deliverables: string[] | null;
   status: string;
@@ -22,6 +23,10 @@ interface Stage {
   stage_categories?: {
     name: string;
     color: string;
+  };
+  agents?: {
+    name: string;
+    category: string;
   };
 }
 
@@ -42,6 +47,10 @@ export function StagesManagement() {
           stage_categories (
             name,
             color
+          ),
+          agents (
+            name,
+            category
           )
         `)
         .order('order_index');
@@ -135,6 +144,11 @@ export function StagesManagement() {
                 <div className="flex items-center gap-3 mb-2">
                   <h3 className="font-semibold">{stage.name}</h3>
                   <Badge className="text-xs">#{stage.order_index}</Badge>
+                  {stage.agents && (
+                    <Badge variant="outline" className="text-xs bg-primary/10">
+                      🤖 {stage.agents.name}
+                    </Badge>
+                  )}
                   {stage.stage_categories && (
                     <Badge 
                       variant="secondary"

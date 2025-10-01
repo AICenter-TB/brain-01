@@ -346,6 +346,8 @@ export type Database = {
       project_actions: {
         Row: {
           agent_id: string
+          approved_at: string | null
+          approved_by: string | null
           completed_at: string | null
           created_at: string
           description: string | null
@@ -355,12 +357,15 @@ export type Database = {
           priority: string
           project_id: string
           required_info: string[] | null
+          stage_id: string | null
           status: string
           title: string
           updated_at: string
         }
         Insert: {
           agent_id: string
+          approved_at?: string | null
+          approved_by?: string | null
           completed_at?: string | null
           created_at?: string
           description?: string | null
@@ -370,12 +375,15 @@ export type Database = {
           priority?: string
           project_id: string
           required_info?: string[] | null
+          stage_id?: string | null
           status?: string
           title: string
           updated_at?: string
         }
         Update: {
           agent_id?: string
+          approved_at?: string | null
+          approved_by?: string | null
           completed_at?: string | null
           created_at?: string
           description?: string | null
@@ -385,6 +393,7 @@ export type Database = {
           priority?: string
           project_id?: string
           required_info?: string[] | null
+          stage_id?: string | null
           status?: string
           title?: string
           updated_at?: string
@@ -409,6 +418,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_actions_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "stages"
             referencedColumns: ["id"]
           },
         ]
@@ -811,6 +827,7 @@ export type Database = {
       }
       stages: {
         Row: {
+          agent_id: string | null
           category_id: string | null
           created_at: string
           deliverables: string[] | null
@@ -824,6 +841,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          agent_id?: string | null
           category_id?: string | null
           created_at?: string
           deliverables?: string[] | null
@@ -837,6 +855,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agent_id?: string | null
           category_id?: string | null
           created_at?: string
           deliverables?: string[] | null
@@ -850,6 +869,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stages_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stages_category_id_fkey"
             columns: ["category_id"]
