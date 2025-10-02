@@ -149,9 +149,7 @@ export default function ProjectDetails() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {project.stages
-                  .filter(stage => stage.agentes_ia && stage.agentes_ia.length > 0)
-                  .map((stage, index) => {
+                {project.stages.map((stage, index) => {
                   const startDate = new Date(stage.inicio);
                   const endDate = new Date(stage.fim_previsto);
                   const now = new Date();
@@ -184,11 +182,11 @@ export default function ProjectDetails() {
                         <div className="flex items-center justify-between mb-2">
                           <div className="flex items-center gap-2">
                             <h3 className="font-semibold">{stage.nome}</h3>
-                            {stage.agentes_ia && stage.agentes_ia.length > 0 && (
-                              <Badge variant="secondary" className="text-xs">
-                                {stage.agentes_ia[0]}
-                              </Badge>
-                            )}
+                            <Badge variant="secondary" className="text-xs">
+                              {stage.agentes_ia && stage.agentes_ia.length > 0 
+                                ? stage.agentes_ia[0] 
+                                : "No agent"}
+                            </Badge>
                           </div>
                           <Badge variant="outline" className={stageStatusColors[status]}>
                             {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
