@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,7 +68,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
       setFormData({
         name: agent.name,
         description: agent.description || '',
-        category: agent.category,
+        category: agent.category || '',
         color: agent.color || '#6366f1',
         icon: agent.icon || 'brain',
         prompt: agent.prompt || '',
@@ -76,6 +76,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         status: agent.status
       });
       setCurrentIconUrl(agent.icone_url);
+      setSelectedFile(null);
     } else {
       setFormData({
         name: '',
@@ -88,8 +89,9 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         status: 'available'
       });
       setCurrentIconUrl(null);
+      setSelectedFile(null);
     }
-  }, [agent]);
+  }, [agent, isOpen]);
 
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
@@ -221,6 +223,9 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
           <DialogTitle>
             {agent ? 'Edit Agent' : 'New Agent'}
           </DialogTitle>
+          <DialogDescription>
+            {agent ? 'Update the agent information below' : 'Create a new AI agent by filling in the details below'}
+          </DialogDescription>
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
