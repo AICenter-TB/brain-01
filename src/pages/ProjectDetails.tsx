@@ -149,7 +149,9 @@ export default function ProjectDetails() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {project.stages.map((stage, index) => {
+                {project.stages
+                  .filter(stage => stage.agentes_ia && stage.agentes_ia.length > 0)
+                  .map((stage, index) => {
                   const startDate = new Date(stage.inicio);
                   const endDate = new Date(stage.fim_previsto);
                   const now = new Date();
