@@ -13,7 +13,7 @@ import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin } from "lucide-react";
 import { AgentChat } from "@/components/AgentChat";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
-import { VisualPrototypeGenerator } from "@/components/VisualPrototypeGenerator";
+import { MindMapGenerator } from "@/components/MindMapGenerator";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
@@ -108,6 +108,12 @@ export default function ProjectDetails() {
       <Header />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
+        {/* Mind Map Generator - Top Section */}
+        <MindMapGenerator 
+          projectId={id!} 
+          projectDescription={project.descricao || ""} 
+        />
+
         {/* Header Section */}
         <div className="flex flex-col lg:flex-row items-start justify-between gap-4">
           <div className="space-y-4 flex-1 min-w-0">
@@ -273,12 +279,6 @@ export default function ProjectDetails() {
             
             {/* Generated Documents by Agents */}
             <GeneratedDocuments projectId={id!} />
-            
-            {/* Visual Prototype Generator */}
-            <VisualPrototypeGenerator 
-              projectId={id!} 
-              projectDescription={project.descricao || ""} 
-            />
             </div>
           </div>
 

@@ -156,7 +156,8 @@ SELECTED DOCUMENTS CONTEXT:`;
 
       return new Response(
         JSON.stringify({ 
-          content: responseContent,
+          success: true,
+          response_content: responseContent,
           document_id: document.id
         }),
         {
@@ -169,7 +170,8 @@ SELECTED DOCUMENTS CONTEXT:`;
     // Return only the response content
     return new Response(
       JSON.stringify({ 
-        content: responseContent
+        success: true,
+        response_content: responseContent
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
