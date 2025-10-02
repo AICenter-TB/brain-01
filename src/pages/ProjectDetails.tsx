@@ -17,6 +17,7 @@ import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
 import { useProjectActionsGenerator } from "@/hooks/useProjectActionsGenerator";
+import { useProjectActionsSync } from "@/hooks/useProjectActionsSync";
 const stageStatusColors = {
   completed: "text-green-600 bg-green-50 border-green-200",
   in_progress: "text-blue-600 bg-blue-50 border-blue-200",
@@ -55,15 +56,18 @@ export default function ProjectDetails() {
     isVectorizing
   } = useProjectVectorization();
   const {
-    generateActionsForProject
-  } = useProjectActionsGenerator();
+    syncActionsWithStages,
+    isSyncing
+  } = useProjectActionsSync();
 
-  // Generate actions if project exists but no actions
+  // Sync actions with stages when project loads
   React.useEffect(() => {
-    if (project && actions.length === 0 && !actionsLoading) {
-      generateActionsForProject(id!);
+    if (project && !actionsLoading) {
+      syncActionsWithStages(id!).then(() => {
+        refetchActions();
+      });
     }
-  }, [project, actions.length, actionsLoading, id, generateActionsForProject]);
+  }, [project?.id]); // Only run when project changes
   if (isLoading) {
     return <div className="min-h-screen bg-background">
         <Header />

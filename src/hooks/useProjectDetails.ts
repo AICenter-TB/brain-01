@@ -127,13 +127,7 @@ export function useProjectDetails(projectId: string) {
 
       if (projectError) throw projectError;
 
-      // Fetch project stages to get associated agents
-      const { data: stagesData } = await supabase
-        .from('project_stages')
-        .select('agentes_ia')
-        .eq('project_id', projectId);
-
-      // Fetch agents that have documents for this project
+      // Fetch agents that have documents for this project (for "Agents Utilized")
       const { data: agentDocsData, error: agentDocsError } = await supabase
         .from('agent_documents')
         .select(`
@@ -148,43 +142,23 @@ export function useProjectDetails(projectId: string) {
         console.error('Error fetching agent documents:', agentDocsError);
       }
 
-      // Get unique agent names from stages
-      const stageAgentNames = new Set<string>();
-      (stagesData || []).forEach((stage: any) => {
-        (stage.agentes_ia || []).forEach((agentName: string) => {
-          stageAgentNames.add(agentName);
-        });
-      });
-
-      // Get unique agent IDs from documents
+      // Get unique agent IDs from documents (only agents that actually ran)
       const docAgentIds = new Set<string>();
       (agentDocsData || []).forEach((doc: any) => {
         docAgentIds.add(doc.agent_id);
       });
 
-      // Fetch only agents that are in stages or have documents
-      let query = supabase
-        .from('agents')
-        .select('*')
-        .eq('status', 'available');
-
-      // Build filter conditions
-      const conditions: string[] = [];
-      
-      if (stageAgentNames.size > 0) {
-        conditions.push(`name.in.(${Array.from(stageAgentNames).map(n => `"${n}"`).join(',')})`);
-      }
-      
-      if (docAgentIds.size > 0) {
-        conditions.push(`id.in.(${Array.from(docAgentIds).join(',')})`);
-      }
-
-      // Only fetch if there are conditions (agents in stages or with documents)
+      // Fetch only agents that have generated documents
       let projectAgentsData: any[] = [];
       let projectAgentsError = null;
       
-      if (conditions.length > 0) {
-        const result = await query.or(conditions.join(','));
+      if (docAgentIds.size > 0) {
+        const result = await supabase
+          .from('agents')
+          .select('*')
+          .in('id', Array.from(docAgentIds))
+          .eq('status', 'available');
+        
         projectAgentsData = result.data || [];
         projectAgentsError = result.error;
       }
