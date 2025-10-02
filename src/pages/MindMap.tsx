@@ -16,7 +16,9 @@ import 'reactflow/dist/style.css';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Sparkles, Save, Loader2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { ArrowLeft, Sparkles, Save, Loader2, MessageSquare } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -34,6 +36,8 @@ export default function MindMap() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [projectName, setProjectName] = useState('');
+  const [showCustomPrompt, setShowCustomPrompt] = useState(false);
+  const [customPrompt, setCustomPrompt] = useState('');
 
   useEffect(() => {
     loadProject();
@@ -90,8 +94,9 @@ export default function MindMap() {
     [setEdges]
   );
 
-  const generateMindMap = async () => {
+  const generateMindMap = async (withCustomPrompt: boolean = false) => {
     setIsGenerating(true);
+    setShowCustomPrompt(false);
     try {
       const { data: projectData, error: projectError } = await supabase
         .from('project_complete_view')
@@ -486,7 +491,15 @@ export default function MindMap() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button onClick={generateMindMap} disabled={isGenerating}>
+            <Button 
+              variant="outline" 
+              size="icon"
+              onClick={() => setShowCustomPrompt(!showCustomPrompt)}
+              className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}
+            >
+              <MessageSquare className="h-4 w-4" />
+            </Button>
+            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating}>
               {isGenerating ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -514,6 +527,29 @@ export default function MindMap() {
             </Button>
           </div>
         </div>
+
+
+        {showCustomPrompt && (
+          <Card className="mb-4">
+            <CardContent className="pt-6">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Instruções personalizadas para o mapa mental
+                </label>
+                <Textarea 
+                  placeholder="Ex: Foque mais nos prazos e entregas, adicione riscos do projeto..."
+                  value={customPrompt}
+                  onChange={(e) => setCustomPrompt(e.target.value)}
+                  rows={3}
+                  className="resize-none"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Digite instruções adicionais para personalizar a geração do mapa mental
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="h-[600px]">
           <CardContent className="p-0 h-full">
