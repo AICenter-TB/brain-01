@@ -49,6 +49,7 @@ export interface ProjectDetails {
     fim_previsto: string;
     descricao?: string;
     responsavel_email?: string;
+    agentes_ia?: string[];
   }>;
   objectives: Array<{
     id: string;

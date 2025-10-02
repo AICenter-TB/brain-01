@@ -230,15 +230,18 @@ export default function ProjectDetails() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {(() => {
-                  // Filter agents that are linked to project stages
-                  const stageAgentIds = new Set(
+                  // Get all agent names from project_stages
+                  const stageAgentNames = new Set(
                     project.stages
                       .flatMap(stage => stage.agentes_ia || [])
                       .filter(Boolean)
                   );
                   
+                  // Filter to show only agents that are either:
+                  // 1. Linked to at least one project stage, OR
+                  // 2. Have generated documents (results_generated > 0)
                   const linkedAgents = project.project_agents.filter(pa => 
-                    stageAgentIds.size === 0 || stageAgentIds.has(pa.agent.name)
+                    stageAgentNames.has(pa.agent.name) || pa.results_generated > 0
                   );
                   
                   return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
