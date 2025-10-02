@@ -56,21 +56,24 @@ export function StageCompletionRequests() {
       const request = requests?.find(r => r.id === requestId);
       if (!request) throw new Error('Request not found');
 
+      const userId = (await supabase.auth.getUser()).data.user?.id;
+
       // Update request status
       const { error: requestError } = await supabase
         .from('stage_completion_requests')
         .update({
           status: 'approved',
-          approved_by: (await supabase.auth.getUser()).data.user?.id,
+          approved_by: userId,
           approved_at: new Date().toISOString(),
         })
         .eq('id', requestId);
 
-      if (requestError) throw requestError;
+      if (requestError) {
+        console.error('Error updating request:', requestError);
+        throw requestError;
+      }
 
-      // Mark the associated project stage as completed or update its status
-      // You can add additional logic here to update the project stage status
-      
+      console.log('Request approved successfully:', requestId);
       return requestId;
     },
     onSuccess: () => {

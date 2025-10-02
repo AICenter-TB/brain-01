@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FileText, Download, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
-import jsPDF from 'jspdf';
+import { PDFGenerator } from '@/lib/utils/pdfGenerator';
 
 interface AgentDocument {
   id: string;
@@ -28,38 +28,11 @@ interface GeneratedDocumentsProps {
 }
 
 export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
-  const [documents, setDocuments] = useState<AgentDocument[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [groupedDocuments, setGroupedDocuments] = useState<Record<string, AgentDocument[]>>({});
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    loadDocuments();
-
-    // Subscribe to new documents
-    const channel = supabase
-      .channel('agent_documents_changes')
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'agent_documents',
-          filter: `project_id=eq.${projectId}`
-        },
-        () => {
-          console.log('New document created, reloading...');
-          loadDocuments();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [projectId]);
-
-  const loadDocuments = async () => {
-    try {
+  const { data: documents = [], isLoading: loading } = useQuery({
+    queryKey: ['agent-documents', projectId],
+    queryFn: async () => {
       // First get documents
       const { data: documentsData, error: docsError } = await supabase
         .from('agent_documents')
@@ -71,6 +44,8 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
       // Then get agents separately
       const agentIds = [...new Set(documentsData?.map(doc => doc.agent_id) || [])];
+      if (agentIds.length === 0) return [];
+      
       const { data: agentsData, error: agentsError } = await supabase
         .from('agents')
         .select('id, name, category, color')
@@ -79,7 +54,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       if (agentsError) throw agentsError;
 
       // Combine the data
-      const documentsWithAgents = (documentsData || []).map(doc => ({
+      return (documentsData || []).map(doc => ({
         ...doc,
         agents: agentsData?.find(agent => agent.id === doc.agent_id) || {
           name: 'Unknown Agent',
@@ -87,217 +62,57 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           color: '#6366f1'
         }
       }));
+    },
+  });
 
-      setDocuments(documentsWithAgents);
-      
-      // Group documents by agent
-      const grouped = documentsWithAgents.reduce((acc, doc) => {
-        const agentId = doc.agent_id;
-        if (!acc[agentId]) {
-          acc[agentId] = [];
+  useEffect(() => {
+    // Subscribe to new documents for real-time updates
+    const channel = supabase
+      .channel('agent_documents_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'agent_documents',
+          filter: `project_id=eq.${projectId}`
+        },
+        () => {
+          console.log('New document created, invalidating query...');
+          queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
         }
-        acc[agentId].push(doc);
-        return acc;
-      }, {} as Record<string, AgentDocument[]>);
+      )
+      .subscribe();
 
-      setGroupedDocuments(grouped);
-    } catch (error) {
-      console.error('Error loading documents:', error);
-    } finally {
-      setLoading(false);
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [projectId, queryClient]);
+
+  // Group documents by agent
+  const groupedDocuments = documents.reduce((acc, doc) => {
+    const agentId = doc.agent_id;
+    if (!acc[agentId]) {
+      acc[agentId] = [];
     }
-  };
+    acc[agentId].push(doc);
+    return acc;
+  }, {} as Record<string, AgentDocument[]>);
 
   const handleViewDocument = async (document: AgentDocument) => {
     try {
-      // Generate PDF and open in new tab
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
+      const pdfGenerator = new PDFGenerator();
+      const pdf = pdfGenerator.generate({
+        title: document.title,
+        agentName: document.agents?.name || 'Unknown',
+        date: formatDate(document.created_at),
+        content: document.content
       });
-
-      // Page dimensions
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 25;
-      const maxLineWidth = pageWidth - (margin * 2) - 15; // Extra margin for safety
       
-      // Header
-      pdf.setFontSize(18);
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(document.title, margin, margin);
-      
-      let yPosition = margin + 10;
-      
-      // Agent info
-      pdf.setFontSize(10);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(100);
-      const agentText = `Agent: ${document.agents?.name || 'Unknown'}`;
-      const dateText = `Date: ${formatDate(document.created_at)}`;
-      pdf.text(agentText, margin, yPosition);
-      yPosition += 5;
-      pdf.text(dateText, margin, yPosition);
-      yPosition += 10;
-      
-      // Divider line
-      pdf.setDrawColor(200);
-      pdf.line(margin, yPosition, pageWidth - margin, yPosition);
-      yPosition += 10;
-      
-      // Process markdown content
-      const lines = document.content.split('\n');
-      
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        
-        // Check if we need a new page
-        if (yPosition > pageHeight - margin - 10) {
-          pdf.addPage();
-          yPosition = margin;
-        }
-        
-        // Empty line
-        if (line.trim() === '') {
-          yPosition += 3;
-          continue;
-        }
-        
-        // H1 - Main title (# )
-        if (line.startsWith('# ')) {
-          yPosition += 5;
-          pdf.setFontSize(16);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(0);
-          const text = line.substring(2);
-          const textLines = pdf.splitTextToSize(text, maxLineWidth);
-          textLines.forEach((textLine: string) => {
-            pdf.text(textLine, margin, yPosition);
-            yPosition += 8;
-          });
-          yPosition += 2;
-          continue;
-        }
-        
-        // H2 - Subtitle (## )
-        if (line.startsWith('## ')) {
-          yPosition += 4;
-          pdf.setFontSize(14);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(0);
-          const text = line.substring(3);
-          const textLines = pdf.splitTextToSize(text, maxLineWidth);
-          textLines.forEach((textLine: string) => {
-            pdf.text(textLine, margin, yPosition);
-            yPosition += 7;
-          });
-          yPosition += 2;
-          continue;
-        }
-        
-        // H3 - Section (### )
-        if (line.startsWith('### ')) {
-          yPosition += 3;
-          pdf.setFontSize(12);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(0);
-          const text = line.substring(4);
-          const textLines = pdf.splitTextToSize(text, maxLineWidth);
-          textLines.forEach((textLine: string) => {
-            pdf.text(textLine, margin, yPosition);
-            yPosition += 6;
-          });
-          yPosition += 1;
-          continue;
-        }
-        
-        // List item (- or *)
-        if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
-          pdf.setFontSize(11);
-          pdf.setFont('helvetica', 'normal');
-          pdf.setTextColor(0);
-          
-          const indentLevel = line.search(/\S/);
-          const bulletMargin = margin + (indentLevel * 2);
-          const text = line.trim().substring(2);
-          
-          // Draw bullet
-          pdf.circle(bulletMargin + 1, yPosition - 1, 0.5, 'F');
-          
-          // Process bold text in list items
-          const processedText = text.replace(/\*\*(.*?)\*\*/g, '$1');
-          const textLines = pdf.splitTextToSize(processedText, maxLineWidth - (indentLevel * 2) - 5);
-          
-          textLines.forEach((textLine: string, index: number) => {
-            // Check for bold parts
-            const parts = text.match(/\*\*(.*?)\*\*/g);
-            if (parts && index === 0) {
-              pdf.setFont('helvetica', 'bold');
-              const boldText = parts[0].replace(/\*\*/g, '');
-              pdf.text(boldText + ':', bulletMargin + 4, yPosition);
-              
-              const boldWidth = pdf.getTextWidth(boldText + ': ');
-              pdf.setFont('helvetica', 'normal');
-              const remainingText = textLine.replace(/\*\*(.*?)\*\*:\s*/, '');
-              pdf.text(remainingText, bulletMargin + 4 + boldWidth, yPosition);
-            } else {
-              pdf.text(textLine, bulletMargin + 4, yPosition);
-            }
-            yPosition += 5;
-          });
-          continue;
-        }
-        
-        // Normal paragraph
-        pdf.setFontSize(11);
-        pdf.setFont('helvetica', 'normal');
-        pdf.setTextColor(0);
-        
-        // Process bold text
-        let currentLine = line;
-        const textLines = pdf.splitTextToSize(currentLine, maxLineWidth);
-        
-        textLines.forEach((textLine: string) => {
-          // Simple bold processing
-          if (textLine.includes('**')) {
-            const parts = textLine.split('**');
-            let xPos = margin;
-            
-            parts.forEach((part, index) => {
-              if (index % 2 === 0) {
-                pdf.setFont('helvetica', 'normal');
-              } else {
-                pdf.setFont('helvetica', 'bold');
-              }
-              pdf.text(part, xPos, yPosition);
-              xPos += pdf.getTextWidth(part);
-            });
-          } else {
-            pdf.text(textLine, margin, yPosition);
-          }
-          yPosition += 6;
-        });
-      }
-      
-      // Footer on each page
-      const pageCount = pdf.getNumberOfPages();
-      pdf.setFontSize(8);
-      pdf.setTextColor(150);
-      
-      for (let i = 1; i <= pageCount; i++) {
-        pdf.setPage(i);
-        const footerText = `Page ${i} of ${pageCount}`;
-        const textWidth = pdf.getTextWidth(footerText);
-        pdf.text(footerText, (pageWidth - textWidth) / 2, pageHeight - 10);
-      }
-      
-      // Open in new tab
-      const pdfBlob = pdf.output('blob');
+      const pdfBlob = pdfGenerator.getBlob();
       const pdfUrl = URL.createObjectURL(pdfBlob);
       window.open(pdfUrl, '_blank');
       
-      // Clean up after a delay
       setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
     } catch (error) {
       console.error('Error viewing PDF:', error);
@@ -306,204 +121,26 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
   const handleDownload = async (document: AgentDocument) => {
     try {
-      // Generate PDF from content
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
+      const pdfGenerator = new PDFGenerator();
+      pdfGenerator.generate({
+        title: document.title,
+        agentName: document.agents?.name || 'Unknown',
+        date: formatDate(document.created_at),
+        content: document.content
       });
-
-      // Page dimensions
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 25;
-      const maxLineWidth = pageWidth - (margin * 2) - 15; // Extra margin for safety
       
-      // Header
-      pdf.setFontSize(18);
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(document.title, margin, margin);
-      
-      let yPosition = margin + 10;
-      
-      // Agent info
-      pdf.setFontSize(10);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(100);
-      const agentText = `Agent: ${document.agents?.name || 'Unknown'}`;
-      const dateText = `Date: ${formatDate(document.created_at)}`;
-      pdf.text(agentText, margin, yPosition);
-      yPosition += 5;
-      pdf.text(dateText, margin, yPosition);
-      yPosition += 10;
-      
-      // Divider line
-      pdf.setDrawColor(200);
-      pdf.line(margin, yPosition, pageWidth - margin, yPosition);
-      yPosition += 10;
-      
-      // Process markdown content
-      const lines = document.content.split('\n');
-      
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        
-        // Check if we need a new page
-        if (yPosition > pageHeight - margin - 10) {
-          pdf.addPage();
-          yPosition = margin;
-        }
-        
-        // Empty line
-        if (line.trim() === '') {
-          yPosition += 3;
-          continue;
-        }
-        
-        // H1 - Main title (# )
-        if (line.startsWith('# ')) {
-          yPosition += 5;
-          pdf.setFontSize(16);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(0);
-          const text = line.substring(2);
-          const textLines = pdf.splitTextToSize(text, maxLineWidth);
-          textLines.forEach((textLine: string) => {
-            pdf.text(textLine, margin, yPosition);
-            yPosition += 8;
-          });
-          yPosition += 2;
-          continue;
-        }
-        
-        // H2 - Subtitle (## )
-        if (line.startsWith('## ')) {
-          yPosition += 4;
-          pdf.setFontSize(14);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(0);
-          const text = line.substring(3);
-          const textLines = pdf.splitTextToSize(text, maxLineWidth);
-          textLines.forEach((textLine: string) => {
-            pdf.text(textLine, margin, yPosition);
-            yPosition += 7;
-          });
-          yPosition += 2;
-          continue;
-        }
-        
-        // H3 - Section (### )
-        if (line.startsWith('### ')) {
-          yPosition += 3;
-          pdf.setFontSize(12);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setTextColor(0);
-          const text = line.substring(4);
-          const textLines = pdf.splitTextToSize(text, maxLineWidth);
-          textLines.forEach((textLine: string) => {
-            pdf.text(textLine, margin, yPosition);
-            yPosition += 6;
-          });
-          yPosition += 1;
-          continue;
-        }
-        
-        // List item (- or *)
-        if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
-          pdf.setFontSize(11);
-          pdf.setFont('helvetica', 'normal');
-          pdf.setTextColor(0);
-          
-          const indentLevel = line.search(/\S/);
-          const bulletMargin = margin + (indentLevel * 2);
-          const text = line.trim().substring(2);
-          
-          // Draw bullet
-          pdf.circle(bulletMargin + 1, yPosition - 1, 0.5, 'F');
-          
-          // Process bold text in list items
-          const processedText = text.replace(/\*\*(.*?)\*\*/g, '$1');
-          const textLines = pdf.splitTextToSize(processedText, maxLineWidth - (indentLevel * 2) - 5);
-          
-          textLines.forEach((textLine: string, index: number) => {
-            // Check for bold parts
-            const parts = text.match(/\*\*(.*?)\*\*/g);
-            if (parts && index === 0) {
-              pdf.setFont('helvetica', 'bold');
-              const boldText = parts[0].replace(/\*\*/g, '');
-              pdf.text(boldText + ':', bulletMargin + 4, yPosition);
-              
-              const boldWidth = pdf.getTextWidth(boldText + ': ');
-              pdf.setFont('helvetica', 'normal');
-              const remainingText = textLine.replace(/\*\*(.*?)\*\*:\s*/, '');
-              pdf.text(remainingText, bulletMargin + 4 + boldWidth, yPosition);
-            } else {
-              pdf.text(textLine, bulletMargin + 4, yPosition);
-            }
-            yPosition += 5;
-          });
-          continue;
-        }
-        
-        // Normal paragraph
-        pdf.setFontSize(11);
-        pdf.setFont('helvetica', 'normal');
-        pdf.setTextColor(0);
-        
-        // Process bold text
-        let currentLine = line;
-        const textLines = pdf.splitTextToSize(currentLine, maxLineWidth);
-        
-        textLines.forEach((textLine: string) => {
-          // Simple bold processing
-          if (textLine.includes('**')) {
-            const parts = textLine.split('**');
-            let xPos = margin;
-            
-            parts.forEach((part, index) => {
-              if (index % 2 === 0) {
-                pdf.setFont('helvetica', 'normal');
-              } else {
-                pdf.setFont('helvetica', 'bold');
-              }
-              pdf.text(part, xPos, yPosition);
-              xPos += pdf.getTextWidth(part);
-            });
-          } else {
-            pdf.text(textLine, margin, yPosition);
-          }
-          yPosition += 6;
-        });
-      }
-      
-      // Footer on each page
-      const pageCount = pdf.getNumberOfPages();
-      pdf.setFontSize(8);
-      pdf.setTextColor(150);
-      
-      for (let i = 1; i <= pageCount; i++) {
-        pdf.setPage(i);
-        const footerText = `Page ${i} of ${pageCount}`;
-        const textWidth = pdf.getTextWidth(footerText);
-        pdf.text(footerText, (pageWidth - textWidth) / 2, pageHeight - 10);
-      }
-      
-      // Generate filename
       const sanitizedTitle = document.title.replace(/[^a-z0-9]/gi, '-').toLowerCase();
       const timestamp = format(new Date(), 'yyyy-MM-dd');
       const filename = `${sanitizedTitle}-${timestamp}.pdf`;
       
-      // Download
-      pdf.save(filename);
+      pdfGenerator.save(filename);
     } catch (error) {
       console.error('Error generating PDF:', error);
     }
   };
 
   const formatDate = (dateString: string) => {
-    return format(new Date(dateString), "MMM dd, yyyy 'at' HH:mm", {
-      locale: enUS
-    });
+    return format(new Date(dateString), "MMM dd, yyyy 'at' HH:mm");
   };
 
   if (loading) {
