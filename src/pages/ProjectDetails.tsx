@@ -180,7 +180,14 @@ export default function ProjectDetails() {
                       {/* Stage content */}
                       <div className="flex-1 pb-8">
                         <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-semibold">{stage.nome}</h3>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold">{stage.nome}</h3>
+                            {stage.agentes_ia && stage.agentes_ia.length > 0 && (
+                              <Badge variant="secondary" className="text-xs">
+                                {stage.agentes_ia[0]}
+                              </Badge>
+                            )}
+                          </div>
                           <Badge variant="outline" className={stageStatusColors[status]}>
                             {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
                           </Badge>
