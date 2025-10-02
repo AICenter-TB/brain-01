@@ -127,18 +127,13 @@ export function useProjectDetails(projectId: string) {
 
       if (projectError) throw projectError;
 
-      // Fetch all available agents
-      const { data: allAgentsData, error: allAgentsError } = await supabase
-        .from('agents')
-        .select('*')
-        .eq('status', 'available')
-        .order('category', { ascending: true });
+      // Fetch project stages to get associated agents
+      const { data: stagesData } = await supabase
+        .from('project_stages')
+        .select('agentes_ia')
+        .eq('project_id', projectId);
 
-      if (allAgentsError) {
-        console.error('Error fetching agents:', allAgentsError);
-      }
-
-      // Fetch agents that have documents for this project to show their status
+      // Fetch agents that have documents for this project
       const { data: agentDocsData, error: agentDocsError } = await supabase
         .from('agent_documents')
         .select(`
@@ -153,6 +148,31 @@ export function useProjectDetails(projectId: string) {
         console.error('Error fetching agent documents:', agentDocsError);
       }
 
+      // Get unique agent names from stages
+      const stageAgentNames = new Set<string>();
+      (stagesData || []).forEach((stage: any) => {
+        (stage.agentes_ia || []).forEach((agentName: string) => {
+          stageAgentNames.add(agentName);
+        });
+      });
+
+      // Get unique agent IDs from documents
+      const docAgentIds = new Set<string>();
+      (agentDocsData || []).forEach((doc: any) => {
+        docAgentIds.add(doc.agent_id);
+      });
+
+      // Fetch only agents that are in stages or have documents
+      const { data: projectAgentsData, error: projectAgentsError } = await supabase
+        .from('agents')
+        .select('*')
+        .or(`name.in.(${Array.from(stageAgentNames).map(n => `"${n}"`).join(',')}),id.in.(${Array.from(docAgentIds).join(',')})`)
+        .eq('status', 'available');
+
+      if (projectAgentsError) {
+        console.error('Error fetching project agents:', projectAgentsError);
+      }
+
       // Create a map of agent documents to get the latest status for each agent
       const docsMap = new Map();
       (agentDocsData || []).forEach((doc: any) => {
@@ -165,8 +185,8 @@ export function useProjectDetails(projectId: string) {
         }
       });
 
-      // Transform all agents into ProjectAgent format
-      const projectAgents = (allAgentsData || []).map((agent: any) => {
+      // Transform project-specific agents into ProjectAgent format
+      const projectAgents = (projectAgentsData || []).map((agent: any) => {
         const docData = docsMap.get(agent.id);
         return {
           id: `project_agent_${agent.id}`,
