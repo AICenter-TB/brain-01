@@ -4,8 +4,8 @@
   "description": "Plataforma inteligente de gerenciamento de projetos com agentes de IA",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#EF6172",
-  "theme_color": "#EF6172",
+  "background_color": "#5028EF",
+  "theme_color": "#5028EF",
   "icons": [
     {
       "src": "/favicon.png",
