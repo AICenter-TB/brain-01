@@ -73,9 +73,7 @@ export default function ProjectDetails() {
 
   // Calculate progress based on completed stages (status from stage_completion_requests)
   const completedStages = project.stages.filter(stage => stage.status === 'completed');
-  const overallProgress = project.stages.length > 0 
-    ? Math.round((completedStages.length / project.stages.length) * 100) 
-    : 0;
+  const overallProgress = project.stages.length > 0 ? Math.round(completedStages.length / project.stages.length * 100) : 0;
 
   // Get current stage
   const currentStage = project.stages.find(stage => {
@@ -153,7 +151,7 @@ export default function ProjectDetails() {
                   const startDate = new Date(stage.inicio);
                   const endDate = new Date(stage.fim_previsto);
                   const now = new Date();
-                  
+
                   // Use database status if available, otherwise fallback to date-based calculation
                   let status: keyof typeof stageStatusColors;
                   if (stage.status === 'completed') {
@@ -167,7 +165,6 @@ export default function ProjectDetails() {
                   } else {
                     status = 'pending';
                   }
-                  
                   return <div key={stage.id} className="flex gap-4">
                       {/* Timeline indicator */}
                       <div className="flex flex-col items-center">
@@ -183,9 +180,7 @@ export default function ProjectDetails() {
                           <div className="flex items-center gap-2">
                             <h3 className="font-semibold">{stage.nome}</h3>
                             <Badge variant="secondary" className="text-xs">
-                              {stage.agentes_ia && stage.agentes_ia.length > 0 
-                                ? stage.agentes_ia[0] 
-                                : "No agent"}
+                              {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
                             </Badge>
                           </div>
                           <Badge variant="outline" className={stageStatusColors[status]}>
@@ -226,38 +221,15 @@ export default function ProjectDetails() {
               <CardContent className="space-y-4">
                 {(() => {
                   // Get all agent names from project_stages
-                  const stageAgentNames = new Set(
-                    project.stages
-                      .flatMap(stage => stage.agentes_ia || [])
-                      .filter(Boolean)
-                  );
-                  
+                  const stageAgentNames = new Set(project.stages.flatMap(stage => stage.agentes_ia || []).filter(Boolean));
+
                   // Filter to show only agents that are either:
                   // 1. Linked to at least one project stage, OR
                   // 2. Have generated documents (results_generated > 0)
-                  const linkedAgents = project.project_agents.filter(pa => 
-                    stageAgentNames.has(pa.agent.name) || pa.results_generated > 0
-                  );
-                  
+                  const linkedAgents = project.project_agents.filter(pa => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
                   return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 aspect-square rounded-full ${agentColors[projectAgent.agent.category] || 'bg-gray-500'} flex items-center justify-center text-white text-sm font-semibold overflow-hidden`}>
-                          {projectAgent.agent.icone_url ? (
-                            <img 
-                              src={projectAgent.agent.icone_url} 
-                              alt={projectAgent.agent.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.style.display = 'none';
-                                const parent = target.parentElement!;
-                                parent.innerHTML = projectAgent.agent.name.charAt(0);
-                              }}
-                            />
-                          ) : (
-                            projectAgent.agent.name.charAt(0)
-                          )}
-                        </div>
+                        
                         <div>
                           <div className="font-medium">{projectAgent.agent.name}</div>
                           <div className="text-sm text-muted-foreground">
@@ -271,9 +243,9 @@ export default function ProjectDetails() {
                       <div className="flex items-center gap-2">
                         <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
                         <AgentChat agent={projectAgent.agent} projectId={id!} onNewResult={() => {
-                      // Recarregar dados quando novo resultado for gerado
-                      window.location.reload();
-                    }} />
+                        // Recarregar dados quando novo resultado for gerado
+                        window.location.reload();
+                      }} />
                       </div>
                     </div>) : <div className="text-center py-8 text-muted-foreground">
                     No agents linked to project stages yet.
@@ -292,12 +264,9 @@ export default function ProjectDetails() {
 
           {/* Right Sidebar - Project Actions */}
           <div className="lg:sticky lg:top-4 lg:self-start">
-            <ProjectActionsSidebar 
-              projectId={id!} 
-              onActionStart={() => {
-                console.log('Agent completed');
-              }} 
-            />
+            <ProjectActionsSidebar projectId={id!} onActionStart={() => {
+            console.log('Agent completed');
+          }} />
           </div>
         </div>
       </main>
