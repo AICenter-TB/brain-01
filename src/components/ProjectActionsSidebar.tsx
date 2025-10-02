@@ -6,6 +6,7 @@ import { Play, CheckCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { AgentDocumentSelector } from "./AgentDocumentSelector";
+import { AgentProjectChat } from "./AgentProjectChat";
 
 interface Agent {
   id: string;
@@ -33,6 +34,8 @@ export function ProjectActionsSidebar({
   const [startingAgents, setStartingAgents] = useState<Set<string>>(new Set());
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatAgent, setChatAgent] = useState<Agent | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -96,8 +99,8 @@ export function ProjectActionsSidebar({
     }
   };
   const handleStartAgentClick = (agent: Agent) => {
-    setSelectedAgent(agent);
-    setSelectorOpen(true);
+    setChatAgent(agent);
+    setChatOpen(true);
   };
 
   const handleDocumentsSelected = async (selectedDocuments: any[]) => {
@@ -256,6 +259,17 @@ export function ProjectActionsSidebar({
         </div>
       </div>
 
-      <AgentDocumentSelector open={selectorOpen} onOpenChange={setSelectorOpen} projectId={projectId} onConfirm={handleDocumentsSelected} />
+      {chatAgent && (
+        <AgentProjectChat 
+          agent={chatAgent}
+          projectId={projectId}
+          isOpen={chatOpen}
+          onClose={() => {
+            setChatOpen(false);
+            setChatAgent(null);
+          }}
+          onNewResult={onActionStart}
+        />
+      )}
     </div>;
 }
