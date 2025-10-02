@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Loader2, ExternalLink } from "lucide-react";
+import { Loader2, ExternalLink, Upload, X } from "lucide-react";
 
 interface Agent {
   id: string;
@@ -56,8 +56,9 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     capabilities: '',
     status: 'available'
   });
-  const [isGeneratingIcon, setIsGeneratingIcon] = useState(false);
+  const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [currentIconUrl, setCurrentIconUrl] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -92,6 +93,29 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
 
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
+      let iconUrl = currentIconUrl || (agent?.icone_url || null);
+      
+      // Upload icon if a file was selected
+      if (selectedFile) {
+        const fileExt = selectedFile.name.split('.').pop();
+        const fileName = `agent-icons/${crypto.randomUUID()}.${fileExt}`;
+        
+        const { error: uploadError } = await supabase.storage
+          .from('agent-documents')
+          .upload(fileName, selectedFile, {
+            cacheControl: '3600',
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('agent-documents')
+          .getPublicUrl(fileName);
+
+        iconUrl = publicUrl;
+      }
+
       const agentData = {
         name: data.name,
         description: data.description || null,
@@ -101,7 +125,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         prompt: data.prompt || null,
         capabilities: data.capabilities.split(',').map(c => c.trim()).filter(Boolean),
         status: data.status,
-        icone_url: currentIconUrl || (agent?.icone_url || null)
+        icone_url: iconUrl
       };
 
       if (agent) {
@@ -121,19 +145,13 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         return insertData;
       }
     },
-    onSuccess: async (data) => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
-      
-      // Only generate icon for new agents (not updates)
-      if (!agent && data?.id) {
-        await generateAgentIcon(data.id);
-      } else {
-        toast({
-          title: agent ? "Agent updated" : "Agent created",
-          description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
-        });
-        onClose();
-      }
+      toast({
+        title: agent ? "Agent updated" : "Agent created",
+        description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
+      });
+      onClose();
     },
     onError: () => {
       toast({
@@ -144,50 +162,43 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     }
   });
 
-  const generateAgentIcon = async (agentId?: string) => {
-    const targetId = agentId || agent?.id;
-    if (!targetId) return;
-
-    setIsGeneratingIcon(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('generate-agent-icon', {
-        body: {
-          agentId: targetId,
-          agentName: formData.name,
-          agentDescription: formData.description,
-          agentCategory: formData.category
-        }
-      });
-
-      if (error) throw error;
-
-      if (data.success) {
-        setCurrentIconUrl(data.iconUrl);
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
         toast({
-          title: "Icon generated successfully",
-          description: "AI-generated icon has been saved for the agent."
+          title: "Invalid file",
+          description: "Please select an image file",
+          variant: "destructive",
         });
-        queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
-        
-        // If this was for a new agent, close the dialog
-        if (!agent) {
-          setTimeout(() => {
-            onClose();
-          }, 1000); // Give time to see the success message
-        }
-      } else {
-        throw new Error(data.error || 'Failed to generate icon');
+        return;
       }
-    } catch (error) {
-      console.error('Error generating icon:', error);
-      toast({
-        variant: "destructive",
-        title: "Error generating icon",
-        description: "Failed to generate AI icon. You can try again later."
-      });
-    } finally {
-      setIsGeneratingIcon(false);
+
+      // Validate file size (max 2MB)
+      if (file.size > 2 * 1024 * 1024) {
+        toast({
+          title: "File too large",
+          description: "Please select an image smaller than 2MB",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setSelectedFile(file);
+      
+      // Create preview URL
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setCurrentIconUrl(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
+  };
+
+  const handleRemoveIcon = () => {
+    setSelectedFile(null);
+    setCurrentIconUrl(agent?.icone_url || null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -277,29 +288,19 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
             />
           </div>
 
-          {/* AI Icon Section */}
+          {/* Icon Upload Section */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <Label>AI Generated Icon</Label>
-              {agent && (
+              <Label>Agent Icon</Label>
+              {currentIconUrl && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => generateAgentIcon()}
-                  disabled={isGeneratingIcon || !formData.name}
+                  onClick={handleRemoveIcon}
                 >
-                  {isGeneratingIcon ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      Generate New Icon
-                    </>
-                  )}
+                  <X className="w-4 h-4 mr-2" />
+                  Remove
                 </Button>
               )}
             </div>
@@ -316,23 +317,30 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
                   }}
                 />
                 <div className="flex-1">
-                  <p className="text-sm font-medium">AI Generated Icon</p>
+                  <p className="text-sm font-medium">Agent Icon</p>
                   <p className="text-xs text-muted-foreground">
-                    Unique icon created with artificial intelligence
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1 font-mono">
-                    {currentIconUrl?.slice(-20)}...
+                    {selectedFile ? selectedFile.name : 'Current icon'}
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="p-4 border-2 border-dashed rounded-lg text-center text-muted-foreground">
-                <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                <p className="text-sm">
-                  {agent ? "No icon generated yet" : "Icon will be generated automatically after creation"}
+              <div className="p-4 border-2 border-dashed rounded-lg text-center">
+                <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground mb-2">
+                  Upload an icon for the agent
+                </p>
+                <p className="text-xs text-muted-foreground mb-4">
+                  PNG, JPG or WEBP (max 2MB)
                 </p>
               </div>
             )}
+
+            <Input
+              type="file"
+              accept="image/*"
+              onChange={handleFileSelect}
+              className="cursor-pointer"
+            />
           </div>
 
           <div className="grid grid-cols-3 gap-4">
@@ -398,21 +406,15 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
             </Button>
             <Button 
               type="submit" 
-              disabled={mutation.isPending || isGeneratingIcon}
+              disabled={mutation.isPending || isUploadingIcon}
             >
-              {mutation.isPending ? (
+              {mutation.isPending || isUploadingIcon ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
-                </>
-              ) : isGeneratingIcon ? (
-                <>
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  Generating Icon...
+                  {isUploadingIcon ? 'Uploading...' : 'Saving...'}
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 mr-2" />
                   {agent ? 'Update' : 'Create'} Agent
                 </>
               )}
