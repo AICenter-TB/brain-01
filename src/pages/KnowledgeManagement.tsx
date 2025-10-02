@@ -4,13 +4,86 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, FileText, Database, TrendingUp, Calendar } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Search, FileText, Database, TrendingUp, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import jsPDF from "jspdf";
 
 export default function KnowledgeManagement() {
   const [searchTerm, setSearchTerm] = useState("");
+  const { toast } = useToast();
+
+  const exportToPDF = (title: string, content: string, metadata?: any) => {
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 20;
+      const maxWidth = pageWidth - 2 * margin;
+      let yPosition = margin;
+
+      // Title
+      doc.setFontSize(18);
+      doc.setFont("helvetica", "bold");
+      const titleLines = doc.splitTextToSize(title, maxWidth);
+      doc.text(titleLines, margin, yPosition);
+      yPosition += titleLines.length * 10 + 10;
+
+      // Metadata
+      if (metadata) {
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        if (metadata.project) {
+          doc.text(`Project: ${metadata.project}`, margin, yPosition);
+          yPosition += 7;
+        }
+        if (metadata.client) {
+          doc.text(`Client: ${metadata.client}`, margin, yPosition);
+          yPosition += 7;
+        }
+        if (metadata.date) {
+          doc.text(`Date: ${metadata.date}`, margin, yPosition);
+          yPosition += 7;
+        }
+        if (metadata.type) {
+          doc.text(`Type: ${metadata.type}`, margin, yPosition);
+          yPosition += 7;
+        }
+        yPosition += 10;
+      }
+
+      // Content
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "normal");
+      const contentLines = doc.splitTextToSize(content, maxWidth);
+      
+      contentLines.forEach((line: string) => {
+        if (yPosition > pageHeight - margin) {
+          doc.addPage();
+          yPosition = margin;
+        }
+        doc.text(line, margin, yPosition);
+        yPosition += 7;
+      });
+
+      doc.save(`${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`);
+      
+      toast({
+        title: "PDF Exported",
+        description: "Document has been exported successfully",
+      });
+    } catch (error) {
+      console.error("Error exporting PDF:", error);
+      toast({
+        title: "Export Failed",
+        description: "There was an error exporting the document",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Fetch all projects
   const { data: projects, isLoading: loadingProjects } = useQuery({
@@ -272,7 +345,25 @@ export default function KnowledgeManagement() {
                           <FileText className="h-5 w-5" />
                           <span>{doc.projects?.nome || 'Unknown Project'}</span>
                         </div>
-                        <Badge variant="outline">{doc.document_type}</Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{doc.document_type}</Badge>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => exportToPDF(
+                              doc.projects?.nome || 'Document',
+                              doc.content,
+                              {
+                                project: doc.projects?.nome,
+                                client: doc.projects?.cliente,
+                                date: new Date(doc.created_at).toLocaleDateString(),
+                                type: doc.document_type
+                              }
+                            )}
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </CardTitle>
                       <CardDescription>
                         Client: {doc.projects?.cliente || 'N/A'} • 
@@ -321,9 +412,26 @@ export default function KnowledgeManagement() {
                               {project?.nome || 'Unknown Project'}
                             </div>
                           </div>
-                          <div className="flex flex-col items-end gap-2">
+                          <div className="flex items-center gap-2">
                             <Badge variant="outline">{doc.document_type}</Badge>
                             <Badge variant="secondary">Agent</Badge>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => exportToPDF(
+                                doc.title,
+                                doc.content,
+                                {
+                                  project: project?.nome,
+                                  client: project?.cliente,
+                                  date: new Date(doc.created_at).toLocaleDateString(),
+                                  type: doc.document_type,
+                                  status: doc.status
+                                }
+                              )}
+                            >
+                              <Download className="h-4 w-4" />
+                            </Button>
                           </div>
                         </CardTitle>
                         <CardDescription>
