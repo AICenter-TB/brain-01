@@ -39,7 +39,10 @@ export default function ProjectPreview({ project, onPrevious, onNext, hasMultipl
   if (!project) return null;
 
   return (
-    <Card className="relative overflow-hidden border-2 hover:shadow-lg transition-shadow">
+    <Card 
+      className="relative overflow-hidden border-2 hover:shadow-lg transition-shadow cursor-pointer"
+      onClick={() => navigate(`/projects/${project.id}`)}
+    >
       {/* Background gradient */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5" />
       
@@ -56,7 +59,10 @@ export default function ProjectPreview({ project, onPrevious, onNext, hasMultipl
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={onPrevious}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPrevious();
+                    }}
                     className="h-8 w-8 rounded-full"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -64,7 +70,10 @@ export default function ProjectPreview({ project, onPrevious, onNext, hasMultipl
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={onNext}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNext();
+                    }}
                     className="h-8 w-8 rounded-full"
                   >
                     <ChevronRight className="h-4 w-4" />
@@ -181,7 +190,10 @@ export default function ProjectPreview({ project, onPrevious, onNext, hasMultipl
           <div className="space-y-4">
             <Button 
               className="w-full h-auto py-4 flex items-center justify-between group"
-              onClick={() => navigate(`/projects/${project.id}`)}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/projects/${project.id}`);
+              }}
             >
               <span className="text-base font-semibold">View Project Details</span>
               <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
@@ -203,7 +215,10 @@ export default function ProjectPreview({ project, onPrevious, onNext, hasMultipl
                       variant="outline" 
                       size="sm"
                       className="w-full"
-                      onClick={() => navigate(`/projects/${project.id}/setup`)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/projects/${project.id}/setup`);
+                      }}
                     >
                       Continue Setup
                       <ArrowRight className="h-3 w-3 ml-2" />

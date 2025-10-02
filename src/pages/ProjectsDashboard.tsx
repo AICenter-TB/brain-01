@@ -211,7 +211,11 @@ export default function ProjectsDashboard() {
             {isLoading ? <div className="text-center py-8">
                 <p className="text-muted-foreground">Loading projects...</p>
               </div> : filteredProjects.length > 0 ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {filteredProjects.map(project => <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer group">
+                {filteredProjects.map(project => <Card 
+                    key={project.id} 
+                    className="hover:shadow-md transition-shadow cursor-pointer group"
+                    onClick={() => navigate(`/projects/${project.id}`)}
+                  >
                     <CardContent className="p-6">
                       {/* Card Header */}
                       <div className="mb-4">
@@ -289,7 +293,15 @@ export default function ProjectsDashboard() {
 
                         {/* Action Buttons */}
                         <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button variant="outline" size="sm" className="flex-1" onClick={() => navigate(`/projects/${project.id}`)}>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="flex-1" 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/projects/${project.id}`);
+                            }}
+                          >
                             <Eye className="h-3 w-3 mr-2" />
                             View Details
                           </Button>

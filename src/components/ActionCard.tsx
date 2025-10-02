@@ -21,7 +21,10 @@ const ActionCard = ({
   onClick 
 }: ActionCardProps) => {
   return (
-    <Card className="group transition-all duration-300 ease-out cursor-pointer h-full hover:scale-[1.015] hover:shadow-xl hover:border-slate-300 will-change-transform border border-border bg-card">
+    <Card 
+      className="group transition-all duration-300 ease-out cursor-pointer h-full hover:scale-[1.015] hover:shadow-xl hover:border-slate-300 will-change-transform border border-border bg-card"
+      onClick={onClick}
+    >
       <CardContent className="p-8 flex flex-col items-center text-center h-full">
         <div className="w-16 h-16 rounded-full flex items-center justify-center mb-6 text-muted-foreground transition-all duration-300 group-hover:text-coral group-hover:scale-110 bg-secondary">
           {icon}
@@ -38,7 +41,10 @@ const ActionCard = ({
         <Button 
           variant="outline"
           className="w-full bg-white text-slate-700 border border-slate-300 group-hover:bg-coral group-hover:text-coral-foreground group-hover:border-coral transition-all duration-200"
-          onClick={onClick}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClick?.();
+          }}
         >
           {buttonText}
           <span className="transition-transform group-hover:translate-x-1" aria-hidden="true">
