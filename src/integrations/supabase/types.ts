@@ -278,6 +278,54 @@ export type Database = {
         }
         Relationships: []
       }
+      mind_maps: {
+        Row: {
+          created_at: string
+          custom_prompt: string | null
+          edges: Json
+          id: string
+          nodes: Json
+          project_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          custom_prompt?: string | null
+          edges?: Json
+          id?: string
+          nodes?: Json
+          project_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          custom_prompt?: string | null
+          edges?: Json
+          id?: string
+          nodes?: Json
+          project_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mind_maps_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "mind_maps_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           category: string
