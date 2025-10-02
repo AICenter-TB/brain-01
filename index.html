@@ -1,21 +1,68 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ignite-ai-orchestra</title>
-    <meta name="description" content="Lovable Generated Project" />
-    <meta name="author" content="Lovable" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#6366f1" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    
+    <title>Ignite AI Orchestra - Plataforma de Gerenciamento de Projetos com IA</title>
+    <meta name="description" content="Plataforma inteligente de gerenciamento de projetos com IA. Organize, colabore e execute seus projetos com eficiência usando agentes de inteligência artificial." />
+    <meta name="keywords" content="gerenciamento de projetos, IA, inteligência artificial, produtividade, colaboração, automação" />
+    <meta name="author" content="Ignite AI Orchestra" />
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- Fonts -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap">
 
-    <meta property="og:title" content="ignite-ai-orchestra" />
-    <meta property="og:description" content="Lovable Generated Project" />
+    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta property="og:url" content="https://ignite-ai-orchestra.vercel.app/" />
+    <meta property="og:title" content="Ignite AI Orchestra - Plataforma de Gerenciamento de Projetos com IA" />
+    <meta property="og:description" content="Organize, colabore e execute seus projetos com eficiência usando agentes de inteligência artificial." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Ignite AI Orchestra" />
 
+    <!-- WhatsApp Specific -->
+    <meta property="og:image:alt" content="Ignite AI Orchestra - Plataforma de Gerenciamento de Projetos com IA" />
+    
+    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@lovable_dev" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta name="twitter:url" content="https://ignite-ai-orchestra.vercel.app/" />
+    <meta name="twitter:title" content="Ignite AI Orchestra - Plataforma de Gerenciamento de Projetos com IA" />
+    <meta name="twitter:description" content="Organize, colabore e execute seus projetos com eficiência usando agentes de inteligência artificial." />
+    <meta name="twitter:image" content="/og-image.png" />
+    
+    <!-- Telegram -->
+    <meta property="telegram:channel" content="@ignite_ai_orchestra" />
+    
+    <script>
+      // Register service worker for PWA
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js')
+            .then((registration) => {
+              console.log('Service Worker registered:', registration);
+            })
+            .catch((error) => {
+              console.log('Service Worker registration failed:', error);
+            });
+        });
+      }
+    </script>
   </head>
 
   <body>
