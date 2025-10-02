@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
-import { useProjectActions } from "@/hooks/useProjectActions";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain } from "lucide-react";
@@ -16,8 +15,6 @@ import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
-import { useProjectActionsGenerator } from "@/hooks/useProjectActionsGenerator";
-import { useProjectActionsSync } from "@/hooks/useProjectActionsSync";
 const stageStatusColors = {
   completed: "text-green-600 bg-green-50 border-green-200",
   in_progress: "text-blue-600 bg-blue-50 border-blue-200",
@@ -46,28 +43,9 @@ export default function ProjectDetails() {
     error
   } = useProjectDetails(id!);
   const {
-    actions,
-    isLoading: actionsLoading,
-    refetch: refetchActions,
-    updateActionStatus
-  } = useProjectActions(id!);
-  const {
     vectorizeProject,
     isVectorizing
   } = useProjectVectorization();
-  const {
-    syncActionsWithStages,
-    isSyncing
-  } = useProjectActionsSync();
-
-  // Sync actions with stages when project loads
-  React.useEffect(() => {
-    if (project && !actionsLoading) {
-      syncActionsWithStages(id!).then(() => {
-        refetchActions();
-      });
-    }
-  }, [project?.id]); // Only run when project changes
   if (isLoading) {
     return <div className="min-h-screen bg-background">
         <Header />
@@ -301,10 +279,12 @@ export default function ProjectDetails() {
 
           {/* Right Sidebar - Project Actions */}
           <div className="lg:sticky lg:top-4 lg:self-start">
-            <ProjectActionsSidebar projectId={id!} actions={actions} onActionStart={actionId => {
-            console.log('Action completed:', actionId);
-            refetchActions(); // Refresh actions to update status
-          }} updateActionStatus={updateActionStatus} />
+            <ProjectActionsSidebar 
+              projectId={id!} 
+              onActionStart={() => {
+                console.log('Agent completed');
+              }} 
+            />
           </div>
         </div>
       </main>
