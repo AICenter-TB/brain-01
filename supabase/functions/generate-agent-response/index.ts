@@ -64,6 +64,80 @@ serve(async (req) => {
       throw new Error('Agent not found');
     }
 
+    // Check if agent has a stage in the global stages table
+    const { data: globalStageData } = await supabase
+      .from('stages')
+      .select('*')
+      .eq('agent_id', agentData.id)
+      .eq('status', 'active')
+      .maybeSingle();
+
+    let projectStageId = actionData.stage_id;
+
+    // If agent has a global stage, ensure it exists in the project
+    if (globalStageData) {
+      console.log('Agent has global stage:', globalStageData.name);
+      
+      // Check if project already has this stage
+      const { data: existingProjectStage } = await supabase
+        .from('project_stages')
+        .select('id')
+        .eq('project_id', actionData.project_id)
+        .eq('nome', globalStageData.name)
+        .maybeSingle();
+
+      if (existingProjectStage) {
+        console.log('Project already has this stage:', existingProjectStage.id);
+        projectStageId = existingProjectStage.id;
+      } else {
+        // Create the stage in the project
+        console.log('Creating stage in project:', globalStageData.name);
+        
+        // Get the max ordem for this project
+        const { data: maxOrdemData } = await supabase
+          .from('project_stages')
+          .select('ordem')
+          .eq('project_id', actionData.project_id)
+          .order('ordem', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const nextOrdem = (maxOrdemData?.ordem || 0) + 1;
+
+        const { data: newProjectStage, error: stageInsertError } = await supabase
+          .from('project_stages')
+          .insert({
+            project_id: actionData.project_id,
+            nome: globalStageData.name,
+            descricao: globalStageData.description,
+            ordem: nextOrdem,
+            inicio: new Date().toISOString().split('T')[0],
+            fim_previsto: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days from now
+            agentes_ia: [agentData.name]
+          })
+          .select('id')
+          .single();
+
+        if (stageInsertError) {
+          console.error('Error creating project stage:', stageInsertError);
+        } else {
+          console.log('Project stage created:', newProjectStage.id);
+          projectStageId = newProjectStage.id;
+        }
+      }
+
+      // Update the project_action with the stage_id
+      if (projectStageId && projectStageId !== actionData.stage_id) {
+        await supabase
+          .from('project_actions')
+          .update({ stage_id: projectStageId })
+          .eq('id', project_action_id);
+        
+        actionData.stage_id = projectStageId;
+        console.log('Updated project_action with stage_id:', projectStageId);
+      }
+    }
+
     // Get complete project data from project_complete_view
     const { data: projectData, error: projectError } = await supabase
       .from('project_complete_view')

@@ -113,7 +113,7 @@ export function ProjectActionsSidebar({
           <div className="w-6 h-6 bg-primary/10 rounded flex items-center justify-center">
             <Play className="h-3 w-3 text-primary" />
           </div>
-          <h2 className="text-base lg:text-lg font-semibold">Next Actions</h2>
+          <h2 className="text-base lg:text-lg font-semibold">Available Agents</h2>
         </div>
 
         <div className="space-y-4">

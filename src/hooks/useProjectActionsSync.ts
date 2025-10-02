@@ -9,50 +9,41 @@ export function useProjectActionsSync() {
   const syncActionsWithStages = async (projectId: string) => {
     try {
       setIsSyncing(true);
-      console.log('Syncing actions with stages for project:', projectId);
+      console.log('Syncing actions with all available stages');
 
-      // 1. Get all project stages with their agents
-      const { data: stagesData, error: stagesError } = await supabase
-        .from('project_stages')
-        .select('id, nome, agentes_ia')
-        .eq('project_id', projectId);
+      // 1. Get ALL stages (global) that have agents assigned
+      const { data: allStagesData, error: stagesError } = await supabase
+        .from('stages')
+        .select('id, name, agent_id')
+        .not('agent_id', 'is', null)
+        .eq('status', 'active');
 
       if (stagesError) throw stagesError;
 
-      console.log('Project stages:', stagesData);
+      console.log('All stages with agents:', allStagesData);
 
-      // 2. Build a map of agent names to stage IDs
-      const agentToStageMap = new Map<string, string>();
-      (stagesData || []).forEach((stage: any) => {
-        (stage.agentes_ia || []).forEach((agentName: string) => {
-          agentToStageMap.set(agentName, stage.id);
-        });
-      });
-
-      console.log('Agent to stage map:', Object.fromEntries(agentToStageMap));
-
-      // 3. Get all agents that match the names in stages
-      if (agentToStageMap.size === 0) {
-        console.log('No agents defined in stages');
+      if (!allStagesData || allStagesData.length === 0) {
+        console.log('No stages with agents found');
         return;
       }
 
-      const agentNames = Array.from(agentToStageMap.keys());
+      // 2. Get all agents from these stages
+      const agentIds = allStagesData.map((stage: any) => stage.agent_id);
       const { data: agentsData, error: agentsError } = await supabase
         .from('agents')
         .select('id, name')
-        .in('name', agentNames)
+        .in('id', agentIds)
         .eq('status', 'available');
 
       if (agentsError) throw agentsError;
 
-      console.log('Matching agents:', agentsData);
+      console.log('Available agents:', agentsData);
 
-      // 4. For each agent, create or update project_action
+      // 3. For each agent, create or update project_action
       for (const agent of agentsData || []) {
-        const stageId = agentToStageMap.get(agent.name);
+        const stageInfo = allStagesData.find((s: any) => s.agent_id === agent.id);
         
-        if (!stageId) continue;
+        if (!stageInfo) continue;
 
         // Check if action already exists
         const { data: existingAction } = await supabase
@@ -63,23 +54,17 @@ export function useProjectActionsSync() {
           .maybeSingle();
 
         if (existingAction) {
-          // Update stage_id if it's different
-          if (existingAction.stage_id !== stageId) {
-            console.log(`Updating action for agent ${agent.name} with stage_id ${stageId}`);
-            await supabase
-              .from('project_actions')
-              .update({ stage_id: stageId })
-              .eq('id', existingAction.id);
-          }
+          // Just log that action exists
+          console.log(`Action for agent ${agent.name} already exists`);
         } else {
-          // Create new action
-          console.log(`Creating action for agent ${agent.name} with stage_id ${stageId}`);
+          // Create new action (without stage_id - will be added when executed)
+          console.log(`Creating action for agent ${agent.name}`);
           await supabase
             .from('project_actions')
             .insert({
               project_id: projectId,
               agent_id: agent.id,
-              stage_id: stageId,
+              stage_id: null, // Will be set when agent is executed
               title: `${agent.name} Analysis`,
               description: `Perform ${agent.name} analysis for the project`,
               priority: 'medium',
