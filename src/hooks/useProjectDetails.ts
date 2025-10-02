@@ -163,11 +163,31 @@ export function useProjectDetails(projectId: string) {
       });
 
       // Fetch only agents that are in stages or have documents
-      const { data: projectAgentsData, error: projectAgentsError } = await supabase
+      let query = supabase
         .from('agents')
         .select('*')
-        .or(`name.in.(${Array.from(stageAgentNames).map(n => `"${n}"`).join(',')}),id.in.(${Array.from(docAgentIds).join(',')})`)
         .eq('status', 'available');
+
+      // Build filter conditions
+      const conditions: string[] = [];
+      
+      if (stageAgentNames.size > 0) {
+        conditions.push(`name.in.(${Array.from(stageAgentNames).map(n => `"${n}"`).join(',')})`);
+      }
+      
+      if (docAgentIds.size > 0) {
+        conditions.push(`id.in.(${Array.from(docAgentIds).join(',')})`);
+      }
+
+      // Only fetch if there are conditions (agents in stages or with documents)
+      let projectAgentsData: any[] = [];
+      let projectAgentsError = null;
+      
+      if (conditions.length > 0) {
+        const result = await query.or(conditions.join(','));
+        projectAgentsData = result.data || [];
+        projectAgentsError = result.error;
+      }
 
       if (projectAgentsError) {
         console.error('Error fetching project agents:', projectAgentsError);
