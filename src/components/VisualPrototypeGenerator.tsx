@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sparkles, Download, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { supabase } from "@/integrations/supabase/client";
 
 type PrototypeType = "mockup" | "wireframe" | "flowchart" | "architecture";
 
@@ -60,26 +61,25 @@ export const VisualPrototypeGenerator = ({ projectId, projectDescription }: Visu
       }
 
       // Call the edge function to generate the image
-      const response = await fetch(
-        `https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/generate-prototype-visual`,
+      const { data, error } = await supabase.functions.invoke(
+        "generate-prototype-visual",
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+          body: {
             prompt,
             projectId,
             prototypeType,
-          }),
+          },
         }
       );
 
-      if (!response.ok) {
-        throw new Error("Failed to generate prototype");
+      if (error) {
+        console.error("Error generating prototype:", error);
+        throw new Error(error.message || "Failed to generate prototype");
       }
 
-      const data = await response.json();
+      if (!data?.imageUrl) {
+        throw new Error("No image URL returned from the server");
+      }
       setGeneratedImage(data.imageUrl);
 
       toast({

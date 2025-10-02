@@ -152,11 +152,19 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
 
       if (error) {
         console.error('Error from edge function:', error);
-        throw error;
+        throw new Error(error.message || 'Failed to generate response');
+      }
+
+      if (!data) {
+        throw new Error('No response data received from server');
       }
 
       if (!data.success) {
         throw new Error(data.error || 'Failed to generate response');
+      }
+
+      if (!data.response_content) {
+        throw new Error('No response content received from agent');
       }
 
       setMessages(prev => [...prev, { 
