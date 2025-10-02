@@ -438,13 +438,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "fk_project_actions_agents"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "fk_project_actions_projects"
             columns: ["project_id"]
             isOneToOne: false
