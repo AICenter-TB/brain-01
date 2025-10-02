@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Users, Calendar, TrendingUp, Plus, Bot, Database, Settings } from "lucide-react";
@@ -11,7 +11,6 @@ import Header from "@/components/Header";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardBackOffice() {
-  const [activeTab, setActiveTab] = useState("dashboard");
   const navigate = useNavigate();
 
   // Fetch projects
@@ -104,9 +103,9 @@ export default function DashboardBackOffice() {
   // Calculate proposals data
   const proposalsData = useMemo(() => {
     if (!marketingPlans) return [
-      { label: "Concluídas", value: 0, color: "bg-green-500" },
-      { label: "Em Progresso", value: 0, color: "bg-primary" },
-      { label: "Pendentes", value: 0, color: "bg-coral" },
+      { label: "Completed", value: 0, color: "bg-green-500" },
+      { label: "In Progress", value: 0, color: "bg-primary" },
+      { label: "Pending", value: 0, color: "bg-coral" },
     ];
 
     const approved = marketingPlans.filter(p => p.status === 'approved').length;
@@ -114,9 +113,9 @@ export default function DashboardBackOffice() {
     const inProgress = marketingPlans.filter(p => p.status === 'in_progress').length;
 
     return [
-      { label: "Concluídas", value: approved, color: "bg-green-500" },
-      { label: "Em Progresso", value: inProgress, color: "bg-primary" },
-      { label: "Pendentes", value: pending, color: "bg-coral" },
+      { label: "Completed", value: approved, color: "bg-green-500" },
+      { label: "In Progress", value: inProgress, color: "bg-primary" },
+      { label: "Pending", value: pending, color: "bg-coral" },
     ];
   }, [marketingPlans]);
 
@@ -136,7 +135,7 @@ export default function DashboardBackOffice() {
       const daysRemaining = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
       return {
-        project: stage.projects?.nome || 'Projeto',
+        project: stage.projects?.nome || 'Project',
         progress: Math.round(progress),
         days: daysRemaining > 0 ? daysRemaining : 0
       };
@@ -185,34 +184,12 @@ export default function DashboardBackOffice() {
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}
         <div className="text-center space-y-4">
-          <h1 className="whitespace-nowrap leading-tight tracking-tight text-[#110039] text-[clamp(20px,4.5vw,52px)] sm:text-[clamp(24px,4.5vw,56px)] font-bold mb-6">
-            Bem-vindo ao Backoffice
+          <h1 className="whitespace-nowrap leading-tight tracking-tight text-foreground text-[clamp(20px,4.5vw,52px)] sm:text-[clamp(24px,4.5vw,56px)] font-bold mb-6">
+            Welcome to Backoffice
           </h1>
           <p className="text-xl text-muted-foreground max-w-3xl mx-auto text-center leading-relaxed">
-            Centralize e gerencie todos os aspectos dos seus projetos de IA com eficiência e precisão
+            Centralize and manage all aspects of your AI projects with efficiency and precision
           </p>
-          
-          {/* Segmented Control */}
-          <div className="flex justify-center">
-            <div 
-              className="mx-auto mt-6 w-full max-w-4xl rounded-xl border border-[#D7E6FF] bg-[#EAF3FF] p-2 shadow-sm grid grid-cols-4 gap-3"
-              role="tablist"
-            >
-              {["dashboard", "agentes", "ferramentas", "configuracoes"].map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  role="tab"
-                  aria-selected={activeTab === tab}
-                  className={`w-full h-10 md:h-11 rounded-md bg-white text-sm font-medium text-slate-800 border border-slate-200 shadow-sm grid place-items-center transition hover:shadow focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                    activeTab === tab ? "ring-2 ring-indigo-500" : ""
-                  }`}
-                >
-                  {tab === "dashboard" ? "Dashboard" : tab === "agentes" ? "Agentes IA" : tab === "ferramentas" ? "Ferramentas" : "Configurações"}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         {/* Main Cards Grid */}
@@ -222,7 +199,7 @@ export default function DashboardBackOffice() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" />
-                Propostas Geradas
+                Generated Proposals
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -250,7 +227,7 @@ export default function DashboardBackOffice() {
                     onClick={() => navigate('/marketing')}
                   >
                     <Plus className="h-4 w-4 mr-2" />
-                    Lista de propostas geradas
+                    View Proposals List
                   </Button>
                 </>
               )}
@@ -275,16 +252,16 @@ export default function DashboardBackOffice() {
               ) : deadlinesData.length > 0 ? (
                 deadlinesData.map((project, index) => (
                   <div key={index} className="space-y-2">
-                    <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center">
                       <span className="text-sm font-medium">{project.project}</span>
-                      <span className="text-xs text-muted-foreground">{project.days} dias</span>
+                      <span className="text-xs text-muted-foreground">{project.days} days</span>
                     </div>
                     <Progress value={project.progress} className="h-2" />
                   </div>
                 ))
               ) : (
                 <p className="text-sm text-muted-foreground text-center py-4">
-                  Nenhum deadline próximo
+                  No upcoming deadlines
                 </p>
               )}
             </CardContent>
@@ -295,7 +272,7 @@ export default function DashboardBackOffice() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5" />
-                Acompanhamento de agentes
+                Agent Activity
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -333,29 +310,29 @@ export default function DashboardBackOffice() {
 
         {/* Quick Info Section */}
         <div className="mt-6">
-          <h2 className="text-2xl font-semibold mb-6">Informações Rápidas</h2>
+          <h2 className="text-2xl font-semibold mb-6">Quick Info</h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { 
-                title: "Projetos Ativos", 
+                title: "Active Projects", 
                 value: isLoading ? "..." : activeProjectsCount.toString(), 
                 icon: Bot, 
                 iconColor: "text-rose-700" 
               },
               { 
-                title: "Propostas Criadas", 
+                title: "Created Proposals", 
                 value: isLoading ? "..." : (marketingPlans?.length || 0).toString(), 
                 icon: FileText, 
                 iconColor: "text-violet-700" 
               },
               { 
-                title: "Documentos", 
+                title: "Documents", 
                 value: isLoading ? "..." : (totalDocuments || 0).toString(), 
                 icon: Database, 
                 iconColor: "text-indigo-700" 
               },
               { 
-                title: "Usuários", 
+                title: "Users", 
                 value: isLoading ? "..." : (users?.length || 0).toString(), 
                 icon: Users, 
                 iconColor: "text-fuchsia-700" 
@@ -387,36 +364,36 @@ export default function DashboardBackOffice() {
 
         {/* Quick Access Section */}
         <div className="mt-6">
-          <h2 className="text-2xl font-semibold mb-6">Acesso Rápido</h2>
+          <h2 className="text-2xl font-semibold mb-6">Quick Access</h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { 
-                title: "Nova Proposta", 
-                description: "Criar proposta colaborativa", 
+                title: "New Proposal", 
+                description: "Create collaborative proposal", 
                 icon: Bot, 
                 iconBg: "bg-rose-100", 
                 iconColor: "text-rose-700",
                 route: "/propostas/nova"
               },
               { 
-                title: "Gestão de conhecimento", 
-                description: "Organizar informações", 
+                title: "Knowledge Management", 
+                description: "Organize information", 
                 icon: Database, 
                 iconBg: "bg-violet-100", 
                 iconColor: "text-violet-700",
                 route: "/conhecimento"
               },
               { 
-                title: "Marketing Digital", 
-                description: "Estratégias de marketing", 
+                title: "Digital Marketing", 
+                description: "Marketing strategies", 
                 icon: TrendingUp, 
                 iconBg: "bg-purple-100", 
                 iconColor: "text-purple-700",
                 route: "/marketing"
               },
               { 
-                title: "Painel Administrativo", 
-                description: "Ajustes do sistema", 
+                title: "Admin Panel", 
+                description: "System settings", 
                 icon: Settings, 
                 iconBg: "bg-slate-900", 
                 iconColor: "text-white",
