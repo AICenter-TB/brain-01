@@ -1,25 +1,71 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ignite-ai-orchestra</title>
-    <meta name="description" content="Lovable Generated Project" />
-    <meta name="author" content="Lovable" />
+    <meta name="theme-color" content="#EF6172" />
+    
+    <!-- Primary Meta Tags -->
+    <title>BRAIN - Gerenciamento de Projetos com IA</title>
+    <meta name="title" content="BRAIN - Gerenciamento de Projetos com IA" />
+    <meta name="description" content="Plataforma inteligente de gerenciamento de projetos com agentes de IA. Otimize seu fluxo de trabalho com automação e insights em tempo real." />
+    <meta name="author" content="BRAIN" />
+    
+    <!-- Fonts -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap">
-
-    <meta property="og:title" content="ignite-ai-orchestra" />
-    <meta property="og:description" content="Lovable Generated Project" />
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
-
+    <meta property="og:url" content="https://brain.app" />
+    <meta property="og:title" content="BRAIN - Gerenciamento de Projetos com IA" />
+    <meta property="og:description" content="Plataforma inteligente de gerenciamento de projetos com agentes de IA. Otimize seu fluxo de trabalho com automação e insights em tempo real." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:site_name" content="BRAIN" />
+    <meta property="og:locale" content="pt_BR" />
+    
+    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@lovable_dev" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta name="twitter:url" content="https://brain.app" />
+    <meta name="twitter:title" content="BRAIN - Gerenciamento de Projetos com IA" />
+    <meta name="twitter:description" content="Plataforma inteligente de gerenciamento de projetos com agentes de IA" />
+    <meta name="twitter:image" content="/og-image.png" />
+    
+    <!-- WhatsApp / Telegram -->
+    <meta property="og:image:alt" content="BRAIN - Plataforma de Gerenciamento de Projetos com IA" />
+    <meta property="og:image:type" content="image/png" />
+    <meta name="thumbnail" content="/og-image.png" />
+    
+    <!-- iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="BRAIN" />
+    
+    <!-- Android -->
+    <meta name="mobile-web-app-capable" content="yes" />
   </head>
 
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js')
+            .then(registration => console.log('SW registered:', registration))
+            .catch(error => console.log('SW registration failed:', error));
+        });
+      }
+    </script>
   </body>
 </html>
