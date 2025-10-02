@@ -410,7 +410,7 @@ export type Database = {
             foreignKeyName: "project_actions_stage_id_fkey"
             columns: ["stage_id"]
             isOneToOne: false
-            referencedRelation: "stages"
+            referencedRelation: "project_stages"
             referencedColumns: ["id"]
           },
         ]
