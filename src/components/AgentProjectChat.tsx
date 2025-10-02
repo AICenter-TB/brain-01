@@ -424,9 +424,9 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           </div>
 
           {/* Documents Sidebar */}
-          <div className="w-96 space-y-4 overflow-hidden flex flex-col border-l pl-4">
+          <div className="w-96 border-l pl-4 flex flex-col gap-4">
             {/* Generated Documents */}
-            <Card className="flex-1 overflow-hidden">
+            <Card className="max-h-[45%] overflow-hidden">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <FileText className="h-4 w-4" />
@@ -436,8 +436,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   Documentos criados pelos agentes
                 </p>
               </CardHeader>
-              <CardContent className="overflow-hidden">
-                <ScrollArea className="h-full">
+              <CardContent>
+                <ScrollArea className="h-[200px]">
                   <div className="space-y-2 pr-4">
                     {projectDocuments.filter(doc => doc.document_type !== 'uploaded').length > 0 ? (
                       projectDocuments.filter(doc => doc.document_type !== 'uploaded').map((doc) => (
@@ -480,7 +480,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
             </Card>
 
             {/* Uploaded Documents */}
-            <Card className="flex-1 overflow-hidden">
+            <Card className="max-h-[45%] overflow-hidden">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Upload className="h-4 w-4" />
@@ -490,7 +490,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   Faça upload de arquivos .txt
                 </p>
               </CardHeader>
-              <CardContent className="overflow-hidden space-y-3">
+              <CardContent className="space-y-3">
                 <div>
                   <input
                     type="file"
@@ -524,7 +524,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     </Button>
                   </label>
                 </div>
-                <ScrollArea className="h-full">
+                <ScrollArea className="h-[150px]">
                   <div className="space-y-2 pr-4">
                     {projectDocuments.filter(doc => doc.document_type === 'uploaded').length > 0 ? (
                       projectDocuments.filter(doc => doc.document_type === 'uploaded').map((doc) => (
