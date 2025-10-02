@@ -117,7 +117,7 @@ export function ProjectActionsSidebar({
         </div>
 
         <div className="space-y-4">
-          {actions.map(action => <Card key={action.id} className="border border-border">
+          {actions.filter(action => action.stage_id).map(action => <Card key={action.id} className="border border-border">
               <CardHeader className="pb-2 lg:pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <CardTitle className="text-sm lg:text-base font-medium leading-tight flex-1 min-w-0">
@@ -169,7 +169,7 @@ export function ProjectActionsSidebar({
               </CardContent>
             </Card>)}
 
-          {actions.length === 0 && <div className="text-center py-8">
+          {actions.filter(action => action.stage_id).length === 0 && <div className="text-center py-8">
               <p className="text-sm text-muted-foreground">
                 No actions available for this project yet.
               </p>
