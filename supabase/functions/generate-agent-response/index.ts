@@ -208,6 +208,29 @@ Please provide detailed, professional insights that directly address the action 
 
     console.log('Document saved:', document.id);
 
+    // Create a stage completion request if this action is associated with a stage
+    if (actionData.stage_id) {
+      console.log('Creating stage completion request for stage:', actionData.stage_id);
+      
+      const { error: requestError } = await supabase
+        .from('stage_completion_requests')
+        .insert({
+          project_id: projectData.project_id,
+          stage_id: actionData.stage_id,
+          agent_id: agentData.id,
+          document_id: document.id,
+          requested_by: projectData.owner_id,
+          status: 'pending'
+        });
+
+      if (requestError) {
+        console.error('Error creating stage completion request:', requestError);
+        // Don't throw here - the document was created successfully
+      } else {
+        console.log('Stage completion request created successfully');
+      }
+    }
+
     // Update project_action status to completed
     if (project_action_id) {
       await supabase

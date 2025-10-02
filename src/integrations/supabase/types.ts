@@ -811,6 +811,87 @@ export type Database = {
         }
         Relationships: []
       }
+      stage_completion_requests: {
+        Row: {
+          agent_id: string
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          document_id: string
+          id: string
+          project_id: string
+          rejection_reason: string | null
+          requested_by: string
+          stage_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          document_id: string
+          id?: string
+          project_id: string
+          rejection_reason?: string | null
+          requested_by: string
+          stage_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          document_id?: string
+          id?: string
+          project_id?: string
+          rejection_reason?: string | null
+          requested_by?: string
+          stage_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stage_completion_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stage_completion_requests_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "agent_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stage_completion_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "stage_completion_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stage_completion_requests_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "project_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stages: {
         Row: {
           agent_id: string | null

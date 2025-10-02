@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, CheckSquare } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -22,6 +22,7 @@ import { Pencil, Trash2, Plus } from 'lucide-react';
 import { AgentsManagement } from '@/components/ai-center/AgentsManagement';
 import { StageCategoriesManagement } from '@/components/ai-center/StageCategoriesManagement';
 import { StagesManagement } from '@/components/ai-center/StagesManagement';
+import { StageCompletionRequests } from '@/components/admin/StageCompletionRequests';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -260,6 +261,10 @@ export default function Admin() {
               <Bot className="mr-2 h-4 w-4" />
               AI Center
             </Button>
+            <Button variant={activeTab === 'requests' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('requests')}>
+              <CheckSquare className="mr-2 h-4 w-4" />
+              Requests
+            </Button>
             <Button variant={activeTab === 'settings' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('settings')}>
               <Settings className="mr-2 h-4 w-4" />
               Settings
@@ -495,6 +500,16 @@ export default function Admin() {
                     </Card>
                   </TabsContent>
                 </Tabs>
+              </TabsContent>
+
+              {/* Requests Tab */}
+              <TabsContent value="requests" className="space-y-6">
+                <div>
+                  <h1 className="text-3xl font-bold">Stage Completion Requests</h1>
+                  <p className="text-muted-foreground">Review and approve stage completion requests</p>
+                </div>
+
+                <StageCompletionRequests />
               </TabsContent>
 
               {/* Settings Tab - User Profile */}
