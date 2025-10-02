@@ -102,10 +102,9 @@ export default function MindMap() {
       if (projectError) throw projectError;
 
       // For now, create a simple mind map structure based on project data
-      // TODO: Integrate with AI when edge function is available
       const centerNode = {
         id: 'center',
-        label: projectData.project_name,
+        label: projectData.project_name || 'Project',
         type: 'center',
         position: { x: 400, y: 300 }
       };
@@ -114,29 +113,51 @@ export default function MindMap() {
       const connections = [];
       let nodeId = 1;
 
-      // Add objectives as main nodes
-      if (projectData.objectives && Array.isArray(projectData.objectives)) {
-        projectData.objectives.forEach((obj: any, idx: number) => {
+      // Parse objectives if it's a JSON string
+      let objectives = projectData.objectives;
+      if (typeof objectives === 'string') {
+        try {
+          objectives = JSON.parse(objectives);
+        } catch (e) {
+          objectives = [];
+        }
+      }
+
+      // Parse scope areas if it's a JSON string
+      let scopeAreas = projectData.scope_areas;
+      if (typeof scopeAreas === 'string') {
+        try {
+          scopeAreas = JSON.parse(scopeAreas);
+        } catch (e) {
+          scopeAreas = [];
+        }
+      }
+
+      // Add objectives as main nodes (limit to 5)
+      if (objectives && Array.isArray(objectives)) {
+        objectives.slice(0, 5).forEach((obj: any, idx: number) => {
           const objId = `obj-${nodeId++}`;
+          const label = obj.objetivo || obj.name || obj.title || String(obj);
           mainNodes.push({
             id: objId,
-            label: obj.objetivo || obj,
+            label: label.length > 50 ? label.substring(0, 50) + '...' : label,
             type: 'main',
-            position: { x: 200 + (idx * 250), y: 100 }
+            position: { x: 150 + (idx * 200), y: 100 }
           });
           connections.push({ from: 'center', to: objId });
         });
       }
 
-      // Add scope areas as sub nodes
-      if (projectData.scope_areas && Array.isArray(projectData.scope_areas)) {
-        projectData.scope_areas.forEach((area: any, idx: number) => {
+      // Add scope areas as sub nodes (limit to 5)
+      if (scopeAreas && Array.isArray(scopeAreas)) {
+        scopeAreas.slice(0, 5).forEach((area: any, idx: number) => {
           const areaId = `area-${nodeId++}`;
+          const label = area.area || area.name || area.title || String(area);
           mainNodes.push({
             id: areaId,
-            label: area.area || area,
+            label: label.length > 50 ? label.substring(0, 50) + '...' : label,
             type: 'sub',
-            position: { x: 200 + (idx * 250), y: 500 }
+            position: { x: 150 + (idx * 200), y: 500 }
           });
           connections.push({ from: 'center', to: areaId });
         });

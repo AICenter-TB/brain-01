@@ -72,11 +72,10 @@ export default function ProjectDetails() {
   }
 
   // Calculate progress based on completed stages
-  const completedStages = project.stages.filter(stage => {
-    const endDate = new Date(stage.fim_previsto);
-    return endDate < new Date();
-  });
-  const overallProgress = project.stages.length > 0 ? Math.round(completedStages.length / project.stages.length * 100) : 0;
+  const completedStages = project.stages.filter(stage => stage.status === 'completed');
+  const overallProgress = project.stages.length > 0 
+    ? Math.round((completedStages.length / project.stages.length) * 100) 
+    : 0;
 
   // Get current stage
   const currentStage = project.stages.find(stage => {
@@ -154,14 +153,21 @@ export default function ProjectDetails() {
                   const startDate = new Date(stage.inicio);
                   const endDate = new Date(stage.fim_previsto);
                   const now = new Date();
+                  
+                  // Use database status if available, otherwise fallback to date-based calculation
                   let status: keyof typeof stageStatusColors;
-                  if (endDate < now) {
+                  if (stage.status === 'completed') {
+                    status = 'completed';
+                  } else if (stage.status === 'pending') {
+                    status = 'pending';
+                  } else if (endDate < now) {
                     status = 'completed';
                   } else if (startDate <= now && now <= endDate) {
                     status = 'in_progress';
                   } else {
                     status = 'pending';
                   }
+                  
                   return <div key={stage.id} className="flex gap-4">
                       {/* Timeline indicator */}
                       <div className="flex flex-col items-center">

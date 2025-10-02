@@ -50,6 +50,8 @@ export interface ProjectDetails {
     descricao?: string;
     responsavel_email?: string;
     agentes_ia?: string[];
+    status?: string;
+    completed_at?: string;
   }>;
   objectives: Array<{
     id: string;
