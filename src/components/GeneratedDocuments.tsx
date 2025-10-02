@@ -122,7 +122,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 20;
       const maxLineWidth = pageWidth - (margin * 2);
-      const lineHeight = 7;
       
       // Header
       pdf.setFontSize(18);
@@ -147,38 +146,138 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       pdf.line(margin, yPosition, pageWidth - margin, yPosition);
       yPosition += 10;
       
-      // Content
-      pdf.setFontSize(11);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(0);
+      // Process markdown content
+      const lines = document.content.split('\n');
       
-      // Split content into paragraphs
-      const paragraphs = document.content.split('\n');
-      
-      for (let i = 0; i < paragraphs.length; i++) {
-        const paragraph = paragraphs[i].trim();
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
         
-        if (paragraph === '') {
-          yPosition += lineHeight / 2;
+        // Check if we need a new page
+        if (yPosition > pageHeight - margin - 10) {
+          pdf.addPage();
+          yPosition = margin;
+        }
+        
+        // Empty line
+        if (line.trim() === '') {
+          yPosition += 3;
           continue;
         }
         
-        // Split paragraph into lines that fit the page width
-        const lines = pdf.splitTextToSize(paragraph, maxLineWidth);
-        
-        for (let j = 0; j < lines.length; j++) {
-          // Check if we need a new page
-          if (yPosition + lineHeight > pageHeight - margin) {
-            pdf.addPage();
-            yPosition = margin;
-          }
-          
-          pdf.text(lines[j], margin, yPosition);
-          yPosition += lineHeight;
+        // H1 - Main title (# )
+        if (line.startsWith('# ')) {
+          yPosition += 5;
+          pdf.setFontSize(16);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setTextColor(0);
+          const text = line.substring(2);
+          const textLines = pdf.splitTextToSize(text, maxLineWidth);
+          textLines.forEach((textLine: string) => {
+            pdf.text(textLine, margin, yPosition);
+            yPosition += 8;
+          });
+          yPosition += 2;
+          continue;
         }
         
-        // Add space between paragraphs
-        yPosition += lineHeight / 2;
+        // H2 - Subtitle (## )
+        if (line.startsWith('## ')) {
+          yPosition += 4;
+          pdf.setFontSize(14);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setTextColor(0);
+          const text = line.substring(3);
+          const textLines = pdf.splitTextToSize(text, maxLineWidth);
+          textLines.forEach((textLine: string) => {
+            pdf.text(textLine, margin, yPosition);
+            yPosition += 7;
+          });
+          yPosition += 2;
+          continue;
+        }
+        
+        // H3 - Section (### )
+        if (line.startsWith('### ')) {
+          yPosition += 3;
+          pdf.setFontSize(12);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setTextColor(0);
+          const text = line.substring(4);
+          const textLines = pdf.splitTextToSize(text, maxLineWidth);
+          textLines.forEach((textLine: string) => {
+            pdf.text(textLine, margin, yPosition);
+            yPosition += 6;
+          });
+          yPosition += 1;
+          continue;
+        }
+        
+        // List item (- or *)
+        if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
+          pdf.setFontSize(11);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setTextColor(0);
+          
+          const indentLevel = line.search(/\S/);
+          const bulletMargin = margin + (indentLevel * 2);
+          const text = line.trim().substring(2);
+          
+          // Draw bullet
+          pdf.circle(bulletMargin + 1, yPosition - 1, 0.5, 'F');
+          
+          // Process bold text in list items
+          const processedText = text.replace(/\*\*(.*?)\*\*/g, '$1');
+          const textLines = pdf.splitTextToSize(processedText, maxLineWidth - (indentLevel * 2) - 5);
+          
+          textLines.forEach((textLine: string, index: number) => {
+            // Check for bold parts
+            const parts = text.match(/\*\*(.*?)\*\*/g);
+            if (parts && index === 0) {
+              pdf.setFont('helvetica', 'bold');
+              const boldText = parts[0].replace(/\*\*/g, '');
+              pdf.text(boldText + ':', bulletMargin + 4, yPosition);
+              
+              const boldWidth = pdf.getTextWidth(boldText + ': ');
+              pdf.setFont('helvetica', 'normal');
+              const remainingText = textLine.replace(/\*\*(.*?)\*\*:\s*/, '');
+              pdf.text(remainingText, bulletMargin + 4 + boldWidth, yPosition);
+            } else {
+              pdf.text(textLine, bulletMargin + 4, yPosition);
+            }
+            yPosition += 5;
+          });
+          continue;
+        }
+        
+        // Normal paragraph
+        pdf.setFontSize(11);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(0);
+        
+        // Process bold text
+        let currentLine = line;
+        const textLines = pdf.splitTextToSize(currentLine, maxLineWidth);
+        
+        textLines.forEach((textLine: string) => {
+          // Simple bold processing
+          if (textLine.includes('**')) {
+            const parts = textLine.split('**');
+            let xPos = margin;
+            
+            parts.forEach((part, index) => {
+              if (index % 2 === 0) {
+                pdf.setFont('helvetica', 'normal');
+              } else {
+                pdf.setFont('helvetica', 'bold');
+              }
+              pdf.text(part, xPos, yPosition);
+              xPos += pdf.getTextWidth(part);
+            });
+          } else {
+            pdf.text(textLine, margin, yPosition);
+          }
+          yPosition += 6;
+        });
       }
       
       // Footer on each page
@@ -219,7 +318,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 20;
       const maxLineWidth = pageWidth - (margin * 2);
-      const lineHeight = 7;
       
       // Header
       pdf.setFontSize(18);
@@ -244,38 +342,138 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       pdf.line(margin, yPosition, pageWidth - margin, yPosition);
       yPosition += 10;
       
-      // Content
-      pdf.setFontSize(11);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(0);
+      // Process markdown content
+      const lines = document.content.split('\n');
       
-      // Split content into paragraphs
-      const paragraphs = document.content.split('\n');
-      
-      for (let i = 0; i < paragraphs.length; i++) {
-        const paragraph = paragraphs[i].trim();
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
         
-        if (paragraph === '') {
-          yPosition += lineHeight / 2;
+        // Check if we need a new page
+        if (yPosition > pageHeight - margin - 10) {
+          pdf.addPage();
+          yPosition = margin;
+        }
+        
+        // Empty line
+        if (line.trim() === '') {
+          yPosition += 3;
           continue;
         }
         
-        // Split paragraph into lines that fit the page width
-        const lines = pdf.splitTextToSize(paragraph, maxLineWidth);
-        
-        for (let j = 0; j < lines.length; j++) {
-          // Check if we need a new page
-          if (yPosition + lineHeight > pageHeight - margin) {
-            pdf.addPage();
-            yPosition = margin;
-          }
-          
-          pdf.text(lines[j], margin, yPosition);
-          yPosition += lineHeight;
+        // H1 - Main title (# )
+        if (line.startsWith('# ')) {
+          yPosition += 5;
+          pdf.setFontSize(16);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setTextColor(0);
+          const text = line.substring(2);
+          const textLines = pdf.splitTextToSize(text, maxLineWidth);
+          textLines.forEach((textLine: string) => {
+            pdf.text(textLine, margin, yPosition);
+            yPosition += 8;
+          });
+          yPosition += 2;
+          continue;
         }
         
-        // Add space between paragraphs
-        yPosition += lineHeight / 2;
+        // H2 - Subtitle (## )
+        if (line.startsWith('## ')) {
+          yPosition += 4;
+          pdf.setFontSize(14);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setTextColor(0);
+          const text = line.substring(3);
+          const textLines = pdf.splitTextToSize(text, maxLineWidth);
+          textLines.forEach((textLine: string) => {
+            pdf.text(textLine, margin, yPosition);
+            yPosition += 7;
+          });
+          yPosition += 2;
+          continue;
+        }
+        
+        // H3 - Section (### )
+        if (line.startsWith('### ')) {
+          yPosition += 3;
+          pdf.setFontSize(12);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setTextColor(0);
+          const text = line.substring(4);
+          const textLines = pdf.splitTextToSize(text, maxLineWidth);
+          textLines.forEach((textLine: string) => {
+            pdf.text(textLine, margin, yPosition);
+            yPosition += 6;
+          });
+          yPosition += 1;
+          continue;
+        }
+        
+        // List item (- or *)
+        if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
+          pdf.setFontSize(11);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setTextColor(0);
+          
+          const indentLevel = line.search(/\S/);
+          const bulletMargin = margin + (indentLevel * 2);
+          const text = line.trim().substring(2);
+          
+          // Draw bullet
+          pdf.circle(bulletMargin + 1, yPosition - 1, 0.5, 'F');
+          
+          // Process bold text in list items
+          const processedText = text.replace(/\*\*(.*?)\*\*/g, '$1');
+          const textLines = pdf.splitTextToSize(processedText, maxLineWidth - (indentLevel * 2) - 5);
+          
+          textLines.forEach((textLine: string, index: number) => {
+            // Check for bold parts
+            const parts = text.match(/\*\*(.*?)\*\*/g);
+            if (parts && index === 0) {
+              pdf.setFont('helvetica', 'bold');
+              const boldText = parts[0].replace(/\*\*/g, '');
+              pdf.text(boldText + ':', bulletMargin + 4, yPosition);
+              
+              const boldWidth = pdf.getTextWidth(boldText + ': ');
+              pdf.setFont('helvetica', 'normal');
+              const remainingText = textLine.replace(/\*\*(.*?)\*\*:\s*/, '');
+              pdf.text(remainingText, bulletMargin + 4 + boldWidth, yPosition);
+            } else {
+              pdf.text(textLine, bulletMargin + 4, yPosition);
+            }
+            yPosition += 5;
+          });
+          continue;
+        }
+        
+        // Normal paragraph
+        pdf.setFontSize(11);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(0);
+        
+        // Process bold text
+        let currentLine = line;
+        const textLines = pdf.splitTextToSize(currentLine, maxLineWidth);
+        
+        textLines.forEach((textLine: string) => {
+          // Simple bold processing
+          if (textLine.includes('**')) {
+            const parts = textLine.split('**');
+            let xPos = margin;
+            
+            parts.forEach((part, index) => {
+              if (index % 2 === 0) {
+                pdf.setFont('helvetica', 'normal');
+              } else {
+                pdf.setFont('helvetica', 'bold');
+              }
+              pdf.text(part, xPos, yPosition);
+              xPos += pdf.getTextWidth(part);
+            });
+          } else {
+            pdf.text(textLine, margin, yPosition);
+          }
+          yPosition += 6;
+        });
       }
       
       // Footer on each page
