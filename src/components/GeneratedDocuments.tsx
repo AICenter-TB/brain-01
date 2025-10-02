@@ -120,8 +120,8 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       // Page dimensions
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 20;
-      const maxLineWidth = pageWidth - (margin * 2);
+      const margin = 15;
+      const maxLineWidth = pageWidth - (margin * 2) - 5; // Extra margin for safety
       
       // Header
       pdf.setFontSize(18);
@@ -316,8 +316,8 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       // Page dimensions
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 20;
-      const maxLineWidth = pageWidth - (margin * 2);
+      const margin = 15;
+      const maxLineWidth = pageWidth - (margin * 2) - 5; // Extra margin for safety
       
       // Header
       pdf.setFontSize(18);

@@ -17,6 +17,7 @@ interface ProjectAction {
   estimated_duration: string;
   external_research_type: string;
   agent_id: string;
+  stage_id?: string;
 }
 
 interface ProjectActionsSidebarProps {
@@ -63,6 +64,8 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
       updateActionStatus(selectedActionId, 'running');
       
       // Call edge function to generate agent response with additional documents
+      const currentAction = actions.find(a => a.id === selectedActionId);
+      
       const { data, error } = await supabase.functions.invoke('generate-agent-response', {
         body: { 
           project_action_id: selectedActionId,
@@ -70,7 +73,8 @@ export function ProjectActionsSidebar({ projectId, actions, onActionStart, updat
             title: doc.title,
             content: doc.content,
             agent_name: doc.agents?.name
-          }))
+          })),
+          stage_id: currentAction?.stage_id
         }
       });
 

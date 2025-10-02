@@ -10,10 +10,9 @@ import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { useProjectActions } from "@/hooks/useProjectActions";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain } from "lucide-react";
 import { AgentChat } from "@/components/AgentChat";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
-import { MindMapGenerator } from "@/components/MindMapGenerator";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
@@ -108,12 +107,6 @@ export default function ProjectDetails() {
       <Header />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
-        {/* Mind Map Generator - Top Section */}
-        <MindMapGenerator 
-          projectId={id!} 
-          projectDescription={project.descricao || ""} 
-        />
-
         {/* Header Section */}
         <div className="flex flex-col lg:flex-row items-start justify-between gap-4">
           <div className="space-y-4 flex-1 min-w-0">
@@ -150,6 +143,10 @@ export default function ProjectDetails() {
             </div>
           </div>
 
+          <Button onClick={() => navigate(`/projects/${id}/mindmap`)} className="gap-2">
+            <Brain className="h-4 w-4" />
+            Open Mind Map
+          </Button>
         </div>
 
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
