@@ -5,10 +5,12 @@ import { FileText, Users, Calendar, TrendingUp, Plus, Bot, Database, Settings } 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PredictiveDashboard } from "@/components/PredictiveDashboard";
 
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
@@ -180,8 +182,16 @@ export default function DashboardBackOffice() {
           </p>
         </div>
 
-        {/* Main Cards Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Tabs for different dashboard views */}
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="grid w-full max-w-md mx-auto grid-cols-2">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="predictive">Predictive Analytics</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-8">
+            {/* Main Cards Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Projects Card */}
           <Card>
             <CardHeader>
@@ -403,6 +413,12 @@ export default function DashboardBackOffice() {
             ))}
           </div>
         </div>
+          </TabsContent>
+
+          <TabsContent value="predictive">
+            <PredictiveDashboard />
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   );

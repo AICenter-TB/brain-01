@@ -13,6 +13,7 @@ import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin } from "lucide-react";
 import { AgentChat } from "@/components/AgentChat";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
+import { VisualPrototypeGenerator } from "@/components/VisualPrototypeGenerator";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
@@ -272,6 +273,12 @@ export default function ProjectDetails() {
             
             {/* Generated Documents by Agents */}
             <GeneratedDocuments projectId={id!} />
+            
+            {/* Visual Prototype Generator */}
+            <VisualPrototypeGenerator 
+              projectId={id!} 
+              projectDescription={project.descricao || ""} 
+            />
             </div>
           </div>
 

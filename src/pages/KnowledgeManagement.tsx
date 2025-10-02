@@ -5,12 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Search, FileText, Database, TrendingUp, Download } from "lucide-react";
+import { Search, FileText, Database, TrendingUp, Download, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import jsPDF from "jspdf";
+import { SemanticSearch } from "@/components/SemanticSearch";
 
 export default function KnowledgeManagement() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -296,7 +297,20 @@ export default function KnowledgeManagement() {
             <TabsTrigger value="by-project">By Project</TabsTrigger>
             <TabsTrigger value="project-docs">Project Documents</TabsTrigger>
             <TabsTrigger value="agent-docs">Agent Documents</TabsTrigger>
+            <TabsTrigger value="semantic-search">
+              <Sparkles className="h-4 w-4 mr-2" />
+              Semantic Search
+            </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="semantic-search">
+            <SemanticSearch onResultSelect={(result) => {
+              toast({
+                title: "Document Selected",
+                description: `Viewing: ${result.metadata?.title || 'Document'}`,
+              });
+            }} />
+          </TabsContent>
 
           <TabsContent value="by-project" className="space-y-6">
             {isLoading ? (
