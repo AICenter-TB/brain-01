@@ -243,7 +243,7 @@ export function ProjectActionsSidebar({
                       size="sm" 
                       onClick={() => handleStartAgentClick(agent)} 
                       disabled={startingAgents.has(agent.id)} 
-                      className="w-full text-xs h-8 text-white bg-[#ef6172] hover:bg-[#ef6172]/90"
+                      className="w-full text-xs h-8"
                     >
                       <Play className="h-3 w-3 mr-1" />
                       {startingAgents.has(agent.id) ? 'Starting...' : 'Start Agent'}
