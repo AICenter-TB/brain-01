@@ -70,7 +70,8 @@ export type ScopeObjectivesFormData = z.infer<typeof scopeObjectivesSchema>;
 export const PROJECT_TYPES = [
   "Strategy & Foresight",
   "Open Innovation", 
-  "Digital Transformation"
+  "Digital Transformation",
+  "Others"
 ];
 
 export const CLIENTS = [
@@ -87,7 +88,8 @@ export const SECTORS = [
   "Tech",
   "Health",
   "Logistic",
-  "R&D"
+  "R&D",
+  "Others"
 ];
 
 // Step 3 - Team Configuration Schema
