@@ -3,7 +3,6 @@ import { supabase } from "@/integrations/supabase/client";
 export interface Client {
   id: string;
   name: string;
-  user_id?: string;
   is_default: boolean;
   created_at: string;
   updated_at: string;
@@ -26,17 +25,10 @@ export const clientService = {
   },
 
   async createClient(name: string): Promise<Client> {
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
     const { data, error } = await supabase
       .from('clients')
       .insert({
         name: name.trim(),
-        user_id: user.id,
         is_default: false
       })
       .select()

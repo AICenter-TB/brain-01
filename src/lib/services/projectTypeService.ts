@@ -4,7 +4,6 @@ export interface ProjectType {
   id: string;
   name: string;
   description?: string;
-  user_id?: string;
   is_default: boolean;
   created_at: string;
   updated_at: string;
@@ -27,18 +26,11 @@ export const projectTypeService = {
   },
 
   async createProjectType(name: string, description?: string): Promise<ProjectType> {
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
     const { data, error } = await supabase
       .from('project_types')
       .insert({
         name: name.trim(),
         description: description?.trim(),
-        user_id: user.id,
         is_default: false
       })
       .select()
