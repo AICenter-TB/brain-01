@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, Home } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -235,8 +235,7 @@ export default function Admin() {
       <div className="flex">
         {/* Sidebar */}
         <div className="w-64 bg-card border-r min-h-screen relative flex flex-col">
-          <div className="flex h-16 items-center border-b px-6 justify-between">
-            <h2 className="text-lg font-semibold">Admin Panel</h2>
+          <div className="flex h-16 items-center border-b px-6 gap-3">
             <Button 
               variant="ghost" 
               size="icon"
@@ -244,8 +243,9 @@ export default function Admin() {
               title="Back to Home"
               className="h-8 w-8"
             >
-              <Home className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" />
             </Button>
+            <h2 className="text-lg font-semibold">Admin Panel</h2>
           </div>
           <nav className="space-y-2 p-4 flex-1">
             <Button variant={activeTab === 'dashboard' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('dashboard')}>
