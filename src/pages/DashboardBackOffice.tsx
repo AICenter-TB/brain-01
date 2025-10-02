@@ -26,18 +26,6 @@ export default function DashboardBackOffice() {
     }
   });
 
-  // Fetch marketing plans (proposals)
-  const { data: marketingPlans, isLoading: loadingPlans } = useQuery({
-    queryKey: ['backoffice-marketing-plans'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('marketing_plans')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data;
-    }
-  });
 
   // Fetch documents
   const { data: totalDocuments, isLoading: loadingAllDocuments } = useQuery({
@@ -100,24 +88,24 @@ export default function DashboardBackOffice() {
     }
   });
 
-  // Calculate proposals data
-  const proposalsData = useMemo(() => {
-    if (!marketingPlans) return [
-      { label: "Completed", value: 0, color: "bg-green-500" },
-      { label: "In Progress", value: 0, color: "bg-primary" },
-      { label: "Pending", value: 0, color: "bg-coral" },
+  // Calculate projects status data
+  const projectsData = useMemo(() => {
+    if (!projects) return [
+      { label: "Active", value: 0, color: "bg-green-500" },
+      { label: "Draft", value: 0, color: "bg-primary" },
+      { label: "Completed", value: 0, color: "bg-blue-500" },
     ];
 
-    const approved = marketingPlans.filter(p => p.status === 'approved').length;
-    const pending = marketingPlans.filter(p => p.status === 'pending').length;
-    const inProgress = marketingPlans.filter(p => p.status === 'in_progress').length;
+    const active = projects.filter(p => p.status === 'active').length;
+    const draft = projects.filter(p => p.status === 'draft').length;
+    const completed = projects.filter(p => p.status === 'completed').length;
 
     return [
-      { label: "Completed", value: approved, color: "bg-green-500" },
-      { label: "In Progress", value: inProgress, color: "bg-primary" },
-      { label: "Pending", value: pending, color: "bg-coral" },
+      { label: "Active", value: active, color: "bg-green-500" },
+      { label: "Draft", value: draft, color: "bg-primary" },
+      { label: "Completed", value: completed, color: "bg-blue-500" },
     ];
-  }, [marketingPlans]);
+  }, [projects]);
 
   // Calculate deadlines data
   const deadlinesData = useMemo(() => {
@@ -175,7 +163,7 @@ export default function DashboardBackOffice() {
   // Active projects count
   const activeProjectsCount = projects?.filter(p => p.status === 'active').length || 0;
 
-  const isLoading = loadingProjects || loadingPlans || loadingAllDocuments || loadingUsers || loadingStages || loadingAgentDocs;
+  const isLoading = loadingProjects || loadingAllDocuments || loadingUsers || loadingStages || loadingAgentDocs;
 
   return (
     <div className="min-h-screen bg-background">
@@ -194,12 +182,12 @@ export default function DashboardBackOffice() {
 
         {/* Main Cards Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Proposals Card */}
+          {/* Projects Card */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" />
-                Generated Proposals
+                Projects Status
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -212,7 +200,7 @@ export default function DashboardBackOffice() {
               ) : (
                 <>
                   <div className="space-y-4">
-                    {proposalsData.map((item, index) => (
+                    {projectsData.map((item, index) => (
                       <div key={index} className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className={`w-3 h-3 rounded-full ${item.color}`} />
@@ -223,11 +211,11 @@ export default function DashboardBackOffice() {
                     ))}
                   </div>
                   <Button 
-                    className="w-full bg-pink-600 hover:bg-pink-700"
-                    onClick={() => navigate('/marketing')}
+                    className="w-full"
+                    onClick={() => navigate('/projects')}
                   >
                     <Plus className="h-4 w-4 mr-2" />
-                    View Proposals List
+                    View All Projects
                   </Button>
                 </>
               )}
@@ -320,8 +308,8 @@ export default function DashboardBackOffice() {
                 iconColor: "text-rose-700" 
               },
               { 
-                title: "Created Proposals", 
-                value: isLoading ? "..." : (marketingPlans?.length || 0).toString(), 
+                title: "Total Projects", 
+                value: isLoading ? "..." : (projects?.length || 0).toString(), 
                 icon: FileText, 
                 iconColor: "text-violet-700" 
               },
@@ -368,12 +356,12 @@ export default function DashboardBackOffice() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { 
-                title: "New Proposal", 
-                description: "Create collaborative proposal", 
+                title: "New Project", 
+                description: "Create new project", 
                 icon: Bot, 
                 iconBg: "bg-rose-100", 
                 iconColor: "text-rose-700",
-                route: "/propostas/nova"
+                route: "/projects/new"
               },
               { 
                 title: "Knowledge Management", 
@@ -382,14 +370,6 @@ export default function DashboardBackOffice() {
                 iconBg: "bg-violet-100", 
                 iconColor: "text-violet-700",
                 route: "/conhecimento"
-              },
-              { 
-                title: "Digital Marketing", 
-                description: "Marketing strategies", 
-                icon: TrendingUp, 
-                iconBg: "bg-purple-100", 
-                iconColor: "text-purple-700",
-                route: "/marketing"
               },
               { 
                 title: "Admin Panel", 

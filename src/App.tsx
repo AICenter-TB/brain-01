@@ -11,16 +11,13 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import DashboardBackOffice from "./pages/DashboardBackOffice";
-import Planning from "./pages/Planning";
-import MarketingDashboard from "./pages/MarketingDashboard";
 import ProjectsDashboard from "./pages/ProjectsDashboard";
+import KnowledgeManagement from "./pages/KnowledgeManagement";
 import ProjectDetails from "./pages/ProjectDetails";
 import DocumentView from "./pages/DocumentView";
 
 import AdminRoute from "./components/AdminRoute";
 import Admin from "./pages/admin/Admin";
-import AICenter from "./pages/AICenter";
-import AICenterRoute from "./components/AICenterRoute";
 import ProjectSetup from "./pages/projects/ProjectSetup";
 import ScrollToTop from "./components/ScrollToTop";
 
@@ -52,15 +49,13 @@ const App: React.FC = () => {
             <Route path="/auth" element={<Auth />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
             <Route path="/backoffice" element={<ProtectedRoute><DashboardBackOffice /></ProtectedRoute>} />
-            <Route path="/marketing" element={<ProtectedRoute><MarketingDashboard /></ProtectedRoute>} />
-            <Route path="/planning" element={<ProtectedRoute><Planning /></ProtectedRoute>} />
+            <Route path="/conhecimento" element={<ProtectedRoute><KnowledgeManagement /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><ProjectsDashboard /></ProtectedRoute>} />
             <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="/projects/:id/setup" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/documents/:id" element={<ProtectedRoute><DocumentView /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
-            <Route path="/ai-center" element={<AICenterRoute><AICenter /></AICenterRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
