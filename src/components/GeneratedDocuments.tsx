@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FileText, Download, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
+import jsPDF from 'jspdf';
 
 interface AgentDocument {
   id: string;
@@ -107,25 +108,197 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     }
   };
 
-  const handleViewDocument = (document: AgentDocument) => {
-    // Open document in new tab
-    window.open(`/documents/${document.id}`, '_blank');
+  const handleViewDocument = async (document: AgentDocument) => {
+    try {
+      // Generate PDF and open in new tab
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      // Page dimensions
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 20;
+      const maxLineWidth = pageWidth - (margin * 2);
+      const lineHeight = 7;
+      
+      // Header
+      pdf.setFontSize(18);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(document.title, margin, margin);
+      
+      let yPosition = margin + 10;
+      
+      // Agent info
+      pdf.setFontSize(10);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setTextColor(100);
+      const agentText = `Agent: ${document.agents?.name || 'Unknown'}`;
+      const dateText = `Date: ${formatDate(document.created_at)}`;
+      pdf.text(agentText, margin, yPosition);
+      yPosition += 5;
+      pdf.text(dateText, margin, yPosition);
+      yPosition += 10;
+      
+      // Divider line
+      pdf.setDrawColor(200);
+      pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+      yPosition += 10;
+      
+      // Content
+      pdf.setFontSize(11);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setTextColor(0);
+      
+      // Split content into paragraphs
+      const paragraphs = document.content.split('\n');
+      
+      for (let i = 0; i < paragraphs.length; i++) {
+        const paragraph = paragraphs[i].trim();
+        
+        if (paragraph === '') {
+          yPosition += lineHeight / 2;
+          continue;
+        }
+        
+        // Split paragraph into lines that fit the page width
+        const lines = pdf.splitTextToSize(paragraph, maxLineWidth);
+        
+        for (let j = 0; j < lines.length; j++) {
+          // Check if we need a new page
+          if (yPosition + lineHeight > pageHeight - margin) {
+            pdf.addPage();
+            yPosition = margin;
+          }
+          
+          pdf.text(lines[j], margin, yPosition);
+          yPosition += lineHeight;
+        }
+        
+        // Add space between paragraphs
+        yPosition += lineHeight / 2;
+      }
+      
+      // Footer on each page
+      const pageCount = pdf.getNumberOfPages();
+      pdf.setFontSize(8);
+      pdf.setTextColor(150);
+      
+      for (let i = 1; i <= pageCount; i++) {
+        pdf.setPage(i);
+        const footerText = `Page ${i} of ${pageCount}`;
+        const textWidth = pdf.getTextWidth(footerText);
+        pdf.text(footerText, (pageWidth - textWidth) / 2, pageHeight - 10);
+      }
+      
+      // Open in new tab
+      const pdfBlob = pdf.output('blob');
+      const pdfUrl = URL.createObjectURL(pdfBlob);
+      window.open(pdfUrl, '_blank');
+      
+      // Clean up after a delay
+      setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
+    } catch (error) {
+      console.error('Error viewing PDF:', error);
+    }
   };
 
   const handleDownload = async (document: AgentDocument) => {
-    if (document.file_url) {
-      window.open(document.file_url, '_blank');
-    } else {
-      // Create a text file from content
-      const blob = new Blob([document.content], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      link.href = url;
-      link.download = `${document.title}.txt`;
-      window.document.body.appendChild(link);
-      link.click();
-      window.document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+    try {
+      // Generate PDF from content
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      // Page dimensions
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 20;
+      const maxLineWidth = pageWidth - (margin * 2);
+      const lineHeight = 7;
+      
+      // Header
+      pdf.setFontSize(18);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(document.title, margin, margin);
+      
+      let yPosition = margin + 10;
+      
+      // Agent info
+      pdf.setFontSize(10);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setTextColor(100);
+      const agentText = `Agent: ${document.agents?.name || 'Unknown'}`;
+      const dateText = `Date: ${formatDate(document.created_at)}`;
+      pdf.text(agentText, margin, yPosition);
+      yPosition += 5;
+      pdf.text(dateText, margin, yPosition);
+      yPosition += 10;
+      
+      // Divider line
+      pdf.setDrawColor(200);
+      pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+      yPosition += 10;
+      
+      // Content
+      pdf.setFontSize(11);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setTextColor(0);
+      
+      // Split content into paragraphs
+      const paragraphs = document.content.split('\n');
+      
+      for (let i = 0; i < paragraphs.length; i++) {
+        const paragraph = paragraphs[i].trim();
+        
+        if (paragraph === '') {
+          yPosition += lineHeight / 2;
+          continue;
+        }
+        
+        // Split paragraph into lines that fit the page width
+        const lines = pdf.splitTextToSize(paragraph, maxLineWidth);
+        
+        for (let j = 0; j < lines.length; j++) {
+          // Check if we need a new page
+          if (yPosition + lineHeight > pageHeight - margin) {
+            pdf.addPage();
+            yPosition = margin;
+          }
+          
+          pdf.text(lines[j], margin, yPosition);
+          yPosition += lineHeight;
+        }
+        
+        // Add space between paragraphs
+        yPosition += lineHeight / 2;
+      }
+      
+      // Footer on each page
+      const pageCount = pdf.getNumberOfPages();
+      pdf.setFontSize(8);
+      pdf.setTextColor(150);
+      
+      for (let i = 1; i <= pageCount; i++) {
+        pdf.setPage(i);
+        const footerText = `Page ${i} of ${pageCount}`;
+        const textWidth = pdf.getTextWidth(footerText);
+        pdf.text(footerText, (pageWidth - textWidth) / 2, pageHeight - 10);
+      }
+      
+      // Generate filename
+      const sanitizedTitle = document.title.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+      const timestamp = format(new Date(), 'yyyy-MM-dd');
+      const filename = `${sanitizedTitle}-${timestamp}.pdf`;
+      
+      // Download
+      pdf.save(filename);
+    } catch (error) {
+      console.error('Error generating PDF:', error);
     }
   };
 
