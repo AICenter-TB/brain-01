@@ -229,9 +229,21 @@ export default function ProjectDetails() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {project.project_agents.length > 0 ? project.project_agents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
+                {(() => {
+                  // Filter agents that are linked to project stages
+                  const stageAgentIds = new Set(
+                    project.stages
+                      .flatMap(stage => stage.agentes_ia || [])
+                      .filter(Boolean)
+                  );
+                  
+                  const linkedAgents = project.project_agents.filter(pa => 
+                    stageAgentIds.size === 0 || stageAgentIds.has(pa.agent.name)
+                  );
+                  
+                  return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-gray-500'} flex items-center justify-center text-white text-sm font-semibold overflow-hidden`}>
+                        <div className={`w-10 h-10 aspect-square rounded-full ${agentColors[projectAgent.agent.category] || 'bg-gray-500'} flex items-center justify-center text-white text-sm font-semibold overflow-hidden`}>
                           {projectAgent.agent.icone_url ? (
                             <img 
                               src={projectAgent.agent.icone_url} 
@@ -266,8 +278,9 @@ export default function ProjectDetails() {
                     }} />
                       </div>
                     </div>) : <div className="text-center py-8 text-muted-foreground">
-                    No agents assigned to this project yet.
-                  </div>}
+                    No agents linked to project stages yet.
+                  </div>;
+                })()}
               </CardContent>
             </Card>
 
