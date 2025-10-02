@@ -59,7 +59,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
               <div className="col-span-2">
                 <Badge 
                   variant={member.papel === "Owner" ? "default" : "secondary"}
-                  className={member.papel === "Owner" ? "bg-[#E74266] hover:bg-[#cf3c5c]" : ""}
+                  className={member.papel === "Owner" ? "bg-primary hover:bg-primary/90" : ""}
                 >
                   {member.papel}
                 </Badge>
@@ -151,7 +151,7 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
                 <Shield className="w-4 h-4 text-muted-foreground" />
                 <Badge 
                   variant={member.papel === "Owner" ? "default" : "secondary"}
-                  className={member.papel === "Owner" ? "bg-[#E74266] hover:bg-[#cf3c5c]" : ""}
+                  className={member.papel === "Owner" ? "bg-primary hover:bg-primary/90" : ""}
                 >
                   {member.papel}
                 </Badge>

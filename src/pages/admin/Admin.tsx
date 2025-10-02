@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, CheckSquare } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, CheckSquare, Database } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -23,6 +23,9 @@ import { AgentsManagement } from '@/components/ai-center/AgentsManagement';
 import { StageCategoriesManagement } from '@/components/ai-center/StageCategoriesManagement';
 import { StagesManagement } from '@/components/ai-center/StagesManagement';
 import { StageCompletionRequests } from '@/components/admin/StageCompletionRequests';
+import { ProjectTypesManagement } from '@/components/admin/ProjectTypesManagement';
+import { ClientsManagement } from '@/components/admin/ClientsManagement';
+import { SectorsManagement } from '@/components/admin/SectorsManagement';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -264,6 +267,10 @@ export default function Admin() {
             <Button variant={activeTab === 'requests' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('requests')}>
               <CheckSquare className="mr-2 h-4 w-4" />
               Requests
+            </Button>
+            <Button variant={activeTab === 'data' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('data')}>
+              <Database className="mr-2 h-4 w-4" />
+              Data Management
             </Button>
             <Button variant={activeTab === 'settings' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('settings')}>
               <Settings className="mr-2 h-4 w-4" />
@@ -510,6 +517,58 @@ export default function Admin() {
                 </div>
 
                 <StageCompletionRequests />
+              </TabsContent>
+
+              {/* Data Management Tab */}
+              <TabsContent value="data" className="space-y-6">
+                <div>
+                  <h1 className="text-3xl font-bold">Data Management</h1>
+                  <p className="text-muted-foreground">Manage project types, clients, and sectors</p>
+                </div>
+
+                <Tabs defaultValue="project-types" className="space-y-4">
+                  <TabsList>
+                    <TabsTrigger value="project-types">Project Types</TabsTrigger>
+                    <TabsTrigger value="clients">Clients</TabsTrigger>
+                    <TabsTrigger value="sectors">Sectors</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="project-types">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Project Types</CardTitle>
+                        <CardDescription>Manage project type options</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <ProjectTypesManagement />
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="clients">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Clients</CardTitle>
+                        <CardDescription>Manage client list</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <ClientsManagement />
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="sectors">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Sectors/Industries</CardTitle>
+                        <CardDescription>Manage sector options</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <SectorsManagement />
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                </Tabs>
               </TabsContent>
 
               {/* Settings Tab - User Profile */}

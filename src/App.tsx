@@ -21,6 +21,7 @@ import Admin from "./pages/admin/Admin";
 import ProjectSetup from "./pages/projects/ProjectSetup";
 import ScrollToTop from "./components/ScrollToTop";
 import MindMap from "./pages/MindMap";
+import FillingGuide from "./pages/FillingGuide";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,6 +58,7 @@ const App: React.FC = () => {
             <Route path="/projects/:id/setup" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/documents/:id" element={<ProtectedRoute><DocumentView /></ProtectedRoute>} />
+            <Route path="/filling-guide" element={<ProtectedRoute><FillingGuide /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

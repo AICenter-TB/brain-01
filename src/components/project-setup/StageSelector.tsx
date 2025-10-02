@@ -139,14 +139,14 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div 
-                    className="w-10 h-10 rounded-full flex items-center justify-center"
+                    className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
                     style={{ backgroundColor: category.color || '#6366f1' }}
                   >
-                    <span className="text-white font-medium">
+                    <span className="text-white font-medium text-sm">
                       {category.name.charAt(0).toUpperCase()}
                     </span>
                   </div>
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <CardTitle className="text-base">{category.name}</CardTitle>
                     {category.description && (
                       <p className="text-sm text-muted-foreground mt-1">

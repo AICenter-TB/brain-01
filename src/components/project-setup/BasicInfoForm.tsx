@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { basicInfoSchema, type BasicInfoFormData, PROJECT_TYPES, SECTORS } from "@/lib/validation/projectSchemas";
+import { basicInfoSchema, type BasicInfoFormData } from "@/lib/validation/projectSchemas";
 import DocumentationSupport from "./DocumentationSupport";
 import { useClients } from "@/hooks/useClients";
+import { useProjectTypes } from "@/hooks/useProjectTypes";
+import { useSectors } from "@/hooks/useSectors";
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
   defaultValues?: Partial<BasicInfoFormData>;
@@ -24,11 +26,10 @@ const BasicInfoForm = ({
   const {
     toast
   } = useToast();
-  const {
-    clients,
-    isLoading: clientsLoading,
-    createClient
-  } = useClients();
+  const { clients, isLoading: clientsLoading, createClient } = useClients();
+  const { projectTypes, isLoading: projectTypesLoading } = useProjectTypes();
+  const { sectors, isLoading: sectorsLoading } = useSectors();
+  
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const {
@@ -154,9 +155,15 @@ const BasicInfoForm = ({
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
-                {PROJECT_TYPES.map(type => <SelectItem key={`project-type-${type}`} value={type}>
-                    {type}
-                  </SelectItem>)}
+                {projectTypesLoading ? (
+                  <SelectItem value="loading" disabled>Loading...</SelectItem>
+                ) : (
+                  projectTypes.map(type => (
+                    <SelectItem key={type.id} value={type.name}>
+                      {type.name}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
             {errors.tipoProjeto && <p className="text-destructive text-sm">{errors.tipoProjeto.message}</p>}
@@ -212,9 +219,15 @@ const BasicInfoForm = ({
                 <SelectValue placeholder="Select sector" />
               </SelectTrigger>
               <SelectContent>
-                {SECTORS.map(sector => <SelectItem key={`sector-${sector}`} value={sector}>
-                    {sector}
-                  </SelectItem>)}
+                {sectorsLoading ? (
+                  <SelectItem value="loading" disabled>Loading...</SelectItem>
+                ) : (
+                  sectors.map(sector => (
+                    <SelectItem key={sector.id} value={sector.name}>
+                      {sector.name}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
             {errors.setor && <p className="text-destructive text-sm">{errors.setor.message}</p>}

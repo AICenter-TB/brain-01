@@ -4,14 +4,10 @@ import { Button } from "@/components/ui/button";
 const DocumentationSupport = () => {
   const documents = [
     {
-      title: "Project Template",
-      icon: <FileText className="w-5 h-5 text-muted-foreground" />,
-      href: "/docs/template-projeto.pdf"
-    },
-    {
       title: "Filling Guide", 
       icon: <BookOpen className="w-5 h-5 text-muted-foreground" />,
-      href: "/docs/guia-preenchimento.pdf"
+      href: "/filling-guide",
+      external: false
     }
   ];
 
@@ -24,7 +20,7 @@ const DocumentationSupport = () => {
         To facilitate filling in the basic information, download our templates and reference guides:
       </p>
       
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {documents.map((doc) => (
           <Button
             key={doc.title}
@@ -34,8 +30,8 @@ const DocumentationSupport = () => {
           >
             <a
               href={doc.href}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={doc.external ? "_blank" : "_self"}
+              rel={doc.external ? "noopener noreferrer" : undefined}
               className="flex items-center gap-3 w-full"
             >
               {doc.icon}
