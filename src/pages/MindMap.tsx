@@ -101,41 +101,52 @@ export default function MindMap() {
 
       if (projectError) throw projectError;
 
-      const prompt = `Create a mind map structure for this project:
-Project: ${projectData.project_name}
-Description: ${projectData.description}
-Objectives: ${JSON.stringify(projectData.objectives)}
-Scope: ${JSON.stringify(projectData.scope_areas)}
+      // For now, create a simple mind map structure based on project data
+      // TODO: Integrate with AI when edge function is available
+      const centerNode = {
+        id: 'center',
+        label: projectData.project_name,
+        type: 'center',
+        position: { x: 400, y: 300 }
+      };
 
-Return a JSON with nodes and connections for a mind map. Each node should have:
-- id (unique)
-- label (text)
-- type (center, main, or sub)
-- position (x, y coordinates)
+      const mainNodes = [];
+      const connections = [];
+      let nodeId = 1;
 
-Create connections between related nodes.`;
+      // Add objectives as main nodes
+      if (projectData.objectives && Array.isArray(projectData.objectives)) {
+        projectData.objectives.forEach((obj: any, idx: number) => {
+          const objId = `obj-${nodeId++}`;
+          mainNodes.push({
+            id: objId,
+            label: obj.objetivo || obj,
+            type: 'main',
+            position: { x: 200 + (idx * 250), y: 100 }
+          });
+          connections.push({ from: 'center', to: objId });
+        });
+      }
 
-      const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
-        body: {
-          messages: [
-            {
-              role: 'system',
-              content: 'You are a mind map generator. Return only valid JSON without markdown formatting.',
-            },
-            {
-              role: 'user',
-              content: prompt,
-            },
-          ],
-        },
-      });
+      // Add scope areas as sub nodes
+      if (projectData.scope_areas && Array.isArray(projectData.scope_areas)) {
+        projectData.scope_areas.forEach((area: any, idx: number) => {
+          const areaId = `area-${nodeId++}`;
+          mainNodes.push({
+            id: areaId,
+            label: area.area || area,
+            type: 'sub',
+            position: { x: 200 + (idx * 250), y: 500 }
+          });
+          connections.push({ from: 'center', to: areaId });
+        });
+      }
 
-      if (error) throw error;
+      const mindMapData = {
+        nodes: [centerNode, ...mainNodes],
+        connections
+      };
 
-      const responseText = data.response;
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      const jsonStr = jsonMatch ? jsonMatch[0] : responseText;
-      const mindMapData = JSON.parse(jsonStr);
 
       const newNodes: Node[] = mindMapData.nodes.map((node: any) => ({
         id: node.id,

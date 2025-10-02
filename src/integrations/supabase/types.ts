@@ -649,6 +649,7 @@ export type Database = {
       project_stages: {
         Row: {
           agentes_ia: string[] | null
+          completed_at: string | null
           created_at: string
           descricao: string | null
           fim_previsto: string
@@ -658,9 +659,11 @@ export type Database = {
           ordem: number
           project_id: string
           responsavel_email: string | null
+          status: string | null
         }
         Insert: {
           agentes_ia?: string[] | null
+          completed_at?: string | null
           created_at?: string
           descricao?: string | null
           fim_previsto: string
@@ -670,9 +673,11 @@ export type Database = {
           ordem?: number
           project_id: string
           responsavel_email?: string | null
+          status?: string | null
         }
         Update: {
           agentes_ia?: string[] | null
+          completed_at?: string | null
           created_at?: string
           descricao?: string | null
           fim_previsto?: string
@@ -682,6 +687,7 @@ export type Database = {
           ordem?: number
           project_id?: string
           responsavel_email?: string | null
+          status?: string | null
         }
         Relationships: [
           {

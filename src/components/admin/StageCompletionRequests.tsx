@@ -73,6 +73,22 @@ export function StageCompletionRequests() {
         throw requestError;
       }
 
+      // Mark the project stage as completed
+      if (request.stage_id) {
+        const { error: stageError } = await supabase
+          .from('project_stages')
+          .update({
+            status: 'completed',
+            completed_at: new Date().toISOString(),
+          })
+          .eq('id', request.stage_id);
+
+        if (stageError) {
+          console.error('Error updating stage:', stageError);
+          // Don't throw here - request was already approved
+        }
+      }
+
       console.log('Request approved successfully:', requestId);
       return requestId;
     },
