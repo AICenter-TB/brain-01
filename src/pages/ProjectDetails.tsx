@@ -71,7 +71,7 @@ export default function ProjectDetails() {
       </div>;
   }
 
-  // Calculate progress based on completed stages
+  // Calculate progress based on completed stages (status from stage_completion_requests)
   const completedStages = project.stages.filter(stage => stage.status === 'completed');
   const overallProgress = project.stages.length > 0 
     ? Math.round((completedStages.length / project.stages.length) * 100) 

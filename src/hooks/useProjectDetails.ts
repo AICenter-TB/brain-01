@@ -116,7 +116,18 @@ export function useProjectDetails(projectId: string) {
         .select(`
           *,
           project_team_members(*),
-          project_stages(*),
+          project_stages(
+            id,
+            nome,
+            descricao,
+            ordem,
+            inicio,
+            fim_previsto,
+            responsavel_email,
+            agentes_ia,
+            status,
+            completed_at
+          ),
           project_objectives(*),
           project_scope_areas(*),
           project_priorities(*),

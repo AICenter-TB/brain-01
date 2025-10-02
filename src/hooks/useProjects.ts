@@ -62,20 +62,29 @@ export function useProjects() {
 
       if (projectsError) throw projectsError;
 
+      // Buscar stage completion requests aprovados para todos os projetos
+      const { data: completionRequests } = await supabase
+        .from('stage_completion_requests')
+        .select('stage_id, status')
+        .eq('status', 'approved');
+
+      const approvedStageIds = new Set(
+        completionRequests?.map(req => req.stage_id) || []
+      );
+
       // Calcular dados derivados para cada projeto
       const projectsWithDetails: ProjectWithDetails[] = (projectsData || []).map(project => {
         const stages = (project.project_stages || []).sort((a: any, b: any) => a.ordem - b.ordem);
         const teamMembers = project.project_team_members || [];
         
-        // Calcular progresso baseado nas datas das stages
+        // Calcular progresso baseado nos stage_completion_requests aprovados
         let progress = 0;
         const now = new Date();
         
         if (stages.length > 0) {
-          const completedStages = stages.filter((stage: any) => {
-            const endDate = new Date(stage.fim_previsto);
-            return endDate < now;
-          });
+          const completedStages = stages.filter((stage: any) => 
+            approvedStageIds.has(stage.id)
+          );
           progress = Math.round((completedStages.length / stages.length) * 100);
         }
 
