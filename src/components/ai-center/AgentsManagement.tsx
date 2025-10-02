@@ -9,6 +9,16 @@ import { Plus, Search, Pencil, Trash2, MessageCircle } from "lucide-react";
 import { AgentFormDialog } from "./AgentFormDialog";
 import { AgentTestChat } from "./AgentTestChat";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Agent {
   id: string;
@@ -30,6 +40,8 @@ export function AgentsManagement() {
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatAgent, setChatAgent] = useState<Agent | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [agentToDelete, setAgentToDelete] = useState<Agent | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -82,15 +94,20 @@ export function AgentsManagement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
+      setDeleteDialogOpen(false);
+      setAgentToDelete(null);
       toast({
-        title: "Agent deleted",
-        description: "Agent has been deleted successfully",
+        title: "Agente excluído",
+        description: "O agente foi excluído com sucesso",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error('Error deleting agent:', error);
+      setDeleteDialogOpen(false);
+      setAgentToDelete(null);
       toast({
-        title: "Error",
-        description: "Error deleting agent",
+        title: "Erro",
+        description: error.message || "Erro ao excluir agente",
         variant: "destructive",
       });
     }
@@ -112,8 +129,13 @@ export function AgentsManagement() {
   };
 
   const handleDelete = (agent: Agent) => {
-    if (confirm(`Are you sure you want to delete the agent "${agent.name}"?`)) {
-      deleteAgentMutation.mutate(agent.id);
+    setAgentToDelete(agent);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (agentToDelete) {
+      deleteAgentMutation.mutate(agentToDelete.id);
     }
   };
 
@@ -267,6 +289,26 @@ export function AgentsManagement() {
           onClose={handleCloseChatDialog}
         />
       )}
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir o agente "{agentToDelete?.name}"? Esta ação não pode ser desfeita e todos os dados relacionados serão removidos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
