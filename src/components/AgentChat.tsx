@@ -239,10 +239,6 @@ export function AgentChat({ agent, projectId, onNewResult }: AgentChatProps) {
           description: "A new document has been created successfully",
         });
         
-        if (onNewResult) {
-          onNewResult();
-        }
-        
         await loadProjectDocuments();
       }
     } catch (error: any) {
