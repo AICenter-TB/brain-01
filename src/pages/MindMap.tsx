@@ -101,108 +101,335 @@ export default function MindMap() {
 
       if (projectError) throw projectError;
 
-      // For now, create a simple mind map structure based on project data
-      const centerNode = {
+      // Helper para criar palavras-chave curtas
+      const makeKeyword = (text: string, maxLength: number = 40) => {
+        if (!text) return '';
+        return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+      };
+
+      // Parser helper
+      const parseJSON = (data: any) => {
+        if (!data) return [];
+        if (Array.isArray(data)) return data;
+        if (typeof data === 'string') {
+          try {
+            return JSON.parse(data);
+          } catch (e) {
+            return [];
+          }
+        }
+        return [];
+      };
+
+      const centerX = 500;
+      const centerY = 300;
+      const radius = 300;
+      
+      const allNodes = [];
+      const allEdges = [];
+      let nodeCounter = 0;
+
+      // 1. NÓ CENTRAL - Projeto
+      allNodes.push({
         id: 'center',
-        label: projectData.project_name || 'Project',
-        type: 'center',
-        position: { x: 400, y: 300 }
-      };
-
-      const mainNodes = [];
-      const connections = [];
-      let nodeId = 1;
-
-      // Parse objectives if it's a JSON string
-      let objectives = projectData.objectives;
-      if (typeof objectives === 'string') {
-        try {
-          objectives = JSON.parse(objectives);
-        } catch (e) {
-          objectives = [];
-        }
-      }
-
-      // Parse scope areas if it's a JSON string
-      let scopeAreas = projectData.scope_areas;
-      if (typeof scopeAreas === 'string') {
-        try {
-          scopeAreas = JSON.parse(scopeAreas);
-        } catch (e) {
-          scopeAreas = [];
-        }
-      }
-
-      // Add objectives as main nodes (limit to 5)
-      if (objectives && Array.isArray(objectives)) {
-        objectives.slice(0, 5).forEach((obj: any, idx: number) => {
-          const objId = `obj-${nodeId++}`;
-          const label = obj.objetivo || obj.name || obj.title || String(obj);
-          mainNodes.push({
-            id: objId,
-            label: label.length > 50 ? label.substring(0, 50) + '...' : label,
-            type: 'main',
-            position: { x: 150 + (idx * 200), y: 100 }
-          });
-          connections.push({ from: 'center', to: objId });
-        });
-      }
-
-      // Add scope areas as sub nodes (limit to 5)
-      if (scopeAreas && Array.isArray(scopeAreas)) {
-        scopeAreas.slice(0, 5).forEach((area: any, idx: number) => {
-          const areaId = `area-${nodeId++}`;
-          const label = area.area || area.name || area.title || String(area);
-          mainNodes.push({
-            id: areaId,
-            label: label.length > 50 ? label.substring(0, 50) + '...' : label,
-            type: 'sub',
-            position: { x: 150 + (idx * 200), y: 500 }
-          });
-          connections.push({ from: 'center', to: areaId });
-        });
-      }
-
-      const mindMapData = {
-        nodes: [centerNode, ...mainNodes],
-        connections
-      };
-
-
-      const newNodes: Node[] = mindMapData.nodes.map((node: any) => ({
-        id: node.id,
-        data: { label: node.label },
-        position: node.position || { x: Math.random() * 500, y: Math.random() * 500 },
+        data: { label: projectData.project_name || 'Projeto' },
+        position: { x: centerX, y: centerY },
         style: {
-          background: node.type === 'center' ? '#ef4444' : node.type === 'main' ? '#6366f1' : '#8b5cf6',
+          background: '#ef4444',
           color: '#fff',
-          padding: '10px 20px',
-          borderRadius: '8px',
-          fontSize: node.type === 'center' ? '16px' : '14px',
-          fontWeight: node.type === 'center' ? 'bold' : 'normal',
+          padding: '16px 32px',
+          borderRadius: '12px',
+          fontSize: '18px',
+          fontWeight: 'bold',
+          border: '3px solid #dc2626',
+          minWidth: '200px',
+          textAlign: 'center',
         },
-      }));
+      });
 
-      const newEdges: Edge[] = mindMapData.connections?.map((conn: any, idx: number) => ({
-        id: `e${idx}`,
-        source: conn.from,
-        target: conn.to,
-        animated: true,
-        style: { stroke: '#94a3b8' },
-      })) || [];
+      // Parse data
+      const objectives = parseJSON(projectData.objectives);
+      const scopeAreas = parseJSON(projectData.scope_areas);
+      const priorities = parseJSON(projectData.priorities);
+      const stages = parseJSON(projectData.stages);
+      const teamMembers = parseJSON(projectData.team_members);
 
-      setNodes(newNodes);
-      setEdges(newEdges);
+      // 2. RAMOS PRINCIPAIS (6 categorias ao redor do centro)
+      const mainBranches = [
+        {
+          id: 'objectives-branch',
+          label: 'Objetivos',
+          color: '#6366f1',
+          hasData: objectives.length > 0
+        },
+        {
+          id: 'scope-branch',
+          label: 'Escopo',
+          color: '#8b5cf6',
+          hasData: scopeAreas.length > 0
+        },
+        {
+          id: 'team-branch',
+          label: 'Equipe',
+          color: '#ec4899',
+          hasData: teamMembers.length > 0
+        },
+        {
+          id: 'stages-branch',
+          label: 'Cronograma',
+          color: '#f59e0b',
+          hasData: stages.length > 0
+        },
+        {
+          id: 'priorities-branch',
+          label: 'Prioridades',
+          color: '#10b981',
+          hasData: priorities.length > 0
+        },
+        {
+          id: 'deliverables-branch',
+          label: 'Entregas',
+          color: '#06b6d4',
+          hasData: stages.length > 0
+        }
+      ];
+
+      // Filter only branches with data
+      const activeBranches = mainBranches.filter(b => b.hasData);
+      const branchCount = Math.max(activeBranches.length, 4); // Mínimo 4 ramos
+      const angleStep = (2 * Math.PI) / branchCount;
+
+      // Create main branch nodes
+      activeBranches.forEach((branch, index) => {
+        const angle = index * angleStep - Math.PI / 2; // Start from top
+        const x = centerX + radius * Math.cos(angle);
+        const y = centerY + radius * Math.sin(angle);
+
+        allNodes.push({
+          id: branch.id,
+          data: { label: branch.label },
+          position: { x: x - 60, y: y - 20 },
+          style: {
+            background: branch.color,
+            color: '#fff',
+            padding: '12px 24px',
+            borderRadius: '8px',
+            fontSize: '14px',
+            fontWeight: '600',
+            minWidth: '120px',
+            textAlign: 'center',
+          },
+        });
+
+        allEdges.push({
+          id: `e-center-${branch.id}`,
+          source: 'center',
+          target: branch.id,
+          animated: true,
+          style: { stroke: branch.color, strokeWidth: 2, strokeDasharray: '5,5' },
+        });
+      });
+
+      // 3. SUB-RAMOS - Detalhes de cada categoria
+      const subRadius = 150;
+
+      // Objetivos sub-nodes
+      if (objectives.length > 0) {
+        const branchIndex = activeBranches.findIndex(b => b.id === 'objectives-branch');
+        if (branchIndex >= 0) {
+          const mainAngle = branchIndex * angleStep - Math.PI / 2;
+          const mainX = centerX + radius * Math.cos(mainAngle);
+          const mainY = centerY + radius * Math.sin(mainAngle);
+
+          objectives.slice(0, 3).forEach((obj: any, idx: number) => {
+            const subAngle = mainAngle - 0.4 + (idx * 0.4);
+            const subX = mainX + subRadius * Math.cos(subAngle);
+            const subY = mainY + subRadius * Math.sin(subAngle);
+            const subId = `obj-${nodeCounter++}`;
+
+            allNodes.push({
+              id: subId,
+              data: { label: makeKeyword(obj.objetivo || String(obj), 35) },
+              position: { x: subX - 50, y: subY - 15 },
+              style: {
+                background: '#818cf8',
+                color: '#fff',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontSize: '12px',
+              },
+            });
+
+            allEdges.push({
+              id: `e-${subId}`,
+              source: 'objectives-branch',
+              target: subId,
+              style: { stroke: '#6366f1', strokeWidth: 1 },
+            });
+          });
+        }
+      }
+
+      // Escopo sub-nodes
+      if (scopeAreas.length > 0) {
+        const branchIndex = activeBranches.findIndex(b => b.id === 'scope-branch');
+        if (branchIndex >= 0) {
+          const mainAngle = branchIndex * angleStep - Math.PI / 2;
+          const mainX = centerX + radius * Math.cos(mainAngle);
+          const mainY = centerY + radius * Math.sin(mainAngle);
+
+          scopeAreas.slice(0, 3).forEach((area: any, idx: number) => {
+            const subAngle = mainAngle - 0.4 + (idx * 0.4);
+            const subX = mainX + subRadius * Math.cos(subAngle);
+            const subY = mainY + subRadius * Math.sin(subAngle);
+            const subId = `scope-${nodeCounter++}`;
+
+            allNodes.push({
+              id: subId,
+              data: { label: makeKeyword(area.area || String(area), 35) },
+              position: { x: subX - 50, y: subY - 15 },
+              style: {
+                background: '#a78bfa',
+                color: '#fff',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontSize: '12px',
+              },
+            });
+
+            allEdges.push({
+              id: `e-${subId}`,
+              source: 'scope-branch',
+              target: subId,
+              style: { stroke: '#8b5cf6', strokeWidth: 1 },
+            });
+          });
+        }
+      }
+
+      // Equipe sub-nodes
+      if (teamMembers.length > 0) {
+        const branchIndex = activeBranches.findIndex(b => b.id === 'team-branch');
+        if (branchIndex >= 0) {
+          const mainAngle = branchIndex * angleStep - Math.PI / 2;
+          const mainX = centerX + radius * Math.cos(mainAngle);
+          const mainY = centerY + radius * Math.sin(mainAngle);
+
+          teamMembers.slice(0, 3).forEach((member: any, idx: number) => {
+            const subAngle = mainAngle - 0.4 + (idx * 0.4);
+            const subX = mainX + subRadius * Math.cos(subAngle);
+            const subY = mainY + subRadius * Math.sin(subAngle);
+            const subId = `team-${nodeCounter++}`;
+
+            allNodes.push({
+              id: subId,
+              data: { label: makeKeyword(member.nome || member.name || String(member), 30) },
+              position: { x: subX - 50, y: subY - 15 },
+              style: {
+                background: '#f472b6',
+                color: '#fff',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontSize: '12px',
+              },
+            });
+
+            allEdges.push({
+              id: `e-${subId}`,
+              source: 'team-branch',
+              target: subId,
+              style: { stroke: '#ec4899', strokeWidth: 1 },
+            });
+          });
+        }
+      }
+
+      // Cronograma sub-nodes
+      if (stages.length > 0) {
+        const branchIndex = activeBranches.findIndex(b => b.id === 'stages-branch');
+        if (branchIndex >= 0) {
+          const mainAngle = branchIndex * angleStep - Math.PI / 2;
+          const mainX = centerX + radius * Math.cos(mainAngle);
+          const mainY = centerY + radius * Math.sin(mainAngle);
+
+          stages.slice(0, 3).forEach((stage: any, idx: number) => {
+            const subAngle = mainAngle - 0.4 + (idx * 0.4);
+            const subX = mainX + subRadius * Math.cos(subAngle);
+            const subY = mainY + subRadius * Math.sin(subAngle);
+            const subId = `stage-${nodeCounter++}`;
+
+            allNodes.push({
+              id: subId,
+              data: { label: makeKeyword(stage.nome || stage.name || String(stage), 35) },
+              position: { x: subX - 50, y: subY - 15 },
+              style: {
+                background: '#fbbf24',
+                color: '#fff',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontSize: '12px',
+              },
+            });
+
+            allEdges.push({
+              id: `e-${subId}`,
+              source: 'stages-branch',
+              target: subId,
+              style: { stroke: '#f59e0b', strokeWidth: 1 },
+            });
+          });
+        }
+      }
+
+      // Prioridades sub-nodes
+      if (priorities.length > 0) {
+        const branchIndex = activeBranches.findIndex(b => b.id === 'priorities-branch');
+        if (branchIndex >= 0) {
+          const mainAngle = branchIndex * angleStep - Math.PI / 2;
+          const mainX = centerX + radius * Math.cos(mainAngle);
+          const mainY = centerY + radius * Math.sin(mainAngle);
+
+          priorities.slice(0, 3).forEach((priority: any, idx: number) => {
+            const subAngle = mainAngle - 0.4 + (idx * 0.4);
+            const subX = mainX + subRadius * Math.cos(subAngle);
+            const subY = mainY + subRadius * Math.sin(subAngle);
+            const subId = `priority-${nodeCounter++}`;
+
+            allNodes.push({
+              id: subId,
+              data: { label: makeKeyword(priority.prioridade || String(priority), 35) },
+              position: { x: subX - 50, y: subY - 15 },
+              style: {
+                background: '#34d399',
+                color: '#fff',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontSize: '12px',
+              },
+            });
+
+            allEdges.push({
+              id: `e-${subId}`,
+              source: 'priorities-branch',
+              target: subId,
+              style: { stroke: '#10b981', strokeWidth: 1 },
+            });
+          });
+        }
+      }
+
+      setNodes(allNodes);
+      setEdges(allEdges);
 
       toast({
-        title: 'Mind Map Generated',
-        description: 'Your mind map has been created successfully',
+        title: 'Mapa Mental Gerado',
+        description: 'Mapa mental criado com sucesso seguindo as melhores práticas',
       });
     } catch (error) {
       console.error('Error generating mind map:', error);
       toast({
-        title: 'Generation Failed',
-        description: 'Failed to generate mind map. Please try again.',
+        title: 'Falha na Geração',
+        description: 'Erro ao gerar o mapa mental. Tente novamente.',
         variant: 'destructive',
       });
     } finally {
