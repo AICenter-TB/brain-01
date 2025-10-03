@@ -67,25 +67,29 @@ export const MessagesCanvas = ({
 
   const handleBlockDragStart = useCallback((e: React.MouseEvent, blockId: string, currentX: number, currentY: number) => {
     e.stopPropagation();
+    e.preventDefault();
     setDraggingBlock(blockId);
     setDragStart({
-      x: e.clientX / scale - currentX,
-      y: e.clientY / scale - currentY
+      x: (e.clientX - offset.x) / scale - currentX,
+      y: (e.clientY - offset.y) / scale - currentY
     });
-  }, [scale]);
+  }, [scale, offset]);
 
   const handleBlockDrag = useCallback((e: React.MouseEvent) => {
     if (draggingBlock && !isPanning) {
-      const newX = e.clientX / scale - dragStart.x;
-      const newY = e.clientY / scale - dragStart.y;
+      e.stopPropagation();
+      e.preventDefault();
+      const newX = (e.clientX - offset.x) / scale - dragStart.x;
+      const newY = (e.clientY - offset.y) / scale - dragStart.y;
       updateBlockPosition(draggingBlock, newX, newY);
     }
-  }, [draggingBlock, isPanning, dragStart, scale, updateBlockPosition]);
+  }, [draggingBlock, isPanning, dragStart, scale, offset, updateBlockPosition]);
 
   return (
     <div
       ref={canvasRef}
-      className="w-full h-full bg-gradient-to-br from-background via-background to-muted/20 relative overflow-hidden cursor-grab active:cursor-grabbing"
+      className="w-full h-full bg-gradient-to-br from-background via-background to-muted/20 relative overflow-hidden"
+      style={{ cursor: isPanning ? 'grabbing' : draggingBlock ? 'grabbing' : 'grab' }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}

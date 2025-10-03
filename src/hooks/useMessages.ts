@@ -279,7 +279,16 @@ export const useMessages = (projectId: string) => {
         added_by: user.user.id
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error adding member:', error);
+        throw error;
+      }
+
+      toast({
+        title: 'Membro adicionado',
+        description: 'Usuário adicionado ao bloco com sucesso.'
+      });
+
       await loadMembers();
 
       toast({
