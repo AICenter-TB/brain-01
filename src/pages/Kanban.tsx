@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
+import { ArrowLeft, Plus, Loader2, MessageSquare, Sparkles } from 'lucide-react';
 import { useKanban, KanbanColumn, KanbanTask } from '@/hooks/useKanban';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CreateColumnDialog } from '@/components/kanban/CreateColumnDialog';
 import { CreateTaskDialog } from '@/components/kanban/CreateTaskDialog';
@@ -30,13 +34,12 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { Card } from '@/components/ui/card';
 import { GripVertical } from 'lucide-react';
 
 export default function Kanban() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { kanban, isLoading, moveTask, createColumn, updateColumn, deleteColumn, createTask, deleteTask } = useKanban(id || '');
+  const { kanban, isLoading, moveTask, createColumn, updateColumn, deleteColumn, createTask, deleteTask, refetch } = useKanban(id || '');
   
   const [showCreateColumn, setShowCreateColumn] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState<string | null>(null);
@@ -44,6 +47,10 @@ export default function Kanban() {
   const [deletingColumn, setDeletingColumn] = useState<KanbanColumn | null>(null);
   const [deletingTask, setDeletingTask] = useState<KanbanTask | null>(null);
   const [activeTask, setActiveTask] = useState<KanbanTask | null>(null);
+  const [showCustomPrompt, setShowCustomPrompt] = useState(false);
+  const [customPrompt, setCustomPrompt] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const { toast } = useToast();
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -158,6 +165,88 @@ export default function Kanban() {
     }
   };
 
+  const generateKanban = async () => {
+    if (!id) return;
+    
+    setIsGenerating(true);
+    setShowCustomPrompt(false);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-kanban', {
+        body: { 
+          projectId: id,
+          customPrompt: customPrompt || undefined
+        }
+      });
+
+      if (error) throw error;
+
+      if (!data || !data.columns) {
+        throw new Error('Invalid response from AI');
+      }
+
+      // Delete existing columns and tasks
+      if (kanban) {
+        for (const column of kanban.columns) {
+          await deleteColumn(column.id);
+        }
+      }
+
+      // Create new columns and tasks based on AI response
+      for (let i = 0; i < data.columns.length; i++) {
+        const columnData = data.columns[i];
+        
+        const { data: newColumn, error: columnError } = await supabase
+          .from('kanban_columns')
+          .insert({
+            kanban_id: kanban?.id,
+            title: columnData.title,
+            color: columnData.color,
+            position: i,
+          })
+          .select()
+          .single();
+
+        if (columnError) throw columnError;
+
+        // Create tasks for this column
+        if (columnData.tasks && newColumn) {
+          for (let j = 0; j < columnData.tasks.length; j++) {
+            const taskData = columnData.tasks[j];
+            await supabase
+              .from('kanban_tasks')
+              .insert({
+                column_id: newColumn.id,
+                title: taskData.title,
+                description: taskData.description,
+                status: 'open',
+                priority: taskData.priority,
+                color: taskData.color,
+                position: j,
+              });
+          }
+        }
+      }
+
+      await refetch();
+      
+      toast({
+        title: 'Success',
+        description: 'Kanban regenerated successfully',
+      });
+    } catch (error) {
+      console.error('Error generating kanban:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to generate Kanban',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -214,10 +303,33 @@ export default function Kanban() {
                 Manage tasks and track progress visually
               </p>
             </div>
-            <Button onClick={() => setShowCreateColumn(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Column
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                size="icon" 
+                onClick={() => setShowCustomPrompt(!showCustomPrompt)}
+                className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}
+              >
+                <MessageSquare className="h-4 w-4" />
+              </Button>
+              <Button onClick={generateKanban} disabled={isGenerating}>
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Generate with AI
+                  </>
+                )}
+              </Button>
+              <Button onClick={() => setShowCreateColumn(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Column
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -239,7 +351,29 @@ export default function Kanban() {
                 onDeleteTask={setDeletingTask}
               />
             ))}
-          </div>
+        </div>
+
+        {showCustomPrompt && (
+          <Card className="mb-4">
+            <CardContent className="pt-6">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Instruções personalizadas para o Kanban
+                </label>
+                <Textarea
+                  placeholder="Ex: Foque em tarefas de marketing, priorize entregas rápidas, adicione tarefas de risco..."
+                  value={customPrompt}
+                  onChange={(e) => setCustomPrompt(e.target.value)}
+                  rows={3}
+                  className="resize-none"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Digite instruções adicionais para personalizar a geração do Kanban
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
           <DragOverlay>
             {activeTask ? (
