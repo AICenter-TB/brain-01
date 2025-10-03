@@ -210,6 +210,143 @@ export function useKanban(projectId: string) {
     }
   };
 
+  const createColumn = async (title: string, color: string) => {
+    if (!kanban) return;
+    
+    try {
+      const position = kanban.columns.length;
+      const { error } = await supabase
+        .from('kanban_columns')
+        .insert({
+          kanban_id: kanban.id,
+          title,
+          color,
+          position,
+        });
+
+      if (error) throw error;
+
+      await fetchKanban();
+      toast({
+        title: 'Success',
+        description: 'Column created successfully',
+      });
+    } catch (error) {
+      console.error('Error creating column:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to create column',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const updateColumn = async (columnId: string, updates: { title?: string; color?: string }) => {
+    try {
+      const { error } = await supabase
+        .from('kanban_columns')
+        .update(updates)
+        .eq('id', columnId);
+
+      if (error) throw error;
+
+      await fetchKanban();
+      toast({
+        title: 'Success',
+        description: 'Column updated successfully',
+      });
+    } catch (error) {
+      console.error('Error updating column:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update column',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const deleteColumn = async (columnId: string) => {
+    try {
+      const { error } = await supabase
+        .from('kanban_columns')
+        .delete()
+        .eq('id', columnId);
+
+      if (error) throw error;
+
+      await fetchKanban();
+      toast({
+        title: 'Success',
+        description: 'Column deleted successfully',
+      });
+    } catch (error) {
+      console.error('Error deleting column:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to delete column',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const createTask = async (columnId: string, task: { title: string; description?: string; priority: string; color: string }) => {
+    try {
+      const column = kanban?.columns.find(c => c.id === columnId);
+      const position = column?.tasks.length || 0;
+
+      const { error } = await supabase
+        .from('kanban_tasks')
+        .insert({
+          column_id: columnId,
+          title: task.title,
+          description: task.description,
+          status: 'open',
+          priority: task.priority,
+          color: task.color,
+          position,
+        });
+
+      if (error) throw error;
+
+      await fetchKanban();
+      toast({
+        title: 'Success',
+        description: 'Task created successfully',
+      });
+    } catch (error) {
+      console.error('Error creating task:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to create task',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const deleteTask = async (taskId: string) => {
+    try {
+      const { error } = await supabase
+        .from('kanban_tasks')
+        .delete()
+        .eq('id', taskId);
+
+      if (error) throw error;
+
+      await fetchKanban();
+      toast({
+        title: 'Success',
+        description: 'Task deleted successfully',
+      });
+    } catch (error) {
+      console.error('Error deleting task:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to delete task',
+        variant: 'destructive',
+      });
+    }
+  };
+
   useEffect(() => {
     if (projectId) {
       fetchKanban();
@@ -222,5 +359,10 @@ export function useKanban(projectId: string) {
     refetch: fetchKanban,
     moveTask,
     updateTask,
+    createColumn,
+    updateColumn,
+    deleteColumn,
+    createTask,
+    deleteTask,
   };
 }
