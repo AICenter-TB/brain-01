@@ -338,7 +338,7 @@ export default function DashboardBackOffice() {
             ].map((item, index) => (
               <div 
                 key={index}
-                className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center transition hover:shadow-md hover:border-indigo-200"
+                className="rounded-2xl bg-card border border-border shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center transition hover:shadow-md hover:border-primary/30"
               >
                 {isLoading ? (
                   <>
@@ -348,11 +348,11 @@ export default function DashboardBackOffice() {
                   </>
                 ) : (
                   <>
-                    <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconColor}`}>
+                    <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconColor} bg-primary/10`}>
                       <item.icon className="h-5 w-5" />
                     </div>
-                    <p className="text-2xl font-semibold text-slate-900">{item.value}</p>
-                    <p className="text-sm text-slate-500">{item.title}</p>
+                    <p className="text-2xl font-semibold text-card-foreground">{item.value}</p>
+                    <p className="text-sm text-muted-foreground">{item.title}</p>
                   </>
                 )}
               </div>
@@ -402,13 +402,13 @@ export default function DashboardBackOffice() {
                     navigate(item.route);
                   }
                 }}
-                className="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center cursor-pointer group transition hover:shadow-md hover:border-indigo-200 group-hover:-translate-y-0.5 group-hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="rounded-2xl bg-card border border-border shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center cursor-pointer group transition hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconBg} ${item.iconColor}`}>
                   <item.icon className="h-5 w-5" />
                 </div>
-                <h3 className="text-lg font-semibold text-slate-900">{item.title}</h3>
-                <p className="text-sm text-slate-500">{item.description}</p>
+                <h3 className="text-lg font-semibold text-card-foreground">{item.title}</h3>
+                <p className="text-sm text-muted-foreground">{item.description}</p>
               </div>
             ))}
           </div>

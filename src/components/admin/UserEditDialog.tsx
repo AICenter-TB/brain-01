@@ -41,7 +41,8 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const [userType, setUserType] = useState<UserType>(user.user_type || 'agent_user');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
-  const [fotoPerfil, setFotoPerfil] = useState<string | null>(user.foto_perfil || null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(user.foto_perfil || null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -50,10 +51,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   useEffect(() => {
     setDisplayName(user.display_name || '');
     setUserType(user.user_type || 'agent_user');
-    setFotoPerfil(user.foto_perfil || null);
+    setPreviewUrl(user.foto_perfil || null);
+    setSelectedFile(null);
   }, [user]);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -77,33 +79,12 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       return;
     }
 
-    setIsUploadingImage(true);
-
-    try {
-      // Convert image to base64
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result as string;
-        setFotoPerfil(base64String);
-        setIsUploadingImage(false);
-      };
-      reader.onerror = () => {
-        toast({
-          title: "Erro",
-          description: "Falha ao carregar a imagem.",
-          variant: "destructive"
-        });
-        setIsUploadingImage(false);
-      };
-      reader.readAsDataURL(file);
-    } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Falha ao processar a imagem.",
-        variant: "destructive"
-      });
-      setIsUploadingImage(false);
-    }
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPreviewUrl(reader.result as string);
+    };
+    reader.readAsDataURL(file);
   };
 
   const { data: projects } = useQuery({
@@ -120,18 +101,54 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, displayName, userType, fotoPerfil }: { 
+    mutationFn: async ({ userId, displayName, userType, photoFile }: { 
       userId: string; 
       displayName: string; 
       userType: UserType;
-      fotoPerfil: string | null;
+      photoFile: File | null;
     }) => {
+      let photoUrl: string | null = previewUrl;
+
+      // Upload new photo if selected
+      if (photoFile) {
+        setIsUploadingImage(true);
+        
+        // Delete old photo if exists
+        if (user.foto_perfil && user.foto_perfil.includes('profile-pictures')) {
+          const oldPath = user.foto_perfil.split('/profile-pictures/')[1];
+          if (oldPath) {
+            await supabase.storage
+              .from('profile-pictures')
+              .remove([oldPath]);
+          }
+        }
+
+        const fileExt = photoFile.name.split('.').pop();
+        const fileName = `${userId}.${fileExt}`;
+        const filePath = `${userId}/${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('profile-pictures')
+          .upload(filePath, photoFile, {
+            upsert: true
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from('profile-pictures')
+          .getPublicUrl(filePath);
+
+        photoUrl = urlData.publicUrl;
+        setIsUploadingImage(false);
+      }
+
       const { error } = await supabase
         .from('profiles')
         .update({ 
           display_name: displayName,
           user_type: userType as any,
-          foto_perfil: fotoPerfil
+          foto_perfil: photoUrl
         })
         .eq('id', userId);
 
@@ -142,14 +159,16 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         title: "Success",
         description: "User updated successfully"
       });
+      setSelectedFile(null);
       onSuccess();
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to update user",
+        description: error.message || "Failed to update user",
         variant: "destructive"
       });
+      setIsUploadingImage(false);
     }
   });
 
@@ -214,7 +233,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       userId: user.id, 
       displayName,
       userType,
-      fotoPerfil
+      photoFile: selectedFile
     });
   };
 
@@ -232,6 +251,19 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     removeProjectRoleMutation.mutate({ userId: user.id, projectId });
   };
 
+  const handleRemovePhoto = async () => {
+    if (user.foto_perfil && user.foto_perfil.includes('profile-pictures')) {
+      const path = user.foto_perfil.split('/profile-pictures/')[1];
+      if (path) {
+        await supabase.storage
+          .from('profile-pictures')
+          .remove([path]);
+      }
+    }
+    setPreviewUrl(null);
+    setSelectedFile(null);
+  };
+
   const projectRoles = ['owner', 'manager', 'member', 'viewer', 'guest'];
 
   return (
@@ -243,13 +275,13 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
 
         <div className="space-y-6">
           {/* Profile Photo */}
-          <div className="flex flex-col items-center gap-4 pb-4 border-b">
+          <div className="flex flex-col items-center gap-4 pb-4 border-b border-border">
             <Avatar className="h-24 w-24">
-              {fotoPerfil ? (
-                <AvatarImage src={fotoPerfil} alt={displayName || 'User'} />
+              {previewUrl ? (
+                <AvatarImage src={previewUrl} alt={displayName || 'User'} />
               ) : (
-                <AvatarFallback>
-                  <UserIcon className="h-12 w-12" />
+                <AvatarFallback className="bg-muted">
+                  <UserIcon className="h-12 w-12 text-muted-foreground" />
                 </AvatarFallback>
               )}
             </Avatar>
@@ -264,21 +296,22 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                 id="photo-upload"
                 type="file"
                 accept="image/*"
-                onChange={handleImageUpload}
+                onChange={handleImageSelect}
                 className="hidden"
-                disabled={isUploadingImage}
+                disabled={isUploadingImage || updateUserMutation.isPending}
               />
-              {fotoPerfil && (
+              {previewUrl && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setFotoPerfil(null)}
+                  onClick={handleRemovePhoto}
+                  disabled={isUploadingImage || updateUserMutation.isPending}
                 >
                   Remover Foto
                 </Button>
               )}
               <p className="text-xs text-muted-foreground">
-                Máximo 5MB - JPG, PNG, GIF
+                Máximo 5MB - JPG, PNG, GIF, WebP
               </p>
             </div>
           </div>
@@ -292,6 +325,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Digite o nome"
+                disabled={updateUserMutation.isPending}
               />
             </div>
             <div className="sm:col-span-2">
@@ -302,6 +336,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <UserTypeSelect 
                 value={userType}
                 onValueChange={setUserType}
+                disabled={updateUserMutation.isPending}
               />
             </div>
             <div className="sm:col-span-1">
@@ -315,16 +350,20 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               </div>
             </div>
             <div className="sm:col-span-2">
-              <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending} className="w-full">
-                {updateUserMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
+              <Button 
+                onClick={handleSaveUser} 
+                disabled={updateUserMutation.isPending || isUploadingImage} 
+                className="w-full"
+              >
+                {updateUserMutation.isPending || isUploadingImage ? 'Salvando...' : 'Salvar Alterações'}
               </Button>
             </div>
           </div>
 
           {/* Project Permissions */}
-          <Card>
+          <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle>Permissões de Projeto</CardTitle>
+              <CardTitle className="text-card-foreground">Permissões de Projeto</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Current Project Roles */}
@@ -343,7 +382,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                     <SelectTrigger className="flex-1">
                       <SelectValue placeholder="Selecionar projeto" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="bg-popover">
                       {projects?.map((project) => (
                         <SelectItem key={project.id} value={project.id}>
                           {project.nome}
@@ -355,7 +394,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                     <SelectTrigger className="flex-1">
                       <SelectValue placeholder="Selecionar role" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="bg-popover">
                       {projectRoles.map((role) => (
                         <SelectItem key={role} value={role}>
                           {role}
