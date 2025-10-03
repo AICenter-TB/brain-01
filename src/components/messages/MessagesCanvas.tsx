@@ -1,6 +1,7 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState, useCallback } from 'react';
 import { MessageBlock as MessageBlockType, Message } from '@/hooks/useMessages';
 import { MessageBlock } from './MessageBlock';
+import { Move } from 'lucide-react';
 
 interface MessagesCanvasProps {
   blocks: MessageBlockType[];
@@ -24,6 +25,8 @@ export const MessagesCanvas = ({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [startPan, setStartPan] = useState({ x: 0, y: 0 });
+  const [draggingBlock, setDraggingBlock] = useState<string | null>(null);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
@@ -52,12 +55,32 @@ export const MessagesCanvas = ({
         x: e.clientX - startPan.x,
         y: e.clientY - startPan.y
       });
+    } else if (draggingBlock) {
+      handleBlockDrag(e);
     }
   };
 
   const handleMouseUp = () => {
     setIsPanning(false);
+    setDraggingBlock(null);
   };
+
+  const handleBlockDragStart = useCallback((e: React.MouseEvent, blockId: string, currentX: number, currentY: number) => {
+    e.stopPropagation();
+    setDraggingBlock(blockId);
+    setDragStart({
+      x: e.clientX / scale - currentX,
+      y: e.clientY / scale - currentY
+    });
+  }, [scale]);
+
+  const handleBlockDrag = useCallback((e: React.MouseEvent) => {
+    if (draggingBlock && !isPanning) {
+      const newX = e.clientX / scale - dragStart.x;
+      const newY = e.clientY / scale - dragStart.y;
+      updateBlockPosition(draggingBlock, newX, newY);
+    }
+  }, [draggingBlock, isPanning, dragStart, scale, updateBlockPosition]);
 
   return (
     <div
@@ -70,11 +93,11 @@ export const MessagesCanvas = ({
     >
       {/* Grid Background */}
       <div 
-        className="absolute inset-0 opacity-10"
+        className="absolute inset-0 opacity-30"
         style={{
           backgroundImage: `
-            linear-gradient(hsl(var(--muted-foreground) / 0.1) 1px, transparent 1px),
-            linear-gradient(90deg, hsl(var(--muted-foreground) / 0.1) 1px, transparent 1px)
+            linear-gradient(hsl(var(--muted-foreground) / 0.3) 1px, transparent 1px),
+            linear-gradient(90deg, hsl(var(--muted-foreground) / 0.3) 1px, transparent 1px)
           `,
           backgroundSize: `${50 * scale}px ${50 * scale}px`,
           backgroundPosition: `${offset.x}px ${offset.y}px`
@@ -105,6 +128,14 @@ export const MessagesCanvas = ({
                   transform: `translate(calc(-50% + ${centerX}px), calc(-50% + ${centerY}px))`
                 }}
               >
+                {/* Drag Handle */}
+                <div
+                  className="absolute -top-8 left-1/2 -translate-x-1/2 cursor-move bg-primary/10 hover:bg-primary/20 rounded-full p-2 transition-colors"
+                  onMouseDown={(e) => handleBlockDragStart(e, block.id, centerX, centerY)}
+                >
+                  <Move className="w-4 h-4 text-primary" />
+                </div>
+
                 {/* Central Block */}
                 <MessageBlock
                   block={block}
@@ -119,61 +150,69 @@ export const MessagesCanvas = ({
                 {/* User cards around the block */}
                 {members.map((member, index) => {
                   const angle = (index * 360) / members.length;
-                  const radius = 200;
+                  const radius = 250;
+                  const x = Math.cos((angle * Math.PI) / 180) * radius;
+                  const y = Math.sin((angle * Math.PI) / 180) * radius;
+                  
+                  return (
+                    <svg
+                      key={`line-${member.id}`}
+                      className="absolute pointer-events-none"
+                      style={{
+                        left: '50%',
+                        top: '50%',
+                        width: '1px',
+                        height: '1px',
+                        overflow: 'visible',
+                        zIndex: 0
+                      }}
+                    >
+                      <line
+                        x1={0}
+                        y1={0}
+                        x2={x}
+                        y2={y}
+                        stroke="hsl(var(--primary))"
+                        strokeWidth="2"
+                        strokeDasharray="5,5"
+                        opacity="0.4"
+                      />
+                    </svg>
+                  );
+                })}
+
+                {members.map((member, index) => {
+                  const angle = (index * 360) / members.length;
+                  const radius = 250;
                   const x = Math.cos((angle * Math.PI) / 180) * radius;
                   const y = Math.sin((angle * Math.PI) / 180) * radius;
                   
                   return (
                     <div
                       key={member.id}
-                      className="absolute"
+                      className="absolute pointer-events-auto"
                       style={{
                         left: '50%',
                         top: '50%',
-                        transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
+                        transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`,
+                        zIndex: 1
                       }}
                     >
-                      <div className="relative">
-                        {/* Connection line */}
-                        <svg
-                          className="absolute pointer-events-none"
-                          style={{
-                            left: '50%',
-                            top: '50%',
-                            transform: `translate(-50%, -50%)`,
-                            width: Math.abs(x) + 100,
-                            height: Math.abs(y) + 100,
-                            overflow: 'visible'
-                          }}
-                        >
-                          <line
-                            x1={x > 0 ? 0 : Math.abs(x) + 50}
-                            y1={y > 0 ? 0 : Math.abs(y) + 50}
-                            x2={x > 0 ? Math.abs(x) + 50 : 0}
-                            y2={y > 0 ? Math.abs(y) + 50 : 0}
-                            stroke="hsl(var(--border))"
-                            strokeWidth="2"
-                            strokeDasharray="5,5"
-                            opacity="0.3"
+                      {/* User Card */}
+                      <div className="bg-card border-2 border-primary/20 rounded-lg p-3 shadow-lg min-w-[200px] hover:shadow-xl transition-shadow">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={member.profiles?.foto_perfil || `https://api.dicebear.com/7.x/avataaars/svg?seed=${member.user_id}`}
+                            alt={member.profiles?.display_name || 'User'}
+                            className="w-12 h-12 rounded-full border-2 border-primary/30"
                           />
-                        </svg>
-                        
-                        {/* User Card */}
-                        <div className="bg-card border rounded-lg p-3 shadow-lg min-w-[200px]">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={member.profiles?.foto_perfil || `https://api.dicebear.com/7.x/avataaars/svg?seed=${member.user_id}`}
-                              alt={member.profiles?.display_name || 'User'}
-                              className="w-12 h-12 rounded-full"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm truncate">
-                                {member.profiles?.display_name || 'Usuário'}
-                              </p>
-                              <p className="text-xs text-muted-foreground truncate">
-                                {member.profiles?.email || ''}
-                              </p>
-                            </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">
+                              {member.profiles?.display_name || 'Usuário'}
+                            </p>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {member.profiles?.email || ''}
+                            </p>
                           </div>
                         </div>
                       </div>
