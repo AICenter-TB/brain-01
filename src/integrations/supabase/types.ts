@@ -406,6 +406,207 @@ export type Database = {
         }
         Relationships: []
       }
+      message_block_members: {
+        Row: {
+          added_by: string | null
+          block_id: string
+          id: string
+          joined_at: string
+          user_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          block_id: string
+          id?: string
+          joined_at?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          block_id?: string
+          id?: string
+          joined_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_block_members_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: false
+            referencedRelation: "message_blocks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_blocks: {
+        Row: {
+          color: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          icon: string | null
+          id: string
+          is_general: boolean | null
+          name: string
+          position_x: number | null
+          position_y: number | null
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          is_general?: boolean | null
+          name: string
+          position_x?: number | null
+          position_y?: number | null
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          is_general?: boolean | null
+          name?: string
+          position_x?: number | null
+          position_y?: number | null
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_blocks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "message_blocks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_embeddings: {
+        Row: {
+          created_at: string
+          embedding: string | null
+          id: string
+          message_id: string
+        }
+        Insert: {
+          created_at?: string
+          embedding?: string | null
+          id?: string
+          message_id: string
+        }
+        Update: {
+          created_at?: string
+          embedding?: string | null
+          id?: string
+          message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_embeddings_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_notifications: {
+        Row: {
+          block_id: string
+          created_at: string
+          id: string
+          message_id: string
+          read_at: string | null
+          user_id: string
+        }
+        Insert: {
+          block_id: string
+          created_at?: string
+          id?: string
+          message_id: string
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          block_id?: string
+          created_at?: string
+          id?: string
+          message_id?: string
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_notifications_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: false
+            referencedRelation: "message_blocks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_notifications_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      messages: {
+        Row: {
+          block_id: string
+          content: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          block_id: string
+          content: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          block_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: false
+            referencedRelation: "message_blocks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mind_maps: {
         Row: {
           created_at: string

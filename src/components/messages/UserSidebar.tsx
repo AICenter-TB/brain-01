@@ -1,0 +1,131 @@
+import { useState, useEffect } from 'react';
+import { Card } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { supabase } from '@/integrations/supabase/client';
+import { Search, UserPlus, UserMinus } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+interface UserSidebarProps {
+  projectId: string;
+  blocks: any[];
+  members: any[];
+  addMemberToBlock: (blockId: string, userId: string) => Promise<void>;
+  removeMemberFromBlock: (blockId: string, userId: string) => Promise<void>;
+}
+
+export const UserSidebar = ({
+  blocks,
+  members,
+  addMemberToBlock,
+  removeMemberFromBlock
+}: UserSidebarProps) => {
+  const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedBlock, setSelectedBlock] = useState<string>('');
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const loadUsers = async () => {
+    const { data } = await supabase
+      .from('profiles')
+      .select('*')
+      .order('display_name');
+    
+    if (data) setAllUsers(data);
+  };
+
+  const filteredUsers = allUsers.filter(user =>
+    user.display_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    user.email?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const isUserInBlock = (userId: string, blockId: string) => {
+    return members.some(m => m.user_id === userId && m.block_id === blockId);
+  };
+
+  return (
+    <Card className="w-80 h-full flex flex-col p-4 border-l">
+      <h3 className="font-semibold text-lg mb-4">Usuários da Plataforma</h3>
+
+      <div className="space-y-4 mb-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Buscar usuários..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        <Select value={selectedBlock} onValueChange={setSelectedBlock}>
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione um bloco" />
+          </SelectTrigger>
+          <SelectContent>
+            {blocks.map(block => (
+              <SelectItem key={block.id} value={block.id}>
+                {block.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <div className="space-y-2">
+          {filteredUsers.map(user => (
+            <div
+              key={user.id}
+              className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent/50 transition-colors"
+            >
+              <Avatar className="w-10 h-10">
+                <AvatarImage src={user.foto_perfil || undefined} />
+                <AvatarFallback>
+                  {user.display_name?.[0] || user.email?.[0] || '?'}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-sm truncate">
+                  {user.display_name || 'Sem nome'}
+                </p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {user.email}
+                </p>
+              </div>
+              {selectedBlock && (
+                <Button
+                  size="icon"
+                  variant={isUserInBlock(user.id, selectedBlock) ? 'destructive' : 'default'}
+                  onClick={() =>
+                    isUserInBlock(user.id, selectedBlock)
+                      ? removeMemberFromBlock(selectedBlock, user.id)
+                      : addMemberToBlock(selectedBlock, user.id)
+                  }
+                  className="shrink-0"
+                >
+                  {isUserInBlock(user.id, selectedBlock) ? (
+                    <UserMinus className="w-4 h-4" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )}
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      </ScrollArea>
+    </Card>
+  );
+};

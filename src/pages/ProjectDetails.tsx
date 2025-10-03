@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
@@ -126,6 +126,10 @@ export default function ProjectDetails() {
             <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" className="gap-2">
               <KanbanIcon className="h-4 w-4" />
               Kanban
+            </Button>
+            <Button onClick={() => navigate(`/projects/${id}/messages`)} variant="outline" className="gap-2">
+              <MessageSquare className="h-4 w-4" />
+              Messages
             </Button>
             <Button onClick={() => navigate(`/projects/${id}/mindmap`)} className="gap-2">
               <Brain className="h-4 w-4" />

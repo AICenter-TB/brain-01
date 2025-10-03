@@ -1,0 +1,336 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+
+export interface MessageBlock {
+  id: string;
+  project_id: string;
+  name: string;
+  description?: string;
+  color: string;
+  icon: string;
+  position_x: number;
+  position_y: number;
+  is_general: boolean;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Message {
+  id: string;
+  block_id: string;
+  user_id: string;
+  content: string;
+  metadata: any;
+  created_at: string;
+  updated_at: string;
+  profiles?: {
+    display_name: string;
+    email: string;
+    foto_perfil: string | null;
+  };
+}
+
+export interface BlockMember {
+  id: string;
+  block_id: string;
+  user_id: string;
+  profiles?: {
+    display_name: string;
+    email: string;
+    foto_perfil: string | null;
+  };
+  joined_at: string;
+}
+
+export const useMessages = (projectId: string) => {
+  const [blocks, setBlocks] = useState<MessageBlock[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [members, setMembers] = useState<BlockMember[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (projectId) {
+      loadBlocks();
+      loadMessages();
+      loadMembers();
+      setupRealtimeSubscription();
+    }
+  }, [projectId]);
+
+  const setupRealtimeSubscription = () => {
+    const channel = supabase
+      .channel('message-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'messages',
+          filter: `block_id=in.(${blocks.map(b => b.id).join(',')})`
+        },
+        () => {
+          loadMessages();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
+
+  const loadBlocks = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('message_blocks')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('is_general', { ascending: false });
+
+      if (error) throw error;
+      setBlocks(data || []);
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao carregar blocos',
+        description: error.message,
+        variant: 'destructive'
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loadMessages = async () => {
+    try {
+      const { data: messagesData, error } = await supabase
+        .from('messages')
+        .select('*')
+        .in('block_id', blocks.map(b => b.id))
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (error) throw error;
+
+      // Get unique user IDs
+      const userIds = [...new Set(messagesData?.map(m => m.user_id) || [])];
+      
+      // Fetch profiles separately
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, display_name, email, foto_perfil')
+        .in('id', userIds);
+
+      // Map profiles to messages
+      const messagesWithProfiles = messagesData?.map(msg => ({
+        ...msg,
+        profiles: profilesData?.find(p => p.id === msg.user_id)
+      }));
+
+      setMessages(messagesWithProfiles as any || []);
+    } catch (error: any) {
+      console.error('Error loading messages:', error);
+    }
+  };
+
+  const loadMembers = async () => {
+    try {
+      const { data: membersData, error } = await supabase
+        .from('message_block_members')
+        .select('*')
+        .in('block_id', blocks.map(b => b.id));
+
+      if (error) throw error;
+
+      // Get unique user IDs
+      const userIds = [...new Set(membersData?.map(m => m.user_id) || [])];
+      
+      // Fetch profiles separately
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, display_name, email, foto_perfil')
+        .in('id', userIds);
+
+      // Map profiles to members
+      const membersWithProfiles = membersData?.map(member => ({
+        ...member,
+        profiles: profilesData?.find(p => p.id === member.user_id)
+      }));
+
+      setMembers(membersWithProfiles as any || []);
+    } catch (error: any) {
+      console.error('Error loading members:', error);
+    }
+  };
+
+  const createBlock = async (data: {
+    name: string;
+    description?: string;
+    color?: string;
+    icon?: string;
+    position_x?: number;
+    position_y?: number;
+    is_general?: boolean;
+  }) => {
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) throw new Error('Usuário não autenticado');
+
+      const { data: newBlock, error } = await supabase
+        .from('message_blocks')
+        .insert({
+          project_id: projectId,
+          created_by: user.user.id,
+          ...data
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Add creator as member
+      await supabase.from('message_block_members').insert({
+        block_id: newBlock.id,
+        user_id: user.user.id,
+        added_by: user.user.id
+      });
+
+      await loadBlocks();
+      toast({
+        title: 'Bloco criado',
+        description: 'Novo bloco de mensagens criado com sucesso!'
+      });
+      return newBlock;
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao criar bloco',
+        description: error.message,
+        variant: 'destructive'
+      });
+    }
+  };
+
+  const sendMessage = async (blockId: string, content: string) => {
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) throw new Error('Usuário não autenticado');
+
+      const { error } = await supabase.from('messages').insert({
+        block_id: blockId,
+        user_id: user.user.id,
+        content
+      });
+
+      if (error) throw error;
+
+      // Create embedding for message
+      await supabase.functions.invoke('create-message-embedding', {
+        body: { content, blockId }
+      });
+
+      await loadMessages();
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao enviar mensagem',
+        description: error.message,
+        variant: 'destructive'
+      });
+    }
+  };
+
+  const addMemberToBlock = async (blockId: string, userId: string) => {
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) throw new Error('Usuário não autenticado');
+
+      const { error } = await supabase.from('message_block_members').insert({
+        block_id: blockId,
+        user_id: userId,
+        added_by: user.user.id
+      });
+
+      if (error) throw error;
+      await loadMembers();
+
+      toast({
+        title: 'Membro adicionado',
+        description: 'Membro adicionado ao bloco com sucesso!'
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao adicionar membro',
+        description: error.message,
+        variant: 'destructive'
+      });
+    }
+  };
+
+  const removeMemberFromBlock = async (blockId: string, userId: string) => {
+    try {
+      const { error } = await supabase
+        .from('message_block_members')
+        .delete()
+        .eq('block_id', blockId)
+        .eq('user_id', userId);
+
+      if (error) throw error;
+      await loadMembers();
+
+      toast({
+        title: 'Membro removido',
+        description: 'Membro removido do bloco com sucesso!'
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao remover membro',
+        description: error.message,
+        variant: 'destructive'
+      });
+    }
+  };
+
+  const updateBlockPosition = async (blockId: string, x: number, y: number) => {
+    try {
+      const { error } = await supabase
+        .from('message_blocks')
+        .update({ position_x: x, position_y: y })
+        .eq('id', blockId);
+
+      if (error) throw error;
+      await loadBlocks();
+    } catch (error: any) {
+      console.error('Error updating block position:', error);
+    }
+  };
+
+  const getBlockMessages = (blockId: string) => {
+    return messages.filter(m => m.block_id === blockId);
+  };
+
+  const getBlockMembers = (blockId: string) => {
+    return members.filter(m => m.block_id === blockId);
+  };
+
+  const getLastMessage = (blockId: string) => {
+    const blockMessages = getBlockMessages(blockId);
+    return blockMessages.length > 0 ? blockMessages[0] : null;
+  };
+
+  return {
+    blocks,
+    messages,
+    members,
+    isLoading,
+    createBlock,
+    sendMessage,
+    addMemberToBlock,
+    removeMemberFromBlock,
+    updateBlockPosition,
+    getBlockMessages,
+    getBlockMembers,
+    getLastMessage,
+    refetch: loadBlocks
+  };
+};
