@@ -22,6 +22,7 @@ import ProjectSetup from "./pages/projects/ProjectSetup";
 import ScrollToTop from "./components/ScrollToTop";
 import MindMap from "./pages/MindMap";
 import FillingGuide from "./pages/FillingGuide";
+import Kanban from "./pages/Kanban";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +56,7 @@ const App: React.FC = () => {
             <Route path="/projects" element={<ProtectedRoute><ProjectsDashboard /></ProtectedRoute>} />
             <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
             <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MindMap /></ProtectedRoute>} />
+            <Route path="/projects/:id/kanban" element={<ProtectedRoute><Kanban /></ProtectedRoute>} />
             <Route path="/projects/:id/setup" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/documents/:id" element={<ProtectedRoute><DocumentView /></ProtectedRoute>} />
