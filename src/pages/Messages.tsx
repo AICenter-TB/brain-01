@@ -1,13 +1,14 @@
 import { useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Plus, MessageSquare } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useMessages } from '@/hooks/useMessages';
 import { MessagesCanvas } from '@/components/messages/MessagesCanvas';
 import { UserSidebar } from '@/components/messages/UserSidebar';
 import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
 import Header from '@/components/Header';
+import { supabase } from '@/integrations/supabase/client';
 
 const Messages = () => {
   const { id: projectId } = useParams<{ id: string }>();
@@ -32,20 +33,30 @@ const Messages = () => {
   useEffect(() => {
     const initializeGeneralBlock = async () => {
       if (!isLoading && blocks.length === 0 && projectId) {
-        await createBlock({
-          name: 'Geral',
-          description: 'Discussões gerais do projeto',
-          color: '#6366f1',
-          icon: 'message-circle',
-          is_general: true,
-          position_x: 0,
-          position_y: 0
-        });
+        // Verificar se já existe um bloco geral antes de criar
+        const { data: existingGeneral } = await supabase
+          .from('message_blocks')
+          .select('id')
+          .eq('project_id', projectId)
+          .eq('is_general', true)
+          .maybeSingle();
+
+        if (!existingGeneral) {
+          await createBlock({
+            name: 'Geral',
+            description: 'Discussões gerais do projeto',
+            color: '#6366f1',
+            icon: 'message-circle',
+            is_general: true,
+            position_x: 0,
+            position_y: 0
+          });
+        }
       }
     };
 
     initializeGeneralBlock();
-  }, [isLoading, blocks, projectId]);
+  }, [isLoading, blocks.length, projectId]);
 
   return (
     <div className="flex flex-col h-screen bg-background">

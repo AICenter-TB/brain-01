@@ -178,6 +178,23 @@ export const useMessages = (projectId: string) => {
       const { data: user } = await supabase.auth.getUser();
       if (!user.user) throw new Error('Usuário não autenticado');
 
+      // Verificar se já existe um bloco com o mesmo nome para evitar duplicação
+      const { data: existingBlock } = await supabase
+        .from('message_blocks')
+        .select('id')
+        .eq('project_id', projectId)
+        .eq('name', data.name)
+        .maybeSingle();
+
+      if (existingBlock) {
+        toast({
+          title: 'Bloco já existe',
+          description: 'Um bloco com este nome já foi criado.',
+          variant: 'destructive'
+        });
+        return existingBlock;
+      }
+
       const { data: newBlock, error } = await supabase
         .from('message_blocks')
         .insert({
@@ -224,12 +241,6 @@ export const useMessages = (projectId: string) => {
       });
 
       if (error) throw error;
-
-      // Create embedding for message
-      await supabase.functions.invoke('create-message-embedding', {
-        body: { content, blockId }
-      });
-
       await loadMessages();
     } catch (error: any) {
       toast({
@@ -244,6 +255,23 @@ export const useMessages = (projectId: string) => {
     try {
       const { data: user } = await supabase.auth.getUser();
       if (!user.user) throw new Error('Usuário não autenticado');
+
+      // Verificar se o membro já existe no bloco
+      const { data: existingMember } = await supabase
+        .from('message_block_members')
+        .select('id')
+        .eq('block_id', blockId)
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (existingMember) {
+        toast({
+          title: 'Membro já existe',
+          description: 'Este usuário já está no bloco.',
+          variant: 'destructive'
+        });
+        return;
+      }
 
       const { error } = await supabase.from('message_block_members').insert({
         block_id: blockId,
