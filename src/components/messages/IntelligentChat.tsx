@@ -11,12 +11,16 @@ interface IntelligentChatProps {
   projectId: string;
   blocks: any[];
   messages: any[];
+  selectedBlockId: string | null;
+  onSendMessage: (blockId: string, content: string) => Promise<void>;
 }
 
 export const IntelligentChat = ({
   projectId,
   blocks,
-  messages
+  messages,
+  selectedBlockId,
+  onSendMessage
 }: IntelligentChatProps) => {
   const [query, setQuery] = useState('');
   const [responses, setResponses] = useState<Array<{ query: string; response: string }>>([]);
@@ -24,7 +28,7 @@ export const IntelligentChat = ({
   const { toast } = useToast();
 
   const handleAskQuestion = async () => {
-    if (!query.trim()) return;
+    if (!query.trim() || !selectedBlockId) return;
 
     setIsLoading(true);
     try {
@@ -39,10 +43,15 @@ export const IntelligentChat = ({
 
       if (error) throw error;
 
+      // Adicionar a resposta ao histórico local
       setResponses(prev => [...prev, {
         query,
         response: data.response
       }]);
+
+      // Enviar a resposta da IA como mensagem no bloco selecionado
+      await onSendMessage(selectedBlockId, data.response);
+      
       setQuery('');
     } catch (error: any) {
       toast({
@@ -61,10 +70,13 @@ export const IntelligentChat = ({
         <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
           <Brain className="w-4 h-4 text-primary" />
         </div>
-        <div>
+        <div className="flex-1">
           <h3 className="font-semibold text-sm">Chat IA</h3>
           <p className="text-[10px] text-muted-foreground">
-            Perguntas sobre conversas
+            {selectedBlockId 
+              ? `Respondendo em: ${blocks.find(b => b.id === selectedBlockId)?.name || 'Bloco'}`
+              : 'Selecione um bloco para usar o Chat IA'
+            }
           </p>
         </div>
       </div>
@@ -88,14 +100,19 @@ export const IntelligentChat = ({
 
       <div className="flex gap-2 p-3 border-t">
         <Input
-          placeholder="Pergunte algo..."
+          placeholder={selectedBlockId ? "Pergunte algo..." : "Selecione um bloco primeiro"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && handleAskQuestion()}
-          disabled={isLoading}
+          onKeyPress={(e) => e.key === 'Enter' && !isLoading && selectedBlockId && handleAskQuestion()}
+          disabled={isLoading || !selectedBlockId}
           className="h-9 text-xs"
         />
-        <Button onClick={handleAskQuestion} disabled={isLoading} size="sm" className="h-9">
+        <Button 
+          onClick={handleAskQuestion} 
+          disabled={isLoading || !selectedBlockId} 
+          size="sm" 
+          className="h-9"
+        >
           <Send className="w-3 h-3" />
         </Button>
       </div>

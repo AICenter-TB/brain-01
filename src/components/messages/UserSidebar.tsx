@@ -21,6 +21,8 @@ interface UserSidebarProps {
   addMemberToBlock: (blockId: string, userId: string) => Promise<void>;
   removeMemberFromBlock: (blockId: string, userId: string) => Promise<void>;
   canManageMembers: boolean;
+  selectedBlockId: string | null;
+  onSelectBlock: (blockId: string | null) => void;
 }
 
 export const UserSidebar = ({
@@ -28,11 +30,12 @@ export const UserSidebar = ({
   members,
   addMemberToBlock,
   removeMemberFromBlock,
-  canManageMembers
+  canManageMembers,
+  selectedBlockId,
+  onSelectBlock
 }: UserSidebarProps) => {
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBlock, setSelectedBlock] = useState<string>('');
 
   useEffect(() => {
     loadUsers();
@@ -72,7 +75,7 @@ export const UserSidebar = ({
             />
           </div>
 
-          <Select value={selectedBlock} onValueChange={setSelectedBlock}>
+          <Select value={selectedBlockId || undefined} onValueChange={(value) => onSelectBlock(value || null)}>
             <SelectTrigger className="h-9">
               <SelectValue placeholder="Selecione um bloco" />
             </SelectTrigger>
@@ -107,18 +110,18 @@ export const UserSidebar = ({
                   {user.email}
                 </p>
               </div>
-              {selectedBlock && canManageMembers && (
+              {selectedBlockId && canManageMembers && (
                 <Button
                   size="sm"
-                  variant={isUserInBlock(user.id, selectedBlock) ? 'destructive' : 'default'}
+                  variant={isUserInBlock(user.id, selectedBlockId) ? 'destructive' : 'default'}
                   onClick={() =>
-                    isUserInBlock(user.id, selectedBlock)
-                      ? removeMemberFromBlock(selectedBlock, user.id)
-                      : addMemberToBlock(selectedBlock, user.id)
+                    isUserInBlock(user.id, selectedBlockId)
+                      ? removeMemberFromBlock(selectedBlockId, user.id)
+                      : addMemberToBlock(selectedBlockId, user.id)
                   }
                   className="shrink-0 h-7 w-7 p-0"
                 >
-                  {isUserInBlock(user.id, selectedBlock) ? (
+                  {isUserInBlock(user.id, selectedBlockId) ? (
                     <UserMinus className="w-3 h-3" />
                   ) : (
                     <UserPlus className="w-3 h-3" />

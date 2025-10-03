@@ -16,6 +16,7 @@ const Messages = () => {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isProjectOwner, setIsProjectOwner] = useState(false);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const { isAdmin } = useAuth();
   
   const {
@@ -128,6 +129,8 @@ const Messages = () => {
               addMemberToBlock={addMemberToBlock}
               removeMemberFromBlock={removeMemberFromBlock}
               canManageMembers={isProjectOwner || isAdmin()}
+              selectedBlockId={selectedBlockId}
+              onSelectBlock={setSelectedBlockId}
             />
           </div>
           
@@ -137,6 +140,8 @@ const Messages = () => {
               projectId={projectId!}
               blocks={blocks}
               messages={messages}
+              selectedBlockId={selectedBlockId}
+              onSendMessage={sendMessage}
             />
           </div>
         </div>
