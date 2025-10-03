@@ -1,10 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FileText, Download, ExternalLink } from 'lucide-react';
+import { FileText, Download, ExternalLink, Upload, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
 
@@ -29,6 +31,9 @@ interface GeneratedDocumentsProps {
 
 export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
 
   const { data: documents = [], isLoading: loading } = useQuery({
     queryKey: ['agent-documents', projectId],
@@ -143,6 +148,58 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     return format(new Date(dateString), "MMM dd, yyyy 'at' HH:mm");
   };
 
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith('.txt')) {
+      toast({
+        title: "Error",
+        description: "Only .txt files are allowed",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+
+    try {
+      const fileContent = await file.text();
+
+      const { data, error } = await supabase
+        .from('agent_documents')
+        .insert({
+          project_id: projectId,
+          agent_id: '00000000-0000-0000-0000-000000000000', // placeholder for uploaded docs
+          title: file.name.replace('.txt', ''),
+          content: fileContent,
+          document_type: 'uploaded',
+          metadata: { source: 'user_upload', original_filename: file.name }
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      toast({
+        title: "Document uploaded",
+        description: "The document was successfully uploaded",
+      });
+
+      queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      toast({
+        title: "Error",
+        description: "Failed to upload document. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+      event.target.value = '';
+    }
+  };
+
   if (loading) {
     return (
       <Card>
@@ -177,91 +234,178 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     );
   }
 
+  const uploadedDocuments = documents.filter(doc => doc.document_type === 'uploaded');
+  const generatedDocuments = documents.filter(doc => doc.document_type !== 'uploaded');
+
   return (
-    <Card>
-      <CardHeader>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Generated Documents ({documents.length})
+            Generated Documents ({generatedDocuments.length})
           </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-6">
-            {Object.entries(groupedDocuments).map(([agentId, agentDocs]) => {
-              const agent = agentDocs[0]?.agents;
-              if (!agent) return null;
+        </CardHeader>
+        <CardContent>
+          {generatedDocuments.length === 0 ? (
+            <p className="text-muted-foreground">
+              No documents generated yet. Agents will create documents when performing analyses.
+            </p>
+          ) : (
+            <div className="space-y-6">
+              {Object.entries(groupedDocuments)
+                .filter(([_, docs]) => docs.some(d => d.document_type !== 'uploaded'))
+                .map(([agentId, agentDocs]) => {
+                  const agent = agentDocs[0]?.agents;
+                  if (!agent) return null;
+                  const filteredDocs = agentDocs.filter(d => d.document_type !== 'uploaded');
+                  if (filteredDocs.length === 0) return null;
 
-              return (
-                <div key={agentId} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div 
-                      className="w-3 h-3 rounded-full"
-                      style={{ backgroundColor: agent.color || '#6366f1' }}
-                    />
-                    <h4 className="font-medium">{agent.name}</h4>
-                    <Badge variant="secondary">{agent.category}</Badge>
-                    <Badge variant="outline">{agentDocs.length} docs</Badge>
-                  </div>
-                  
-                  <div className="space-y-2 ml-0 md:ml-5">
-                    {agentDocs.map((doc) => (
-                      <div
-                        key={doc.id}
-                        className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
-                        onClick={() => handleViewDocument(doc)}
-                      >
-                        <div className="flex items-start gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                            <FileText className="h-5 w-5 text-primary" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h5 className="font-medium break-words group-hover:text-primary transition-colors">
-                              {doc.title}
-                            </h5>
-                            <p className="text-sm text-muted-foreground line-clamp-2">
-                              {doc.content.substring(0, 100)}...
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {formatDate(doc.created_at)}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-2 sm:flex-col sm:items-end">
-                          <Badge variant="outline" className="text-xs whitespace-nowrap">
-                            {doc.document_type}
-                          </Badge>
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDownload(doc);
-                              }}
-                            >
-                              <Download className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleViewDocument(doc);
-                              }}
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
+                  return (
+                    <div key={agentId} className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <div 
+                          className="w-3 h-3 rounded-full"
+                          style={{ backgroundColor: agent.color || '#6366f1' }}
+                        />
+                        <h4 className="font-medium">{agent.name}</h4>
+                        <Badge variant="secondary">{agent.category}</Badge>
+                        <Badge variant="outline">{filteredDocs.length} docs</Badge>
                       </div>
-                    ))}
+                      
+                      <div className="space-y-2 ml-0 md:ml-5">
+                        {filteredDocs.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
+                            onClick={() => handleViewDocument(doc)}
+                          >
+                            <div className="flex items-start gap-3 flex-1 min-w-0">
+                              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
+                                <FileText className="h-5 w-5 text-primary" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h5 className="font-medium break-words group-hover:text-primary transition-colors">
+                                  {doc.title}
+                                </h5>
+                                <p className="text-sm text-muted-foreground line-clamp-2">
+                                  {doc.content.substring(0, 100)}...
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {formatDate(doc.created_at)}
+                                </p>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-center gap-2 sm:flex-col sm:items-end">
+                              <Badge variant="outline" className="text-xs whitespace-nowrap">
+                                {doc.document_type}
+                              </Badge>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDownload(doc);
+                                  }}
+                                >
+                                  <Download className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleViewDocument(doc);
+                                  }}
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Upload className="h-5 w-5" />
+            Upload Documents
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Upload .txt files to use as context for agents
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <input
+              type="file"
+              accept=".txt"
+              onChange={handleFileUpload}
+              disabled={isUploading}
+              className="hidden"
+              id="document-upload"
+            />
+            <label htmlFor="document-upload">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={isUploading}
+                asChild
+              >
+                <span className="cursor-pointer">
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload TXT File
+                    </>
+                  )}
+                </span>
+              </Button>
+            </label>
+          </div>
+
+          {uploadedDocuments.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium">Uploaded Documents ({uploadedDocuments.length})</h4>
+              {uploadedDocuments.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                >
+                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
+                    <FileText className="h-4 w-4 text-primary" />
                   </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate">{doc.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDate(doc.created_at)}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-xs">
+                    Upload
+                  </Badge>
                 </div>
-              );
-            })}
-        </div>
-      </CardContent>
-    </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

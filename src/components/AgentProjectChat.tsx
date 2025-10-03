@@ -59,7 +59,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [generateDocument, setGenerateDocument] = useState(false);
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -243,58 +242,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     );
   };
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.name.endsWith('.txt')) {
-      toast({
-        title: "Erro",
-        description: "Apenas arquivos .txt são permitidos",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsUploading(true);
-
-    try {
-      const fileContent = await file.text();
-
-      const { data, error } = await supabase
-        .from('agent_documents')
-        .insert({
-          project_id: projectId,
-          agent_id: agent.id,
-          title: file.name.replace('.txt', ''),
-          content: fileContent,
-          document_type: 'uploaded',
-          metadata: { source: 'user_upload', original_filename: file.name }
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      toast({
-        title: "Documento enviado",
-        description: "O documento foi carregado com sucesso",
-      });
-
-      await loadProjectDocuments();
-    } catch (error) {
-      console.error('Error uploading file:', error);
-      toast({
-        title: "Erro",
-        description: "Falha ao enviar o documento. Tente novamente.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsUploading(false);
-      event.target.value = '';
-    }
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-6xl h-[90vh] flex flex-col overflow-hidden">
@@ -469,128 +416,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
             </div>
           </div>
 
-          {/* Documents Management Sidebar */}
-          <div className="w-80 border-l pl-4 flex flex-col gap-4">
-            {/* Generated Documents Section */}
-            <Card className="flex-1 overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <FileText className="h-4 w-4" />
-                  Generated Documents
-                </CardTitle>
-                <p className="text-xs text-muted-foreground">
-                  Documents created by agents
-                </p>
-              </CardHeader>
-              <CardContent>
-                <ScrollArea className="h-[calc(100%-60px)]">
-                  <div className="space-y-2 pr-4">
-                    {projectDocuments.filter(doc => doc.document_type !== 'uploaded').length > 0 ? (
-                      projectDocuments.filter(doc => doc.document_type !== 'uploaded').map((doc) => (
-                        <div
-                          key={doc.id}
-                          className="p-2 border rounded-lg hover:bg-muted/50 transition-colors"
-                        >
-                          <div className="font-medium text-xs mb-1 line-clamp-2">{doc.title}</div>
-                          {doc.agents?.name && (
-                            <Badge variant="outline" className="text-[10px] mb-1">
-                              {doc.agents.name}
-                            </Badge>
-                          )}
-                          <div className="text-[10px] text-muted-foreground">
-                            {new Date(doc.created_at).toLocaleDateString()}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center py-6">
-                        <FileText className="h-6 w-6 mx-auto mb-2 opacity-50" />
-                        <p className="text-xs text-muted-foreground">
-                          No generated documents
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </ScrollArea>
-              </CardContent>
-            </Card>
-
-            {/* Upload Documents Section */}
-            <Card className="flex-1 overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <Upload className="h-4 w-4" />
-                  Upload Documents
-                </CardTitle>
-                <p className="text-xs text-muted-foreground">
-                  Upload .txt files
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div>
-                  <input
-                    type="file"
-                    accept=".txt"
-                    onChange={handleFileUpload}
-                    disabled={isUploading}
-                    className="hidden"
-                    id="txt-upload"
-                  />
-                  <label htmlFor="txt-upload">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      disabled={isUploading}
-                      asChild
-                    >
-                      <span className="cursor-pointer">
-                        {isUploading ? (
-                          <>
-                            <Loader2 className="h-3 w-3 mr-2 animate-spin" />
-                            Uploading...
-                          </>
-                        ) : (
-                          <>
-                            <Upload className="h-3 w-3 mr-2" />
-                            Upload TXT
-                          </>
-                        )}
-                      </span>
-                    </Button>
-                  </label>
-                </div>
-                <ScrollArea className="h-[calc(100%-100px)]">
-                  <div className="space-y-2 pr-4">
-                    {projectDocuments.filter(doc => doc.document_type === 'uploaded').length > 0 ? (
-                      projectDocuments.filter(doc => doc.document_type === 'uploaded').map((doc) => (
-                        <div
-                          key={doc.id}
-                          className="p-2 border rounded-lg hover:bg-muted/50 transition-colors"
-                        >
-                          <div className="font-medium text-xs mb-1 line-clamp-2">{doc.title}</div>
-                          <Badge variant="outline" className="text-[10px] mb-1">
-                            Upload
-                          </Badge>
-                          <div className="text-[10px] text-muted-foreground">
-                            {new Date(doc.created_at).toLocaleDateString()}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center py-6">
-                        <FileText className="h-6 w-6 mx-auto mb-2 opacity-50" />
-                        <p className="text-xs text-muted-foreground">
-                          No uploaded documents
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </ScrollArea>
-              </CardContent>
-            </Card>
-          </div>
         </div>
       </DialogContent>
     </Dialog>
