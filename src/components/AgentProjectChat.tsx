@@ -59,6 +59,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [generateDocument, setGenerateDocument] = useState(false);
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
+  const [includeProjectVectorization, setIncludeProjectVectorization] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -204,6 +205,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           document_context: selectedDocsContent,
           chat_history: chatHistory,
           selected_documents: selectedDocuments,
+          include_project_vectorization: includeProjectVectorization,
           save_as_document: generateDocument
         }
       });
@@ -233,23 +235,23 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
         if (generateDocument && data?.document_id) {
           toast({
-            title: "Documento gerado",
-            description: "O documento foi criado com sucesso",
+            title: "Document generated",
+            description: "The document was created successfully",
           });
           await loadProjectDocuments();
           onNewResult?.();
         } else {
           toast({
-            title: "Resposta recebida",
-            description: "O agente respondeu sua mensagem",
+            title: "Response received",
+            description: "The agent responded to your message",
           });
         }
       }
     } catch (error: any) {
       console.error('Error sending message:', error);
       toast({
-        title: "Erro",
-        description: "Falha ao enviar mensagem. Tente novamente.",
+        title: "Error",
+        description: "Failed to send message. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -309,8 +311,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                 {messages.length === 0 ? (
                   <div className="text-center text-muted-foreground py-8">
                     <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p className="font-medium mb-2">Inicie uma conversa com {agent.name}</p>
-                    <p className="text-sm">O agente tem acesso aos dados vetorizados do projeto e aos documentos que você selecionar.</p>
+                    <p className="font-medium mb-2">Start a conversation with {agent.name}</p>
+                    <p className="text-sm">The agent has access to the project's vectorized data and the documents you select.</p>
                   </div>
                 ) : (
                   messages.map((message) => (
@@ -347,30 +349,42 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
             {/* Message Input with Document Generation Toggle */}
             <div className="space-y-3 mt-4">
-              <div className="flex items-center space-x-2 px-1">
-                <Switch
-                  id="generate-document"
-                  checked={generateDocument}
-                  onCheckedChange={setGenerateDocument}
-                />
-                <Label htmlFor="generate-document" className="text-sm cursor-pointer">
-                  {generateDocument ? (
-                    <span className="flex items-center gap-2">
-                      <FileCheck className="h-4 w-4 text-green-600" />
-                      Gerar documento com a resposta
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <MessageCircle className="h-4 w-4" />
-                      Apenas conversar
-                    </span>
-                  )}
-                </Label>
+              <div className="flex flex-col gap-2 px-1">
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="generate-document"
+                    checked={generateDocument}
+                    onCheckedChange={setGenerateDocument}
+                  />
+                  <Label htmlFor="generate-document" className="text-sm cursor-pointer">
+                    {generateDocument ? (
+                      <span className="flex items-center gap-2">
+                        <FileCheck className="h-4 w-4 text-green-600" />
+                        Generate document with response
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <MessageCircle className="h-4 w-4" />
+                        Just chat
+                      </span>
+                    )}
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="include-project"
+                    checked={includeProjectVectorization}
+                    onCheckedChange={(checked) => setIncludeProjectVectorization(checked as boolean)}
+                  />
+                  <Label htmlFor="include-project" className="text-sm cursor-pointer">
+                    Include project vectorization
+                  </Label>
+                </div>
               </div>
               
               <div className="flex gap-2">
                 <Input
-                  placeholder="Digite sua mensagem ou use o microfone..."
+                  placeholder="Type your message or use the microphone..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
@@ -400,10 +414,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
               <div className="mb-3">
                 <h3 className="text-sm font-semibold mb-1 flex items-center gap-2">
                   <FileText className="h-4 w-4" />
-                  Documentos Disponíveis
+                  Available Documents
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Selecione os documentos que o agente deve considerar
+                  Select documents for the agent to consider
                 </p>
               </div>
               
@@ -412,7 +426,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   {projectDocuments.map((doc) => (
                     <div
                       key={doc.id}
-                      className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                      className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${
                         selectedDocuments.includes(doc.id)
                           ? 'bg-primary/10 border-primary'
                           : 'hover:bg-muted'
@@ -424,17 +438,22 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                         className="mt-0.5 shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate mb-0.5">
-                          {doc.title}
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <p className="text-xs font-medium line-clamp-2 flex-1">
+                            {doc.title}
+                          </p>
+                          <Badge 
+                            variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
+                            className="text-[10px] px-1.5 py-0 shrink-0"
+                          >
+                            {doc.document_type === 'uploaded' ? 'Vectorized' : doc.agents?.name || 'Generated'}
+                          </Badge>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
+                          {doc.content.substring(0, 100)}...
                         </p>
-                        <Badge 
-                          variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
-                          className="text-[10px] px-1.5 py-0 mb-1"
-                        >
-                          {doc.document_type === 'uploaded' ? 'Upload' : doc.agents?.name || 'Gerado'}
-                        </Badge>
-                        <p className="text-[10px] text-muted-foreground line-clamp-2">
-                          {doc.content.substring(0, 80)}...
+                        <p className="text-[9px] text-muted-foreground mt-1">
+                          {new Date(doc.created_at).toLocaleDateString()}
                         </p>
                       </div>
                     </div>

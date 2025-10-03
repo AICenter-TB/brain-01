@@ -29,6 +29,7 @@ serve(async (req) => {
       user_message, 
       document_context = [], 
       chat_history = [],
+      include_project_vectorization = true,
       save_as_document = false,
       selected_documents = []
     } = await req.json();
@@ -62,14 +63,32 @@ serve(async (req) => {
     // Build system prompt with agent and project information
     let systemPrompt = `You are ${agentData.name}, ${agentData.description}.
 
-${agentData.prompt || ''}
+${agentData.prompt || ''}`;
+
+    // Add project context only if requested
+    if (include_project_vectorization) {
+      systemPrompt += `
 
 You are working on the project: ${projectData.nome}
 Project description: ${projectData.descricao || 'No description available'}
 Client: ${projectData.cliente || 'Not specified'}
-Type: ${projectData.tipo_projeto || 'Not specified'}
+Type: ${projectData.tipo_projeto || 'Not specified'}`;
 
-SELECTED DOCUMENTS CONTEXT:`;
+      // Get project vectorized data
+      const { data: projectVectors, error: vectorError } = await supabase
+        .from('documents')
+        .select('content')
+        .eq('project_id', project_id)
+        .eq('document_type', 'project')
+        .limit(5);
+
+      if (!vectorError && projectVectors && projectVectors.length > 0) {
+        const projectContext = projectVectors.map(v => v.content).join('\n\n');
+        systemPrompt += `\n\nPROJECT VECTORIZED DATA:\n${projectContext}`;
+      }
+    }
+
+    systemPrompt += '\n\nSELECTED DOCUMENTS CONTEXT:';
 
     // Add selected documents context
     if (document_context.length > 0) {
