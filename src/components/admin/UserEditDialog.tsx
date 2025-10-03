@@ -176,11 +176,12 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     },
     onSuccess: () => {
       toast({
-        title: "Success",
-        description: "User updated successfully"
+        title: "Usuário atualizado com sucesso",
+        description: "Se você alterou o Role do Sistema, o usuário precisará fazer logout e login novamente para as permissões entrarem em vigor."
       });
       setSelectedFile(null);
       onSuccess();
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (error: any) => {
       toast({
