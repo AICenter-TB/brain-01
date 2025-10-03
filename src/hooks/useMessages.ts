@@ -341,6 +341,16 @@ export const useMessages = (projectId: string) => {
         return;
       }
 
+      // Buscar bloco para pegar project_id
+      const { data: block } = await supabase
+        .from('message_blocks')
+        .select('project_id')
+        .eq('id', blockId)
+        .single();
+
+      if (!block) throw new Error('Bloco não encontrado');
+
+      // Adicionar membro ao bloco
       const { error } = await supabase.from('message_block_members').insert({
         block_id: blockId,
         user_id: userId,
@@ -352,17 +362,30 @@ export const useMessages = (projectId: string) => {
         throw error;
       }
 
+      // Verificar se já tem role no projeto
+      const { data: existingRole } = await supabase
+        .from('project_roles')
+        .select('id')
+        .eq('project_id', block.project_id)
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      // Se não tiver role, adicionar como viewer
+      if (!existingRole) {
+        await supabase.from('project_roles').insert({
+          project_id: block.project_id,
+          user_id: userId,
+          role: 'viewer',
+          assigned_by: user.user.id
+        });
+      }
+
       toast({
         title: 'Membro adicionado',
-        description: 'Usuário adicionado ao bloco com sucesso.'
+        description: 'Usuário adicionado ao bloco e projeto com sucesso.'
       });
 
       await loadMembers();
-
-      toast({
-        title: 'Membro adicionado',
-        description: 'Membro adicionado ao bloco com sucesso!'
-      });
     } catch (error: any) {
       toast({
         title: 'Erro ao adicionar membro',

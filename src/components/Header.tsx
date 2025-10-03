@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 
 const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
@@ -39,6 +40,9 @@ const Header = () => {
 
           {/* Navigation */}
           <div className="flex items-center gap-2">
+            {/* Notifications - only show when logged in */}
+            {user && <NotificationsDropdown />}
+            
             {/* Theme Toggle */}
             <Button 
               variant="ghost" 
