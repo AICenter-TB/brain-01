@@ -30,10 +30,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     <div className="min-h-screen bg-background">
       <div className="flex">
         {/* Sidebar */}
-        <div className="w-64 bg-card border-r border-border">
-          <div className="flex h-16 items-center gap-2 border-b border-border px-6">
+        <div className="w-64 bg-card border-r">
+          <div className="flex h-16 items-center gap-2 border-b px-6">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">Admin Panel</h2>
+            <h2 className="text-lg font-semibold">Admin Panel</h2>
           </div>
           <nav className="space-y-2 p-4">
             {navigation.map((item) => {
