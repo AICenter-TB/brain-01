@@ -53,12 +53,21 @@ export const useMessages = (projectId: string) => {
 
   useEffect(() => {
     if (projectId) {
-      loadBlocks();
+      const init = async () => {
+        await loadBlocks();
+      };
+      init();
+    }
+  }, [projectId]);
+
+  // Carregar mensagens e membros após blocos serem carregados
+  useEffect(() => {
+    if (blocks.length > 0) {
       loadMessages();
       loadMembers();
       setupRealtimeSubscription();
     }
-  }, [projectId]);
+  }, [blocks.length]);
 
   const setupRealtimeSubscription = () => {
     const channel = supabase
@@ -137,21 +146,44 @@ export const useMessages = (projectId: string) => {
 
   const loadMembers = async () => {
     try {
+      // Aguardar blocos carregarem antes de buscar membros
+      if (blocks.length === 0) {
+        console.log('No blocks loaded yet, skipping member load');
+        return;
+      }
+
       const { data: membersData, error } = await supabase
         .from('message_block_members')
         .select('*')
         .in('block_id', blocks.map(b => b.id));
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error loading members:', error);
+        throw error;
+      }
+
+      console.log('Members data loaded:', membersData);
 
       // Get unique user IDs
       const userIds = [...new Set(membersData?.map(m => m.user_id) || [])];
       
+      if (userIds.length === 0) {
+        console.log('No user IDs found');
+        setMembers([]);
+        return;
+      }
+
       // Fetch profiles separately
-      const { data: profilesData } = await supabase
+      const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
         .select('id, display_name, email, foto_perfil')
         .in('id', userIds);
+
+      if (profilesError) {
+        console.error('Error loading profiles:', profilesError);
+      }
+
+      console.log('Profiles data loaded:', profilesData);
 
       // Map profiles to members
       const membersWithProfiles = membersData?.map(member => ({
@@ -159,9 +191,10 @@ export const useMessages = (projectId: string) => {
         profiles: profilesData?.find(p => p.id === member.user_id)
       }));
 
+      console.log('Final members with profiles:', membersWithProfiles);
       setMembers(membersWithProfiles as any || []);
     } catch (error: any) {
-      console.error('Error loading members:', error);
+      console.error('Error in loadMembers:', error);
     }
   };
 

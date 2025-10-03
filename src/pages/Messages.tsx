@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { useMessages } from '@/hooks/useMessages';
-import { MessagesCanvas } from '@/components/messages/MessagesCanvas';
+import { MessagesFlow } from '@/components/messages/MessagesFlow';
 import { UserSidebar } from '@/components/messages/UserSidebar';
 import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
@@ -75,13 +75,14 @@ const Messages = () => {
             </Button>
           </div>
 
-          <MessagesCanvas
+          <MessagesFlow
             blocks={blocks}
+            members={members}
+            messages={messages}
             getBlockMessages={getBlockMessages}
             getBlockMembers={getBlockMembers}
             getLastMessage={getLastMessage}
             updateBlockPosition={updateBlockPosition}
-            sendMessage={sendMessage}
           />
         </div>
 
