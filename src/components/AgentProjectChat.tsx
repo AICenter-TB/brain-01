@@ -64,6 +64,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [useAgentPrompt, setUseAgentPrompt] = useState(true);
   const [useChatContext, setUseChatContext] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -299,6 +300,48 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     }
   };
 
+  const handleDeleteDocument = async () => {
+    if (!documentToDelete) return;
+
+    try {
+      // Check document type and delete from the correct table
+      if (documentToDelete.document_type === 'uploaded') {
+        const { error } = await supabase
+          .from('project_uploaded_documents')
+          .delete()
+          .eq('id', documentToDelete.id);
+
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('agent_documents')
+          .delete()
+          .eq('id', documentToDelete.id);
+
+        if (error) throw error;
+      }
+
+      // Remove from selected documents if it was selected
+      setSelectedDocuments(prev => prev.filter(id => id !== documentToDelete.id));
+      
+      // Reload documents list
+      await loadProjectDocuments();
+      
+      setDocumentToDelete(null);
+      toast({
+        title: "Document deleted",
+        description: "The document has been removed successfully",
+      });
+    } catch (error) {
+      console.error('Error deleting document:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete document. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0">
@@ -485,18 +528,18 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   {projectDocuments.map((doc) => (
                     <div
                       key={doc.id}
-                      className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${
+                      className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
                         selectedDocuments.includes(doc.id)
                           ? 'bg-primary/10 border-primary'
                           : 'hover:bg-muted'
                       }`}
-                      onClick={() => toggleDocument(doc.id)}
                     >
                       <Checkbox 
                         checked={selectedDocuments.includes(doc.id)}
                         className="mt-0.5 shrink-0"
+                        onClick={() => toggleDocument(doc.id)}
                       />
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggleDocument(doc.id)}>
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <p className="text-xs font-medium line-clamp-2 flex-1">
                             {doc.title}
@@ -515,6 +558,17 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                           {new Date(doc.created_at).toLocaleDateString()}
                         </p>
                       </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDocumentToDelete(doc);
+                        }}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
                     </div>
                   ))}
                 </div>
@@ -535,6 +589,23 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteChat} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!documentToDelete} onOpenChange={() => setDocumentToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete document?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{documentToDelete?.title}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteDocument} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
