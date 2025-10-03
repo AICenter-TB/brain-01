@@ -102,7 +102,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   useEffect(() => {
     // Subscribe to new documents for real-time updates
     const channel = supabase
-      .channel('agent_documents_changes')
+      .channel('documents_changes')
       .on(
         'postgres_changes',
         {
@@ -112,7 +112,20 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           filter: `project_id=eq.${projectId}`
         },
         () => {
-          console.log('New document created, invalidating query...');
+          console.log('New agent document created, invalidating query...');
+          queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'project_uploaded_documents',
+          filter: `project_id=eq.${projectId}`
+        },
+        () => {
+          console.log('New uploaded document created, invalidating query...');
           queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
         }
       )

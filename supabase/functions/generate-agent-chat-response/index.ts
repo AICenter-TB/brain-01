@@ -214,6 +214,47 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
 
       console.log('Document saved:', document.id);
 
+      // Find the current or upcoming stage for this agent
+      const { data: projectStages, error: stagesError } = await supabase
+        .from('project_stages')
+        .select('id, agentes_ia, status')
+        .eq('project_id', projectData.id)
+        .order('inicio', { ascending: true });
+
+      if (!stagesError && projectStages && projectStages.length > 0) {
+        // Find a stage that:
+        // 1. Is associated with this agent (in agentes_ia array)
+        // 2. Is not yet completed
+        const associatedStage = projectStages.find(stage => 
+          stage.agentes_ia && 
+          stage.agentes_ia.includes(agentData.name) &&
+          stage.status !== 'completed'
+        );
+
+        if (associatedStage) {
+          console.log('Creating stage completion request for stage:', associatedStage.id);
+          
+          const { error: requestError } = await supabase
+            .from('stage_completion_requests')
+            .insert({
+              project_id: projectData.id,
+              stage_id: associatedStage.id,
+              agent_id: agentData.id,
+              document_id: document.id,
+              status: 'pending'
+            });
+
+          if (requestError) {
+            console.error('Error creating stage completion request:', requestError);
+            // Don't throw - document was created successfully
+          } else {
+            console.log('Stage completion request created successfully');
+          }
+        } else {
+          console.log('No associated stage found for this agent');
+        }
+      }
+
       return new Response(
         JSON.stringify({ 
           success: true,
