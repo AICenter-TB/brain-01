@@ -17,6 +17,12 @@
       "src": "/apple-touch-icon.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/social-banner.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
