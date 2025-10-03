@@ -359,17 +359,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     onCheckedChange={setGenerateDocument}
                   />
                   <Label htmlFor="generate-document" className="text-sm cursor-pointer">
-                    {generateDocument ? (
-                      <span className="flex items-center gap-2">
-                        <FileCheck className="h-4 w-4 text-green-600" />
-                        Generate document with response
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-2">
-                        <MessageCircle className="h-4 w-4" />
-                        Just chat
-                      </span>
-                    )}
+                    Generate document
                   </Label>
                 </div>
                 
@@ -393,22 +383,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     />
                     <Label htmlFor="include-project" className="text-sm cursor-pointer">
                       Include project
-                    </Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="just-chat"
-                      checked={!includeProjectVectorization && selectedDocuments.length === 0}
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          setIncludeProjectVectorization(false);
-                          setSelectedDocuments([]);
-                        }
-                      }}
-                    />
-                    <Label htmlFor="just-chat" className="text-sm cursor-pointer">
-                      Just chat
                     </Label>
                   </div>
                 </div>
