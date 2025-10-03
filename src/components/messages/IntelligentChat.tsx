@@ -56,48 +56,49 @@ export const IntelligentChat = ({
   };
 
   return (
-    <Card className="h-64 border-t flex flex-col">
-      <div className="flex items-center gap-3 p-4 border-b bg-muted/30">
-        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-          <Brain className="w-5 h-5 text-primary" />
+    <div className="h-64 flex flex-col">
+      <div className="flex items-center gap-2 p-3 border-b bg-muted/30">
+        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+          <Brain className="w-4 h-4 text-primary" />
         </div>
         <div>
-          <h3 className="font-semibold">Chat Inteligente</h3>
-          <p className="text-xs text-muted-foreground">
-            Faça perguntas sobre as conversas do projeto
+          <h3 className="font-semibold text-sm">Chat IA</h3>
+          <p className="text-[10px] text-muted-foreground">
+            Perguntas sobre conversas
           </p>
         </div>
       </div>
 
-      <ScrollArea className="flex-1 p-4">
-        <div className="space-y-4">
+      <ScrollArea className="flex-1 p-3">
+        <div className="space-y-3">
           {responses.map((item, idx) => (
             <div key={idx} className="space-y-2">
-              <div className="bg-primary/10 rounded-lg p-3">
-                <p className="text-sm font-medium">Você:</p>
-                <p className="text-sm">{item.query}</p>
+              <div className="bg-primary/10 rounded-lg p-2">
+                <p className="text-xs font-medium">Você:</p>
+                <p className="text-xs">{item.query}</p>
               </div>
-              <div className="bg-muted/50 rounded-lg p-3">
-                <p className="text-sm font-medium">IA:</p>
-                <p className="text-sm whitespace-pre-wrap">{item.response}</p>
+              <div className="bg-muted/50 rounded-lg p-2">
+                <p className="text-xs font-medium">IA:</p>
+                <p className="text-xs whitespace-pre-wrap">{item.response}</p>
               </div>
             </div>
           ))}
         </div>
       </ScrollArea>
 
-      <div className="flex gap-2 p-4 border-t">
+      <div className="flex gap-2 p-3 border-t">
         <Input
-          placeholder="Pergunte algo sobre as conversas..."
+          placeholder="Pergunte algo..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyPress={(e) => e.key === 'Enter' && handleAskQuestion()}
           disabled={isLoading}
+          className="h-9 text-xs"
         />
-        <Button onClick={handleAskQuestion} disabled={isLoading}>
-          <Send className="w-4 h-4" />
+        <Button onClick={handleAskQuestion} disabled={isLoading} size="sm" className="h-9">
+          <Send className="w-3 h-3" />
         </Button>
       </div>
-    </Card>
+    </div>
   );
 };

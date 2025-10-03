@@ -55,70 +55,71 @@ export const UserSidebar = ({
   };
 
   return (
-    <Card className="w-80 h-full flex flex-col p-4 border-l">
-      <h3 className="font-semibold text-lg mb-4">Usuários da Plataforma</h3>
+    <div className="h-full flex flex-col">
+      <div className="p-3 border-b">
+        <h3 className="font-semibold text-sm mb-3">Usuários da Plataforma</h3>
 
-      <div className="space-y-4 mb-4">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar usuários..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
+            <Input
+              placeholder="Buscar usuários..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-7 h-9 text-xs"
+            />
+          </div>
+
+          <Select value={selectedBlock} onValueChange={setSelectedBlock}>
+            <SelectTrigger className="h-9">
+              <SelectValue placeholder="Selecione um bloco" />
+            </SelectTrigger>
+            <SelectContent>
+              {blocks.map(block => (
+                <SelectItem key={block.id} value={block.id}>
+                  {block.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-
-        <Select value={selectedBlock} onValueChange={setSelectedBlock}>
-          <SelectTrigger>
-            <SelectValue placeholder="Selecione um bloco" />
-          </SelectTrigger>
-          <SelectContent>
-            {blocks.map(block => (
-              <SelectItem key={block.id} value={block.id}>
-                {block.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-2">
+        <div className="p-2 space-y-2">
           {filteredUsers.map(user => (
             <div
               key={user.id}
-              className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent/50 transition-colors"
+              className="flex items-center gap-2 p-2 rounded-lg hover:bg-accent/50 transition-colors"
             >
-              <Avatar className="w-10 h-10">
-                <AvatarImage src={user.foto_perfil || undefined} />
-                <AvatarFallback>
-                  {user.display_name?.[0] || user.email?.[0] || '?'}
-                </AvatarFallback>
-              </Avatar>
+              <img
+                src={user.foto_perfil || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`}
+                alt={user.display_name || 'User'}
+                className="w-10 h-10 rounded-full"
+              />
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-sm truncate">
+                <p className="font-medium text-xs truncate">
                   {user.display_name || 'Sem nome'}
                 </p>
-                <p className="text-xs text-muted-foreground truncate">
+                <p className="text-[10px] text-muted-foreground truncate">
                   {user.email}
                 </p>
               </div>
               {selectedBlock && (
                 <Button
-                  size="icon"
+                  size="sm"
                   variant={isUserInBlock(user.id, selectedBlock) ? 'destructive' : 'default'}
                   onClick={() =>
                     isUserInBlock(user.id, selectedBlock)
                       ? removeMemberFromBlock(selectedBlock, user.id)
                       : addMemberToBlock(selectedBlock, user.id)
                   }
-                  className="shrink-0"
+                  className="shrink-0 h-7 w-7 p-0"
                 >
                   {isUserInBlock(user.id, selectedBlock) ? (
-                    <UserMinus className="w-4 h-4" />
+                    <UserMinus className="w-3 h-3" />
                   ) : (
-                    <UserPlus className="w-4 h-4" />
+                    <UserPlus className="w-3 h-3" />
                   )}
                 </Button>
               )}
@@ -126,6 +127,6 @@ export const UserSidebar = ({
           ))}
         </div>
       </ScrollArea>
-    </Card>
+    </div>
   );
 };

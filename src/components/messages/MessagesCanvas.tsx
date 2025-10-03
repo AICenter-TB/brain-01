@@ -89,25 +89,100 @@ export const MessagesCanvas = ({
           transformOrigin: '0 0'
         }}
       >
-        <div className="relative w-full h-full flex items-center justify-center">
-          <div className="grid grid-cols-3 gap-32">
-            {blocks.map((block, index) => (
-              <MessageBlock
+        <div className="relative w-full h-full flex items-center justify-center p-32">
+          {blocks.map((block) => {
+            const members = getBlockMembers(block.id);
+            const centerX = block.is_general ? 0 : block.position_x;
+            const centerY = block.is_general ? 0 : block.position_y;
+            
+            return (
+              <div
                 key={block.id}
-                block={block}
-                messages={getBlockMessages(block.id)}
-                members={getBlockMembers(block.id)}
-                lastMessage={getLastMessage(block.id)}
-                onPositionChange={(x, y) => updateBlockPosition(block.id, x, y)}
-                onSendMessage={(content) => sendMessage(block.id, content)}
-                isCenter={block.is_general}
+                className="absolute"
                 style={{
-                  gridColumn: block.is_general ? 2 : undefined,
-                  gridRow: block.is_general ? 1 : undefined
+                  left: '50%',
+                  top: '50%',
+                  transform: `translate(calc(-50% + ${centerX}px), calc(-50% + ${centerY}px))`
                 }}
-              />
-            ))}
-          </div>
+              >
+                {/* Central Block */}
+                <MessageBlock
+                  block={block}
+                  messages={getBlockMessages(block.id)}
+                  members={members}
+                  lastMessage={getLastMessage(block.id)}
+                  onPositionChange={(x, y) => updateBlockPosition(block.id, x, y)}
+                  onSendMessage={(content) => sendMessage(block.id, content)}
+                  isCenter={block.is_general}
+                />
+                
+                {/* User cards around the block */}
+                {members.map((member, index) => {
+                  const angle = (index * 360) / members.length;
+                  const radius = 200;
+                  const x = Math.cos((angle * Math.PI) / 180) * radius;
+                  const y = Math.sin((angle * Math.PI) / 180) * radius;
+                  
+                  return (
+                    <div
+                      key={member.id}
+                      className="absolute"
+                      style={{
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
+                      }}
+                    >
+                      <div className="relative">
+                        {/* Connection line */}
+                        <svg
+                          className="absolute pointer-events-none"
+                          style={{
+                            left: '50%',
+                            top: '50%',
+                            transform: `translate(-50%, -50%)`,
+                            width: Math.abs(x) + 100,
+                            height: Math.abs(y) + 100,
+                            overflow: 'visible'
+                          }}
+                        >
+                          <line
+                            x1={x > 0 ? 0 : Math.abs(x) + 50}
+                            y1={y > 0 ? 0 : Math.abs(y) + 50}
+                            x2={x > 0 ? Math.abs(x) + 50 : 0}
+                            y2={y > 0 ? Math.abs(y) + 50 : 0}
+                            stroke="hsl(var(--border))"
+                            strokeWidth="2"
+                            strokeDasharray="5,5"
+                            opacity="0.3"
+                          />
+                        </svg>
+                        
+                        {/* User Card */}
+                        <div className="bg-card border rounded-lg p-3 shadow-lg min-w-[200px]">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={member.profiles?.foto_perfil || `https://api.dicebear.com/7.x/avataaars/svg?seed=${member.user_id}`}
+                              alt={member.profiles?.display_name || 'User'}
+                              className="w-12 h-12 rounded-full"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm truncate">
+                                {member.profiles?.display_name || 'Usuário'}
+                              </p>
+                              <p className="text-xs text-muted-foreground truncate">
+                                {member.profiles?.email || ''}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       </div>
 

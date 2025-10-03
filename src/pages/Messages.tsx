@@ -62,14 +62,6 @@ const Messages = () => {
               <Plus className="w-4 h-4 mr-2" />
               Novo Bloco
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="shadow-lg"
-            >
-              <MessageSquare className="w-4 h-4 mr-2" />
-              {isSidebarOpen ? 'Ocultar' : 'Mostrar'} Usuários
-            </Button>
           </div>
 
           <MessagesCanvas
@@ -82,24 +74,29 @@ const Messages = () => {
           />
         </div>
 
-        {/* Sidebar de Usuários */}
-        {isSidebarOpen && (
-          <UserSidebar
-            projectId={projectId!}
-            blocks={blocks}
-            members={members}
-            addMemberToBlock={addMemberToBlock}
-            removeMemberFromBlock={removeMemberFromBlock}
-          />
-        )}
+        {/* Sidebar Direita com Usuários e Chat */}
+        <div className="w-80 border-l bg-background flex flex-col">
+          {/* Lista de Usuários */}
+          <div className="flex-1 overflow-hidden">
+            <UserSidebar
+              projectId={projectId!}
+              blocks={blocks}
+              members={members}
+              addMemberToBlock={addMemberToBlock}
+              removeMemberFromBlock={removeMemberFromBlock}
+            />
+          </div>
+          
+          {/* Chat Inteligente */}
+          <div className="border-t">
+            <IntelligentChat
+              projectId={projectId!}
+              blocks={blocks}
+              messages={messages}
+            />
+          </div>
+        </div>
       </div>
-
-      {/* Chat Inteligente */}
-      <IntelligentChat
-        projectId={projectId!}
-        blocks={blocks}
-        messages={messages}
-      />
 
       {/* Dialog de Criar Bloco */}
       <CreateBlockDialog

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { supabase } from '@/integrations/supabase/client';
 
 interface MessageBlockProps {
   block: MessageBlockType;
@@ -34,8 +35,24 @@ export const MessageBlock = ({
 
   const handleSendMessage = async () => {
     if (!newMessage.trim()) return;
-    await onSendMessage(newMessage);
-    setNewMessage('');
+    
+    try {
+      // Processar mensagem com IA antes de enviar
+      const { data, error } = await supabase.functions.invoke('process-message', {
+        body: { content: newMessage }
+      });
+
+      if (error) throw error;
+
+      const processedContent = data?.processedMessage || newMessage;
+      await onSendMessage(processedContent);
+      setNewMessage('');
+    } catch (error) {
+      console.error('Error processing message:', error);
+      // Em caso de erro, enviar mensagem original
+      await onSendMessage(newMessage);
+      setNewMessage('');
+    }
   };
 
   return (
