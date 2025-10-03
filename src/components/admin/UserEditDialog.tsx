@@ -47,21 +47,18 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Sync state with user prop when it changes or when dialog opens
+  // Sync state when dialog opens or user changes
   useEffect(() => {
-    if (open) {
-      // Force refetch user data when dialog opens
+    if (open && user) {
+      setDisplayName(user.display_name || '');
+      setUserType(user.user_type || 'agent_user');
+      setPreviewUrl(user.foto_perfil || null);
+      setSelectedFile(null);
+      
+      // Force refetch to ensure we have latest data
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     }
-  }, [open, queryClient]);
-
-  // Sync state with user prop when it changes
-  useEffect(() => {
-    setDisplayName(user.display_name || '');
-    setUserType(user.user_type || 'agent_user');
-    setPreviewUrl(user.foto_perfil || null);
-    setSelectedFile(null);
-  }, [user]);
+  }, [open, user, queryClient]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
