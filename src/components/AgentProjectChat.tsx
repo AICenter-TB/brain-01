@@ -280,51 +280,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
           {/* Chat Area */}
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Available Documents */}
-            {projectDocuments.length > 0 && (
-              <Card className="mb-4">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    Documentos Disponíveis
-                  </CardTitle>
-                  <p className="text-xs text-muted-foreground">
-                    Selecione os documentos que o agente deve considerar
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <ScrollArea className="max-h-[120px]">
-                    <div className="flex flex-wrap gap-2 pr-4">
-                      {projectDocuments.map((doc) => (
-                        <div
-                          key={doc.id}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border cursor-pointer transition-colors ${
-                            selectedDocuments.includes(doc.id)
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'hover:bg-muted'
-                          }`}
-                          onClick={() => toggleDocument(doc.id)}
-                        >
-                          <Checkbox 
-                            checked={selectedDocuments.includes(doc.id)}
-                            className="pointer-events-none"
-                          />
-                          <span className="text-xs font-medium truncate max-w-[200px]">
-                            {doc.title}
-                          </span>
-                          <Badge 
-                            variant="secondary" 
-                            className="text-[10px] px-1.5 py-0"
-                          >
-                            {doc.document_type === 'uploaded' ? 'Upload' : doc.agents?.name || 'Gerado'}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-            )}
 
             <ScrollArea className="flex-1 p-4 border rounded-lg">
               <div className="space-y-4">
@@ -416,6 +371,57 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
             </div>
           </div>
 
+          {/* Documents Sidebar */}
+          {projectDocuments.length > 0 && (
+            <div className="w-80 flex flex-col min-h-0 overflow-hidden border-l pl-4">
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold mb-1 flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Documentos Disponíveis
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Selecione os documentos que o agente deve considerar
+                </p>
+              </div>
+              
+              <ScrollArea className="flex-1">
+                <div className="space-y-2 pr-4">
+                  {projectDocuments.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                        selectedDocuments.includes(doc.id)
+                          ? 'bg-primary/10 border-primary'
+                          : 'hover:bg-muted'
+                      }`}
+                      onClick={() => toggleDocument(doc.id)}
+                    >
+                      <Checkbox 
+                        checked={selectedDocuments.includes(doc.id)}
+                        className="mt-0.5"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <p className="text-sm font-medium truncate">
+                            {doc.title}
+                          </p>
+                          <Badge 
+                            variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
+                            className="text-[10px] px-1.5 py-0 shrink-0"
+                          >
+                            {doc.document_type === 'uploaded' ? 'Upload' : doc.agents?.name || 'Gerado'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {doc.content.substring(0, 100)}...
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -170,7 +170,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         .from('agent_documents')
         .insert({
           project_id: projectId,
-          agent_id: '00000000-0000-0000-0000-000000000000', // placeholder for uploaded docs
+          agent_id: null, // uploaded docs don't have an agent
           title: file.name.replace('.txt', ''),
           content: fileContent,
           document_type: 'uploaded',
