@@ -58,14 +58,22 @@ export function useProjects() {
       const projectIdsWithRole = projectRoles?.map(pr => pr.project_id) || [];
 
       // Buscar projetos próprios ou com role
-      const { data: projectsData, error: projectsError } = await supabase
+      let query = supabase
         .from('projects')
         .select(`
           *,
           project_team_members:project_team_members(*),
           project_stages:project_stages(*)
-        `)
-        .or(`user_id.eq.${user.id},id.in.(${projectIdsWithRole.length > 0 ? projectIdsWithRole.join(',') : 'null'})`)
+        `);
+
+      // Aplicar filtro correto dependendo se tem roles ou não
+      if (projectIdsWithRole.length > 0) {
+        query = query.or(`user_id.eq.${user.id},id.in.(${projectIdsWithRole.join(',')})`);
+      } else {
+        query = query.eq('user_id', user.id);
+      }
+
+      const { data: projectsData, error: projectsError } = await query
         .order('updated_at', { ascending: false });
 
       if (projectsError) throw projectsError;
