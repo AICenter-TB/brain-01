@@ -35,10 +35,10 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
 
-  const { data: documents = [], isLoading: loading } = useQuery({
+  const { data: documents = [], isLoading: loading, refetch } = useQuery({
     queryKey: ['agent-documents', projectId],
     queryFn: async () => {
-      // First get documents
+      // Buscar documentos gerados
       const { data: documentsData, error: docsError } = await supabase
         .from('agent_documents')
         .select('*')
@@ -47,7 +47,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
       if (docsError) throw docsError;
 
-      // Then get agents separately
+      // Buscar agentes separadamente
       const agentIds = [...new Set(documentsData?.map(doc => doc.agent_id) || [])];
       if (agentIds.length === 0) return [];
       
@@ -58,8 +58,8 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
       if (agentsError) throw agentsError;
 
-      // Combine the data
-      return (documentsData || []).map(doc => ({
+      // Combinar documentos gerados com agentes
+      const generatedDocs = (documentsData || []).map(doc => ({
         ...doc,
         agents: agentsData?.find(agent => agent.id === doc.agent_id) || {
           name: 'Unknown Agent',
@@ -67,6 +67,31 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           color: '#6366f1'
         }
       }));
+
+      // Buscar documentos upados da nova tabela
+      const { data: uploadedDocsData, error: uploadedError } = await supabase
+        .from('project_uploaded_documents')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: true });
+
+      if (uploadedError) throw uploadedError;
+
+      // Formatar documentos upados para o mesmo formato
+      const uploadedDocs = (uploadedDocsData || []).map(doc => ({
+        id: doc.id,
+        title: doc.title,
+        content: doc.content || 'Arquivo vetorizado - conteúdo extraído',
+        document_type: 'uploaded',
+        created_at: doc.created_at,
+        agent_id: null,
+        project_id: doc.project_id,
+        status: 'uploaded',
+        metadata: doc.metadata,
+        agents: null
+      }));
+
+      return [...generatedDocs, ...uploadedDocs];
     },
   });
 

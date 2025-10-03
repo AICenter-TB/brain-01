@@ -412,7 +412,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   {projectDocuments.map((doc) => (
                     <div
                       key={doc.id}
-                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
                         selectedDocuments.includes(doc.id)
                           ? 'bg-primary/10 border-primary'
                           : 'hover:bg-muted'
@@ -421,22 +421,20 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     >
                       <Checkbox 
                         checked={selectedDocuments.includes(doc.id)}
-                        className="mt-0.5"
+                        className="mt-0.5 shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <p className="text-sm font-medium truncate">
-                            {doc.title}
-                          </p>
-                          <Badge 
-                            variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
-                            className="text-[10px] px-1.5 py-0 shrink-0"
-                          >
-                            {doc.document_type === 'uploaded' ? 'Upload' : doc.agents?.name || 'Gerado'}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground line-clamp-2">
-                          {doc.content.substring(0, 100)}...
+                        <p className="text-xs font-medium truncate mb-0.5">
+                          {doc.title}
+                        </p>
+                        <Badge 
+                          variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
+                          className="text-[10px] px-1.5 py-0 mb-1"
+                        >
+                          {doc.document_type === 'uploaded' ? 'Upload' : doc.agents?.name || 'Gerado'}
+                        </Badge>
+                        <p className="text-[10px] text-muted-foreground line-clamp-2">
+                          {doc.content.substring(0, 80)}...
                         </p>
                       </div>
                     </div>

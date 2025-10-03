@@ -73,11 +73,14 @@ SELECTED DOCUMENTS CONTEXT:`;
 
     // Add selected documents context
     if (document_context.length > 0) {
+      systemPrompt += '\n\nThe following documents have been selected for context:';
       document_context.forEach((doc: any, index: number) => {
-        systemPrompt += `\n\nDocument ${index + 1} - ${doc.title}:\n${doc.content}`;
+        const docContent = doc.content || 'No content available';
+        systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
       });
+      systemPrompt += '\n\nPlease reference and use the information from these documents when answering the user\'s question.';
     } else {
-      systemPrompt += '\nNo documents selected.';
+      systemPrompt += '\nNo documents selected. Use general knowledge and project information.';
     }
 
     // Add chat history if exists
