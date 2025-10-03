@@ -84,11 +84,15 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         content: doc.content || 'Arquivo vetorizado - conteúdo extraído',
         document_type: 'uploaded',
         created_at: doc.created_at,
-        agent_id: null,
+        agent_id: 'uploaded',
         project_id: doc.project_id,
-        status: 'uploaded',
+        file_path: doc.file_path,
         metadata: doc.metadata,
-        agents: null
+        agents: {
+          name: 'Upload',
+          category: 'Documento',
+          color: '#10b981'
+        }
       }));
 
       return [...generatedDocs, ...uploadedDocs];
@@ -438,26 +442,28 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
           {uploadedDocuments.length > 0 && (
             <div className="space-y-2">
-              <h4 className="text-sm font-medium">Uploaded Documents ({uploadedDocuments.length})</h4>
-              {uploadedDocuments.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                    <FileText className="h-4 w-4 text-primary" />
+              <h4 className="text-sm font-medium">Documentos Vetorizados ({uploadedDocuments.length})</h4>
+              <div className="max-h-[300px] overflow-y-auto space-y-2 pr-2">
+                {uploadedDocuments.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="w-8 h-8 bg-emerald-500/10 rounded-lg flex items-center justify-center shrink-0">
+                      <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{doc.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(doc.created_at)}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
+                      Vetorizado
+                    </Badge>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm truncate">{doc.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(doc.created_at)}
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    Upload
-                  </Badge>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </CardContent>
