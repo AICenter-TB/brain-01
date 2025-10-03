@@ -464,12 +464,24 @@ export default function Admin() {
                   <p className="text-muted-foreground">Manage AI agents, stages, and categories</p>
                 </div>
 
-                <Tabs defaultValue="agents" className="space-y-4">
+                <Tabs defaultValue="stages" className="space-y-4">
                   <TabsList>
+                    <TabsTrigger value="stages">Stages</TabsTrigger>
                     <TabsTrigger value="agents">Agents</TabsTrigger>
                     <TabsTrigger value="stage-categories">Stage Categories</TabsTrigger>
-                    <TabsTrigger value="stages">Stages</TabsTrigger>
                   </TabsList>
+
+                  <TabsContent value="stages">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Project Stages</CardTitle>
+                        <CardDescription>Configure project stages and workflows</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <StagesManagement />
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
 
                   <TabsContent value="agents">
                     <Card>
@@ -491,18 +503,6 @@ export default function Admin() {
                       </CardHeader>
                       <CardContent>
                         <StageCategoriesManagement />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-
-                  <TabsContent value="stages">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Project Stages</CardTitle>
-                        <CardDescription>Configure project stages and workflows</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <StagesManagement />
                       </CardContent>
                     </Card>
                   </TabsContent>
