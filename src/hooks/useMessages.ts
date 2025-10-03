@@ -370,12 +370,12 @@ export const useMessages = (projectId: string) => {
         .eq('user_id', userId)
         .maybeSingle();
 
-      // Se não tiver role, adicionar como viewer
+      // Se não tiver role, adicionar como member com permissões completas
       if (!existingRole) {
         await supabase.from('project_roles').insert({
           project_id: block.project_id,
           user_id: userId,
-          role: 'viewer',
+          role: 'member',
           assigned_by: user.user.id
         });
       }
