@@ -30,6 +30,7 @@ serve(async (req) => {
       document_context = [], 
       chat_history = [],
       include_project_vectorization = true,
+      use_agent_prompt = true,
       save_as_document = false,
       selected_documents = []
     } = await req.json();
@@ -60,16 +61,22 @@ serve(async (req) => {
       throw new Error('Project not found');
     }
 
-    // Build system prompt with agent information
-    let systemPrompt = `You are ${agentData.name}, ${agentData.description}.
+    // Build system prompt - start with agent info only if use_agent_prompt is true
+    let systemPrompt = '';
+    
+    if (use_agent_prompt) {
+      systemPrompt = `You are ${agentData.name}, ${agentData.description}.
 
 ${agentData.prompt || ''}`;
+    } else {
+      systemPrompt = 'You are a helpful AI assistant.';
+    }
 
     const hasDocuments = document_context.length > 0;
     const hasProjectVectorization = include_project_vectorization;
 
     // SCENARIO 1: No flags (no vectorization, no documents)
-    // Agent interacts only with agent prompt - already set above
+    // Agent interacts only with agent prompt (if enabled) - already set above
     
     // SCENARIO 2: Include Project flag enabled (no documents)
     if (hasProjectVectorization && !hasDocuments) {

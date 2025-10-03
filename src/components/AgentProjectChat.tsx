@@ -60,6 +60,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   const [includeProjectVectorization, setIncludeProjectVectorization] = useState(true);
+  const [useAgentPrompt, setUseAgentPrompt] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -206,6 +207,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           chat_history: chatHistory,
           selected_documents: selectedDocuments,
           include_project_vectorization: includeProjectVectorization,
+          use_agent_prompt: useAgentPrompt,
           save_as_document: generateDocument
         }
       });
@@ -370,15 +372,45 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     )}
                   </Label>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="include-project"
-                    checked={includeProjectVectorization}
-                    onCheckedChange={(checked) => setIncludeProjectVectorization(checked as boolean)}
-                  />
-                  <Label htmlFor="include-project" className="text-sm cursor-pointer">
-                    Include project vectorization
-                  </Label>
+                
+                <div className="flex items-center gap-4 flex-wrap">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="use-agent-prompt"
+                      checked={useAgentPrompt}
+                      onCheckedChange={(checked) => setUseAgentPrompt(checked as boolean)}
+                    />
+                    <Label htmlFor="use-agent-prompt" className="text-sm cursor-pointer">
+                      Use agent prompt
+                    </Label>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="include-project"
+                      checked={includeProjectVectorization}
+                      onCheckedChange={(checked) => setIncludeProjectVectorization(checked as boolean)}
+                    />
+                    <Label htmlFor="include-project" className="text-sm cursor-pointer">
+                      Include project
+                    </Label>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="just-chat"
+                      checked={!includeProjectVectorization && selectedDocuments.length === 0}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setIncludeProjectVectorization(false);
+                          setSelectedDocuments([]);
+                        }
+                      }}
+                    />
+                    <Label htmlFor="just-chat" className="text-sm cursor-pointer">
+                      Just chat
+                    </Label>
+                  </div>
                 </div>
               </div>
               
