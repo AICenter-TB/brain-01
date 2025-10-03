@@ -110,6 +110,14 @@ export function useProjectDetails(projectId: string) {
       setIsLoading(true);
       setError(null);
 
+      // Verificar se o usuário tem acesso ao projeto (owner ou via project_roles)
+      const { data: roleData } = await supabase
+        .from('project_roles')
+        .select('id')
+        .eq('project_id', projectId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+
       // Fetch project with all related data
       const { data: projectData, error: projectError } = await supabase
         .from('projects')
@@ -135,10 +143,14 @@ export function useProjectDetails(projectId: string) {
           documents(*)
         `)
         .eq('id', projectId)
-        .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
       if (projectError) throw projectError;
+      
+      // Se não encontrou o projeto ou usuário não tem acesso
+      if (!projectData) {
+        throw new Error('Projeto não encontrado ou você não tem permissão para acessá-lo');
+      }
 
       // Fetch agents that have documents for this project (for "Agents Utilized")
       const { data: agentDocsData, error: agentDocsError } = await supabase
