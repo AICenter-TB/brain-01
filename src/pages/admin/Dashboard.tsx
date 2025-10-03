@@ -154,15 +154,15 @@ export default function AdminDashboard() {
           {dashboardStats.map((stat) => {
             const Icon = stat.icon;
             return (
-              <Card key={stat.title}>
+              <Card key={stat.title} className="border-border bg-card">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
+                  <CardTitle className="text-sm font-medium text-card-foreground">
                     {stat.title}
                   </CardTitle>
                   <Icon className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stat.value}</div>
+                  <div className="text-2xl font-bold text-card-foreground">{stat.value}</div>
                   <p className="text-xs text-muted-foreground">
                     {stat.description}
                   </p>
@@ -173,9 +173,9 @@ export default function AdminDashboard() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4">
+          <Card className="col-span-4 border-border bg-card">
             <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
+              <CardTitle className="text-card-foreground">Recent Activity</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {loading ? (
@@ -190,22 +190,22 @@ export default function AdminDashboard() {
                 recentActivity.map((activity) => (
                   <div key={activity.id} className="flex items-center">
                     <div className="ml-4 space-y-1">
-                      <p className="text-sm font-medium leading-none">
+                      <p className="text-sm font-medium leading-none text-card-foreground">
                         {activity.type === 'project' ? 'Project created' : 'New user registration'}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {activity.description}
                       </p>
                     </div>
-                    <div className="ml-auto font-medium">{activity.time}</div>
+                    <div className="ml-auto font-medium text-card-foreground">{activity.time}</div>
                   </div>
                 ))
               )}
             </CardContent>
           </Card>
-          <Card className="col-span-3">
+          <Card className="col-span-3 border-border bg-card">
             <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
+              <CardTitle className="text-card-foreground">Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
