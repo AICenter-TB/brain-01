@@ -29,7 +29,7 @@ export function DroppableColumn({
   return (
     <Card
       ref={setNodeRef}
-      className={`flex flex-col w-[320px] max-w-[320px] min-h-[500px] border-t-4 shrink-0 transition-colors ${
+      className={`flex flex-col w-[280px] max-w-[280px] min-h-[500px] border-t-4 shrink-0 transition-colors ${
         isOver ? 'bg-muted/50' : ''
       }`}
       style={{ borderTopColor: column.color }}
