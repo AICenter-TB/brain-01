@@ -385,8 +385,8 @@ export default function DashboardBackOffice() {
                 title: "Admin Panel", 
                 description: "System settings", 
                 icon: Settings, 
-                iconBg: "bg-slate-900", 
-                iconColor: "text-white",
+                iconBg: "bg-indigo-100", 
+                iconColor: "text-indigo-700",
                 route: "/admin"
               },
             ].map((item, index) => (
