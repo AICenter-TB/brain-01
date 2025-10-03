@@ -290,10 +290,17 @@ const MessagesFlow = ({
         const blockId = node.id.replace('block-', '');
         updateBlockPosition(blockId, node.position.x, node.position.y);
       } else if (node.id.startsWith('user-')) {
-        // Extrair blockId e userId do id do node
-        const parts = node.id.replace('user-', '').split('-');
-        const blockId = parts[0];
-        const userId = parts[1];
+        // ID no formato: user-{blockId}-{userId}
+        // Remover o prefixo 'user-'
+        const idWithoutPrefix = node.id.substring(5); // Remove 'user-'
+        
+        // Encontrar a segunda ocorrência de hífen que separa blockId de userId
+        // Os UUIDs têm o formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+        // Então precisamos pular os primeiros 36 caracteres (tamanho do UUID) + 1 (hífen separador)
+        const blockId = idWithoutPrefix.substring(0, 36);
+        const userId = idWithoutPrefix.substring(37);
+        
+        console.log('Updating member position:', { blockId, userId, x: node.position.x, y: node.position.y });
         updateMemberPosition(blockId, userId, node.position.x, node.position.y);
       }
     },
