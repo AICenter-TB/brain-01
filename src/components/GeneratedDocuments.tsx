@@ -38,25 +38,52 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const { data: documents = [], isLoading: loading, refetch } = useQuery({
     queryKey: ['agent-documents', projectId],
     queryFn: async () => {
+      console.log('Fetching documents for project:', projectId);
+      
       // Buscar documentos gerados
       const { data: documentsData, error: docsError } = await supabase
         .from('agent_documents')
         .select('*')
         .eq('project_id', projectId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false });
 
-      if (docsError) throw docsError;
+      if (docsError) {
+        console.error('Error fetching agent documents:', docsError);
+        throw docsError;
+      }
+
+      console.log('Agent documents fetched:', documentsData?.length || 0);
+
+      // Buscar documentos upados da nova tabela
+      const { data: uploadedDocsData, error: uploadedError } = await supabase
+        .from('project_uploaded_documents')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+
+      if (uploadedError) {
+        console.error('Error fetching uploaded documents:', uploadedError);
+        throw uploadedError;
+      }
+
+      console.log('Uploaded documents fetched:', uploadedDocsData?.length || 0);
 
       // Buscar agentes separadamente
-      const agentIds = [...new Set(documentsData?.map(doc => doc.agent_id) || [])];
-      if (agentIds.length === 0) return [];
+      const agentIds = [...new Set(documentsData?.map(doc => doc.agent_id).filter(Boolean) || [])];
       
-      const { data: agentsData, error: agentsError } = await supabase
-        .from('agents')
-        .select('id, name, category, color')
-        .in('id', agentIds);
+      let agentsData: any[] = [];
+      if (agentIds.length > 0) {
+        const { data: fetchedAgents, error: agentsError } = await supabase
+          .from('agents')
+          .select('id, name, category, color')
+          .in('id', agentIds);
 
-      if (agentsError) throw agentsError;
+        if (agentsError) {
+          console.error('Error fetching agents:', agentsError);
+        } else {
+          agentsData = fetchedAgents || [];
+        }
+      }
 
       // Combinar documentos gerados com agentes
       const generatedDocs = (documentsData || []).map(doc => ({
@@ -67,15 +94,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           color: '#6366f1'
         }
       }));
-
-      // Buscar documentos upados da nova tabela
-      const { data: uploadedDocsData, error: uploadedError } = await supabase
-        .from('project_uploaded_documents')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: true });
-
-      if (uploadedError) throw uploadedError;
 
       // Formatar documentos upados para o mesmo formato
       const uploadedDocs = (uploadedDocsData || []).map(doc => ({
@@ -95,8 +113,14 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         }
       }));
 
-      return [...generatedDocs, ...uploadedDocs];
+      const allDocs = [...generatedDocs, ...uploadedDocs];
+      console.log('Total documents:', allDocs.length);
+      
+      return allDocs;
     },
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 
   useEffect(() => {

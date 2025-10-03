@@ -273,7 +273,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[1200px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0">
+      <DialogContent className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0">
         <DialogHeader className="pb-4 border-b px-6 pt-6">
           <div className="flex items-center justify-between gap-2">
             <DialogTitle className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
