@@ -25,6 +25,7 @@ const Messages = () => {
     addMemberToBlock,
     removeMemberFromBlock,
     updateBlockPosition,
+    updateMemberPosition,
     getBlockMessages,
     getBlockMembers,
     getLastMessage
@@ -83,6 +84,8 @@ const Messages = () => {
             getBlockMembers={getBlockMembers}
             getLastMessage={getLastMessage}
             updateBlockPosition={updateBlockPosition}
+            updateMemberPosition={updateMemberPosition}
+            sendMessage={sendMessage}
           />
         </div>
 

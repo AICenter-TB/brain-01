@@ -36,6 +36,8 @@ export interface BlockMember {
   id: string;
   block_id: string;
   user_id: string;
+  position_x?: number | null;
+  position_y?: number | null;
   profiles?: {
     display_name: string;
     email: string;
@@ -375,6 +377,21 @@ export const useMessages = (projectId: string) => {
     }
   };
 
+  const updateMemberPosition = async (blockId: string, userId: string, x: number, y: number) => {
+    try {
+      const { error } = await supabase
+        .from('message_block_members')
+        .update({ position_x: x, position_y: y })
+        .eq('block_id', blockId)
+        .eq('user_id', userId);
+
+      if (error) throw error;
+      await loadMembers();
+    } catch (error: any) {
+      console.error('Error updating member position:', error);
+    }
+  };
+
   const getBlockMessages = (blockId: string) => {
     return messages.filter(m => m.block_id === blockId);
   };
@@ -398,6 +415,7 @@ export const useMessages = (projectId: string) => {
     addMemberToBlock,
     removeMemberFromBlock,
     updateBlockPosition,
+    updateMemberPosition,
     getBlockMessages,
     getBlockMembers,
     getLastMessage,

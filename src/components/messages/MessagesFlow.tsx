@@ -17,7 +17,11 @@ import 'reactflow/dist/style.css';
 import { MessageBlock as MessageBlockType, BlockMember, Message } from '@/hooks/useMessages';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import * as LucideIcons from 'lucide-react';
+import { useState } from 'react';
 
 interface MessagesFlowProps {
   blocks: MessageBlockType[];
@@ -27,11 +31,21 @@ interface MessagesFlowProps {
   getBlockMembers: (blockId: string) => BlockMember[];
   getLastMessage: (blockId: string) => Message | null;
   updateBlockPosition: (blockId: string, x: number, y: number) => void;
+  updateMemberPosition: (blockId: string, userId: string, x: number, y: number) => void;
+  sendMessage: (blockId: string, content: string) => Promise<void>;
 }
 
 // Componente customizado para bloco de mensagem
 const BlockNode = ({ data }: any) => {
   const IconComponent = (LucideIcons as any)[data.icon] || LucideIcons.MessageSquare;
+  const [showChat, setShowChat] = useState(false);
+  const [newMessage, setNewMessage] = useState('');
+  
+  const handleSendMessage = async () => {
+    if (!newMessage.trim()) return;
+    await data.onSendMessage(newMessage);
+    setNewMessage('');
+  };
   
   return (
     <div className="relative">
@@ -58,12 +72,46 @@ const BlockNode = ({ data }: any) => {
                 <p className="text-xs text-muted-foreground">{data.description}</p>
               )}
             </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowChat(!showChat)}
+            >
+              <LucideIcons.MessageSquare className="w-4 h-4" />
+            </Button>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <LucideIcons.Users className="w-3 h-3" />
             <span>{data.memberCount} membro(s)</span>
           </div>
         </div>
+
+        {showChat && (
+          <div className="border-t p-3">
+            <ScrollArea className="h-40 mb-2">
+              <div className="space-y-2">
+                {data.messages?.map((msg: Message) => (
+                  <div key={msg.id} className="text-xs">
+                    <span className="font-medium">{msg.profiles?.display_name}: </span>
+                    <span className="text-muted-foreground">{msg.content}</span>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Digite uma mensagem..."
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                className="text-xs"
+              />
+              <Button size="sm" onClick={handleSendMessage}>
+                <LucideIcons.Send className="w-3 h-3" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );
@@ -126,12 +174,14 @@ const nodeTypes = {
   message: MessageNode
 };
 
-export const MessagesFlow = ({
+const MessagesFlow = ({
   blocks,
   members,
   messages,
   getBlockMembers,
-  updateBlockPosition
+  updateBlockPosition,
+  updateMemberPosition,
+  sendMessage
 }: MessagesFlowProps) => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -144,6 +194,7 @@ export const MessagesFlow = ({
     // Criar nodes para blocos
     blocks.forEach((block) => {
       const blockMembers = getBlockMembers(block.id);
+      const blockMessages = messages.filter(m => m.block_id === block.id);
       
       newNodes.push({
         id: `block-${block.id}`,
@@ -151,17 +202,27 @@ export const MessagesFlow = ({
         position: { x: block.position_x, y: block.position_y },
         data: {
           ...block,
-          memberCount: blockMembers.length
+          memberCount: blockMembers.length,
+          messages: blockMessages,
+          onSendMessage: (content: string) => sendMessage(block.id, content)
         },
         draggable: true
       });
 
       // Criar nodes para membros ao redor do bloco
       blockMembers.forEach((member, index) => {
-        const angle = (index * 360) / blockMembers.length;
-        const radius = 300;
-        const x = block.position_x + Math.cos((angle * Math.PI) / 180) * radius;
-        const y = block.position_y + Math.sin((angle * Math.PI) / 180) * radius;
+        // Se o membro tem posição salva, usar ela; senão calcular baseado no ângulo
+        let x, y;
+        if (member.position_x !== null && member.position_x !== undefined && 
+            member.position_y !== null && member.position_y !== undefined) {
+          x = member.position_x;
+          y = member.position_y;
+        } else {
+          const angle = (index * 360) / blockMembers.length;
+          const radius = 300;
+          x = block.position_x + Math.cos((angle * Math.PI) / 180) * radius;
+          y = block.position_y + Math.sin((angle * Math.PI) / 180) * radius;
+        }
 
         const userNodeId = `user-${block.id}-${member.user_id}`;
         
@@ -222,15 +283,21 @@ export const MessagesFlow = ({
     setEdges(newEdges);
   }, [blocks, members, messages, getBlockMembers]);
 
-  // Atualizar posição do bloco quando node for movido
+  // Atualizar posição quando node for movido
   const handleNodeDragStop = useCallback(
     (_event: any, node: Node) => {
       if (node.id.startsWith('block-')) {
         const blockId = node.id.replace('block-', '');
         updateBlockPosition(blockId, node.position.x, node.position.y);
+      } else if (node.id.startsWith('user-')) {
+        // Extrair blockId e userId do id do node
+        const parts = node.id.replace('user-', '').split('-');
+        const blockId = parts[0];
+        const userId = parts[1];
+        updateMemberPosition(blockId, userId, node.position.x, node.position.y);
       }
     },
-    [updateBlockPosition]
+    [updateBlockPosition, updateMemberPosition]
   );
 
   const onConnect = useCallback(
@@ -265,3 +332,5 @@ export const MessagesFlow = ({
     </div>
   );
 };
+
+export { MessagesFlow };
