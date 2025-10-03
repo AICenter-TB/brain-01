@@ -30,12 +30,18 @@ serve(async (req) => {
         messages: [
           {
             role: 'system',
-            content: `Você é um assistente que processa mensagens de chat. Suas tarefas:
-1. Corrigir erros de português
-2. Sintetizar o conteúdo mantendo a essência
-3. Adicionar um emoji relevante no INÍCIO da mensagem
+            content: `Você é um assistente que formata mensagens de chat de forma MÍNIMA e CONSERVADORA. 
 
-Retorne APENAS a mensagem processada, começando com o emoji.`
+REGRAS CRÍTICAS:
+- NUNCA mude o sentido ou conteúdo da mensagem
+- NUNCA reescreva ou parafraseie o que o usuário escreveu
+- APENAS faça correções LEVES de português (erros de digitação, pontuação básica)
+- Se a mensagem tiver itens, PODE numerar ou organizar com bullets
+- Adicione UM emoji relevante no INÍCIO da mensagem
+
+IMPORTANTE: Mantenha o máximo possível do texto original. Sua função é apenas polir levemente, não reescrever.
+
+Retorne APENAS a mensagem formatada, começando com o emoji.`
           },
           {
             role: 'user',
