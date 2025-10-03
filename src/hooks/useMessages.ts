@@ -461,6 +461,53 @@ export const useMessages = (projectId: string) => {
     return blockMessages.length > 0 ? blockMessages[0] : null;
   };
 
+  const createNotificationForMessage = async (messageId: string, blockId: string) => {
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) throw new Error('Usuário não autenticado');
+
+      // Buscar todos os membros do bloco exceto o usuário atual
+      const { data: blockMembers } = await supabase
+        .from('message_block_members')
+        .select('user_id')
+        .eq('block_id', blockId)
+        .neq('user_id', user.user.id);
+
+      if (!blockMembers || blockMembers.length === 0) {
+        toast({
+          title: 'Sem membros',
+          description: 'Não há outros membros neste bloco para notificar.',
+          variant: 'destructive'
+        });
+        return;
+      }
+
+      // Criar notificações para todos os membros
+      const notifications = blockMembers.map(member => ({
+        message_id: messageId,
+        block_id: blockId,
+        user_id: member.user_id
+      }));
+
+      const { error } = await supabase
+        .from('message_notifications')
+        .insert(notifications);
+
+      if (error) throw error;
+
+      toast({
+        title: 'Notificações enviadas',
+        description: `${blockMembers.length} membro(s) foram notificados.`
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao criar notificações',
+        description: error.message,
+        variant: 'destructive'
+      });
+    }
+  };
+
   return {
     blocks,
     messages,
@@ -475,6 +522,7 @@ export const useMessages = (projectId: string) => {
     getBlockMessages,
     getBlockMembers,
     getLastMessage,
+    createNotificationForMessage,
     refetch: loadBlocks
   };
 };

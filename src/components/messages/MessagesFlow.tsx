@@ -32,6 +32,7 @@ interface MessagesFlowProps {
   updateBlockPosition: (blockId: string, x: number, y: number) => void;
   updateMemberPosition: (blockId: string, userId: string, x: number, y: number) => void;
   sendMessage: (blockId: string, content: string) => Promise<void>;
+  createNotificationForMessage: (messageId: string, blockId: string) => Promise<void>;
 }
 
 // Componente customizado para bloco de mensagem
@@ -130,9 +131,23 @@ const BlockNode = ({ data }: any) => {
               <ScrollArea style={{ height: `${chatHeight}px` }} className="mb-3">
                 <div className="space-y-3 pr-3">
                   {data.messages?.map((msg: Message) => (
-                    <div key={msg.id} className="text-sm bg-muted/50 rounded-lg p-3">
-                      <span className="font-medium text-foreground">{msg.profiles?.display_name}: </span>
-                      <span className="text-foreground">{msg.content}</span>
+                    <div key={msg.id} className="flex gap-2 group">
+                      <div className="flex-1 text-sm bg-muted/50 rounded-lg p-3">
+                        <span className="font-medium text-foreground">{msg.profiles?.display_name}: </span>
+                        <span className="text-foreground">{msg.content}</span>
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          data.onNotifyMessage(msg.id, data.id);
+                        }}
+                        title="Notificar membros"
+                      >
+                        <LucideIcons.Bell className="w-4 h-4" />
+                      </Button>
                     </div>
                   ))}
                 </div>
@@ -238,7 +253,8 @@ const MessagesFlow = ({
   getBlockMembers,
   updateBlockPosition,
   updateMemberPosition,
-  sendMessage
+  sendMessage,
+  createNotificationForMessage
 }: MessagesFlowProps) => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -262,7 +278,8 @@ const MessagesFlow = ({
           ...block,
           memberCount: blockMembers.length,
           messages: blockMessages,
-          onSendMessage: (content: string) => sendMessage(block.id, content)
+          onSendMessage: (content: string) => sendMessage(block.id, content),
+          onNotifyMessage: (messageId: string, blockId: string) => createNotificationForMessage(messageId, blockId)
         },
         draggable: true
       });

@@ -28,7 +28,8 @@ const Messages = () => {
     updateMemberPosition,
     getBlockMessages,
     getBlockMembers,
-    getLastMessage
+    getLastMessage,
+    createNotificationForMessage
   } = useMessages(projectId!);
 
   useEffect(() => {
@@ -86,6 +87,7 @@ const Messages = () => {
             updateBlockPosition={updateBlockPosition}
             updateMemberPosition={updateMemberPosition}
             sendMessage={sendMessage}
+            createNotificationForMessage={createNotificationForMessage}
           />
         </div>
 
