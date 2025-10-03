@@ -269,13 +269,30 @@ export const useMessages = (projectId: string) => {
       const { data: user } = await supabase.auth.getUser();
       if (!user.user) throw new Error('Usuário não autenticado');
 
-      const { error } = await supabase.from('messages').insert({
-        block_id: blockId,
-        user_id: user.user.id,
-        content
+      // Processar mensagem com IA
+      const { data: processedData, error: processError } = await supabase.functions.invoke('process-message', {
+        body: { content }
       });
 
-      if (error) throw error;
+      if (processError) {
+        console.error('Error processing message:', processError);
+        // Se falhar, enviar mensagem original
+        const { error } = await supabase.from('messages').insert({
+          block_id: blockId,
+          user_id: user.user.id,
+          content
+        });
+        if (error) throw error;
+      } else {
+        // Usar mensagem processada
+        const { error } = await supabase.from('messages').insert({
+          block_id: blockId,
+          user_id: user.user.id,
+          content: processedData.processedMessage || content
+        });
+        if (error) throw error;
+      }
+
       await loadMessages();
     } catch (error: any) {
       toast({

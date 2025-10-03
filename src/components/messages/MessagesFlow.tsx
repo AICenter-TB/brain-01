@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ReactFlow, {
   Node,
   Edge,
@@ -21,7 +21,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import * as LucideIcons from 'lucide-react';
-import { useState } from 'react';
 
 interface MessagesFlowProps {
   blocks: MessageBlockType[];
@@ -40,12 +39,41 @@ const BlockNode = ({ data }: any) => {
   const IconComponent = (LucideIcons as any)[data.icon] || LucideIcons.MessageSquare;
   const [showChat, setShowChat] = useState(false);
   const [newMessage, setNewMessage] = useState('');
+  const [chatHeight, setChatHeight] = useState(300);
+  const [isResizing, setIsResizing] = useState(false);
   
   const handleSendMessage = async () => {
     if (!newMessage.trim()) return;
     await data.onSendMessage(newMessage);
     setNewMessage('');
   };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizing) return;
+      setChatHeight(prev => Math.max(200, Math.min(600, prev + e.movementY)));
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+    };
+
+    if (isResizing) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing]);
   
   return (
     <div className="relative">
@@ -55,60 +83,72 @@ const BlockNode = ({ data }: any) => {
       <Handle type="source" position={Position.Right} className="!bg-primary" />
       
       <Card 
-        className="min-w-[280px] border-2 shadow-lg hover:shadow-xl transition-all"
+        className="min-w-[380px] border-2 shadow-lg hover:shadow-xl transition-all cursor-pointer"
         style={{ borderColor: data.color }}
+        onClick={() => setShowChat(!showChat)}
       >
-        <div className="p-4">
-          <div className="flex items-center gap-3 mb-2">
+        <div className="p-5">
+          <div className="flex items-center gap-4 mb-3">
             <div 
-              className="p-2 rounded-full"
+              className="p-3 rounded-full"
               style={{ backgroundColor: `${data.color}20` }}
             >
-              <IconComponent className="w-5 h-5" style={{ color: data.color }} />
+              <IconComponent className="w-6 h-6" style={{ color: data.color }} />
             </div>
             <div className="flex-1">
-              <h3 className="font-semibold text-sm">{data.name}</h3>
+              <h3 className="font-semibold text-base">{data.name}</h3>
               {data.description && (
-                <p className="text-xs text-muted-foreground">{data.description}</p>
+                <p className="text-sm text-muted-foreground">{data.description}</p>
               )}
             </div>
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => setShowChat(!showChat)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowChat(!showChat);
+              }}
             >
-              <LucideIcons.MessageSquare className="w-4 h-4" />
+              <LucideIcons.MessageSquare className="w-5 h-5" />
             </Button>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LucideIcons.Users className="w-3 h-3" />
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LucideIcons.Users className="w-4 h-4" />
             <span>{data.memberCount} membro(s)</span>
           </div>
         </div>
 
         {showChat && (
-          <div className="border-t p-3">
-            <ScrollArea className="h-40 mb-2">
-              <div className="space-y-2">
-                {data.messages?.map((msg: Message) => (
-                  <div key={msg.id} className="text-xs">
-                    <span className="font-medium">{msg.profiles?.display_name}: </span>
-                    <span className="text-muted-foreground">{msg.content}</span>
-                  </div>
-                ))}
+          <div className="border-t" onClick={(e) => e.stopPropagation()}>
+            <div className="p-4">
+              <ScrollArea style={{ height: `${chatHeight}px` }} className="mb-3">
+                <div className="space-y-3 pr-3">
+                  {data.messages?.map((msg: Message) => (
+                    <div key={msg.id} className="text-sm bg-muted/50 rounded-lg p-3">
+                      <span className="font-medium text-foreground">{msg.profiles?.display_name}: </span>
+                      <span className="text-foreground">{msg.content}</span>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+              <div 
+                className="flex items-center justify-center py-1 cursor-ns-resize hover:bg-muted/50 rounded"
+                onMouseDown={handleMouseDown}
+              >
+                <LucideIcons.GripHorizontal className="w-4 h-4 text-muted-foreground" />
               </div>
-            </ScrollArea>
-            <div className="flex gap-2">
-              <Input
-                placeholder="Digite uma mensagem..."
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                className="text-xs"
-              />
-              <Button size="sm" onClick={handleSendMessage}>
-                <LucideIcons.Send className="w-3 h-3" />
-              </Button>
+              <div className="flex gap-2 mt-2">
+                <Input
+                  placeholder="Digite uma mensagem..."
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                  className="text-sm"
+                />
+                <Button size="sm" onClick={handleSendMessage}>
+                  <LucideIcons.Send className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           </div>
         )}
