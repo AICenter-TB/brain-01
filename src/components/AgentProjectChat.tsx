@@ -267,11 +267,11 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-6xl h-[90vh] flex flex-col overflow-hidden">
-        <DialogHeader className="pb-4 border-b">
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white text-sm font-semibold overflow-hidden" style={{ backgroundColor: agent.color }}>
+      <DialogContent className="max-w-6xl h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0">
+        <DialogHeader className="pb-4 border-b px-6 pt-6">
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
+              <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg flex items-center justify-center text-white text-sm font-semibold overflow-hidden shrink-0" style={{ backgroundColor: agent.color }}>
                 {agent.icone_url ? (
                   <img 
                     src={agent.icone_url} 
@@ -288,21 +288,21 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   agent.name.charAt(0)
                 )}
               </div>
-              <div>
-                <div>{agent.name}</div>
-                <p className="text-sm text-muted-foreground font-normal">{agent.description}</p>
+              <div className="min-w-0 flex-1">
+                <div className="truncate">{agent.name}</div>
+                <p className="text-sm text-muted-foreground font-normal hidden md:block truncate">{agent.description}</p>
               </div>
-              <Badge variant="secondary">{agent.category}</Badge>
+              <Badge variant="secondary" className="hidden sm:inline-flex">{agent.category}</Badge>
             </DialogTitle>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={onClose} className="shrink-0">
               <X className="h-4 w-4" />
             </Button>
           </div>
         </DialogHeader>
 
-        <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 overflow-hidden px-6 pb-6">
           {/* Chat Area */}
-          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
 
             <ScrollArea className="flex-1 p-4 border rounded-lg">
               <div className="space-y-4">
@@ -396,8 +396,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
           {/* Documents Sidebar */}
           {projectDocuments.length > 0 && (
-            <div className="w-80 flex flex-col min-h-0 overflow-hidden border-l pl-4">
-              <div className="mb-4">
+            <div className="w-full lg:w-80 flex flex-col min-h-0 overflow-hidden lg:border-l lg:pl-4 border-t lg:border-t-0 pt-4 lg:pt-0">
+              <div className="mb-3">
                 <h3 className="text-sm font-semibold mb-1 flex items-center gap-2">
                   <FileText className="h-4 w-4" />
                   Documentos Disponíveis
@@ -407,8 +407,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                 </p>
               </div>
               
-              <ScrollArea className="flex-1">
-                <div className="space-y-2 pr-4">
+              <ScrollArea className="flex-1 max-h-48 lg:max-h-full">
+                <div className="space-y-2 pr-2">
                   {projectDocuments.map((doc) => (
                     <div
                       key={doc.id}
