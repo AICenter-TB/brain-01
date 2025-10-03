@@ -148,19 +148,25 @@ const MessageNode = ({ data }: any) => {
     <div className="relative">
       <Handle type="target" position={Position.Top} className="!bg-muted" />
       
-      <Card className="bg-muted/50 border shadow-md max-w-[250px]">
+      <Card className="bg-muted/50 border shadow-md max-w-[280px]">
         <div className="p-3">
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2 mb-2">
             <LucideIcons.MessageSquare className="w-4 h-4 text-primary mt-1 flex-shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs text-foreground line-clamp-3">{data.content}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {new Date(data.created_at).toLocaleTimeString('pt-BR', { 
-                  hour: '2-digit', 
-                  minute: '2-digit' 
-                })}
-              </p>
+              <p className="text-xs font-medium text-foreground mb-1">{data.author_name}</p>
+              <p className="text-xs text-muted-foreground">Última mensagem</p>
             </div>
+          </div>
+          <div className="pl-6">
+            <p className="text-xs text-foreground line-clamp-3 mb-1">{data.content}</p>
+            <p className="text-xs text-muted-foreground">
+              {new Date(data.created_at).toLocaleString('pt-BR', { 
+                day: '2-digit',
+                month: '2-digit',
+                hour: '2-digit', 
+                minute: '2-digit' 
+              })}
+            </p>
           </div>
         </div>
       </Card>
@@ -186,7 +192,7 @@ const MessagesFlow = ({
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
 
-  // Atualizar nodes e edges quando blocks ou members mudarem
+    // Atualizar nodes e edges quando blocks ou members mudarem
   useEffect(() => {
     const newNodes: Node[] = [];
     const newEdges: Edge[] = [];
@@ -194,7 +200,8 @@ const MessagesFlow = ({
     // Criar nodes para blocos
     blocks.forEach((block) => {
       const blockMembers = getBlockMembers(block.id);
-      const blockMessages = messages.filter(m => m.block_id === block.id);
+      const blockMessages = messages.filter(m => m.block_id === block.id)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       
       newNodes.push({
         id: `block-${block.id}`,
@@ -248,12 +255,12 @@ const MessagesFlow = ({
         });
 
         // Buscar última mensagem deste usuário neste bloco
-        const userMessages = messages.filter(
-          m => m.block_id === block.id && m.user_id === member.user_id
-        );
+        const userMessages = messages
+          .filter(m => m.block_id === block.id && m.user_id === member.user_id)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         
         if (userMessages.length > 0) {
-          const lastMessage = userMessages[userMessages.length - 1];
+          const lastMessage = userMessages[0]; // Primeira após ordenação = mais recente
           const messageNodeId = `message-${block.id}-${member.user_id}`;
           
           // Posicionar mensagem abaixo do usuário
@@ -263,7 +270,8 @@ const MessagesFlow = ({
             position: { x, y: y + 100 },
             data: {
               content: lastMessage.content,
-              created_at: lastMessage.created_at
+              created_at: lastMessage.created_at,
+              author_name: member.profiles?.display_name || 'Usuário'
             },
             draggable: true
           });
