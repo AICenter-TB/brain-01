@@ -49,7 +49,15 @@ export function useProjects() {
       setIsLoading(true);
       setError(null);
 
-      // Buscar projetos com team members e stages
+      // Buscar IDs dos projetos onde o usuário tem acesso (próprios ou com role)
+      const { data: projectRoles } = await supabase
+        .from('project_roles')
+        .select('project_id')
+        .eq('user_id', user.id);
+
+      const projectIdsWithRole = projectRoles?.map(pr => pr.project_id) || [];
+
+      // Buscar projetos próprios ou com role
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
@@ -57,7 +65,7 @@ export function useProjects() {
           project_team_members:project_team_members(*),
           project_stages:project_stages(*)
         `)
-        .eq('user_id', user.id)
+        .or(`user_id.eq.${user.id},id.in.(${projectIdsWithRole.length > 0 ? projectIdsWithRole.join(',') : 'null'})`)
         .order('updated_at', { ascending: false });
 
       if (projectsError) throw projectsError;
