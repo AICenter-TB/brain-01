@@ -333,6 +333,52 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
           {/* Chat Area */}
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            {/* Available Documents */}
+            {projectDocuments.length > 0 && (
+              <Card className="mb-4">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    Documentos Disponíveis
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Selecione os documentos que o agente deve considerar
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="max-h-[120px]">
+                    <div className="flex flex-wrap gap-2 pr-4">
+                      {projectDocuments.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border cursor-pointer transition-colors ${
+                            selectedDocuments.includes(doc.id)
+                              ? 'bg-primary text-primary-foreground border-primary'
+                              : 'hover:bg-muted'
+                          }`}
+                          onClick={() => toggleDocument(doc.id)}
+                        >
+                          <Checkbox 
+                            checked={selectedDocuments.includes(doc.id)}
+                            className="pointer-events-none"
+                          />
+                          <span className="text-xs font-medium truncate max-w-[200px]">
+                            {doc.title}
+                          </span>
+                          <Badge 
+                            variant="secondary" 
+                            className="text-[10px] px-1.5 py-0"
+                          >
+                            {doc.document_type === 'uploaded' ? 'Upload' : doc.agents?.name || 'Gerado'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            )}
+
             <ScrollArea className="flex-1 p-4 border rounded-lg">
               <div className="space-y-4">
                 {messages.length === 0 ? (
@@ -423,54 +469,44 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
             </div>
           </div>
 
-          {/* Documents Sidebar */}
-          <div className="w-96 border-l pl-4 flex flex-col gap-4">
-            {/* Generated Documents */}
-            <Card className="max-h-[45%] overflow-hidden">
+          {/* Documents Management Sidebar */}
+          <div className="w-80 border-l pl-4 flex flex-col gap-4">
+            {/* Generated Documents Section */}
+            <Card className="flex-1 overflow-hidden">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <FileText className="h-4 w-4" />
-                  Documentos Gerados
+                  Generated Documents
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  Documentos criados pelos agentes
+                  Documents created by agents
                 </p>
               </CardHeader>
               <CardContent>
-                <ScrollArea className="h-[200px]">
+                <ScrollArea className="h-[calc(100%-60px)]">
                   <div className="space-y-2 pr-4">
                     {projectDocuments.filter(doc => doc.document_type !== 'uploaded').length > 0 ? (
                       projectDocuments.filter(doc => doc.document_type !== 'uploaded').map((doc) => (
                         <div
                           key={doc.id}
-                          className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
-                          onClick={() => toggleDocument(doc.id)}
+                          className="p-2 border rounded-lg hover:bg-muted/50 transition-colors"
                         >
-                          <div className="flex items-start gap-2">
-                            <Checkbox 
-                              checked={selectedDocuments.includes(doc.id)}
-                              onCheckedChange={() => toggleDocument(doc.id)}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="font-medium text-sm mb-1 line-clamp-2">{doc.title}</div>
-                              {doc.agents?.name && (
-                                <Badge variant="outline" className="text-xs mb-1">
-                                  {doc.agents.name}
-                                </Badge>
-                              )}
-                              <div className="text-xs text-muted-foreground">
-                                {new Date(doc.created_at).toLocaleDateString()}
-                              </div>
-                            </div>
+                          <div className="font-medium text-xs mb-1 line-clamp-2">{doc.title}</div>
+                          {doc.agents?.name && (
+                            <Badge variant="outline" className="text-[10px] mb-1">
+                              {doc.agents.name}
+                            </Badge>
+                          )}
+                          <div className="text-[10px] text-muted-foreground">
+                            {new Date(doc.created_at).toLocaleDateString()}
                           </div>
                         </div>
                       ))
                     ) : (
-                      <div className="text-center py-8">
-                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        <p className="text-sm text-muted-foreground">
-                          Nenhum documento gerado
+                      <div className="text-center py-6">
+                        <FileText className="h-6 w-6 mx-auto mb-2 opacity-50" />
+                        <p className="text-xs text-muted-foreground">
+                          No generated documents
                         </p>
                       </div>
                     )}
@@ -479,15 +515,15 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
               </CardContent>
             </Card>
 
-            {/* Uploaded Documents */}
-            <Card className="max-h-[45%] overflow-hidden">
+            {/* Upload Documents Section */}
+            <Card className="flex-1 overflow-hidden">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Upload className="h-4 w-4" />
-                  Documentos Enviados
+                  Upload Documents
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  Faça upload de arquivos .txt
+                  Upload .txt files
                 </p>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -504,6 +540,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       className="w-full"
                       disabled={isUploading}
                       asChild
@@ -511,12 +548,12 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                       <span className="cursor-pointer">
                         {isUploading ? (
                           <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            Enviando...
+                            <Loader2 className="h-3 w-3 mr-2 animate-spin" />
+                            Uploading...
                           </>
                         ) : (
                           <>
-                            <Upload className="h-4 w-4 mr-2" />
+                            <Upload className="h-3 w-3 mr-2" />
                             Upload TXT
                           </>
                         )}
@@ -524,38 +561,28 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     </Button>
                   </label>
                 </div>
-                <ScrollArea className="h-[150px]">
+                <ScrollArea className="h-[calc(100%-100px)]">
                   <div className="space-y-2 pr-4">
                     {projectDocuments.filter(doc => doc.document_type === 'uploaded').length > 0 ? (
                       projectDocuments.filter(doc => doc.document_type === 'uploaded').map((doc) => (
                         <div
                           key={doc.id}
-                          className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
-                          onClick={() => toggleDocument(doc.id)}
+                          className="p-2 border rounded-lg hover:bg-muted/50 transition-colors"
                         >
-                          <div className="flex items-start gap-2">
-                            <Checkbox 
-                              checked={selectedDocuments.includes(doc.id)}
-                              onCheckedChange={() => toggleDocument(doc.id)}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="font-medium text-sm mb-1 line-clamp-2">{doc.title}</div>
-                              <Badge variant="outline" className="text-xs mb-1">
-                                Upload
-                              </Badge>
-                              <div className="text-xs text-muted-foreground">
-                                {new Date(doc.created_at).toLocaleDateString()}
-                              </div>
-                            </div>
+                          <div className="font-medium text-xs mb-1 line-clamp-2">{doc.title}</div>
+                          <Badge variant="outline" className="text-[10px] mb-1">
+                            Upload
+                          </Badge>
+                          <div className="text-[10px] text-muted-foreground">
+                            {new Date(doc.created_at).toLocaleDateString()}
                           </div>
                         </div>
                       ))
                     ) : (
-                      <div className="text-center py-8">
-                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        <p className="text-sm text-muted-foreground">
-                          Nenhum documento enviado
+                      <div className="text-center py-6">
+                        <FileText className="h-6 w-6 mx-auto mb-2 opacity-50" />
+                        <p className="text-xs text-muted-foreground">
+                          No uploaded documents
                         </p>
                       </div>
                     )}
