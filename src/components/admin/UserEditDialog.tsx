@@ -46,6 +46,13 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Sync state with user prop when it changes
+  useEffect(() => {
+    setDisplayName(user.display_name || '');
+    setUserType(user.user_type || 'agent_user');
+    setFotoPerfil(user.foto_perfil || null);
+  }, [user]);
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
