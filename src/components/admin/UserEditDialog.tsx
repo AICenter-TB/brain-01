@@ -47,8 +47,18 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Sync state with user prop when it changes or when dialog opens
+  useEffect(() => {
+    if (open) {
+      // Force refetch user data when dialog opens
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    }
+  }, [open, queryClient]);
+
   // Sync state with user prop when it changes
   useEffect(() => {
+    console.log('User data:', user);
+    console.log('User foto_perfil:', user.foto_perfil);
     setDisplayName(user.display_name || '');
     setUserType(user.user_type || 'agent_user');
     setPreviewUrl(user.foto_perfil || null);
@@ -276,14 +286,26 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         <div className="space-y-6">
           {/* Profile Photo */}
           <div className="flex flex-col items-center gap-4 pb-4 border-b border-border">
-            <Avatar className="h-24 w-24">
+            <div className="text-xs text-muted-foreground">
+              URL: {previewUrl || 'Nenhuma imagem'}
+            </div>
+            <Avatar className="h-24 w-24 border-2 border-border">
               {previewUrl ? (
-                <AvatarImage src={previewUrl} alt={displayName || 'User'} />
-              ) : (
-                <AvatarFallback className="bg-muted">
-                  <UserIcon className="h-12 w-12 text-muted-foreground" />
-                </AvatarFallback>
-              )}
+                <AvatarImage 
+                  src={previewUrl} 
+                  alt={displayName || 'User'}
+                  onError={(e) => {
+                    console.error('Erro ao carregar imagem:', previewUrl);
+                    console.error('Erro:', e);
+                  }}
+                  onLoad={() => {
+                    console.log('Imagem carregada com sucesso:', previewUrl);
+                  }}
+                />
+              ) : null}
+              <AvatarFallback className="bg-muted">
+                <UserIcon className="h-12 w-12 text-muted-foreground" />
+              </AvatarFallback>
             </Avatar>
             <div className="flex flex-col items-center gap-2">
               <Label htmlFor="photo-upload" className="cursor-pointer">
