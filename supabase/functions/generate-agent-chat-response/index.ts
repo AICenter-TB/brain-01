@@ -60,15 +60,22 @@ serve(async (req) => {
       throw new Error('Project not found');
     }
 
-    // Build system prompt with agent and project information
+    // Build system prompt with agent information
     let systemPrompt = `You are ${agentData.name}, ${agentData.description}.
 
 ${agentData.prompt || ''}`;
 
-    // Add project context only if requested
-    if (include_project_vectorization) {
+    const hasDocuments = document_context.length > 0;
+    const hasProjectVectorization = include_project_vectorization;
+
+    // SCENARIO 1: No flags (no vectorization, no documents)
+    // Agent interacts only with agent prompt - already set above
+    
+    // SCENARIO 2: Include Project flag enabled (no documents)
+    if (hasProjectVectorization && !hasDocuments) {
       systemPrompt += `
 
+PROJECT CONTEXT:
 You are working on the project: ${projectData.nome}
 Project description: ${projectData.descricao || 'No description available'}
 Client: ${projectData.cliente || 'Not specified'}
@@ -86,20 +93,41 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
         const projectContext = projectVectors.map(v => v.content).join('\n\n');
         systemPrompt += `\n\nPROJECT VECTORIZED DATA:\n${projectContext}`;
       }
+
+      systemPrompt += '\n\nAnalyze the project and provide insights based on the project context and vectorized data.';
     }
-
-    systemPrompt += '\n\nSELECTED DOCUMENTS CONTEXT:';
-
-    // Add selected documents context
-    if (document_context.length > 0) {
+    
+    // SCENARIO 3 & 4: Documents selected
+    if (hasDocuments) {
+      systemPrompt += '\n\nSELECTED DOCUMENTS CONTEXT:';
       systemPrompt += '\n\nThe following documents have been selected for context:';
+      
       document_context.forEach((doc: any, index: number) => {
         const docContent = doc.content || 'No content available';
         systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
       });
-      systemPrompt += '\n\nPlease reference and use the information from these documents when answering the user\'s question.';
-    } else {
-      systemPrompt += '\nNo documents selected. Use general knowledge and project information.';
+
+      // SCENARIO 3: Document + Project Vectorization
+      if (hasProjectVectorization) {
+        // Get project vectorized data
+        const { data: projectVectors, error: vectorError } = await supabase
+          .from('documents')
+          .select('content')
+          .eq('project_id', project_id)
+          .eq('document_type', 'project')
+          .limit(5);
+
+        if (!vectorError && projectVectors && projectVectors.length > 0) {
+          const projectContext = projectVectors.map(v => v.content).join('\n\n');
+          systemPrompt += `\n\nPROJECT VECTORIZED DATA:\n${projectContext}`;
+        }
+
+        systemPrompt += '\n\nAnalyze the selected documents in the context of the project vectorization. Build a comprehensive knowledge base combining document insights with project data.';
+      } 
+      // SCENARIO 4: Document only (no vectorization)
+      else {
+        systemPrompt += '\n\nAnalyze the selected documents and build a knowledge base from the document content only.';
+      }
     }
 
     // Add chat history if exists
