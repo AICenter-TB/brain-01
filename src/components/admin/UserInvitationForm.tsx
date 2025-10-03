@@ -113,29 +113,7 @@ export default function UserInvitationForm() {
     setIsSubmitting(true);
 
     try {
-      let photoUrl: string | null = null;
-
-      // Upload photo to Storage if selected
-      if (selectedFile) {
-        setIsUploadingImage(true);
-        const fileExt = selectedFile.name.split('.').pop();
-        const fileName = `${crypto.randomUUID()}.${fileExt}`;
-        const filePath = `temp/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('profile-pictures')
-          .upload(filePath, selectedFile);
-
-        if (uploadError) throw uploadError;
-
-        const { data: urlData } = supabase.storage
-          .from('profile-pictures')
-          .getPublicUrl(filePath);
-
-        photoUrl = urlData.publicUrl;
-        setIsUploadingImage(false);
-      }
-
+      // Step 1: Create user without photo first
       const invitationData: InvitationData = {
         email: formData.email,
         display_name: formData.display_name,
@@ -144,38 +122,71 @@ export default function UserInvitationForm() {
         user_type: formData.user_type as any,
         expires_in_days: formData.expires_in_days,
         project_assignments: projectAssignments.filter(p => p.project_id),
-        foto_perfil: photoUrl
+        foto_perfil: null
       };
 
       const result = await invitationService.createInvitation(invitationData);
 
-      if (result.success) {
-        toast({
-          title: "Usuário criado!",
-          description: `Usuário criado para ${formData.email} com sucesso.`
-        });
-        
-        // Reset form
-        setFormData({
-          email: '',
-          display_name: '',
-          password: '',
-          user_type: 'agent_user',
-          expires_in_days: 7
-        });
-        setProjectAssignments([]);
-        setSelectedFile(null);
-        setPreviewUrl(null);
-        
-        // Invalidate users query to refresh the list
-        queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-      } else {
-        toast({
-          title: "Erro ao criar usuário",
-          description: result.error,
-          variant: "destructive"
-        });
+      if (!result.success) {
+        throw new Error(result.error || 'Erro ao criar usuário');
       }
+
+      // Step 2: If photo selected, upload it and update profile
+      if (selectedFile && result.user?.id) {
+        setIsUploadingImage(true);
+        const userId = result.user.id;
+        const fileExt = selectedFile.name.split('.').pop();
+        const fileName = `${userId}.${fileExt}`;
+        const filePath = `${userId}/${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('profile-pictures')
+          .upload(filePath, selectedFile, {
+            upsert: true
+          });
+
+        if (uploadError) {
+          console.error('Upload error:', uploadError);
+          throw uploadError;
+        }
+
+        const { data: urlData } = supabase.storage
+          .from('profile-pictures')
+          .getPublicUrl(filePath);
+
+        // Update profile with photo URL
+        const { error: updateError } = await supabase
+          .from('profiles')
+          .update({ foto_perfil: urlData.publicUrl })
+          .eq('id', userId);
+
+        if (updateError) {
+          console.error('Update error:', updateError);
+          throw updateError;
+        }
+
+        setIsUploadingImage(false);
+      }
+
+      toast({
+        title: "Usuário criado!",
+        description: `Usuário criado para ${formData.email} com sucesso.`
+      });
+      
+      // Reset form
+      setFormData({
+        email: '',
+        display_name: '',
+        password: '',
+        user_type: 'agent_user',
+        expires_in_days: 7
+      });
+      setProjectAssignments([]);
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      
+      // Invalidate users query to refresh the list
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     } catch (error: any) {
       toast({
         title: "Erro ao criar usuário",

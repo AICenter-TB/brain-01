@@ -57,8 +57,6 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
 
   // Sync state with user prop when it changes
   useEffect(() => {
-    console.log('User data:', user);
-    console.log('User foto_perfil:', user.foto_perfil);
     setDisplayName(user.display_name || '');
     setUserType(user.user_type || 'agent_user');
     setPreviewUrl(user.foto_perfil || null);
@@ -286,21 +284,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         <div className="space-y-6">
           {/* Profile Photo */}
           <div className="flex flex-col items-center gap-4 pb-4 border-b border-border">
-            <div className="text-xs text-muted-foreground">
-              URL: {previewUrl || 'Nenhuma imagem'}
-            </div>
             <Avatar className="h-24 w-24 border-2 border-border">
               {previewUrl ? (
                 <AvatarImage 
                   src={previewUrl} 
                   alt={displayName || 'User'}
-                  onError={(e) => {
-                    console.error('Erro ao carregar imagem:', previewUrl);
-                    console.error('Erro:', e);
-                  }}
-                  onLoad={() => {
-                    console.log('Imagem carregada com sucesso:', previewUrl);
-                  }}
                 />
               ) : null}
               <AvatarFallback className="bg-muted">
