@@ -20,6 +20,62 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
         continue;
       }
       
+      // Detect markdown tables
+      if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+        const tableLines: string[] = [line];
+        let j = i + 1;
+        
+        // Collect all consecutive table lines
+        while (j < lines.length && lines[j].trim().startsWith('|') && lines[j].trim().endsWith('|')) {
+          tableLines.push(lines[j]);
+          j++;
+        }
+        
+        if (tableLines.length >= 2) {
+          // Parse table
+          const headers = tableLines[0]
+            .split('|')
+            .filter(cell => cell.trim())
+            .map(cell => cell.trim());
+          
+          const dataRows = tableLines.slice(2).map(row =>
+            row.split('|')
+              .filter(cell => cell.trim())
+              .map(cell => cell.trim())
+          );
+          
+          formatted.push(
+            <div key={i} className="my-4 overflow-x-auto">
+              <table className="min-w-full border-collapse border border-border rounded-lg">
+                <thead className="bg-muted">
+                  <tr>
+                    {headers.map((header, idx) => (
+                      <th key={idx} className="border border-border px-4 py-2 text-left font-semibold text-foreground">
+                        {formatInlineMarkdown(header)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {dataRows.map((row, rowIdx) => (
+                    <tr key={rowIdx} className="hover:bg-muted/50">
+                      {row.map((cell, cellIdx) => (
+                        <td key={cellIdx} className="border border-border px-4 py-2 text-foreground">
+                          {formatInlineMarkdown(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+          
+          i = j - 1; // Skip processed table lines
+          continue;
+        }
+      }
+      
       // Detect markdown headers (###, ##, #)
       const headerMatch = line.match(/^(#{1,6})\s*(.+)$/);
       if (headerMatch) {
