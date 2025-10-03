@@ -9,11 +9,14 @@ import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
 import Header from '@/components/Header';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
 
 const Messages = () => {
   const { id: projectId } = useParams<{ id: string }>();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isProjectOwner, setIsProjectOwner] = useState(false);
+  const { isAdmin } = useAuth();
   
   const {
     blocks,
@@ -32,9 +35,30 @@ const Messages = () => {
     createNotificationForMessage
   } = useMessages(projectId!);
 
+  // Verificar se usuário é dono do projeto
+  useEffect(() => {
+    const checkProjectOwner = async () => {
+      if (!projectId) return;
+      
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) return;
+
+      const { data: project } = await supabase
+        .from('projects')
+        .select('user_id')
+        .eq('id', projectId)
+        .single();
+
+      setIsProjectOwner(project?.user_id === user.user.id);
+    };
+
+    checkProjectOwner();
+  }, [projectId]);
+
+  // Criar bloco geral apenas se for admin ou dono do projeto
   useEffect(() => {
     const initializeGeneralBlock = async () => {
-      if (!isLoading && blocks.length === 0 && projectId) {
+      if (!isLoading && blocks.length === 0 && projectId && (isProjectOwner || isAdmin())) {
         // Verificar se já existe um bloco geral antes de criar
         const { data: existingGeneral } = await supabase
           .from('message_blocks')
@@ -58,7 +82,7 @@ const Messages = () => {
     };
 
     initializeGeneralBlock();
-  }, [isLoading, blocks.length, projectId]);
+  }, [isLoading, blocks.length, projectId, isProjectOwner, isAdmin]);
 
   return (
     <div className="flex flex-col h-screen bg-background">
@@ -67,15 +91,17 @@ const Messages = () => {
       <div className="flex-1 flex overflow-hidden">
         {/* Canvas Principal */}
         <div className="flex-1 relative overflow-hidden">
-          <div className="absolute top-4 left-4 z-10 flex gap-2">
-            <Button
-              onClick={() => setIsCreateDialogOpen(true)}
-              className="bg-primary hover:bg-primary/90 shadow-lg"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Novo Bloco
-            </Button>
-          </div>
+          {(isProjectOwner || isAdmin()) && (
+            <div className="absolute top-4 left-4 z-10 flex gap-2">
+              <Button
+                onClick={() => setIsCreateDialogOpen(true)}
+                className="bg-primary hover:bg-primary/90 shadow-lg"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Novo Bloco
+              </Button>
+            </div>
+          )}
 
           <MessagesFlow
             blocks={blocks}
@@ -101,6 +127,7 @@ const Messages = () => {
               members={members}
               addMemberToBlock={addMemberToBlock}
               removeMemberFromBlock={removeMemberFromBlock}
+              canManageMembers={isProjectOwner || isAdmin()}
             />
           </div>
           

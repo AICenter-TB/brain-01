@@ -20,13 +20,15 @@ interface UserSidebarProps {
   members: any[];
   addMemberToBlock: (blockId: string, userId: string) => Promise<void>;
   removeMemberFromBlock: (blockId: string, userId: string) => Promise<void>;
+  canManageMembers: boolean;
 }
 
 export const UserSidebar = ({
   blocks,
   members,
   addMemberToBlock,
-  removeMemberFromBlock
+  removeMemberFromBlock,
+  canManageMembers
 }: UserSidebarProps) => {
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,7 +107,7 @@ export const UserSidebar = ({
                   {user.email}
                 </p>
               </div>
-              {selectedBlock && (
+              {selectedBlock && canManageMembers && (
                 <Button
                   size="sm"
                   variant={isUserInBlock(user.id, selectedBlock) ? 'destructive' : 'default'}
