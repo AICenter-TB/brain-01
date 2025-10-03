@@ -1633,6 +1633,10 @@ export type Database = {
         Args: { "": unknown }
         Returns: unknown
       }
+      is_block_member: {
+        Args: { _block_id: string; _user_id: string }
+        Returns: boolean
+      }
       ivfflat_bit_support: {
         Args: { "": unknown }
         Returns: unknown
