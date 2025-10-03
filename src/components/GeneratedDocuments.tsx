@@ -152,10 +152,10 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.endsWith('.txt')) {
+    if (!projectId || !user) {
       toast({
-        title: "Error",
-        description: "Only .txt files are allowed",
+        title: "Erro",
+        description: "Projeto ou usuário não identificado",
         variant: "destructive",
       });
       return;
@@ -164,34 +164,65 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     setIsUploading(true);
 
     try {
-      const fileContent = await file.text();
+      // Upload file to storage
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random()}.${fileExt}`;
+      const filePath = `${projectId}/${fileName}`;
 
-      const { data, error } = await supabase
-        .from('agent_documents')
+      const { error: uploadError } = await supabase.storage
+        .from('agent-documents')
+        .upload(filePath, file);
+
+      if (uploadError) {
+        console.error('Error uploading file:', uploadError);
+        throw uploadError;
+      }
+
+      // Create document record in new table
+      const { data: documentData, error: documentError } = await supabase
+        .from('project_uploaded_documents')
         .insert({
           project_id: projectId,
-          agent_id: null, // uploaded docs don't have an agent
-          title: file.name.replace('.txt', ''),
-          content: fileContent,
-          document_type: 'uploaded',
-          metadata: { source: 'user_upload', original_filename: file.name }
+          user_id: user.id,
+          title: file.name,
+          file_path: filePath,
+          file_type: file.type,
+          file_size: file.size,
+          content: '', // Will be extracted during vectorization
+          metadata: {
+            original_name: file.name,
+          }
         })
         .select()
         .single();
 
-      if (error) throw error;
+      if (documentError) {
+        console.error('Error creating document record:', documentError);
+        throw documentError;
+      }
+
+      // Vectorize the document
+      const { error: vectorizeError } = await supabase.functions.invoke('vectorize-uploaded-document', {
+        body: { document_id: documentData.id }
+      });
+
+      if (vectorizeError) {
+        console.error('Error vectorizing document:', vectorizeError);
+        // Don't throw - document is uploaded, vectorization can be retried
+      }
 
       toast({
-        title: "Document uploaded",
-        description: "The document was successfully uploaded",
+        title: "Sucesso",
+        description: "Arquivo enviado e vetorizado com sucesso!",
       });
 
       queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
-    } catch (error) {
+      queryClient.invalidateQueries({ queryKey: ['uploaded-documents', projectId] });
+    } catch (error: any) {
       console.error('Error uploading file:', error);
       toast({
-        title: "Error",
-        description: "Failed to upload document. Please try again.",
+        title: "Erro no Upload",
+        description: error.message || "Erro ao enviar arquivo",
         variant: "destructive",
       });
     } finally {

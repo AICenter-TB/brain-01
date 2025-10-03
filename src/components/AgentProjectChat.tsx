@@ -80,7 +80,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   const loadProjectDocuments = async () => {
     try {
-      const { data, error } = await supabase
+      // Load generated documents
+      const { data: generatedDocs, error: generatedError } = await supabase
         .from('agent_documents')
         .select(`
           id,
@@ -96,14 +97,36 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         .eq('project_id', projectId)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (generatedError) throw generatedError;
       
-      const formattedData = (data || []).map(doc => ({
+      // Load uploaded documents
+      const { data: uploadedDocs, error: uploadedError } = await supabase
+        .from('project_uploaded_documents')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+
+      if (uploadedError) throw uploadedError;
+
+      // Format generated documents
+      const formattedGenerated = (generatedDocs || []).map(doc => ({
         ...doc,
         agents: Array.isArray(doc.agents) && doc.agents.length > 0 ? doc.agents[0] : null
       }));
+
+      // Format uploaded documents
+      const formattedUploaded = (uploadedDocs || []).map(doc => ({
+        id: doc.id,
+        title: doc.title,
+        content: doc.content || '',
+        document_type: 'uploaded',
+        created_at: doc.created_at,
+        agent_id: '',
+        agents: null
+      }));
       
-      setProjectDocuments(formattedData);
+      // Combine both
+      setProjectDocuments([...formattedGenerated, ...formattedUploaded]);
     } catch (error) {
       console.error('Error loading documents:', error);
     }
