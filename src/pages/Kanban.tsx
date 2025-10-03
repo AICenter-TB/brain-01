@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, Pencil, Trash2, GripVertical } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { useKanban, KanbanColumn, KanbanTask } from '@/hooks/useKanban';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CreateColumnDialog } from '@/components/kanban/CreateColumnDialog';
 import { CreateTaskDialog } from '@/components/kanban/CreateTaskDialog';
 import { EditColumnDialog } from '@/components/kanban/EditColumnDialog';
+import { DroppableColumn } from '@/components/kanban/DroppableColumn';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +22,7 @@ import {
 import {
   DndContext,
   DragEndEvent,
+  DragOverEvent,
   DragOverlay,
   DragStartEvent,
   closestCorners,
@@ -30,85 +30,8 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-
-const priorityColors = {
-  high: 'bg-destructive text-destructive-foreground',
-  medium: 'bg-warning text-warning-foreground',
-  low: 'bg-muted text-muted-foreground',
-};
-
-interface SortableTaskProps {
-  task: KanbanTask;
-  onDelete: () => void;
-}
-
-function SortableTask({ task, onDelete }: SortableTaskProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: task.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-  };
-
-  return (
-    <Card
-      ref={setNodeRef}
-      style={style}
-      className="p-4 cursor-move hover:shadow-md transition-shadow w-full"
-      {...attributes}
-      {...listeners}
-    >
-      <div className="flex items-start gap-2 w-full overflow-hidden">
-        <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-        <div className="flex-1 min-w-0 overflow-hidden" style={{ borderLeft: `4px solid ${task.color}`, paddingLeft: '8px' }}>
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <h4 className="font-medium text-sm line-clamp-2 flex-1 break-words">
-              {task.title}
-            </h4>
-            <div className="flex items-center gap-1 shrink-0">
-              <Badge
-                variant="outline"
-                className={`text-xs whitespace-nowrap ${priorityColors[task.priority as keyof typeof priorityColors]}`}
-              >
-                {task.priority}
-              </Badge>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 text-destructive hover:text-destructive"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-              >
-                <Trash2 className="h-3 w-3" />
-              </Button>
-            </div>
-          </div>
-          {task.description && (
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-2 break-words">
-              {task.description}
-            </p>
-          )}
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="capitalize">{task.status}</span>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-}
+import { Card } from '@/components/ui/card';
+import { GripVertical } from 'lucide-react';
 
 export default function Kanban() {
   const { id } = useParams<{ id: string }>();
@@ -139,30 +62,72 @@ export default function Kanban() {
     }
   };
 
+  const handleDragOver = (event: DragOverEvent) => {
+    const { active, over } = event;
+    if (!over) return;
+
+    const activeId = active.id;
+    const overId = over.id;
+
+    if (activeId === overId) return;
+
+    const activeColumn = kanban?.columns.find((col) =>
+      col.tasks.some((task) => task.id === activeId)
+    );
+    const overColumn = kanban?.columns.find(
+      (col) => col.id === overId || col.tasks.some((task) => task.id === overId)
+    );
+
+    if (!activeColumn || !overColumn) return;
+    if (activeColumn.id === overColumn.id) return;
+
+    // Move task between columns visually
+    const activeTask = activeColumn.tasks.find((t) => t.id === activeId);
+    if (!activeTask) return;
+
+    moveTask(activeTask.id, overColumn.id, overColumn.tasks.length);
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
-    setActiveTask(null);
-
-    if (!over || active.id === over.id) return;
+    if (!over || active.id === over.id) {
+      setActiveTask(null);
+      return;
+    }
 
     const activeTask = kanban?.columns
       .flatMap((col) => col.tasks)
       .find((t) => t.id === active.id);
 
-    if (!activeTask) return;
+    if (!activeTask) {
+      setActiveTask(null);
+      return;
+    }
 
-    // Find the column the task is being dropped into
-    const overColumn = kanban?.columns.find(
-      (col) =>
-        col.id === over.id || col.tasks.some((t) => t.id === over.id)
-    );
+    // Check if dropped on a column or a task
+    const overColumn = kanban?.columns.find((col) => col.id === over.id);
+    const overTask = kanban?.columns
+      .flatMap((col) => col.tasks)
+      .find((t) => t.id === over.id);
 
-    if (!overColumn) return;
+    let targetColumn: KanbanColumn | undefined;
+    let targetPosition = 0;
 
-    const overTask = overColumn.tasks.find((t) => t.id === over.id);
-    const newPosition = overTask ? overTask.position : overColumn.tasks.length;
+    if (overColumn) {
+      targetColumn = overColumn;
+      targetPosition = overColumn.tasks.length;
+    } else if (overTask) {
+      targetColumn = kanban?.columns.find((col) =>
+        col.tasks.some((t) => t.id === overTask.id)
+      );
+      targetPosition = overTask.position;
+    }
 
-    moveTask(activeTask.id, overColumn.id, newPosition);
+    if (targetColumn && targetColumn.id !== activeTask.column_id) {
+      moveTask(activeTask.id, targetColumn.id, targetPosition);
+    }
+
+    setActiveTask(null);
   };
 
   const handleCreateTask = (task: { title: string; description?: string; priority: string; color: string }) => {
@@ -239,78 +204,31 @@ export default function Kanban() {
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
         >
           <div className="flex gap-4 overflow-x-auto pb-4">
             {kanban.columns.map((column) => (
-              <Card
+              <DroppableColumn
                 key={column.id}
-                className="flex flex-col w-[320px] max-w-[320px] min-h-[500px] border-t-4 shrink-0"
-                style={{ borderTopColor: column.color }}
-              >
-                <div className="p-4 border-b">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-semibold text-lg">{column.title}</h3>
-                    <div className="flex items-center gap-1">
-                      <Badge variant="secondary">{column.tasks.length}</Badge>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() => setEditingColumn(column)}
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-destructive hover:text-destructive"
-                        onClick={() => setDeletingColumn(column)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => setShowCreateTask(column.id)}
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Task
-                  </Button>
-                </div>
-
-                <SortableContext
-                  items={column.tasks.map((t) => t.id)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <div className="flex-1 p-4 space-y-3 overflow-y-auto overflow-x-hidden">
-                    {column.tasks.map((task) => (
-                      <SortableTask
-                        key={task.id}
-                        task={task}
-                        onDelete={() => setDeletingTask(task)}
-                      />
-                    ))}
-                    {column.tasks.length === 0 && (
-                      <div className="text-center py-8 text-muted-foreground text-sm">
-                        No tasks yet
-                      </div>
-                    )}
-                  </div>
-                </SortableContext>
-              </Card>
+                column={column}
+                onAddTask={() => setShowCreateTask(column.id)}
+                onEditColumn={() => setEditingColumn(column)}
+                onDeleteColumn={() => setDeletingColumn(column)}
+                onDeleteTask={setDeletingTask}
+              />
             ))}
           </div>
 
           <DragOverlay>
             {activeTask ? (
-              <Card className="p-4 cursor-move shadow-lg rotate-3">
+              <Card className="p-4 cursor-move shadow-lg rotate-3 w-[288px]">
                 <div className="flex items-start gap-2">
                   <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                  <div className="flex-1" style={{ borderLeft: `4px solid ${activeTask.color}`, paddingLeft: '8px' }}>
+                  <div
+                    className="flex-1"
+                    style={{ borderLeft: `4px solid ${activeTask.color}`, paddingLeft: '8px' }}
+                  >
                     <h4 className="font-medium text-sm">{activeTask.title}</h4>
                   </div>
                 </div>

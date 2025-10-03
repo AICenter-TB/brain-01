@@ -168,6 +168,27 @@ export function useKanban(projectId: string) {
   };
 
   const moveTask = async (taskId: string, newColumnId: string, newPosition: number) => {
+    if (!kanban) return;
+
+    // Optimistic update
+    const updatedColumns = kanban.columns.map(col => {
+      if (col.id === newColumnId) {
+        const otherTasks = col.tasks.filter(t => t.id !== taskId);
+        const movedTask = kanban.columns
+          .flatMap(c => c.tasks)
+          .find(t => t.id === taskId);
+        
+        if (movedTask) {
+          const taskWithNewColumn = { ...movedTask, column_id: newColumnId, position: newPosition };
+          otherTasks.splice(newPosition, 0, taskWithNewColumn);
+          return { ...col, tasks: otherTasks };
+        }
+      }
+      return { ...col, tasks: col.tasks.filter(t => t.id !== taskId) };
+    });
+
+    setKanban({ ...kanban, columns: updatedColumns });
+
     try {
       const { error } = await supabase
         .from('kanban_tasks')
@@ -178,8 +199,35 @@ export function useKanban(projectId: string) {
         .eq('id', taskId);
 
       if (error) throw error;
+    } catch (error) {
+      console.error('Error moving task:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to move task',
+        variant: 'destructive',
+      });
+      fetchKanban();
+    }
+  };
 
-      await fetchKanban();
+  const updateTask = async (taskId: string, updates: Partial<KanbanTask>) => {
+    if (!kanban) return;
+
+    // Optimistic update
+    const updatedColumns = kanban.columns.map(col => ({
+      ...col,
+      tasks: col.tasks.map(t => t.id === taskId ? { ...t, ...updates } : t)
+    }));
+
+    setKanban({ ...kanban, columns: updatedColumns });
+
+    try {
+      const { error } = await supabase
+        .from('kanban_tasks')
+        .update(updates)
+        .eq('id', taskId);
+
+      if (error) throw error;
     } catch (error) {
       console.error('Error moving task:', error);
       toast({
@@ -190,25 +238,6 @@ export function useKanban(projectId: string) {
     }
   };
 
-  const updateTask = async (taskId: string, updates: Partial<KanbanTask>) => {
-    try {
-      const { error } = await supabase
-        .from('kanban_tasks')
-        .update(updates)
-        .eq('id', taskId);
-
-      if (error) throw error;
-
-      await fetchKanban();
-    } catch (error) {
-      console.error('Error updating task:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to update task',
-        variant: 'destructive',
-      });
-    }
-  };
 
   const createColumn = async (title: string, color: string) => {
     if (!kanban) return;
@@ -226,11 +255,12 @@ export function useKanban(projectId: string) {
 
       if (error) throw error;
 
-      await fetchKanban();
       toast({
         title: 'Success',
         description: 'Column created successfully',
       });
+      
+      await fetchKanban();
     } catch (error) {
       console.error('Error creating column:', error);
       toast({
@@ -242,6 +272,14 @@ export function useKanban(projectId: string) {
   };
 
   const updateColumn = async (columnId: string, updates: { title?: string; color?: string }) => {
+    if (!kanban) return;
+
+    // Optimistic update
+    const updatedColumns = kanban.columns.map(col => 
+      col.id === columnId ? { ...col, ...updates } : col
+    );
+    setKanban({ ...kanban, columns: updatedColumns });
+
     try {
       const { error } = await supabase
         .from('kanban_columns')
@@ -250,7 +288,6 @@ export function useKanban(projectId: string) {
 
       if (error) throw error;
 
-      await fetchKanban();
       toast({
         title: 'Success',
         description: 'Column updated successfully',
@@ -262,10 +299,16 @@ export function useKanban(projectId: string) {
         description: 'Failed to update column',
         variant: 'destructive',
       });
+      fetchKanban();
     }
   };
 
   const deleteColumn = async (columnId: string) => {
+    if (!kanban) return;
+    // Optimistic update
+    const updatedColumns = kanban.columns.filter(col => col.id !== columnId);
+    setKanban({ ...kanban, columns: updatedColumns });
+
     try {
       const { error } = await supabase
         .from('kanban_columns')
@@ -274,7 +317,6 @@ export function useKanban(projectId: string) {
 
       if (error) throw error;
 
-      await fetchKanban();
       toast({
         title: 'Success',
         description: 'Column deleted successfully',
@@ -286,6 +328,7 @@ export function useKanban(projectId: string) {
         description: 'Failed to delete column',
         variant: 'destructive',
       });
+      fetchKanban();
     }
   };
 
@@ -308,11 +351,12 @@ export function useKanban(projectId: string) {
 
       if (error) throw error;
 
-      await fetchKanban();
       toast({
         title: 'Success',
         description: 'Task created successfully',
       });
+      
+      await fetchKanban();
     } catch (error) {
       console.error('Error creating task:', error);
       toast({
@@ -324,6 +368,15 @@ export function useKanban(projectId: string) {
   };
 
   const deleteTask = async (taskId: string) => {
+    if (!kanban) return;
+
+    // Optimistic update
+    const updatedColumns = kanban.columns.map(col => ({
+      ...col,
+      tasks: col.tasks.filter(t => t.id !== taskId)
+    }));
+    setKanban({ ...kanban, columns: updatedColumns });
+
     try {
       const { error } = await supabase
         .from('kanban_tasks')
@@ -332,7 +385,6 @@ export function useKanban(projectId: string) {
 
       if (error) throw error;
 
-      await fetchKanban();
       toast({
         title: 'Success',
         description: 'Task deleted successfully',
@@ -344,8 +396,10 @@ export function useKanban(projectId: string) {
         description: 'Failed to delete task',
         variant: 'destructive',
       });
+      fetchKanban();
     }
   };
+
 
   useEffect(() => {
     if (projectId) {
