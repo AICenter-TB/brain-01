@@ -41,11 +41,17 @@ const BlockNode = ({ data }: any) => {
   const [newMessage, setNewMessage] = useState('');
   const [chatHeight, setChatHeight] = useState(300);
   const [isResizing, setIsResizing] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   
   const handleSendMessage = async () => {
-    if (!newMessage.trim()) return;
-    await data.onSendMessage(newMessage);
-    setNewMessage('');
+    if (!newMessage.trim() || isSending) return;
+    setIsSending(true);
+    try {
+      await data.onSendMessage(newMessage);
+      setNewMessage('');
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -142,11 +148,16 @@ const BlockNode = ({ data }: any) => {
                   placeholder="Digite uma mensagem..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                  onKeyDown={(e) => e.key === 'Enter' && !isSending && handleSendMessage()}
+                  disabled={isSending}
                   className="text-sm"
                 />
-                <Button size="sm" onClick={handleSendMessage}>
-                  <LucideIcons.Send className="w-4 h-4" />
+                <Button size="sm" onClick={handleSendMessage} disabled={isSending || !newMessage.trim()}>
+                  {isSending ? (
+                    <LucideIcons.Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <LucideIcons.Send className="w-4 h-4" />
+                  )}
                 </Button>
               </div>
             </div>
@@ -371,8 +382,10 @@ const MessagesFlow = ({
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         fitView
+        fitViewOptions={{ padding: 0.3, minZoom: 0.4, maxZoom: 1 }}
         minZoom={0.2}
         maxZoom={2}
+        defaultViewport={{ x: 0, y: 0, zoom: 0.6 }}
       >
         <Controls />
         <MiniMap 

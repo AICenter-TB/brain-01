@@ -98,6 +98,12 @@ verify_jwt = true
 [functions.process-message]
 verify_jwt = true
 
+[functions.intelligent-chat]
+verify_jwt = true
+
+[functions.vectorize-message]
+verify_jwt = true
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083

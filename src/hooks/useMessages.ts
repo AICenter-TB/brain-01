@@ -277,20 +277,36 @@ export const useMessages = (projectId: string) => {
       if (processError) {
         console.error('Error processing message:', processError);
         // Se falhar, enviar mensagem original
-        const { error } = await supabase.from('messages').insert({
+        const { data: insertedMessage, error } = await supabase.from('messages').insert({
           block_id: blockId,
           user_id: user.user.id,
           content
-        });
+        }).select().single();
+        
         if (error) throw error;
+        
+        // Vetorizar mensagem em background
+        if (insertedMessage) {
+          supabase.functions.invoke('vectorize-message', {
+            body: { messageId: insertedMessage.id }
+          }).catch(err => console.error('Error vectorizing message:', err));
+        }
       } else {
         // Usar mensagem processada
-        const { error } = await supabase.from('messages').insert({
+        const { data: insertedMessage, error } = await supabase.from('messages').insert({
           block_id: blockId,
           user_id: user.user.id,
           content: processedData.processedMessage || content
-        });
+        }).select().single();
+        
         if (error) throw error;
+        
+        // Vetorizar mensagem em background
+        if (insertedMessage) {
+          supabase.functions.invoke('vectorize-message', {
+            body: { messageId: insertedMessage.id }
+          }).catch(err => console.error('Error vectorizing message:', err));
+        }
       }
 
       await loadMessages();
