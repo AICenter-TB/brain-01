@@ -61,6 +61,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   const [includeProjectVectorization, setIncludeProjectVectorization] = useState(true);
   const [useAgentPrompt, setUseAgentPrompt] = useState(true);
+  const [useChatContext, setUseChatContext] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -208,6 +209,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           selected_documents: selectedDocuments,
           include_project_vectorization: includeProjectVectorization,
           use_agent_prompt: useAgentPrompt,
+          use_chat_context: useChatContext,
           save_as_document: generateDocument
         }
       });
@@ -352,17 +354,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
             {/* Message Input with Document Generation Toggle */}
             <div className="space-y-3 mt-4">
               <div className="flex flex-col gap-2 px-1">
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="generate-document"
-                    checked={generateDocument}
-                    onCheckedChange={setGenerateDocument}
-                  />
-                  <Label htmlFor="generate-document" className="text-sm cursor-pointer">
-                    Generate document
-                  </Label>
-                </div>
-                
                 <div className="flex items-center gap-4 flex-wrap">
                   <div className="flex items-center space-x-2">
                     <Checkbox
@@ -383,6 +374,28 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     />
                     <Label htmlFor="include-project" className="text-sm cursor-pointer">
                       Include project
+                    </Label>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="chat-context"
+                      checked={useChatContext}
+                      onCheckedChange={(checked) => setUseChatContext(checked as boolean)}
+                    />
+                    <Label htmlFor="chat-context" className="text-sm cursor-pointer">
+                      Chat context
+                    </Label>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="generate-document"
+                      checked={generateDocument}
+                      onCheckedChange={(checked) => setGenerateDocument(checked as boolean)}
+                    />
+                    <Label htmlFor="generate-document" className="text-sm cursor-pointer">
+                      Generate document
                     </Label>
                   </div>
                 </div>

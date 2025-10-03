@@ -31,6 +31,7 @@ serve(async (req) => {
       chat_history = [],
       include_project_vectorization = true,
       use_agent_prompt = true,
+      use_chat_context = false,
       save_as_document = false,
       selected_documents = []
     } = await req.json();
@@ -137,12 +138,14 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
       }
     }
 
-    // Add chat history if exists
-    if (chat_history.length > 0) {
+    // Add chat history if use_chat_context is true
+    if (use_chat_context && chat_history.length > 0) {
       systemPrompt += '\n\nCONVERSATION HISTORY:\n';
+      systemPrompt += 'Consider the full context of this conversation when responding:\n';
       chat_history.forEach((msg: any) => {
         systemPrompt += `\n${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`;
       });
+      systemPrompt += '\n\nBased on the entire conversation history above, provide a contextual response.';
     }
 
     // Add specific instructions based on request type
