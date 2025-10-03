@@ -17,7 +17,9 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { X, Upload, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserTypeSelect from '@/components/admin/UserTypeSelect';
+import SystemRoleSelect, { SystemRole } from '@/components/admin/SystemRoleSelect';
 import { UserType } from '@/lib/types/userTypes';
+import { userRoleService } from '@/lib/services/userRoleService';
 
 interface User {
   id: string;
@@ -39,6 +41,7 @@ interface UserEditDialogProps {
 export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: UserEditDialogProps) {
   const [displayName, setDisplayName] = useState(user.display_name || '');
   const [userType, setUserType] = useState<UserType>(user.user_type || 'agent_user');
+  const [systemRole, setSystemRole] = useState<SystemRole>('user');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -54,6 +57,13 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       setUserType(user.user_type || 'agent_user');
       setPreviewUrl(user.foto_perfil || null);
       setSelectedFile(null);
+      
+      // Load current system role
+      const loadSystemRole = async () => {
+        const currentRole = user.roles?.[0]?.role as SystemRole;
+        setSystemRole(currentRole || 'user');
+      };
+      loadSystemRole();
       
       // Force refetch to ensure we have latest data
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -106,10 +116,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, displayName, userType, photoFile }: { 
+    mutationFn: async ({ userId, displayName, userType, systemRole, photoFile }: { 
       userId: string; 
       displayName: string; 
       userType: UserType;
+      systemRole: SystemRole;
       photoFile: File | null;
     }) => {
       let photoUrl: string | null = previewUrl;
@@ -148,6 +159,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         setIsUploadingImage(false);
       }
 
+      // Update profile
       const { error } = await supabase
         .from('profiles')
         .update({ 
@@ -158,6 +170,9 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         .eq('id', userId);
 
       if (error) throw error;
+
+      // Update system role
+      await userRoleService.setUserSystemRole(userId, systemRole);
     },
     onSuccess: () => {
       toast({
@@ -238,6 +253,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       userId: user.id, 
       displayName,
       userType,
+      systemRole,
       photoFile: selectedFile
     });
   };
@@ -347,14 +363,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               />
             </div>
             <div className="sm:col-span-1">
-              <Label>Role do Sistema</Label>
-              <div className="flex gap-2 flex-wrap">
-                {user.roles?.map((role, index) => (
-                  <Badge key={index} variant="secondary">
-                    {role.role}
-                  </Badge>
-                ))}
-              </div>
+              <SystemRoleSelect 
+                value={systemRole}
+                onValueChange={setSystemRole}
+                disabled={updateUserMutation.isPending}
+              />
             </div>
             <div className="sm:col-span-2">
               <Button 
