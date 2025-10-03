@@ -34,6 +34,7 @@ interface User {
   user_type: UserType;
   created_at: string;
   roles: Array<{ role: string }>;
+  foto_perfil?: string | null;
 }
 
 export default function AdminUsers() {
