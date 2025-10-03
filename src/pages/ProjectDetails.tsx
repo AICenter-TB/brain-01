@@ -10,7 +10,7 @@ import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain } from "lucide-react";
-import { AgentChat } from "@/components/AgentChat";
+
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
@@ -242,10 +242,6 @@ export default function ProjectDetails() {
                       </div>
                       <div className="flex items-center gap-2">
                         <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
-                        <AgentChat agent={projectAgent.agent} projectId={id!} onNewResult={() => {
-                        // Recarregar dados quando novo resultado for gerado
-                        window.location.reload();
-                      }} />
                       </div>
                     </div>) : <div className="text-center py-8 text-muted-foreground">
                     No agents linked to project stages yet.
