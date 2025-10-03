@@ -65,21 +65,21 @@ function SortableTask({ task, onDelete }: SortableTaskProps) {
     <Card
       ref={setNodeRef}
       style={style}
-      className="p-4 cursor-move hover:shadow-md transition-shadow"
+      className="p-4 cursor-move hover:shadow-md transition-shadow w-full"
       {...attributes}
       {...listeners}
     >
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-2 w-full overflow-hidden">
         <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-        <div className="flex-1 min-w-0" style={{ borderLeft: `4px solid ${task.color}`, paddingLeft: '8px' }}>
-          <div className="flex items-start justify-between mb-2">
-            <h4 className="font-medium text-sm line-clamp-2 flex-1">
+        <div className="flex-1 min-w-0 overflow-hidden" style={{ borderLeft: `4px solid ${task.color}`, paddingLeft: '8px' }}>
+          <div className="flex items-start justify-between gap-2 mb-2">
+            <h4 className="font-medium text-sm line-clamp-2 flex-1 break-words">
               {task.title}
             </h4>
-            <div className="flex items-center gap-1 ml-2">
+            <div className="flex items-center gap-1 shrink-0">
               <Badge
                 variant="outline"
-                className={`text-xs ${priorityColors[task.priority as keyof typeof priorityColors]}`}
+                className={`text-xs whitespace-nowrap ${priorityColors[task.priority as keyof typeof priorityColors]}`}
               >
                 {task.priority}
               </Badge>
@@ -97,7 +97,7 @@ function SortableTask({ task, onDelete }: SortableTaskProps) {
             </div>
           </div>
           {task.description && (
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+            <p className="text-xs text-muted-foreground line-clamp-2 mb-2 break-words">
               {task.description}
             </p>
           )}
@@ -245,7 +245,7 @@ export default function Kanban() {
             {kanban.columns.map((column) => (
               <Card
                 key={column.id}
-                className="flex flex-col min-w-[320px] min-h-[500px] border-t-4 shrink-0"
+                className="flex flex-col w-[320px] max-w-[320px] min-h-[500px] border-t-4 shrink-0"
                 style={{ borderTopColor: column.color }}
               >
                 <div className="p-4 border-b">
@@ -286,7 +286,7 @@ export default function Kanban() {
                   items={column.tasks.map((t) => t.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="flex-1 p-4 space-y-3 overflow-y-auto">
+                  <div className="flex-1 p-4 space-y-3 overflow-y-auto overflow-x-hidden">
                     {column.tasks.map((task) => (
                       <SortableTask
                         key={task.id}
