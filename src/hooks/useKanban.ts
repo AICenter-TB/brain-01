@@ -170,26 +170,51 @@ export function useKanban(projectId: string) {
   const moveTask = async (taskId: string, newColumnId: string, newPosition: number) => {
     if (!kanban) return;
 
+    // Find source and target columns
+    const sourceColumn = kanban.columns.find((col) =>
+      col.tasks.some((t) => t.id === taskId)
+    );
+    const targetColumn = kanban.columns.find((col) => col.id === newColumnId);
+    
+    if (!sourceColumn || !targetColumn) return;
+
+    const task = sourceColumn.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+
     // Optimistic update
-    const updatedColumns = kanban.columns.map(col => {
-      if (col.id === newColumnId) {
-        const otherTasks = col.tasks.filter(t => t.id !== taskId);
-        const movedTask = kanban.columns
-          .flatMap(c => c.tasks)
-          .find(t => t.id === taskId);
+    const updatedColumns = kanban.columns.map((col) => {
+      if (col.id === sourceColumn.id && col.id === targetColumn.id) {
+        // Same column - reorder
+        const tasksWithoutMoved = col.tasks.filter((t) => t.id !== taskId);
+        tasksWithoutMoved.splice(newPosition, 0, { ...task, position: newPosition });
         
-        if (movedTask) {
-          const taskWithNewColumn = { ...movedTask, column_id: newColumnId, position: newPosition };
-          otherTasks.splice(newPosition, 0, taskWithNewColumn);
-          return { ...col, tasks: otherTasks };
-        }
+        // Update positions for all tasks in column
+        return {
+          ...col,
+          tasks: tasksWithoutMoved.map((t, index) => ({ ...t, position: index })),
+        };
+      } else if (col.id === sourceColumn.id) {
+        // Remove from source
+        return {
+          ...col,
+          tasks: col.tasks.filter((t) => t.id !== taskId).map((t, index) => ({ ...t, position: index })),
+        };
+      } else if (col.id === targetColumn.id) {
+        // Add to target
+        const newTasks = [...col.tasks];
+        newTasks.splice(newPosition, 0, { ...task, column_id: newColumnId, position: newPosition });
+        return {
+          ...col,
+          tasks: newTasks.map((t, index) => ({ ...t, position: index })),
+        };
       }
-      return { ...col, tasks: col.tasks.filter(t => t.id !== taskId) };
+      return col;
     });
 
     setKanban({ ...kanban, columns: updatedColumns });
 
     try {
+      // Update the moved task
       const { error } = await supabase
         .from('kanban_tasks')
         .update({
@@ -199,6 +224,20 @@ export function useKanban(projectId: string) {
         .eq('id', taskId);
 
       if (error) throw error;
+
+      // Update positions for all tasks in the affected columns
+      const tasksToUpdate = updatedColumns
+        .filter((col) => col.id === sourceColumn.id || col.id === targetColumn.id)
+        .flatMap((col) => col.tasks);
+
+      for (const taskToUpdate of tasksToUpdate) {
+        if (taskToUpdate.id !== taskId) {
+          await supabase
+            .from('kanban_tasks')
+            .update({ position: taskToUpdate.position })
+            .eq('id', taskToUpdate.id);
+        }
+      }
     } catch (error) {
       console.error('Error moving task:', error);
       toast({

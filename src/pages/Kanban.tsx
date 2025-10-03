@@ -90,8 +90,9 @@ export default function Kanban() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
+    setActiveTask(null);
+
     if (!over || active.id === over.id) {
-      setActiveTask(null);
       return;
     }
 
@@ -100,9 +101,13 @@ export default function Kanban() {
       .find((t) => t.id === active.id);
 
     if (!activeTask) {
-      setActiveTask(null);
       return;
     }
+
+    // Find which column contains the active task
+    const activeColumn = kanban?.columns.find((col) =>
+      col.tasks.some((t) => t.id === active.id)
+    );
 
     // Check if dropped on a column or a task
     const overColumn = kanban?.columns.find((col) => col.id === over.id);
@@ -114,20 +119,36 @@ export default function Kanban() {
     let targetPosition = 0;
 
     if (overColumn) {
+      // Dropped on a column
       targetColumn = overColumn;
       targetPosition = overColumn.tasks.length;
     } else if (overTask) {
+      // Dropped on a task
       targetColumn = kanban?.columns.find((col) =>
         col.tasks.some((t) => t.id === overTask.id)
       );
-      targetPosition = overTask.position;
+      
+      if (targetColumn) {
+        // If in same column, calculate new position considering the task being moved
+        if (activeColumn?.id === targetColumn.id) {
+          const oldIndex = targetColumn.tasks.findIndex((t) => t.id === active.id);
+          const newIndex = targetColumn.tasks.findIndex((t) => t.id === over.id);
+          
+          if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+            targetPosition = newIndex;
+          } else {
+            return; // Same position, do nothing
+          }
+        } else {
+          // Different column
+          targetPosition = targetColumn.tasks.findIndex((t) => t.id === overTask.id);
+        }
+      }
     }
 
-    if (targetColumn && targetColumn.id !== activeTask.column_id) {
+    if (targetColumn) {
       moveTask(activeTask.id, targetColumn.id, targetPosition);
     }
-
-    setActiveTask(null);
   };
 
   const handleCreateTask = (task: { title: string; description?: string; priority: string; color: string }) => {
