@@ -483,6 +483,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           email: string | null
+          foto_perfil: string | null
           id: string
           updated_at: string
           user_type: Database["public"]["Enums"]["user_type"] | null
@@ -491,6 +492,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          foto_perfil?: string | null
           id: string
           updated_at?: string
           user_type?: Database["public"]["Enums"]["user_type"] | null
@@ -499,6 +501,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          foto_perfil?: string | null
           id?: string
           updated_at?: string
           user_type?: Database["public"]["Enums"]["user_type"] | null

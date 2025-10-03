@@ -54,7 +54,8 @@ export default function AdminUsers() {
           email,
           display_name,
           user_type,
-          created_at
+          created_at,
+          foto_perfil
         `)
         .order('created_at', { ascending: false });
 

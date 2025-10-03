@@ -16,6 +16,7 @@ export interface InvitationData {
   user_type: 'admin' | 'project_manager' | 'client' | 'agent_user' | 'viewer' | 'ai_center';
   project_assignments: ProjectAssignment[];
   expires_in_days?: number;
+  foto_perfil?: string | null;
 }
 
 export interface CreateUserResponse {
@@ -48,7 +49,8 @@ class InvitationService {
           password: data.password,
           user_type: data.user_type,
           system_role: data.system_role,
-          project_assignments: data.project_assignments
+          project_assignments: data.project_assignments,
+          foto_perfil: data.foto_perfil
         }
       });
 

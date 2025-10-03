@@ -13,7 +13,7 @@ serve(async (req) => {
   }
 
   try {
-    const { email, display_name, password, user_type, system_role, project_assignments } = await req.json()
+    const { email, display_name, password, user_type, system_role, project_assignments, foto_perfil } = await req.json()
 
     // Create Supabase admin client
     const supabaseAdmin = createClient(
@@ -54,12 +54,13 @@ serve(async (req) => {
       throw new Error(authError?.message || 'Failed to create user')
     }
 
-    // Update profile with user_type
+    // Update profile with user_type and foto_perfil
     const { error: profileError } = await supabaseAdmin
       .from('profiles')
       .update({ 
         user_type: user_type,
-        display_name: display_name 
+        display_name: display_name,
+        foto_perfil: foto_perfil || null
       })
       .eq('id', userData.user.id)
 

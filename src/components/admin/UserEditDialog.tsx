@@ -13,7 +13,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { X } from 'lucide-react';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { X, Upload, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserTypeSelect from '@/components/admin/UserTypeSelect';
 import { UserType } from '@/lib/types/userTypes';
@@ -25,6 +26,7 @@ interface User {
   user_type: UserType;
   created_at: string;
   roles: Array<{ role: string }>;
+  foto_perfil?: string | null;
 }
 
 interface UserEditDialogProps {
@@ -39,8 +41,63 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const [userType, setUserType] = useState<UserType>(user.user_type || 'agent_user');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
+  const [fotoPerfil, setFotoPerfil] = useState<string | null>(user.foto_perfil || null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Erro",
+        description: "Por favor, selecione apenas arquivos de imagem.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "Erro",
+        description: "A imagem deve ter no máximo 5MB.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsUploadingImage(true);
+
+    try {
+      // Convert image to base64
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        setFotoPerfil(base64String);
+        setIsUploadingImage(false);
+      };
+      reader.onerror = () => {
+        toast({
+          title: "Erro",
+          description: "Falha ao carregar a imagem.",
+          variant: "destructive"
+        });
+        setIsUploadingImage(false);
+      };
+      reader.readAsDataURL(file);
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Falha ao processar a imagem.",
+        variant: "destructive"
+      });
+      setIsUploadingImage(false);
+    }
+  };
 
   const { data: projects } = useQuery({
     queryKey: ['projects-for-assignment'],
@@ -56,16 +113,18 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, displayName, userType }: { 
+    mutationFn: async ({ userId, displayName, userType, fotoPerfil }: { 
       userId: string; 
       displayName: string; 
       userType: UserType;
+      fotoPerfil: string | null;
     }) => {
       const { error } = await supabase
         .from('profiles')
         .update({ 
           display_name: displayName,
-          user_type: userType as any
+          user_type: userType as any,
+          foto_perfil: fotoPerfil
         })
         .eq('id', userId);
 
@@ -147,7 +206,8 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     updateUserMutation.mutate({ 
       userId: user.id, 
       displayName,
-      userType 
+      userType,
+      fotoPerfil
     });
   };
 
@@ -169,34 +229,77 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit User: {user.email}</DialogTitle>
+          <DialogTitle>Editar Usuário: {user.email}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
+          {/* Profile Photo */}
+          <div className="flex flex-col items-center gap-4 pb-4 border-b">
+            <Avatar className="h-24 w-24">
+              {fotoPerfil ? (
+                <AvatarImage src={fotoPerfil} alt={displayName || 'User'} />
+              ) : (
+                <AvatarFallback>
+                  <UserIcon className="h-12 w-12" />
+                </AvatarFallback>
+              )}
+            </Avatar>
+            <div className="flex flex-col items-center gap-2">
+              <Label htmlFor="photo-upload" className="cursor-pointer">
+                <div className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
+                  <Upload className="h-4 w-4" />
+                  {isUploadingImage ? 'Carregando...' : 'Enviar Foto'}
+                </div>
+              </Label>
+              <Input
+                id="photo-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+                disabled={isUploadingImage}
+              />
+              {fotoPerfil && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFotoPerfil(null)}
+                >
+                  Remover Foto
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Máximo 5MB - JPG, PNG, GIF
+              </p>
+            </div>
+          </div>
+
           {/* Basic Info */}
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="displayName">Display Name</Label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label htmlFor="displayName">Nome de Exibição</Label>
               <Input
                 id="displayName"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Enter display name"
+                placeholder="Digite o nome"
               />
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <Label>Email</Label>
               <Input value={user.email} disabled />
             </div>
-            <UserTypeSelect 
-              value={userType}
-              onValueChange={setUserType}
-            />
-            <div>
-              <Label>System Role</Label>
-              <div className="flex gap-2">
+            <div className="sm:col-span-1">
+              <UserTypeSelect 
+                value={userType}
+                onValueChange={setUserType}
+              />
+            </div>
+            <div className="sm:col-span-1">
+              <Label>Role do Sistema</Label>
+              <div className="flex gap-2 flex-wrap">
                 {user.roles?.map((role, index) => (
                   <Badge key={index} variant="secondary">
                     {role.role}
@@ -204,32 +307,34 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                 ))}
               </div>
             </div>
-            <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending}>
-              {updateUserMutation.isPending ? 'Saving...' : 'Save Changes'}
-            </Button>
+            <div className="sm:col-span-2">
+              <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending} className="w-full">
+                {updateUserMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
+              </Button>
+            </div>
           </div>
 
           {/* Project Permissions */}
           <Card>
             <CardHeader>
-              <CardTitle>Project Permissions</CardTitle>
+              <CardTitle>Permissões de Projeto</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Current Project Roles */}
               <div>
-                <Label>Current Project Roles</Label>
+                <Label>Roles de Projeto Atuais</Label>
                 <div className="space-y-2 mt-2">
-                  <p className="text-muted-foreground text-sm">Project roles management will be available in a future update</p>
+                  <p className="text-muted-foreground text-sm">Gerenciamento de roles de projeto estará disponível em breve</p>
                 </div>
               </div>
 
               {/* Assign New Role */}
               <div className="space-y-2">
-                <Label>Assign New Project Role</Label>
-                <div className="flex gap-2">
+                <Label>Atribuir Nova Role de Projeto</Label>
+                <div className="flex flex-col sm:flex-row gap-2">
                   <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
                     <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="Select project" />
+                      <SelectValue placeholder="Selecionar projeto" />
                     </SelectTrigger>
                     <SelectContent>
                       {projects?.map((project) => (
@@ -241,7 +346,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                   </Select>
                   <Select value={selectedRole} onValueChange={setSelectedRole}>
                     <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="Select role" />
+                      <SelectValue placeholder="Selecionar role" />
                     </SelectTrigger>
                     <SelectContent>
                       {projectRoles.map((role) => (
@@ -254,8 +359,9 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                   <Button 
                     onClick={handleAssignRole}
                     disabled={!selectedProjectId || !selectedRole || assignProjectRoleMutation.isPending}
+                    className="sm:w-auto w-full"
                   >
-                    {assignProjectRoleMutation.isPending ? 'Assigning...' : 'Assign'}
+                    {assignProjectRoleMutation.isPending ? 'Atribuindo...' : 'Atribuir'}
                   </Button>
                 </div>
               </div>
