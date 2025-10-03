@@ -1,7 +1,5 @@
-const CACHE_NAME = 'brain-v2';
+const CACHE_NAME = 'brain-v3';
 const urlsToCache = [
-  '/',
-  '/index.html',
   '/favicon.png',
   '/social-banner.png'
 ];
@@ -16,12 +14,19 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Don't cache JavaScript modules and JSON files to avoid MIME type issues
-  if (event.request.url.includes('.js') || event.request.url.includes('.json')) {
+  // Network-first strategy for HTML, JS, JSON, and CSS to avoid stale content
+  if (
+    event.request.url.includes('.html') ||
+    event.request.url.includes('.js') || 
+    event.request.url.includes('.json') ||
+    event.request.url.includes('.css') ||
+    event.request.method !== 'GET'
+  ) {
     event.respondWith(fetch(event.request));
     return;
   }
   
+  // Cache-first strategy only for static assets
   event.respondWith(
     caches.match(event.request)
       .then((response) => response || fetch(event.request))
