@@ -214,82 +214,91 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
 
       console.log('Document saved:', document.id);
 
-      // Find the current or upcoming stage for this agent
-      console.log('Looking for stage associated with agent:', agentData.name);
+      // Find stages linked to this agent through the stages table
+      console.log('Looking for stages linked to agent ID:', agentData.id);
       
-      const { data: projectStages, error: stagesError } = await supabase
-        .from('project_stages')
-        .select('id, agentes_ia, status, nome')
-        .eq('project_id', projectData.id)
-        .order('inicio', { ascending: true });
+      // First, get all stages from the stages table that are linked to this agent
+      const { data: linkedStages, error: linkedStagesError } = await supabase
+        .from('stages')
+        .select('id, name, agent_id')
+        .eq('agent_id', agentData.id);
 
-      console.log('Project stages found:', projectStages);
+      console.log('Stages linked to agent in stages table:', linkedStages);
 
-      if (!stagesError && projectStages && projectStages.length > 0) {
-        // Find a stage that:
-        // 1. Is associated with this agent (in agentes_ia array)
-        // 2. Is not yet completed
-        const associatedStage = projectStages.find(stage => {
-          console.log('Checking stage:', stage.nome, 'agentes_ia:', stage.agentes_ia, 'includes agent?', stage.agentes_ia?.includes(agentData.name));
-          return stage.agentes_ia && 
-                 Array.isArray(stage.agentes_ia) &&
-                 stage.agentes_ia.includes(agentData.name) &&
-                 stage.status !== 'completed';
-        });
+      if (!linkedStagesError && linkedStages && linkedStages.length > 0) {
+        // Now find project_stages that match any of these stage definitions
+        const { data: projectStages, error: projectStagesError } = await supabase
+          .from('project_stages')
+          .select('id, nome, status, agentes_ia')
+          .eq('project_id', projectData.id)
+          .order('inicio', { ascending: true });
 
-        console.log('Associated stage found:', associatedStage);
+        console.log('Project stages:', projectStages);
 
-        if (associatedStage) {
-          console.log('Creating stage completion request for stage:', associatedStage.id);
-          
-          // Check if request already exists for this stage and agent
-          const { data: existingRequest } = await supabase
-            .from('stage_completion_requests')
-            .select('id')
-            .eq('stage_id', associatedStage.id)
-            .eq('agent_id', agentData.id)
-            .eq('status', 'pending')
-            .maybeSingle();
+        if (!projectStagesError && projectStages && projectStages.length > 0) {
+          // Find a project stage that matches any linked stage name and is not completed
+          const matchedStage = projectStages.find(projectStage => {
+            const stageMatch = linkedStages.some(linkedStage => 
+              projectStage.nome.toLowerCase().includes(linkedStage.name.toLowerCase()) ||
+              linkedStage.name.toLowerCase().includes(projectStage.nome.toLowerCase())
+            );
+            console.log('Checking project stage:', projectStage.nome, 'matches linked stage?', stageMatch, 'status:', projectStage.status);
+            return stageMatch && projectStage.status !== 'completed';
+          });
 
-          if (existingRequest) {
-            console.log('Request already exists, updating document_id');
-            const { error: updateError } = await supabase
+          console.log('Matched stage:', matchedStage);
+
+          if (matchedStage) {
+            console.log('Creating stage completion request for project stage:', matchedStage.id);
+            
+            // Check if request already exists for this stage and agent
+            const { data: existingRequest } = await supabase
               .from('stage_completion_requests')
-              .update({ document_id: document.id })
-              .eq('id', existingRequest.id);
+              .select('id')
+              .eq('stage_id', matchedStage.id)
+              .eq('agent_id', agentData.id)
+              .eq('status', 'pending')
+              .maybeSingle();
 
-            if (updateError) {
-              console.error('Error updating stage completion request:', updateError);
+            if (existingRequest) {
+              console.log('Request already exists, updating document_id');
+              const { error: updateError } = await supabase
+                .from('stage_completion_requests')
+                .update({ document_id: document.id })
+                .eq('id', existingRequest.id);
+
+              if (updateError) {
+                console.error('Error updating stage completion request:', updateError);
+              } else {
+                console.log('Stage completion request updated successfully');
+              }
             } else {
-              console.log('Stage completion request updated successfully');
+              console.log('Creating new stage completion request');
+              const { data: newRequest, error: requestError } = await supabase
+                .from('stage_completion_requests')
+                .insert({
+                  project_id: projectData.id,
+                  stage_id: matchedStage.id,
+                  agent_id: agentData.id,
+                  document_id: document.id,
+                  requested_by: projectData.user_id,
+                  status: 'pending'
+                })
+                .select();
+
+              if (requestError) {
+                console.error('Error creating stage completion request:', requestError);
+                console.error('Request error details:', JSON.stringify(requestError));
+              } else {
+                console.log('Stage completion request created successfully:', newRequest);
+              }
             }
           } else {
-            console.log('Creating new stage completion request');
-            const { data: newRequest, error: requestError } = await supabase
-              .from('stage_completion_requests')
-              .insert({
-                project_id: projectData.id,
-                stage_id: associatedStage.id,
-                agent_id: agentData.id,
-                document_id: document.id,
-                requested_by: projectData.user_id,
-                status: 'pending'
-              })
-              .select();
-
-            if (requestError) {
-              console.error('Error creating stage completion request:', requestError);
-              console.error('Request error details:', JSON.stringify(requestError));
-            } else {
-              console.log('Stage completion request created successfully:', newRequest);
-            }
+            console.log('No matching project stage found for linked stages');
           }
-        } else {
-          console.log('No associated stage found for this agent. Agent name:', agentData.name);
-          console.log('Available stages:', projectStages.map(s => ({ nome: s.nome, agentes: s.agentes_ia })));
         }
       } else {
-        console.log('No project stages found or error:', stagesError);
+        console.log('No stages linked to this agent in stages table, or error:', linkedStagesError);
       }
 
       return new Response(
