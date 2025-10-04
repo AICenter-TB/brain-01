@@ -43,31 +43,33 @@ serve(async (req) => {
       ?.map((r: any) => r.content)
       .join('\n\n') || '';
 
-    // 3. Preparar contexto para IA
+    // 3. Preparar contexto resumido para IA (evitar exceder limite de tokens)
+    const objectives = projectData.objectives?.slice(0, 5) || [];
+    const scopeAreas = projectData.scope_areas?.slice(0, 5) || [];
+    const stages = projectData.stages?.slice(0, 6) || [];
+    const priorities = projectData.priorities?.slice(0, 5) || [];
+    
     const projectContext = `
 DADOS DO PROJETO:
 Nome: ${projectData.project_name}
-Descrição: ${projectData.description || 'Não informado'}
+Descrição: ${projectData.description?.substring(0, 500) || 'Não informado'}
 Cliente: ${projectData.client || 'Não informado'}
 Tipo: ${projectData.project_type || 'Não informado'}
 
-OBJETIVOS:
-${JSON.stringify(projectData.objectives, null, 2)}
+OBJETIVOS (primeiros 5):
+${objectives.map((o: any) => `- ${o.objetivo}`).join('\n')}
 
-ESCOPO:
-${JSON.stringify(projectData.scope_areas, null, 2)}
+ESCOPO (primeiras 5 áreas):
+${scopeAreas.map((s: any) => `- ${s.area}`).join('\n')}
 
-ETAPAS:
-${JSON.stringify(projectData.stages, null, 2)}
+ETAPAS (primeiras 6):
+${stages.map((e: any) => `- ${e.nome}: ${e.descricao?.substring(0, 100) || ''}`).join('\n')}
 
-EQUIPE:
-${JSON.stringify(projectData.team_members, null, 2)}
+PRIORIDADES (primeiras 5):
+${priorities.map((p: any) => `- ${p.prioridade}`).join('\n')}
 
-PRIORIDADES:
-${JSON.stringify(projectData.priorities, null, 2)}
-
-CONTEXTO ADICIONAL (dos documentos):
-${vectorizedContext}
+CONTEXTO ADICIONAL:
+${vectorizedContext.substring(0, 2000)}
 `;
 
     const systemPrompt = `Você é um especialista em criar mapas mentais estruturados para projetos.
