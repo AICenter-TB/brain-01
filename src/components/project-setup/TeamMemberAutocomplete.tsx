@@ -132,8 +132,8 @@ const TeamMemberAutocomplete = ({
                         <Skeleton className="h-3 w-48" />
                       </div>
                     </div>)}
-                </div> : suggestions.length > 0 ? <CommandGroup>
-                  {suggestions.map(member => <CommandItem key={member.email} value={member.nome} onSelect={() => handleMemberSelect(member)} className="flex items-center justify-between py-3 cursor-pointer hover:bg-accent">
+                </div> : suggestions.length > 0 ? <CommandGroup className="gap-1">
+                  {suggestions.map(member => <CommandItem key={member.email} value={member.nome} onSelect={() => handleMemberSelect(member)} className="flex items-center justify-between py-3 cursor-pointer hover:bg-accent mb-1">
                       <div className="flex items-center gap-3">
                        <div className="w-8 h-8 rounded-full bg-white dark:bg-background border border-border flex items-center justify-center">
                           <User className="w-4 h-4 text-muted-foreground" />

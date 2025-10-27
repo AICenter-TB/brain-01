@@ -278,6 +278,22 @@ const ProjectSetup = () => {
     }
   };
 
+  // Calculate validated steps
+  const getValidatedSteps = () => {
+    const validated: number[] = [];
+    if (basicInfo) validated.push(1);
+    if (scopeObjectives) validated.push(2);
+    if (teamConfig && teamConfig.membros.length > 0) validated.push(3);
+    if (etapas.length > 0) validated.push(4);
+    if (preferences) validated.push(5);
+    return validated;
+  };
+
+  const handleStepClick = (step: number) => {
+    setCurrentStep(step);
+    forceScrollToTop();
+  };
+
   const renderStep = () => {
     switch (currentStep) {
       case 1:
@@ -535,7 +551,12 @@ const ProjectSetup = () => {
 
           {/* Progress Stepper */}
           <div className="mb-8">
-            <ProjectStepper currentStep={currentStep} totalSteps={totalSteps} />
+            <ProjectStepper 
+              currentStep={currentStep} 
+              totalSteps={totalSteps}
+              validatedSteps={getValidatedSteps()}
+              onStepClick={handleStepClick}
+            />
           </div>
 
           {/* Form Content */}

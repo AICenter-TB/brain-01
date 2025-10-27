@@ -9,6 +9,8 @@ interface Step {
 interface ProjectStepperProps {
   currentStep: number;
   totalSteps: number;
+  validatedSteps?: number[];
+  onStepClick?: (step: number) => void;
 }
 
 const STEPS: Step[] = [
@@ -44,7 +46,7 @@ const STEPS: Step[] = [
   }
 ];
 
-const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
+const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepClick }: ProjectStepperProps) => {
   return (
     <div className="w-full">
       {/* Mobile stepper */}
@@ -73,6 +75,9 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
             const isCompleted = step.number < currentStep;
             const isFuture = step.number > currentStep;
 
+            const isValidated = validatedSteps.includes(step.number);
+            const canNavigate = isCompleted || isValidated;
+
             return (
               <div key={step.number} className="flex flex-col items-center relative" style={{ width: `${100 / STEPS.length}%` }}>
                 {/* Step circle */}
@@ -82,9 +87,11 @@ const ProjectStepper = ({ currentStep, totalSteps }: ProjectStepperProps) => {
                     ${isActive ? 'bg-primary text-primary-foreground shadow-lg' : ''}
                     ${isCompleted ? 'bg-emerald-500 text-white dark:bg-emerald-600' : ''}
                     ${isFuture ? 'bg-muted text-muted-foreground border-2 border-border' : ''}
+                    ${canNavigate && !isActive ? 'cursor-pointer hover:scale-110' : ''}
                     transition-all duration-300 ease-in-out
                   `}
                   aria-current={isActive ? "step" : undefined}
+                  onClick={() => canNavigate && onStepClick?.(step.number)}
                 >
                   {isCompleted ? (
                     <CheckCircle className="w-5 h-5" />

@@ -193,6 +193,13 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       setEditingIndex(editingIndex - 1);
     }
 
+    // Immediately sync with store
+    const formData = { membros: updatedMembers };
+    const validation = teamConfigSchema.safeParse(formData);
+    if (validation.success) {
+      onSubmitRef.current(validation.data);
+    }
+
     toast({
       title: "Member removed",
       description: "Member was removed from the team."
