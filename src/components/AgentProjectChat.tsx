@@ -66,7 +66,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [useChatContext, setUseChatContext] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
-  const [isDocumentsSidebarOpen, setIsDocumentsSidebarOpen] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -391,70 +390,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           </div>
         </DialogHeader>
 
-        <div className="flex-1 flex flex-row gap-4 min-h-0 overflow-hidden px-6 pb-6">
-          {/* Horizontal Accordion Sidebar */}
-          <div className={`transition-all duration-300 ease-in-out border rounded-lg flex flex-col ${
-            isDocumentsSidebarOpen ? 'w-80' : 'w-12'
-          }`}>
-            <button
-              onClick={() => setIsDocumentsSidebarOpen(!isDocumentsSidebarOpen)}
-              className="hover:no-underline py-2 px-2 bg-muted/50 rounded-t-lg flex items-center justify-between gap-2"
-            >
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <FileText className="h-4 w-4 shrink-0" />
-                <span className={`text-sm font-medium truncate transition-opacity duration-200 ${
-                  isDocumentsSidebarOpen ? 'opacity-100' : 'opacity-0'
-                }`}>
-                  Available Documents
-                </span>
-              </div>
-              <Badge variant="secondary" className={`shrink-0 transition-opacity duration-200 ${
-                isDocumentsSidebarOpen ? 'opacity-100' : 'opacity-0'
-              }`}>
-                {projectDocuments.length}
-              </Badge>
-            </button>
-
-            <ScrollArea className={`flex-1 p-3 transition-opacity duration-200 ${
-              isDocumentsSidebarOpen ? 'opacity-100' : 'opacity-0'
-            }`}>
-              <div className="space-y-2">
-                {projectDocuments.map(doc => (
-                  <div key={doc.id} className="flex items-start gap-2 p-2 rounded-lg hover:bg-accent/50 group">
-                    <Checkbox
-                      id={`doc-${doc.id}`}
-                      checked={selectedDocuments.includes(doc.id)}
-                      onCheckedChange={() => toggleDocument(doc.id)}
-                      className="mt-0.5 shrink-0"
-                    />
-                    <div className="flex-1 min-w-0 flex items-start justify-between gap-2">
-                      <label
-                        htmlFor={`doc-${doc.id}`}
-                        className="text-sm cursor-pointer flex-1 min-w-0"
-                      >
-                        <p className="font-medium truncate">{doc.title}</p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {doc.document_type === 'uploaded' ? 'Uploaded' : doc.agents?.name}
-                        </p>
-                      </label>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDocumentToDelete(doc);
-                        }}
-                      >
-                        <Trash2 className="h-3 w-3 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </ScrollArea>
-          </div>
-
+        <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 overflow-hidden px-6 pb-6">
           {/* Chat Area */}
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
 
