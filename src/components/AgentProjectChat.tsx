@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -485,13 +486,13 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
               </div>
               
               <div className="flex gap-2">
-                <Input
+                <Textarea
                   placeholder="Type your message or use the microphone..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
                   disabled={isLoading}
-                  className="flex-1"
+                  className="flex-1 min-h-[80px] resize-none"
                 />
                 <AudioRecorder 
                   onTranscription={(text) => setNewMessage(prev => prev + (prev ? ' ' : '') + text)}
@@ -510,69 +511,74 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
             </div>
           </div>
 
-          {/* Documents Sidebar */}
+          {/* Documents Sidebar - Horizontal Accordion */}
           {projectDocuments.length > 0 && (
-            <div className="w-full lg:w-80 flex flex-col min-h-0 overflow-hidden lg:border-l lg:pl-4 border-t lg:border-t-0 pt-4 lg:pt-0">
-              <div className="mb-3">
-                <h3 className="text-sm font-semibold mb-1 flex items-center gap-2">
-                  <FileText className="h-4 w-4" />
-                  Available Documents
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Select documents for the agent to consider
-                </p>
-              </div>
-              
-              <ScrollArea className="flex-1 max-h-48 lg:max-h-full">
-                <div className="space-y-2 pr-2">
-                  {projectDocuments.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
-                        selectedDocuments.includes(doc.id)
-                          ? 'bg-primary/10 border-primary'
-                          : 'hover:bg-muted'
-                      }`}
-                    >
-                      <Checkbox 
-                        checked={selectedDocuments.includes(doc.id)}
-                        className="mt-0.5 shrink-0"
-                        onClick={() => toggleDocument(doc.id)}
-                      />
-                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggleDocument(doc.id)}>
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <p className="text-xs font-medium line-clamp-2 flex-1">
-                            {doc.title}
-                          </p>
-                          <Badge 
-                            variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
-                            className="text-[10px] px-1.5 py-0 shrink-0"
-                          >
-                            {doc.document_type === 'uploaded' ? 'Vectorized' : doc.agents?.name || 'Generated'}
-                          </Badge>
-                        </div>
-                        <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
-                          {doc.content.substring(0, 100)}...
-                        </p>
-                        <p className="text-[9px] text-muted-foreground mt-1">
-                          {new Date(doc.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDocumentToDelete(doc);
-                        }}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
+            <div className="w-full lg:w-80 flex flex-col min-h-0 overflow-hidden">
+              <Accordion type="single" collapsible defaultValue="documents" className="w-full">
+                <AccordionItem value="documents" className="border-0">
+                  <AccordionTrigger className="hover:no-underline py-2 px-2 bg-muted/50 rounded-t-lg">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4" />
+                      <span className="text-sm font-semibold">Available Documents ({projectDocuments.length})</span>
                     </div>
-                  ))}
-                </div>
-              </ScrollArea>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-0 pt-3">
+                    <p className="text-xs text-muted-foreground mb-3 px-2">
+                      Select documents for the agent to consider
+                    </p>
+                    <ScrollArea className="h-[300px] lg:h-[500px]">
+                      <div className="space-y-2 pr-2">
+                        {projectDocuments.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
+                              selectedDocuments.includes(doc.id)
+                                ? 'bg-primary/10 border-primary'
+                                : 'hover:bg-muted'
+                            }`}
+                          >
+                            <Checkbox 
+                              checked={selectedDocuments.includes(doc.id)}
+                              className="mt-0.5 shrink-0"
+                              onClick={() => toggleDocument(doc.id)}
+                            />
+                            <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <p className="text-xs font-medium line-clamp-2 flex-1">
+                                  {doc.title}
+                                </p>
+                                <Badge 
+                                  variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
+                                  className="text-[10px] px-1.5 py-0 shrink-0"
+                                >
+                                  {doc.document_type === 'uploaded' ? 'Vectorized' : doc.agents?.name || 'Generated'}
+                                </Badge>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
+                                {doc.content.substring(0, 100)}...
+                              </p>
+                              <p className="text-[9px] text-muted-foreground mt-1">
+                                {new Date(doc.created_at).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDocumentToDelete(doc);
+                              }}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </div>
           )}
         </div>

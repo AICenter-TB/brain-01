@@ -9,12 +9,13 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 const stageStatusColors = {
   completed: "text-green-600 bg-green-50 border-green-200",
   in_progress: "text-blue-600 bg-blue-50 border-blue-200",
@@ -140,132 +141,162 @@ export default function ProjectDetails() {
 
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
           <div className="flex-1 min-w-0">
-            <div className="space-y-6">
-            {/* Project Stages */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <MapPin className="h-4 w-4 text-primary" />
+            <Accordion type="multiple" defaultValue={["stages", "agents", "documents"]} className="space-y-4">
+              {/* Project Stages */}
+              <AccordionItem value="stages" className="border rounded-lg">
+                <AccordionTrigger className="hover:no-underline px-6 py-4">
+                  <div className="flex items-center gap-3 w-full">
+                    <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                      <MapPin className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="flex-1 text-left">
+                      <div className="font-semibold">Project Stages</div>
+                      <p className="text-sm text-muted-foreground font-normal">
+                        {project.stages.length} stages • {overallProgress}% complete
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <CardTitle>Project Stages</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      {project.stages.length} stages • {overallProgress}% complete
-                    </p>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {project.stages.map((stage, index) => {
-                  const startDate = new Date(stage.inicio);
-                  const endDate = new Date(stage.fim_previsto);
-                  const now = new Date();
+                </AccordionTrigger>
+                <AccordionContent className="px-6 pb-4">
+                  <div className="space-y-4">
+                    {project.stages.map((stage, index) => {
+                      const startDate = new Date(stage.inicio);
+                      const endDate = new Date(stage.fim_previsto);
+                      const now = new Date();
 
-                  // Use database status if available, otherwise fallback to date-based calculation
-                  let status: keyof typeof stageStatusColors;
-                  if (stage.status === 'completed') {
-                    status = 'completed';
-                  } else if (stage.status === 'pending') {
-                    status = 'pending';
-                  } else if (endDate < now) {
-                    status = 'completed';
-                  } else if (startDate <= now && now <= endDate) {
-                    status = 'in_progress';
-                  } else {
-                    status = 'pending';
-                  }
-                  return <div key={stage.id} className="flex gap-4">
-                      {/* Timeline indicator */}
-                      <div className="flex flex-col items-center">
-                        <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-blue-500 border-blue-500 text-white' : 'bg-background border-muted-foreground text-muted-foreground'}`}>
-                          {status === 'completed' ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-                        </div>
-                        {index < project.stages.length - 1 && <div className="w-px h-12 bg-muted-foreground/20 mt-2" />}
-                      </div>
-                      
-                      {/* Stage content */}
-                      <div className="flex-1 pb-8">
-                        <div className="flex items-center justify-between mb-2">
+                      // Use database status if available, otherwise fallback to date-based calculation
+                      let status: keyof typeof stageStatusColors;
+                      if (stage.status === 'completed') {
+                        status = 'completed';
+                      } else if (stage.status === 'pending') {
+                        status = 'pending';
+                      } else if (endDate < now) {
+                        status = 'completed';
+                      } else if (startDate <= now && now <= endDate) {
+                        status = 'in_progress';
+                      } else {
+                        status = 'pending';
+                      }
+                      return <div key={stage.id} className="flex gap-4">
+                          {/* Timeline indicator */}
+                          <div className="flex flex-col items-center">
+                            <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-blue-500 border-blue-500 text-white' : 'bg-background border-muted-foreground text-muted-foreground'}`}>
+                              {status === 'completed' ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+                            </div>
+                            {index < project.stages.length - 1 && <div className="w-px h-12 bg-muted-foreground/20 mt-2" />}
+                          </div>
+                          
+                          {/* Stage content */}
+                          <div className="flex-1 pb-8">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-semibold">{stage.nome}</h3>
+                                <Badge variant="secondary" className="text-xs">
+                                  {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
+                                </Badge>
+                              </div>
+                              <Badge variant="outline" className={stageStatusColors[status]}>
+                                {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
+                              </Badge>
+                            </div>
+                            
+                            {stage.descricao && <p className="text-sm text-muted-foreground mb-3">
+                                {stage.descricao}
+                              </p>}
+                            
+                            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="h-3 w-3" />
+                                {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
+                              </div>
+                              {stage.responsavel_email && <div className="flex items-center gap-1">
+                                  <Users className="h-3 w-3" />
+                                  {stage.responsavel_email}
+                                </div>}
+                            </div>
+                          </div>
+                        </div>;
+                    })}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              {/* Agents Utilized */}
+              <AccordionItem value="agents" className="border rounded-lg">
+                <AccordionTrigger className="hover:no-underline px-6 py-4">
+                  <div className="flex items-center gap-3 w-full">
+                    <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                      <Zap className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="font-semibold text-left">Agents Utilized</div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-6 pb-4">
+                  <div className="space-y-4">
+                    {(() => {
+                      // Get all agent names from project_stages
+                      const stageAgentNames = new Set(project.stages.flatMap(stage => stage.agentes_ia || []).filter(Boolean));
+
+                      // Filter to show only agents that are either:
+                      // 1. Linked to at least one project stage, OR
+                      // 2. Have generated documents (results_generated > 0)
+                      const linkedAgents = project.project_agents.filter(pa => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
+                      return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
+                          <div className="flex items-center gap-3">
+                            
+                            <div>
+                              <div className="font-medium">{projectAgent.agent.name}</div>
+                              <div className="text-sm text-muted-foreground">
+                                {projectAgent.agent.category} • {projectAgent.status}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                Expected: {projectAgent.agent.capabilities.join(', ')}
+                              </div>
+                            </div>
+                          </div>
                           <div className="flex items-center gap-2">
-                            <h3 className="font-semibold">{stage.nome}</h3>
-                            <Badge variant="secondary" className="text-xs">
-                              {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
-                            </Badge>
+                            <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
                           </div>
-                          <Badge variant="outline" className={stageStatusColors[status]}>
-                            {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
-                          </Badge>
-                        </div>
-                        
-                        {stage.descricao && <p className="text-sm text-muted-foreground mb-3">
-                            {stage.descricao}
-                          </p>}
-                        
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
-                          </div>
-                          {stage.responsavel_email && <div className="flex items-center gap-1">
-                              <Users className="h-3 w-3" />
-                              {stage.responsavel_email}
-                            </div>}
-                        </div>
-                      </div>
-                    </div>;
-                })}
-              </CardContent>
-            </Card>
-
-            {/* Agents Utilized */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                    <Zap className="h-4 w-4 text-primary" />
+                        </div>) : <div className="text-center py-8 text-muted-foreground">
+                        No agents linked to project stages yet.
+                      </div>;
+                    })()}
                   </div>
-                  <CardTitle>Agents Utilized</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {(() => {
-                  // Get all agent names from project_stages
-                  const stageAgentNames = new Set(project.stages.flatMap(stage => stage.agentes_ia || []).filter(Boolean));
+                </AccordionContent>
+              </AccordionItem>
 
-                  // Filter to show only agents that are either:
-                  // 1. Linked to at least one project stage, OR
-                  // 2. Have generated documents (results_generated > 0)
-                  const linkedAgents = project.project_agents.filter(pa => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
-                  return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-3">
-                        
-                        <div>
-                          <div className="font-medium">{projectAgent.agent.name}</div>
-                          <div className="text-sm text-muted-foreground">
-                            {projectAgent.agent.category} • {projectAgent.status}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            Expected: {projectAgent.agent.capabilities.join(', ')}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
-                      </div>
-                    </div>) : <div className="text-center py-8 text-muted-foreground">
-                    No agents linked to project stages yet.
-                  </div>;
-                })()}
-              </CardContent>
-            </Card>
+              {/* Generated Documents */}
+              <AccordionItem value="documents" className="border rounded-lg">
+                <AccordionTrigger className="hover:no-underline px-6 py-4">
+                  <div className="flex items-center gap-3 w-full">
+                    <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                      <FileText className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="font-semibold text-left">Generated Documents</div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-6 pb-4">
+                  <GeneratedDocuments projectId={id!} />
+                </AccordionContent>
+              </AccordionItem>
 
-            {/* Generated Documents */}
-            
-            
-            {/* Generated Documents by Agents */}
-            <GeneratedDocuments projectId={id!} />
-            </div>
+              {/* Upload Documents */}
+              <AccordionItem value="upload" className="border rounded-lg">
+                <AccordionTrigger className="hover:no-underline px-6 py-4">
+                  <div className="flex items-center gap-3 w-full">
+                    <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                      <Upload className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="font-semibold text-left">Upload Documents</div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-6 pb-4">
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p>Document upload functionality will be available here.</p>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </div>
 
           {/* Right Sidebar - Project Actions */}
