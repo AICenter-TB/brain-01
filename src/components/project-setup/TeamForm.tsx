@@ -183,19 +183,6 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   };
 
   const handleRemoveMember = (index: number) => {
-    const member = teamMembers[index];
-    
-    // Check if removing the last owner
-    const owners = teamMembers.filter(m => m.papel === "Owner");
-    if (member.papel === "Owner" && owners.length === 1) {
-      toast({
-        variant: "destructive",
-        title: "Cannot remove",
-        description: "There must be at least one member with Owner role."
-      });
-      return;
-    }
-
     const updatedMembers = teamMembers.filter((_, i) => i !== index);
     setTeamMembers(updatedMembers);
     
@@ -208,7 +195,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
 
     toast({
       title: "Member removed",
-      description: `${member.nome} was removed from the team.`
+      description: "Member was removed from the team."
     });
   };
 

@@ -333,26 +333,6 @@ export default function Kanban() {
           </div>
         </div>
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCorners}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDragEnd={handleDragEnd}
-        >
-          <div className="flex gap-4 overflow-x-auto pb-4">
-            {kanban.columns.map((column) => (
-              <DroppableColumn
-                key={column.id}
-                column={column}
-                onAddTask={() => setShowCreateTask(column.id)}
-                onEditColumn={() => setEditingColumn(column)}
-                onDeleteColumn={() => setDeletingColumn(column)}
-                onDeleteTask={setDeletingTask}
-              />
-            ))}
-        </div>
-
         {showCustomPrompt && (
           <Card className="mb-4">
             <CardContent className="pt-6">
@@ -374,6 +354,26 @@ export default function Kanban() {
             </CardContent>
           </Card>
         )}
+
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="flex gap-4 overflow-x-auto pb-4">
+            {kanban.columns.map((column) => (
+              <DroppableColumn
+                key={column.id}
+                column={column}
+                onAddTask={() => setShowCreateTask(column.id)}
+                onEditColumn={() => setEditingColumn(column)}
+                onDeleteColumn={() => setDeletingColumn(column)}
+                onDeleteTask={setDeletingTask}
+              />
+            ))}
+        </div>
 
           <DragOverlay>
             {activeTask ? (

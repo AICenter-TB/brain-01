@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Header from "@/components/Header";
 import { useToast } from "@/hooks/use-toast";
@@ -326,34 +328,186 @@ const ProjectSetup = () => {
       case 6:
         return (
           <div className="space-y-6">
-            <div className="text-center">
-              <h3 className="text-xl font-semibold mb-4">Project Summary</h3>
-              <p className="text-muted-foreground mb-6">
-                Review your project configuration before {isEditing ? "saving" : "creating"}
+            <div className="text-center mb-6">
+              <h3 className="text-2xl font-bold mb-2">Project Summary</h3>
+              <p className="text-muted-foreground">
+                Review all information before {isEditing ? "saving" : "creating"} the project
               </p>
             </div>
             
-            <div className="space-y-4">
-              <div className="bg-muted/50 rounded-lg p-4">
-                <h4 className="font-medium mb-2">Basic Information</h4>
-                <p className="text-sm text-muted-foreground">
-                  {basicInfo?.nomeProjeto || "Not set"} - {basicInfo?.cliente || "Not set"}
-                </p>
-              </div>
-              
-              <div className="bg-muted/50 rounded-lg p-4">
-                <h4 className="font-medium mb-2">Team</h4>
-                <p className="text-sm text-muted-foreground">
-                  {teamConfig?.membros?.length || 0} members configured
-                </p>
-              </div>
-              
-              <div className="bg-muted/50 rounded-lg p-4">
-                <h4 className="font-medium mb-2">Schedule</h4>
-                <p className="text-sm text-muted-foreground">
-                  {etapas?.length || 0} stages defined
-                </p>
-              </div>
+            <div className="space-y-6">
+              {/* Basic Information */}
+              <Card className="border-border">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <h4 className="text-lg font-semibold">1. Basic Information</h4>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setCurrentStep(1)}>
+                    Edit
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Project Name</p>
+                      <p className="text-base">{basicInfo?.nomeProjeto || "Not set"}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Client</p>
+                      <p className="text-base">{basicInfo?.cliente || "Not set"}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Project Type</p>
+                      <p className="text-base">{basicInfo?.tipoProjeto || "Not set"}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Sector</p>
+                      <p className="text-base">{basicInfo?.setor || "Not set"}</p>
+                    </div>
+                  </div>
+                  {basicInfo?.descricao && (
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Description</p>
+                      <p className="text-base">{basicInfo.descricao}</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Scope & Objectives */}
+              <Card className="border-border">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <h4 className="text-lg font-semibold">2. Scope & Objectives</h4>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setCurrentStep(2)}>
+                    Edit
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground mb-2">Focus Areas</p>
+                    <div className="flex flex-wrap gap-2">
+                      {scopeObjectives?.areasFoco?.map((area, i) => (
+                        <Badge key={i} variant="secondary">{area}</Badge>
+                      )) || <p className="text-sm text-muted-foreground">No areas defined</p>}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground mb-2">Specific Objectives</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      {scopeObjectives?.objetivosEspecificos?.map((obj, i) => (
+                        <li key={i} className="text-base">{obj}</li>
+                      )) || <p className="text-sm text-muted-foreground">No objectives defined</p>}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground mb-2">Priorities</p>
+                    <div className="flex flex-wrap gap-2">
+                      {scopeObjectives?.prioridades?.map((priority, i) => (
+                        <Badge key={i} variant="outline">{priority}</Badge>
+                      )) || <p className="text-sm text-muted-foreground">No priorities defined</p>}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Team */}
+              <Card className="border-border">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <h4 className="text-lg font-semibold">3. Team Configuration</h4>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setCurrentStep(3)}>
+                    Edit
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {teamConfig?.membros && teamConfig.membros.length > 0 ? (
+                    <div className="space-y-3">
+                      {teamConfig.membros.map((member, i) => (
+                        <div key={i} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                          <div>
+                            <p className="font-medium">{member.nome}</p>
+                            <p className="text-sm text-muted-foreground">{member.email}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant={member.papel === "Owner" ? "default" : "secondary"}>
+                              {member.papel}
+                            </Badge>
+                            <div className="text-xs text-muted-foreground">
+                              {member.permissoes.length} permissions
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No team members added</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Schedule */}
+              <Card className="border-border">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <h4 className="text-lg font-semibold">4. Project Schedule</h4>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setCurrentStep(4)}>
+                    Edit
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {etapas && etapas.length > 0 ? (
+                    <div className="space-y-3">
+                      {etapas.map((etapa, i) => (
+                        <div key={i} className="p-3 bg-muted/50 rounded-lg">
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <p className="font-medium">{etapa.nome}</p>
+                              {etapa.descricao && (
+                                <p className="text-sm text-muted-foreground mt-1">{etapa.descricao}</p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                            <span>Start: {new Date(etapa.inicio).toLocaleDateString()}</span>
+                            <span>•</span>
+                            <span>End: {new Date(etapa.fimPrevisto).toLocaleDateString()}</span>
+                            {etapa.responsavelEmail && (
+                              <>
+                                <span>•</span>
+                                <span>Responsible: {etapa.responsavelEmail}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No stages defined</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Preferences */}
+              <Card className="border-border">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <h4 className="text-lg font-semibold">5. Preferences</h4>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setCurrentStep(5)}>
+                    Edit
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Communication Style</p>
+                    <p className="text-base capitalize">{preferences?.comunicacao || "Not set"}</p>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
         );

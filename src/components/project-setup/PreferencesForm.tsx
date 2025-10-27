@@ -158,28 +158,6 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
               <p className="text-sm text-muted-foreground">Advanced settings</p>
             </div>
           </div>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleDownloadTemplate}
-              className="flex items-center gap-2"
-            >
-              <Download className="w-4 h-4" />
-              Template
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleUploadClick}
-              className="flex items-center gap-2"
-            >
-              <Upload className="w-4 h-4" />
-              Upload Information
-            </Button>
-          </div>
         </div>
       </CardHeader>
 
