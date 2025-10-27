@@ -245,28 +245,10 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
   return (
     <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6">
         <h2 className="text-xl font-semibold text-foreground">
           2 – Scope & Objectives
         </h2>
-        <div>
-          <input
-            type="file"
-            accept=".json"
-            onChange={handleFileUpload}
-            className="hidden"
-            id="upload-scope-info"
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
-            onClick={() => document.getElementById("upload-scope-info")?.click()}
-          >
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Information
-          </Button>
-        </div>
       </div>
 
       {/* Form */}

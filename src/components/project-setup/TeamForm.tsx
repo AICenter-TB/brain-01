@@ -268,38 +268,18 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   return (
     <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 rounded-full bg-coral text-coral-foreground flex items-center justify-center text-sm font-semibold">
-              3
-            </div>
-            <h2 className="text-xl font-semibold text-foreground">
-              Team Configuration
-            </h2>
+      <div className="mb-6">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-8 h-8 rounded-full bg-coral text-coral-foreground flex items-center justify-center text-sm font-semibold">
+            3
           </div>
-          <p className="text-muted-foreground ml-11">
-            Add members and define roles
-          </p>
+          <h2 className="text-xl font-semibold text-foreground">
+            Team Configuration
+          </h2>
         </div>
-        <div>
-          <input
-            type="file"
-            accept=".json"
-            onChange={handleFileUpload}
-            className="hidden"
-            id="upload-team"
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
-            onClick={() => document.getElementById("upload-team")?.click()}
-          >
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Information
-          </Button>
-        </div>
+        <p className="text-muted-foreground ml-11">
+          Add members and define roles
+        </p>
       </div>
 
       {/* Add Member Section */}

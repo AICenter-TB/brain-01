@@ -1,15 +1,11 @@
-import { Calendar, Clock, User, Brain, Edit, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Calendar, Clock, User } from "lucide-react";
 import { type EtapaProjeto } from "@/lib/stores/projectSetupStore";
 
 interface EtapasListProps {
   etapas: EtapaProjeto[];
-  onEdit: (index: number) => void;
-  onRemove: (index: number) => void;
 }
 
-const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
+const EtapasList = ({ etapas }: EtapasListProps) => {
   // Calculate duration in days
   const calculateDuration = (inicio: string, fim: string): number => {
     const startDate = new Date(inicio);
@@ -52,12 +48,6 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
               <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
                 Duração (dias)
               </th>
-              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Agentes IA (qtd)
-              </th>
-              <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Ações
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -92,37 +82,7 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
                 <td className="p-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Clock className="w-4 h-4" />
-                    {calculateDuration(etapa.inicio, etapa.fimPrevisto)}
-                  </div>
-                </td>
-                <td className="p-3">
-                  <div className="flex items-center gap-2">
-                    <Brain className="w-4 h-4 text-muted-foreground" />
-                    <Badge variant="secondary" className="text-xs">
-                      {etapa.agentesIA.length}
-                    </Badge>
-                  </div>
-                </td>
-                <td className="p-3">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEdit(index)}
-                      className="h-8 w-8 p-0"
-                      aria-label={`Editar ${etapa.nome}`}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onRemove(index)}
-                      className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                      aria-label={`Remover ${etapa.nome}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias
                   </div>
                 </td>
               </tr>
@@ -138,33 +98,11 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
             key={etapa.id}
             className="bg-card border border-border rounded-lg p-4 space-y-3"
           >
-            <div className="flex items-start justify-between">
-              <div>
-                <h4 className="font-medium text-foreground">{etapa.nome}</h4>
-                {etapa.descricao && (
-                  <p className="text-sm text-muted-foreground mt-1">{etapa.descricao}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onEdit(index)}
-                  className="h-8 w-8 p-0"
-                  aria-label={`Editar ${etapa.nome}`}
-                >
-                  <Edit className="w-4 h-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onRemove(index)}
-                  className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                  aria-label={`Remover ${etapa.nome}`}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
+            <div>
+              <h4 className="font-medium text-foreground">{etapa.nome}</h4>
+              {etapa.descricao && (
+                <p className="text-sm text-muted-foreground mt-1">{etapa.descricao}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -178,17 +116,9 @@ const EtapasList = ({ etapas, onEdit, onRemove }: EtapasListProps) => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-muted-foreground" />
-                <span className="text-foreground">{calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Brain className="w-4 h-4 text-muted-foreground" />
-                <Badge variant="secondary" className="text-xs">
-                  {etapa.agentesIA.length} agentes IA
-                </Badge>
-              </div>
+            <div className="flex items-center gap-2 text-sm">
+              <Clock className="w-4 h-4 text-muted-foreground" />
+              <span className="text-foreground">{calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias</span>
             </div>
 
             {etapa.responsavelEmail && (

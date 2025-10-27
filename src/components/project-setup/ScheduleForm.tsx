@@ -264,184 +264,31 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
   return (
     <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 rounded-full bg-coral text-coral-foreground flex items-center justify-center text-sm font-semibold">
-              4
-            </div>
-            <h2 className="text-xl font-semibold text-foreground">
-              Project Schedule
-            </h2>
+      <div className="mb-6">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-8 h-8 rounded-full bg-coral text-coral-foreground flex items-center justify-center text-sm font-semibold">
+            4
           </div>
-          <p className="text-muted-foreground ml-11">
-            Define stages and responsibilities
-          </p>
+          <h2 className="text-xl font-semibold text-foreground">
+            Project Schedule
+          </h2>
         </div>
-        <div>
-          <input
-            type="file"
-            accept=".json"
-            onChange={handleFileUpload}
-            className="hidden"
-            id="upload-schedule"
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 px-3 text-sm border border-border hover:bg-accent hover:text-accent-foreground"
-            onClick={() => document.getElementById("upload-schedule")?.click()}
-          >
-            <Upload className="w-4 h-4 mr-2" />
-            Upload Information
-          </Button>
-        </div>
+        <p className="text-muted-foreground ml-11">
+          Select project stages from predefined templates
+        </p>
       </div>
 
       {/* Stage Selection Section */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Plus className="w-5 h-5 text-coral" />
-            Project Stages
-          </h3>
-          <Button
-            variant="outline"
-            onClick={() => setShowManualForm(!showManualForm)}
-            size="sm"
-          >
-            {showManualForm ? "Use Stage Selector" : "Add Custom Stage"}
-          </Button>
-        </div>
-
-        {!showManualForm ? (
-          <StageSelector 
-            onStagesChange={setSelectedStages}
-            selectedStages={selectedStages}
-          />
-        ) : (
-          <div>
-            <h4 className="text-md font-semibold text-foreground mb-4 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-coral" />
-              {editingIndex !== null ? "Edit Stage" : "Add Custom Stage"}
-            </h4>
-            
-            <div className="space-y-4">
-              {/* First Row: Nome da Etapa */}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium text-foreground">
-                  Stage Name *
-                </Label>
-                <Input
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                  placeholder="Enter custom stage name"
-                  className="focus-visible:ring-2 focus-visible:ring-coral/40"
-                />
-              </div>
-
-          {/* Second Row: Descrição */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium text-foreground">
-              Description
-            </Label>
-            <Textarea
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Describe the objectives and activities of this stage"
-              className="focus-visible:ring-2 focus-visible:ring-coral/40"
-              rows={3}
-            />
-          </div>
-
-          {/* Third Row: Dates */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label className="text-sm font-medium text-foreground">
-                Start Date *
-              </Label>
-              <Input
-                type="date"
-                value={inicio}
-                onChange={(e) => setInicio(e.target.value)}
-                className="focus-visible:ring-2 focus-visible:ring-coral/40"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label className="text-sm font-medium text-foreground">
-                Expected Completion Date *
-              </Label>
-              <Input
-                type="date"
-                value={fimPrevisto}
-                onChange={(e) => setFimPrevisto(e.target.value)}
-                className="focus-visible:ring-2 focus-visible:ring-coral/40"
-              />
-            </div>
-          </div>
-
-          {/* Fourth Row: Responsável */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium text-foreground flex items-center gap-2">
-              <User className="w-4 h-4" />
-              Stage Responsible
-            </Label>
-            
-            {!hasTeamMembers ? (
-              <>
-                <Select disabled>
-                  <SelectTrigger className="bg-muted border-border text-muted-foreground">
-                    <SelectValue placeholder="Select a responsible person" />
-                  </SelectTrigger>
-                </Select>
-                
-                {/* Warning Banner */}
-                <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 mt-2">
-                  <p className="text-primary text-sm">
-                    No team members have been defined yet. Go back to the "Team" step to add members before defining stage responsibilities.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <Select value={responsavelEmail} onValueChange={setResponsavelEmail}>
-                <SelectTrigger className="focus-visible:ring-2 focus-visible:ring-coral/40">
-                  <SelectValue placeholder="Select a responsible person" />
-                </SelectTrigger>
-                <SelectContent>
-                  {teamMembers.map((member) => (
-                    <SelectItem key={`member-${member.email}`} value={member.email}>
-                      {member.nome} ({member.papel})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-
-
-          {/* Add Etapa Button */}
-          <Button
-            onClick={handleAddEtapa}
-            className="w-full bg-coral hover:bg-coral/90 text-coral-foreground border border-coral focus-visible:ring-2 focus-visible:ring-coral/40"
-            size="lg"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            {editingIndex !== null ? "Save Changes" : "+ Add Stage"}
-          </Button>
-
-              {editingIndex !== null && (
-                <Button
-                  variant="outline"
-                  onClick={resetEtapaForm}
-                  className="w-full"
-                >
-                  Cancel Edit
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
+        <h3 className="text-lg font-semibold text-foreground flex items-center gap-2 mb-4">
+          <Plus className="w-5 h-5 text-coral" />
+          Select Project Stages
+        </h3>
+        
+        <StageSelector 
+          onStagesChange={setSelectedStages}
+          selectedStages={selectedStages}
+        />
       </div>
 
       {/* Etapas List */}
@@ -449,8 +296,6 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
         <div className="border-t border-border pt-6 mb-8">
           <EtapasList 
             etapas={etapas}
-            onEdit={handleEditEtapa}
-            onRemove={handleRemoveEtapa}
           />
         </div>
       )}
