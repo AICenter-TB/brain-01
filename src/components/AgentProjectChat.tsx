@@ -12,7 +12,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2 } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, FileDown } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { AudioRecorder } from "@/components/AudioRecorder";
 
@@ -65,6 +66,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [useChatContext, setUseChatContext] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
+  const [generatingDocumentForMessage, setGeneratingDocumentForMessage] = useState<string | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -342,6 +344,49 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     }
   };
 
+  const handleGenerateDocumentFromMessage = async (messageContent: string, messageId: string) => {
+    if (!user) return;
+    
+    setGeneratingDocumentForMessage(messageId);
+    
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
+        body: {
+          agent_id: agent.id,
+          project_id: projectId,
+          user_message: messageContent,
+          document_context: [],
+          chat_history: [],
+          selected_documents: [],
+          include_project_vectorization: false,
+          use_agent_prompt: false,
+          use_chat_context: false,
+          save_as_document: true
+        }
+      });
+
+      if (error) throw error;
+
+      if (data?.document_id) {
+        toast({
+          title: "Document generated",
+          description: "The document was created successfully from this message",
+        });
+        await loadProjectDocuments();
+        onNewResult?.();
+      }
+    } catch (error: any) {
+      console.error('Error generating document:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate document. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingDocumentForMessage(null);
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0">
@@ -393,7 +438,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           {/* Chat Area */}
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
 
-            <ScrollArea className="flex-1 p-4 border rounded-lg">
+            <ScrollArea className="flex-1 p-4 border rounded-lg min-h-[500px]">
               <div className="space-y-4">
                 {messages.length === 0 ? (
                   <div className="text-center text-muted-foreground py-8">
@@ -403,7 +448,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   </div>
                 ) : (
                   messages.map((message) => (
-                    <div key={message.id}>
+                    <div key={message.id} className="space-y-2">
                       <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[80%] rounded-lg px-4 py-2 ${
                           message.role === 'user'
@@ -420,6 +465,29 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                           </p>
                         </div>
                       </div>
+                      {message.role === 'assistant' && (
+                        <div className="flex justify-start">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleGenerateDocumentFromMessage(message.content, message.id)}
+                            disabled={generatingDocumentForMessage === message.id}
+                            className="text-xs"
+                          >
+                            {generatingDocumentForMessage === message.id ? (
+                              <>
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                Generating...
+                              </>
+                            ) : (
+                              <>
+                                <FileDown className="h-3 w-3 mr-1" />
+                                Generate document
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -513,66 +581,71 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           {/* Documents Sidebar */}
           {projectDocuments.length > 0 && (
             <div className="w-full lg:w-80 flex flex-col min-h-0 overflow-hidden lg:border-l lg:pl-4 border-t lg:border-t-0 pt-4 lg:pt-0">
-              <div className="mb-3">
-                <h3 className="text-sm font-semibold mb-1 flex items-center gap-2">
-                  <FileText className="h-4 w-4" />
-                  Available Documents
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Select documents for the agent to consider
-                </p>
-              </div>
-              
-              <ScrollArea className="flex-1 max-h-48 lg:max-h-full">
-                <div className="space-y-2 pr-2">
-                  {projectDocuments.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
-                        selectedDocuments.includes(doc.id)
-                          ? 'bg-primary/10 border-primary'
-                          : 'hover:bg-muted'
-                      }`}
-                    >
-                      <Checkbox 
-                        checked={selectedDocuments.includes(doc.id)}
-                        className="mt-0.5 shrink-0"
-                        onClick={() => toggleDocument(doc.id)}
-                      />
-                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggleDocument(doc.id)}>
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <p className="text-xs font-medium line-clamp-2 flex-1">
-                            {doc.title}
-                          </p>
-                          <Badge 
-                            variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
-                            className="text-[10px] px-1.5 py-0 shrink-0"
-                          >
-                            {doc.document_type === 'uploaded' ? 'Vectorized' : doc.agents?.name || 'Generated'}
-                          </Badge>
-                        </div>
-                        <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
-                          {doc.content.substring(0, 100)}...
-                        </p>
-                        <p className="text-[9px] text-muted-foreground mt-1">
-                          {new Date(doc.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDocumentToDelete(doc);
-                        }}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
+              <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="documents" className="border-none">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline py-2">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4" />
+                      Available Documents ({projectDocuments.length})
                     </div>
-                  ))}
-                </div>
-              </ScrollArea>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      Select documents for the agent to consider
+                    </p>
+                    <ScrollArea className="max-h-[400px]">
+                      <div className="space-y-2 pr-2">
+                        {projectDocuments.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
+                              selectedDocuments.includes(doc.id)
+                                ? 'bg-primary/10 border-primary'
+                                : 'hover:bg-muted'
+                            }`}
+                          >
+                            <Checkbox 
+                              checked={selectedDocuments.includes(doc.id)}
+                              className="mt-0.5 shrink-0"
+                              onClick={() => toggleDocument(doc.id)}
+                            />
+                            <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <p className="text-xs font-medium line-clamp-2 flex-1">
+                                  {doc.title}
+                                </p>
+                                <Badge 
+                                  variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
+                                  className="text-[10px] px-1.5 py-0 shrink-0"
+                                >
+                                  {doc.document_type === 'uploaded' ? 'Vectorized' : doc.agents?.name || 'Generated'}
+                                </Badge>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
+                                {doc.content.substring(0, 100)}...
+                              </p>
+                              <p className="text-[9px] text-muted-foreground mt-1">
+                                {new Date(doc.created_at).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDocumentToDelete(doc);
+                              }}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </div>
           )}
         </div>
