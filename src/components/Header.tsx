@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, User, Settings } from "lucide-react";
+import { Moon, Sun, LogOut, User, Settings, FolderKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,10 +11,13 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
+import { ProfileModal } from "@/components/ProfileModal";
+import { useState } from "react";
 
 const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
   const { theme, setTheme } = useTheme();
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const handleSignOut = () => {
     signOut();
@@ -70,18 +73,29 @@ const Header = () => {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => setProfileModalOpen(true)}>
+                    <User className="mr-2 h-4 w-4" />
+                    Profile
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/" className="w-full">
+                      <FolderKanban className="mr-2 h-4 w-4" />
+                      My Projects
+                    </Link>
+                  </DropdownMenuItem>
                   {isAdmin() && (
                     <>
+                      <DropdownMenuSeparator />
                       <DropdownMenuItem asChild>
                         <Link to="/admin" className="w-full">
                           <Settings className="mr-2 h-4 w-4" />
                           Admin Panel
                         </Link>
                       </DropdownMenuItem>
-                      <DropdownMenuSeparator />
                     </>
                   )}
-                  <DropdownMenuItem onClick={handleSignOut} className="text-red-600 focus:text-red-600">
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign Out
                   </DropdownMenuItem>
@@ -100,6 +114,8 @@ const Header = () => {
           </div>
         </div>
       </div>
+      
+      <ProfileModal open={profileModalOpen} onOpenChange={setProfileModalOpen} />
     </header>
   );
 };
