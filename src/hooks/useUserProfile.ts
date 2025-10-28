@@ -9,6 +9,8 @@ interface UserProfile {
   email: string | null;
   user_type: UserType;
   system_role: 'admin' | 'user';
+  cargo?: string | null;
+  bio?: string | null;
 }
 
 const fetchUserProfile = async (userId: string): Promise<UserProfile | null> => {

@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -32,6 +33,8 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   const { profile } = useUserProfile();
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [displayName, setDisplayName] = useState(profile?.display_name || "");
+  const [cargo, setCargo] = useState(profile?.cargo || "");
+  const [bio, setBio] = useState(profile?.bio || "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -87,12 +90,12 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      toast.error('Por favor selecione uma imagem válida');
+      toast.error('Please select a valid image');
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('A imagem deve ter no máximo 5MB');
+      toast.error('Image must be at most 5MB');
       return;
     }
 
@@ -141,16 +144,18 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
         .update({
           display_name: displayName,
           foto_perfil: newPhotoUrl,
+          cargo: cargo,
+          bio: bio,
         })
         .eq('id', user.id);
 
       if (error) throw error;
 
-      toast.success('Perfil atualizado com sucesso');
+      toast.success('Profile updated successfully');
       setSelectedFile(null);
     } catch (error) {
       console.error('Error updating profile:', error);
-      toast.error('Erro ao atualizar perfil');
+      toast.error('Error updating profile');
     } finally {
       setSavingProfile(false);
     }
@@ -158,12 +163,12 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
   const handleChangePassword = async () => {
     if (newPassword !== confirmPassword) {
-      toast.error('As senhas não coincidem');
+      toast.error('Passwords do not match');
       return;
     }
 
     if (newPassword.length < 6) {
-      toast.error('A senha deve ter no mínimo 6 caracteres');
+      toast.error('Password must be at least 6 characters');
       return;
     }
 
@@ -175,13 +180,13 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
       if (error) throw error;
 
-      toast.success('Senha alterada com sucesso');
+      toast.success('Password changed successfully');
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (error: any) {
       console.error('Error changing password:', error);
-      toast.error(error.message || 'Erro ao alterar senha');
+      toast.error(error.message || 'Error changing password');
     } finally {
       setChangingPassword(false);
     }
@@ -209,9 +214,9 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="profile">Perfil</TabsTrigger>
+            <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="projects">My Projects</TabsTrigger>
-            <TabsTrigger value="auth">Autenticação</TabsTrigger>
+            <TabsTrigger value="auth">Authentication</TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile" className="space-y-6">
@@ -237,23 +242,23 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
               <div className="text-center">
                 <h3 className="font-semibold text-lg">
-                  {profile?.display_name || user?.email?.split('@')[0] || 'Nome completo'}
+                  {profile?.display_name || user?.email?.split('@')[0] || 'Full Name'}
                 </h3>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
                   <Clock className="h-4 w-4" />
-                  <span>Visto pela última vez há 14 minutos</span>
+                  <span>Last seen 14 minutes ago</span>
                 </div>
               </div>
             </div>
 
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="display-name">Nome Completo</Label>
+                <Label htmlFor="display-name">Full Name</Label>
                 <Input
                   id="display-name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Digite seu nome completo"
+                  placeholder="Enter your full name"
                 />
               </div>
 
@@ -268,11 +273,23 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
               </div>
 
               <div className="space-y-2">
-                <Label>Cargo</Label>
+                <Label htmlFor="cargo">Position</Label>
                 <Input
-                  value={profile?.user_type || 'agent_user'}
-                  disabled
-                  className="bg-muted capitalize"
+                  id="cargo"
+                  value={cargo}
+                  onChange={(e) => setCargo(e.target.value)}
+                  placeholder="Enter your position"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="bio">Biography</Label>
+                <Textarea
+                  id="bio"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Tell us about yourself"
+                  className="min-h-[100px]"
                 />
               </div>
 
@@ -284,10 +301,10 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 {savingProfile ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Salvando...
+                    Saving...
                   </>
                 ) : (
-                  'Salvar Alterações'
+                  'Save Changes'
                 )}
               </Button>
             </div>
@@ -295,10 +312,10 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
           <TabsContent value="projects" className="space-y-4">
             <div>
-              <h3 className="font-semibold text-lg mb-2">Projetos</h3>
+              <h3 className="font-semibold text-lg mb-2">Projects</h3>
               <div className="space-y-1 text-sm text-muted-foreground">
-                <p>Projetos realizados: {projects?.length || 0}</p>
-                <p>Projetos em andamento: {projects?.filter(p => p.status === 'in_progress').length || 0}</p>
+                <p>Completed projects: {projects?.length || 0}</p>
+                <p>Projects in progress: {projects?.filter(p => p.status === 'in_progress').length || 0}</p>
               </div>
             </div>
 
@@ -307,26 +324,26 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 <TableHeader>
                   <TableRow>
                     <TableHead>Title</TableHead>
-                    <TableHead>Categoria</TableHead>
+                    <TableHead>Category</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Data</TableHead>
+                    <TableHead>Date</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {projects?.map((project) => (
                     <TableRow key={project.id}>
-                      <TableCell className="font-medium">{project.nome || 'Projeto X'}</TableCell>
+                      <TableCell className="font-medium">{project.nome || 'Project X'}</TableCell>
                       <TableCell>{project.tipo_projeto || 'Strategy'}</TableCell>
                       <TableCell>
                         <Badge variant={project.status === 'completed' ? 'default' : 'secondary'}>
-                          {project.status === 'completed' ? 'Concluído' : 'Em Andamento'}
+                          {project.status === 'completed' ? 'Completed' : 'In Progress'}
                         </Badge>
                       </TableCell>
                       <TableCell>{format(new Date(project.created_at), 'dd/MM/yyyy')}</TableCell>
                       <TableCell>
                         <Button variant="ghost" size="sm" asChild>
-                          <Link to={`/projects/${project.id}`}>Acessar</Link>
+                          <Link to={`/projects/${project.id}`}>Access</Link>
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -339,42 +356,42 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
           <TabsContent value="auth" className="space-y-6">
             <div className="space-y-4">
               <div>
-                <h3 className="font-semibold text-lg mb-4">Alterar Senha</h3>
+                <h3 className="font-semibold text-lg mb-4">Change Password</h3>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Digite sua nova senha para alterar suas credenciais de acesso.
+                  Enter your new password to change your access credentials.
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="current-password">Senha Atual</Label>
+                <Label htmlFor="current-password">Current Password</Label>
                 <Input
                   id="current-password"
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Digite sua senha atual"
+                  placeholder="Enter your current password"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="new-password">Nova Senha</Label>
+                <Label htmlFor="new-password">New Password</Label>
                 <Input
                   id="new-password"
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Digite sua nova senha"
+                  placeholder="Enter your new password"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirmar Nova Senha</Label>
+                <Label htmlFor="confirm-password">Confirm New Password</Label>
                 <Input
                   id="confirm-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirme sua nova senha"
+                  placeholder="Confirm your new password"
                 />
               </div>
 
@@ -386,10 +403,10 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 {changingPassword ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Alterando...
+                    Changing...
                   </>
                 ) : (
-                  'Alterar Senha'
+                  'Change Password'
                 )}
               </Button>
             </div>
