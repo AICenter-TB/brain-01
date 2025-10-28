@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2, Bot, User } from "lucide-react";
 import { toast } from "sonner";
+import { FormattedText } from "@/components/FormattedText";
 
 interface Message {
   role: "user" | "assistant";
@@ -182,7 +183,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                     : "bg-muted"
                 }`}
               >
-                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                {message.role === "user" ? (
+                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                ) : (
+                  <FormattedText text={message.content} className="text-sm" />
+                )}
               </div>
               {message.role === "user" && (
                 <div className="flex-shrink-0">
