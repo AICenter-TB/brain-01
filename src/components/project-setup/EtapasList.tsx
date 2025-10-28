@@ -57,7 +57,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
     <div className="space-y-4">
       <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
         <Calendar className="w-5 h-5 text-muted-foreground" />
-        Etapas do Projeto ({etapas.length})
+        Project Stages ({etapas.length})
       </h3>
 
       {/* Desktop Table View */}
@@ -66,19 +66,19 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
           <thead className="bg-muted">
             <tr>
               <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Nome
+                Name
               </th>
               <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Responsável
+                Responsible
               </th>
               <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Início
+                Start
               </th>
               <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Fim
+                End
               </th>
               <th className="text-left p-3 text-sm font-medium text-foreground border-b border-border">
-                Duração (dias)
+                Duration (days)
               </th>
             </tr>
           </thead>
@@ -101,7 +101,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                     onValueChange={(value) => handleResponsibleChange(etapa.id, value)}
                   >
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Selecionar responsável" />
+                      <SelectValue placeholder="Select responsible" />
                     </SelectTrigger>
                     <SelectContent>
                       {teamMembers.map((member) => (
@@ -126,7 +126,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                         )}
                       >
                         <Calendar className="mr-2 h-4 w-4" />
-                        {etapa.inicio ? formatDate(etapa.inicio) : "Selecionar data"}
+                        {etapa.inicio ? formatDate(etapa.inicio) : "Select date"}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
@@ -152,7 +152,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                         )}
                       >
                         <Calendar className="mr-2 h-4 w-4" />
-                        {etapa.fimPrevisto ? formatDate(etapa.fimPrevisto) : "Selecionar data"}
+                        {etapa.fimPrevisto ? formatDate(etapa.fimPrevisto) : "Select date"}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
@@ -170,7 +170,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                 <td className="p-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Clock className="w-4 h-4" />
-                    {calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias
+                    {calculateDuration(etapa.inicio, etapa.fimPrevisto)} days
                   </div>
                 </td>
               </tr>
@@ -195,13 +195,13 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
 
             <div className="space-y-3">
               <div>
-                <label className="text-sm text-muted-foreground">Responsável</label>
+                <label className="text-sm text-muted-foreground">Responsible</label>
                 <Select
                   value={etapa.responsavelEmail || ""}
                   onValueChange={(value) => handleResponsibleChange(etapa.id, value)}
                 >
                   <SelectTrigger className="w-full mt-1">
-                    <SelectValue placeholder="Selecionar responsável" />
+                    <SelectValue placeholder="Select responsible" />
                   </SelectTrigger>
                   <SelectContent>
                     {teamMembers.map((member) => (
@@ -218,7 +218,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-sm text-muted-foreground">Início</label>
+                  <label className="text-sm text-muted-foreground">Start</label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
@@ -229,7 +229,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                         )}
                       >
                         <Calendar className="mr-2 h-4 w-4" />
-                        {etapa.inicio ? formatDate(etapa.inicio) : "Data"}
+                        {etapa.inicio ? formatDate(etapa.inicio) : "Date"}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
@@ -245,7 +245,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                   </Popover>
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground">Fim</label>
+                  <label className="text-sm text-muted-foreground">End</label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
@@ -256,7 +256,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
                         )}
                       >
                         <Calendar className="mr-2 h-4 w-4" />
-                        {etapa.fimPrevisto ? formatDate(etapa.fimPrevisto) : "Data"}
+                        {etapa.fimPrevisto ? formatDate(etapa.fimPrevisto) : "Date"}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
@@ -275,7 +275,7 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Clock className="w-4 h-4" />
-                <span>{calculateDuration(etapa.inicio, etapa.fimPrevisto)} dias</span>
+                <span>{calculateDuration(etapa.inicio, etapa.fimPrevisto)} days</span>
               </div>
             </div>
           </div>
