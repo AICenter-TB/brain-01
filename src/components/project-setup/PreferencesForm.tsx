@@ -6,53 +6,50 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { step5Schema, type Step5FormData } from "@/lib/validation/projectSchemas";
-
 interface PreferencesFormProps {
   onSubmit: (data: Step5FormData) => void;
   onValidationChange?: (isValid: boolean, data: Step5FormData | null) => void;
   defaultValues?: Step5FormData;
 }
-
-
-const COMMUNICATION_STYLES = [
-  {
-    value: "formal",
-    title: "Formal",
-    description: "Structured and documented communication"
-  },
-  {
-    value: "informal", 
-    title: "Informal",
-    description: "Casual and direct communication"
-  },
-  {
-    value: "mista",
-    title: "Mixed", 
-    description: "Formal when necessary, informal day-to-day"
-  }
-];
-
-const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: PreferencesFormProps) => {
-  const { toast } = useToast();
+const COMMUNICATION_STYLES = [{
+  value: "formal",
+  title: "Formal",
+  description: "Structured and documented communication"
+}, {
+  value: "informal",
+  title: "Informal",
+  description: "Casual and direct communication"
+}, {
+  value: "mista",
+  title: "Mixed",
+  description: "Formal when necessary, informal day-to-day"
+}];
+const PreferencesForm = ({
+  onSubmit,
+  onValidationChange,
+  defaultValues
+}: PreferencesFormProps) => {
+  const {
+    toast
+  } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
-
   const form = useForm<Step5FormData>({
     resolver: zodResolver(step5Schema),
     defaultValues: defaultValues,
     mode: "onChange"
   });
-
   const {
     control,
     handleSubmit,
     setValue,
     watch,
-    formState: { errors, isValid }
+    formState: {
+      errors,
+      isValid
+    }
   } = form;
 
   // Watch specific field for validation
@@ -65,12 +62,13 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
       setTimeout(() => {
         const currentValue = watch("comunicacao");
         const hasValue = !!currentValue;
-        const formData = hasValue ? { comunicacao: currentValue } : null;
+        const formData = hasValue ? {
+          comunicacao: currentValue
+        } : null;
         onValidationChange(hasValue, formData);
       }, 10);
     }
   };
-
   const handleFormSubmit = (data: Step5FormData) => {
     const finalData = {
       ...data,
@@ -78,16 +76,12 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
     };
     onSubmit(finalData);
   };
-
-
   const handleUploadClick = () => {
     fileInputRef.current?.click();
   };
-
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
@@ -96,19 +90,17 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
       });
       return;
     }
-
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = e => {
       try {
         const data = JSON.parse(e.target?.result as string);
-        
         if (data.preferencias) {
-          const { comunicacao } = data.preferencias;
-          
+          const {
+            comunicacao
+          } = data.preferencias;
           if (comunicacao) {
             setValue("comunicacao", comunicacao);
           }
-          
           toast({
             title: "File loaded",
             description: "Preferences imported successfully!"
@@ -126,15 +118,15 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
     };
     reader.readAsText(file);
   };
-
   const handleDownloadTemplate = () => {
     const template = {
       preferencias: {
         comunicacao: "mista"
       }
     };
-    
-    const blob = new Blob([JSON.stringify(template, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(template, null, 2)], {
+      type: "application/json"
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -144,9 +136,7 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
-
-  return (
-    <Card className="w-full rounded-2xl border-border bg-card">
+  return <Card className="w-full rounded-2xl border-border bg-card">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -165,49 +155,29 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
         <Form {...form}>
           <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8">
             
-            <FormField
-              control={control}
-              name="comunicacao"
-              render={({ field }) => (
-                <FormItem>
+            <FormField control={control} name="comunicacao" render={({
+            field
+          }) => <FormItem>
                   <FormLabel className="text-base font-medium text-foreground">
                     Communication Style *
                   </FormLabel>
                   <FormControl>
-                    <RadioGroup
-                      onValueChange={(value) => {
-                        field.onChange(value);
-                        // Trigger validation after value change
-                        requestAnimationFrame(handleValidationCheck);
-                      }}
-                      value={field.value}
-                      className="grid gap-3 mt-2"
-                    >
-                      {COMMUNICATION_STYLES.map((style) => (
-                        <div key={style.value} className="flex items-center space-x-3">
-                          <RadioGroupItem 
-                            value={style.value} 
-                            id={style.value}
-                          />
-                          <Label
-                            htmlFor={style.value}
-                            className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${
-                              field.value === style.value
-                                ? 'border-coral bg-coral/5 text-foreground'
-                                : 'border-border hover:border-border/80'
-                            }`}
-                          >
+                    <RadioGroup onValueChange={value => {
+                field.onChange(value);
+                // Trigger validation after value change
+                requestAnimationFrame(handleValidationCheck);
+              }} value={field.value} className="grid gap-3 mt-2">
+                      {COMMUNICATION_STYLES.map(style => <div key={style.value} className="flex items-center space-x-3">
+                          <RadioGroupItem value={style.value} id={style.value} />
+                          <Label htmlFor={style.value} className={`flex-1 cursor-pointer p-4 rounded-xl border-2 transition-all ${field.value === style.value ? 'border-coral bg-coral/5 text-foreground' : 'border-border hover:border-border/80'}`}>
                             <div className="font-medium">{style.title}</div>
                             <div className="text-sm text-muted-foreground mt-1">{style.description}</div>
                           </Label>
-                        </div>
-                      ))}
+                        </div>)}
                     </RadioGroup>
                   </FormControl>
                   <FormMessage />
-                </FormItem>
-              )}
-            />
+                </FormItem>} />
 
           </form>
         </Form>
@@ -222,23 +192,8 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
             To help define preferences, download our reference materials:
           </p>
           <div className="flex gap-3 flex-wrap">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="border-primary/30 text-primary hover:bg-primary/10"
-              onClick={() => window.open("/docs/template-preferencias.pdf", "_blank")}
-            >
-              <FileText className="w-4 h-4 mr-2" />
-              Preferences Template
-            </Button>
-            <Button
-              type="button"
-              variant="outline" 
-              size="sm"
-              className="border-primary/30 text-primary hover:bg-primary/10"
-              onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}
-            >
+            
+            <Button type="button" variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}>
               <BookOpen className="w-4 h-4 mr-2" />
               Preferences Guide
             </Button>
@@ -254,16 +209,8 @@ const PreferencesForm = ({ onSubmit, onValidationChange, defaultValues }: Prefer
         </div>
         
         {/* Hidden file input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json"
-          onChange={handleFileUpload}
-          className="hidden"
-        />
+        <input ref={fileInputRef} type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
       </CardContent>
-    </Card>
-  );
+    </Card>;
 };
-
 export default PreferencesForm;
