@@ -271,10 +271,7 @@ const ScheduleForm = ({
           To help define scope and objectives, download our reference materials:
         </p>
         <div className="flex gap-3 flex-wrap">
-          <Button variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/template-escopo.pdf", "_blank")}>
-            <FileText className="w-4 h-4 mr-2" />
-            Scope Template
-          </Button>
+          
           <Button variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/guia-escopo.pdf", "_blank")}>
             <BookOpen className="w-4 h-4 mr-2" />
             Scope Guide
