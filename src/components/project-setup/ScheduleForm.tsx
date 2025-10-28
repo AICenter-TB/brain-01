@@ -39,7 +39,8 @@ const ScheduleForm = ({
     toast
   } = useToast();
   const {
-    getTeamMembers
+    getTeamMembers,
+    scopeObjectives
   } = useProjectSetupStore();
   const teamMembers = getTeamMembers();
   const [etapas, setEtapas] = useState<EtapaProjeto[]>(defaultValues);
@@ -258,7 +259,18 @@ const ScheduleForm = ({
 
       {/* Etapas List */}
       {etapas.length > 0 && <div className="border-t border-border pt-6 mb-8">
-          <EtapasList etapas={etapas} />
+          <EtapasList 
+            etapas={etapas}
+            onUpdateEtapa={(etapaId, field, value) => {
+              const updatedEtapas = etapas.map(etapa => 
+                etapa.id === etapaId ? { ...etapa, [field]: value } : etapa
+              );
+              setEtapas(updatedEtapas);
+            }}
+            teamMembers={teamMembers}
+            projectStartDate={scopeObjectives?.dataInicio}
+            projectEndDate={scopeObjectives?.dataFimPrevista}
+          />
         </div>}
 
       {/* Documentação de Apoio */}
