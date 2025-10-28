@@ -6,24 +6,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import { 
-  etapaSchema, 
-  type EtapaFormData
-} from "@/lib/validation/projectSchemas";
+import { etapaSchema, type EtapaFormData } from "@/lib/validation/projectSchemas";
 import { useProjectSetupStore, type EtapaProjeto } from "@/lib/stores/projectSetupStore";
 import EtapasList from "./EtapasList";
 import { StageSelector } from "./StageSelector";
-
 interface ScheduleFormProps {
   onSubmit: (data: EtapaProjeto[]) => void;
   onValidationChange?: (isValid: boolean, data: EtapaProjeto[] | null) => void;
   defaultValues?: EtapaProjeto[];
   hasTeamMembers: boolean;
 }
-
 interface Stage {
   id: string;
   name: string;
@@ -35,17 +29,24 @@ interface Stage {
   deliverables: string[] | null;
   status: string;
 }
-
-const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTeamMembers }: ScheduleFormProps) => {
-  const { toast } = useToast();
-  const { getTeamMembers } = useProjectSetupStore();
+const ScheduleForm = ({
+  onSubmit,
+  onValidationChange,
+  defaultValues = [],
+  hasTeamMembers
+}: ScheduleFormProps) => {
+  const {
+    toast
+  } = useToast();
+  const {
+    getTeamMembers
+  } = useProjectSetupStore();
   const teamMembers = getTeamMembers();
-  
   const [etapas, setEtapas] = useState<EtapaProjeto[]>(defaultValues);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [selectedStages, setSelectedStages] = useState<Stage[]>([]);
   const [showManualForm, setShowManualForm] = useState(false);
-  
+
   // Form for adding individual etapas
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -69,16 +70,14 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
         nome: stage.name,
         descricao: stage.description || '',
         inicio: new Date().toISOString().split('T')[0],
-        fimPrevisto: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days from now
+        fimPrevisto: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        // 30 days from now
         responsavelEmail: undefined,
         agentesIA: stage.required_agents || []
       }));
-      
+
       // Merge with existing manual etapas
-      const manualEtapas = etapas.filter(etapa => 
-        !selectedStages.some(stage => stage.name === etapa.nome)
-      );
-      
+      const manualEtapas = etapas.filter(etapa => !selectedStages.some(stage => stage.name === etapa.nome));
       setEtapas([...stageEtapas, ...manualEtapas]);
     }
   }, [selectedStages]);
@@ -86,18 +85,10 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
   // Communicate validation state to parent
   useEffect(() => {
     if (onValidationChange) {
-      const hasValidEtapas = (etapas.length > 0 || selectedStages.length > 0) && 
-        etapas.every(etapa => 
-          etapa.nome && 
-          etapa.inicio && 
-          etapa.fimPrevisto && 
-          new Date(etapa.inicio) <= new Date(etapa.fimPrevisto)
-        );
-      
+      const hasValidEtapas = (etapas.length > 0 || selectedStages.length > 0) && etapas.every(etapa => etapa.nome && etapa.inicio && etapa.fimPrevisto && new Date(etapa.inicio) <= new Date(etapa.fimPrevisto));
       onValidationChange(hasValidEtapas, hasValidEtapas ? etapas : null);
     }
   }, [etapas, selectedStages, onValidationChange]);
-
   const resetEtapaForm = () => {
     setNome("");
     setDescricao("");
@@ -106,7 +97,6 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
     setResponsavelEmail("");
     setEditingIndex(null);
   };
-
   const validateEtapaData = () => {
     const etapaData: EtapaFormData = {
       nome: nome.trim(),
@@ -116,7 +106,6 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       responsavelEmail: responsavelEmail || undefined,
       agentesIA: []
     };
-
     const validation = etapaSchema.safeParse(etapaData);
     if (!validation.success) {
       const firstError = validation.error.errors[0];
@@ -127,14 +116,11 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       });
       return null;
     }
-
     return validation.data;
   };
-
   const handleAddEtapa = () => {
     const validatedData = validateEtapaData();
     if (!validatedData) return;
-
     const newEtapa: EtapaProjeto = {
       id: editingIndex !== null ? etapas[editingIndex].id : crypto.randomUUID(),
       nome: validatedData.nome,
@@ -144,13 +130,11 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       responsavelEmail: validatedData.responsavelEmail,
       agentesIA: []
     };
-
     if (editingIndex !== null) {
       // Update existing etapa
       const updatedEtapas = [...etapas];
       updatedEtapas[editingIndex] = newEtapa;
       setEtapas(updatedEtapas);
-      
       toast({
         title: "Stage updated",
         description: "Information saved successfully."
@@ -158,16 +142,13 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
     } else {
       // Add new etapa
       setEtapas([...etapas, newEtapa]);
-      
       toast({
         title: "Stage added",
         description: `${newEtapa.nome} was added to the schedule.`
       });
     }
-
     resetEtapaForm();
   };
-
   const handleEditEtapa = (index: number) => {
     const etapa = etapas[index];
     setNome(etapa.nome);
@@ -177,30 +158,25 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
     setResponsavelEmail(etapa.responsavelEmail || "");
     setEditingIndex(index);
   };
-
   const handleRemoveEtapa = (index: number) => {
     const etapa = etapas[index];
     const updatedEtapas = etapas.filter((_, i) => i !== index);
     setEtapas(updatedEtapas);
-    
+
     // If editing this etapa, reset form
     if (editingIndex === index) {
       resetEtapaForm();
     } else if (editingIndex !== null && editingIndex > index) {
       setEditingIndex(editingIndex - 1);
     }
-
     toast({
       title: "Stage removed",
       description: `${etapa.nome} was removed from the schedule.`
     });
   };
-
-
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
     if (file.type !== "application/json") {
       toast({
         variant: "destructive",
@@ -209,12 +185,11 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
       });
       return;
     }
-
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = e => {
       try {
         const jsonData = JSON.parse(e.target?.result as string);
-        
+
         // Validate structure
         if (!jsonData.etapas || !Array.isArray(jsonData.etapas)) {
           throw new Error("Invalid format");
@@ -225,10 +200,8 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           id: crypto.randomUUID(),
           ...etapa
         }));
-
         setEtapas(etapasWithIds);
         resetEtapaForm();
-        
         toast({
           title: "Schedule loaded",
           description: "Information loaded successfully."
@@ -260,9 +233,7 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
     const [day, month, year] = displayDate.split("/");
     return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
   };
-
-  return (
-    <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
+  return <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
       {/* Card Header */}
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-2">
@@ -280,25 +251,15 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
 
       {/* Stage Selection Section */}
       <div className="mb-8">
-        <h3 className="text-lg font-semibold text-foreground flex items-center gap-2 mb-4">
-          <Plus className="w-5 h-5 text-coral" />
-          Select Project Stages
-        </h3>
         
-        <StageSelector 
-          onStagesChange={setSelectedStages}
-          selectedStages={selectedStages}
-        />
+        
+        <StageSelector onStagesChange={setSelectedStages} selectedStages={selectedStages} />
       </div>
 
       {/* Etapas List */}
-      {etapas.length > 0 && (
-        <div className="border-t border-border pt-6 mb-8">
-          <EtapasList 
-            etapas={etapas}
-          />
-        </div>
-      )}
+      {etapas.length > 0 && <div className="border-t border-border pt-6 mb-8">
+          <EtapasList etapas={etapas} />
+        </div>}
 
       {/* Documentação de Apoio */}
       <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 mb-6">
@@ -310,21 +271,11 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           To help define scope and objectives, download our reference materials:
         </p>
         <div className="flex gap-3 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-primary/30 text-primary hover:bg-primary/10"
-            onClick={() => window.open("/docs/template-escopo.pdf", "_blank")}
-          >
+          <Button variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/template-escopo.pdf", "_blank")}>
             <FileText className="w-4 h-4 mr-2" />
             Scope Template
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-primary/30 text-primary hover:bg-primary/10"
-            onClick={() => window.open("/docs/guia-escopo.pdf", "_blank")}
-          >
+          <Button variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/guia-escopo.pdf", "_blank")}>
             <BookOpen className="w-4 h-4 mr-2" />
             Scope Guide
           </Button>
@@ -338,8 +289,6 @@ const ScheduleForm = ({ onSubmit, onValidationChange, defaultValues = [], hasTea
           <strong>Tip:</strong> Define specific and measurable objectives to facilitate tracking and evaluation of results.
         </p>
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default ScheduleForm;
