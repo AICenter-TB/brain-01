@@ -24,6 +24,7 @@ import Kanban from "@/pages/Kanban";
 import MindMap from "@/pages/MindMap";
 import Messages from "@/pages/Messages";
 import FillingGuide from "@/pages/FillingGuide";
+import PMDashboard from "@/pages/PMDashboard";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +64,7 @@ const App: React.FC = () => {
             <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
             <Route path="/documents/:id" element={<ProtectedRoute><DocumentView /></ProtectedRoute>} />
             <Route path="/filling-guide" element={<ProtectedRoute><FillingGuide /></ProtectedRoute>} />
+            <Route path="/pm-dashboard" element={<ProtectedRoute><PMDashboard /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

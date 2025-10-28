@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, User, Settings, FolderKanban } from "lucide-react";
+import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -92,6 +92,12 @@ const Header = () => {
                         <Link to="/admin" className="w-full">
                           <Settings className="mr-2 h-4 w-4" />
                           Admin Panel
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/pm-dashboard" className="w-full">
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          PM/PO Dashboard
                         </Link>
                       </DropdownMenuItem>
                     </>

@@ -153,6 +153,9 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
       toast.success('Profile updated successfully');
       setSelectedFile(null);
+      
+      // Refresh profile data
+      window.location.reload();
     } catch (error) {
       console.error('Error updating profile:', error);
       toast.error('Error updating profile');
