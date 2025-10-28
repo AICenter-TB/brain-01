@@ -5,10 +5,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { AlertTriangle, TrendingUp, CheckCircle2, Clock } from "lucide-react";
-import { Line, Pie } from "recharts";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users } from "lucide-react";
+import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import Header from "@/components/Header";
+import { format, subMonths, startOfMonth } from "date-fns";
 
 export default function PMDashboard() {
   const { user } = useAuth();
@@ -21,16 +21,40 @@ export default function PMDashboard() {
         .from('projects')
         .select('id, nome, status, created_at, updated_at');
       
-      const activeProjects = projects?.filter(p => p.status === 'in_progress').length || 0;
+      const activeProjects = projects?.filter(p => p.status === 'active' || p.status === 'in_progress').length || 0;
       const completedProjects = projects?.filter(p => p.status === 'completed').length || 0;
+      const canceledProjects = projects?.filter(p => p.status === 'canceled').length || 0;
       const totalProjects = projects?.length || 0;
       const completionRate = totalProjects > 0 ? Math.round((completedProjects / totalProjects) * 100) : 0;
+
+      // Generate monthly progress data for last 6 months
+      const monthlyData = [];
+      for (let i = 5; i >= 0; i--) {
+        const date = subMonths(new Date(), i);
+        const monthStart = startOfMonth(date);
+        const monthProjects = projects?.filter(p => 
+          new Date(p.created_at) <= date
+        ) || [];
+        
+        const completed = monthProjects.filter(p => 
+          p.status === 'completed' && new Date(p.updated_at) <= date
+        ).length;
+        
+        monthlyData.push({
+          month: format(monthStart, 'MMM'),
+          projects: monthProjects.length,
+          completed
+        });
+      }
 
       return {
         activeProjects,
         completedProjects,
+        canceledProjects,
         completionRate,
-        projects: projects || []
+        totalProjects,
+        projects: projects || [],
+        monthlyData
       };
     }
   });
@@ -48,8 +72,9 @@ export default function PMDashboard() {
           created_at,
           project_stages(id, status)
         `)
-        .eq('status', 'in_progress')
-        .limit(4);
+        .in('status', ['active', 'in_progress'])
+        .order('created_at', { ascending: false })
+        .limit(6);
 
       return data?.map(project => {
         const stages = project.project_stages || [];
@@ -60,6 +85,8 @@ export default function PMDashboard() {
           id: project.id,
           name: project.nome || 'Project',
           progress,
+          totalStages: stages.length,
+          completedStages,
           status: progress < 30 ? 'danger' : progress < 70 ? 'warning' : 'success'
         };
       }) || [];
@@ -109,9 +136,12 @@ export default function PMDashboard() {
   });
 
   const statusData = [
-    { name: 'In Progress', value: projectsStats?.activeProjects || 0, fill: 'hsl(var(--chart-1))' },
-    { name: 'Completed', value: projectsStats?.completedProjects || 0, fill: 'hsl(var(--chart-2))' },
-  ];
+    { name: 'Active', value: projectsStats?.activeProjects || 0, color: '#3b82f6' },
+    { name: 'Completed', value: projectsStats?.completedProjects || 0, color: '#10b981' },
+    { name: 'Canceled', value: projectsStats?.canceledProjects || 0, color: '#ef4444' },
+  ].filter(item => item.value > 0);
+
+  const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f59e0b'];
 
   return (
     <div className="min-h-screen bg-background">
@@ -125,7 +155,18 @@ export default function PMDashboard() {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Total Projects</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{projectsStats?.totalProjects || 0}</div>
+              <p className="text-xs text-muted-foreground mt-1">All projects in system</p>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Active Projects</CardTitle>
@@ -165,30 +206,85 @@ export default function PMDashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Monthly Progress</CardTitle>
+              <p className="text-sm text-muted-foreground">Projects growth over last 6 months</p>
             </CardHeader>
             <CardContent>
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                Progress chart will be displayed here
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={projectsStats?.monthlyData || []}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="month" 
+                      className="text-xs"
+                      stroke="hsl(var(--muted-foreground))"
+                    />
+                    <YAxis 
+                      className="text-xs"
+                      stroke="hsl(var(--muted-foreground))"
+                    />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--background))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="projects" 
+                      stroke="#3b82f6" 
+                      strokeWidth={2}
+                      name="Total Projects"
+                      animationDuration={1000}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="completed" 
+                      stroke="#10b981" 
+                      strokeWidth={2}
+                      name="Completed"
+                      animationDuration={1000}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Project Status</CardTitle>
+              <CardTitle>Project Status Distribution</CardTitle>
+              <p className="text-sm text-muted-foreground">Current status breakdown</p>
             </CardHeader>
             <CardContent>
-              <div className="h-[200px]">
-                <div className="flex items-center justify-center gap-8">
-                  <div className="space-y-2">
-                    {statusData.map((item, index) => (
-                      <div key={index} className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.fill }}></div>
-                        <span className="text-sm">{item.name}: {item.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={statusData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      animationDuration={1000}
+                    >
+                      {statusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--background))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '8px'
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
             </CardContent>
           </Card>
@@ -203,9 +299,14 @@ export default function PMDashboard() {
             </CardHeader>
             <CardContent className="space-y-4">
               {ongoingProjects?.map((project) => (
-                <div key={project.id} className="space-y-2">
+                <div key={project.id} className="space-y-2 p-4 border rounded-lg hover:bg-muted/50 transition-colors">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium">{project.name}</span>
+                    <div>
+                      <span className="font-medium">{project.name}</span>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {project.completedStages} of {project.totalStages} stages completed
+                      </p>
+                    </div>
                     <Badge variant={
                       project.status === 'danger' ? 'destructive' : 
                       project.status === 'warning' ? 'secondary' : 
@@ -214,11 +315,17 @@ export default function PMDashboard() {
                       {project.progress}%
                     </Badge>
                   </div>
-                  <Progress value={project.progress} />
+                  <Progress 
+                    value={project.progress} 
+                    className="h-2"
+                  />
                 </div>
               ))}
               {(!ongoingProjects || ongoingProjects.length === 0) && (
-                <p className="text-sm text-muted-foreground">No ongoing projects</p>
+                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+                  <Users className="h-12 w-12 mb-2 opacity-50" />
+                  <p className="text-sm">No ongoing projects found</p>
+                </div>
               )}
             </CardContent>
           </Card>
