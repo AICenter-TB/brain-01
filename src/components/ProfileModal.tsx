@@ -24,11 +24,13 @@ import { Link } from "react-router-dom";
 interface ProfileModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultTab?: string;
 }
 
-export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
+export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: ProfileModalProps) {
   const { user } = useAuth();
   const { profile } = useUserProfile();
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const [displayName, setDisplayName] = useState(profile?.display_name || "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -38,7 +40,6 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
   const [changingPassword, setChangingPassword] = useState(false);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [projectFilter, setProjectFilter] = useState<"all" | "profile" | "auth">("all");
 
   // Fetch user projects
   const { data: projects } = useQuery({
@@ -186,11 +187,6 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
     }
   };
 
-  const filteredProjects = projects?.filter(project => {
-    if (projectFilter === "all") return true;
-    // Add filter logic based on project type if needed
-    return true;
-  });
 
   const getInitials = () => {
     if (profile?.display_name) {
@@ -211,7 +207,7 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
           <DialogTitle>Profile</DialogTitle>
         </DialogHeader>
 
-        <Tabs defaultValue="profile" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="profile">Perfil</TabsTrigger>
             <TabsTrigger value="projects">My Projects</TabsTrigger>
@@ -306,30 +302,6 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
               </div>
             </div>
 
-            <div className="flex gap-2">
-              <Button
-                variant={projectFilter === "all" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setProjectFilter("all")}
-              >
-                All
-              </Button>
-              <Button
-                variant={projectFilter === "profile" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setProjectFilter("profile")}
-              >
-                Perfil
-              </Button>
-              <Button
-                variant={projectFilter === "auth" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setProjectFilter("auth")}
-              >
-                Autenticação
-              </Button>
-            </div>
-
             <div className="border rounded-lg">
               <Table>
                 <TableHeader>
@@ -342,7 +314,7 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredProjects?.map((project) => (
+                  {projects?.map((project) => (
                     <TableRow key={project.id}>
                       <TableCell className="font-medium">{project.nome || 'Projeto X'}</TableCell>
                       <TableCell>{project.tipo_projeto || 'Strategy'}</TableCell>

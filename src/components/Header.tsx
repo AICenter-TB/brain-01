@@ -18,6 +18,7 @@ const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
   const { theme, setTheme } = useTheme();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState("profile");
 
   const handleSignOut = () => {
     signOut();
@@ -77,11 +78,12 @@ const Header = () => {
                     <User className="mr-2 h-4 w-4" />
                     Profile
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/" className="w-full">
-                      <FolderKanban className="mr-2 h-4 w-4" />
-                      My Projects
-                    </Link>
+                  <DropdownMenuItem onClick={() => {
+                    setProfileModalOpen(true);
+                    setProfileTab("projects");
+                  }}>
+                    <FolderKanban className="mr-2 h-4 w-4" />
+                    My Projects
                   </DropdownMenuItem>
                   {isAdmin() && (
                     <>
@@ -115,7 +117,14 @@ const Header = () => {
         </div>
       </div>
       
-      <ProfileModal open={profileModalOpen} onOpenChange={setProfileModalOpen} />
+      <ProfileModal 
+        open={profileModalOpen} 
+        onOpenChange={(open) => {
+          setProfileModalOpen(open);
+          if (open) setProfileTab("profile");
+        }}
+        defaultTab={profileTab}
+      />
     </header>
   );
 };
