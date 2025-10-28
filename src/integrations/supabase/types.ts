@@ -1577,6 +1577,8 @@ export type Database = {
       get_user_profile_with_type: {
         Args: { user_id_param: string }
         Returns: {
+          bio: string
+          cargo: string
           display_name: string
           email: string
           id: string
