@@ -1,0 +1,258 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { format } from "date-fns";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface ProjectViewModalProps {
+  projectId: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewModalProps) {
+  const { data: project, isLoading } = useQuery({
+    queryKey: ['project-details', projectId],
+    queryFn: async () => {
+      if (!projectId) return null;
+      
+      const { data, error } = await supabase
+        .from('projects')
+        .select(`
+          *,
+          project_stages(
+            id,
+            nome,
+            descricao,
+            status,
+            ordem,
+            inicio,
+            fim_previsto,
+            responsavel_email,
+            completed_at
+          ),
+          project_objectives(id, objetivo),
+          project_priorities(id, prioridade),
+          project_scope_areas(id, area),
+          project_team_members(id, nome, email, cargo, papel)
+        `)
+        .eq('id', projectId)
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!projectId && open,
+  });
+
+  if (!open || !projectId) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[90vh]">
+        <DialogHeader>
+          <DialogTitle className="text-2xl">{project?.nome || 'Project Details'}</DialogTitle>
+        </DialogHeader>
+
+        <ScrollArea className="max-h-[calc(90vh-120px)] pr-4">
+          {isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-40 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Project Overview */}
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Client</p>
+                    <p className="font-medium">{project?.cliente || 'Not specified'}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Type</p>
+                    <p className="font-medium">{project?.tipo_projeto || 'Not specified'}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Status</p>
+                    <Badge variant={
+                      project?.status === 'completed' ? 'default' :
+                      project?.status === 'active' || project?.status === 'in_progress' ? 'secondary' :
+                      'destructive'
+                    }>
+                      {project?.status || 'Unknown'}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Created</p>
+                    <p className="text-sm">{project?.created_at ? format(new Date(project.created_at), 'PPP') : 'N/A'}</p>
+                  </div>
+                </div>
+
+                {project?.descricao && (
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">Description</p>
+                    <p className="text-sm">{project.descricao}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Project Stages */}
+              {project?.project_stages && project.project_stages.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                    <Calendar className="h-5 w-5" />
+                    Project Stages
+                  </h3>
+                  <Accordion type="single" collapsible className="w-full">
+                    {project.project_stages
+                      .sort((a: any, b: any) => a.ordem - b.ordem)
+                      .map((stage: any, index: number) => {
+                        const isCompleted = stage.status === 'completed';
+                        const isInProgress = stage.status === 'in_progress';
+                        
+                        return (
+                          <AccordionItem key={stage.id} value={`stage-${index}`}>
+                            <AccordionTrigger className="hover:no-underline">
+                              <div className="flex items-center justify-between w-full pr-4">
+                                <div className="flex items-center gap-3">
+                                  {isCompleted ? (
+                                    <CheckCircle2 className="h-5 w-5 text-green-500" />
+                                  ) : isInProgress ? (
+                                    <Clock className="h-5 w-5 text-blue-500" />
+                                  ) : (
+                                    <AlertCircle className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                  <span className="font-medium">{stage.nome}</span>
+                                </div>
+                                <Badge variant={
+                                  isCompleted ? 'default' :
+                                  isInProgress ? 'secondary' :
+                                  'outline'
+                                }>
+                                  {stage.status || 'pending'}
+                                </Badge>
+                              </div>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                              <div className="space-y-3 pl-8 pt-2">
+                                {stage.descricao && (
+                                  <div>
+                                    <p className="text-sm text-muted-foreground">Description</p>
+                                    <p className="text-sm">{stage.descricao}</p>
+                                  </div>
+                                )}
+                                
+                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                  <div>
+                                    <p className="text-muted-foreground">Start Date</p>
+                                    <p>{stage.inicio ? format(new Date(stage.inicio), 'PP') : 'Not set'}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-muted-foreground">End Date</p>
+                                    <p>{stage.fim_previsto ? format(new Date(stage.fim_previsto), 'PP') : 'Not set'}</p>
+                                  </div>
+                                  {stage.responsavel_email && (
+                                    <div className="col-span-2">
+                                      <p className="text-muted-foreground">Responsible</p>
+                                      <p>{stage.responsavel_email}</p>
+                                    </div>
+                                  )}
+                                  {stage.completed_at && (
+                                    <div className="col-span-2">
+                                      <p className="text-muted-foreground">Completed At</p>
+                                      <p className="text-green-600">{format(new Date(stage.completed_at), 'PPP')}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </AccordionContent>
+                          </AccordionItem>
+                        );
+                      })}
+                  </Accordion>
+                </div>
+              )}
+
+              {/* Project Objectives */}
+              {project?.project_objectives && project.project_objectives.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                    <Target className="h-5 w-5" />
+                    Objectives
+                  </h3>
+                  <ul className="space-y-2">
+                    {project.project_objectives.map((obj: any) => (
+                      <li key={obj.id} className="flex items-start gap-2 text-sm">
+                        <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <span>{obj.objetivo}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Team Members */}
+              {project?.project_team_members && project.project_team_members.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Team Members
+                  </h3>
+                  <div className="space-y-2">
+                    {project.project_team_members.map((member: any) => (
+                      <div key={member.id} className="flex items-center justify-between p-3 border rounded-lg">
+                        <div>
+                          <p className="font-medium">{member.nome}</p>
+                          <p className="text-sm text-muted-foreground">{member.email}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-medium">{member.cargo}</p>
+                          <p className="text-xs text-muted-foreground">{member.papel}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Priorities */}
+              {project?.project_priorities && project.project_priorities.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Priorities</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {project.project_priorities.map((priority: any) => (
+                      <Badge key={priority.id} variant="secondary">
+                        {priority.prioridade}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Scope Areas */}
+              {project?.project_scope_areas && project.project_scope_areas.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Scope Areas</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {project.project_scope_areas.map((area: any) => (
+                      <Badge key={area.id} variant="outline">
+                        {area.area}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}

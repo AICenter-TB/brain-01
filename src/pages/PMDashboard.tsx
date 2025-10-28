@@ -2,16 +2,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users } from "lucide-react";
+import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search } from "lucide-react";
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import Header from "@/components/Header";
 import { format, subMonths, startOfMonth } from "date-fns";
+import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
+import { useState } from "react";
 
 export default function PMDashboard() {
   const { user } = useAuth();
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [projectViewModalOpen, setProjectViewModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Fetch all projects statistics
   const { data: projectsStats } = useQuery({
@@ -73,8 +80,7 @@ export default function PMDashboard() {
           project_stages(id, status)
         `)
         .in('status', ['active', 'in_progress'])
-        .order('created_at', { ascending: false })
-        .limit(6);
+        .order('created_at', { ascending: false });
 
       return data?.map(project => {
         const stages = project.project_stages || [];
@@ -92,6 +98,16 @@ export default function PMDashboard() {
       }) || [];
     }
   });
+
+  // Filter projects based on search query
+  const filteredProjects = ongoingProjects?.filter(project => 
+    project.name.toLowerCase().includes(searchQuery.toLowerCase())
+  ) || [];
+
+  const handleViewProject = (projectId: string) => {
+    setSelectedProjectId(projectId);
+    setProjectViewModalOpen(true);
+  };
 
   // Fetch team managers
   const { data: teamManagers } = useQuery({
@@ -296,35 +312,56 @@ export default function PMDashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Ongoing Projects</CardTitle>
+              <div className="relative mt-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search projects..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              {ongoingProjects?.map((project) => (
-                <div key={project.id} className="space-y-2 p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-medium">{project.name}</span>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {project.completedStages} of {project.totalStages} stages completed
-                      </p>
+              {filteredProjects.length > 0 ? (
+                filteredProjects.map((project) => (
+                  <div key={project.id} className="space-y-2 p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <span className="font-medium">{project.name}</span>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {project.completedStages} of {project.totalStages} stages completed
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={
+                          project.status === 'danger' ? 'destructive' : 
+                          project.status === 'warning' ? 'secondary' : 
+                          'default'
+                        }>
+                          {project.progress}%
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleViewProject(project.id)}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
-                    <Badge variant={
-                      project.status === 'danger' ? 'destructive' : 
-                      project.status === 'warning' ? 'secondary' : 
-                      'default'
-                    }>
-                      {project.progress}%
-                    </Badge>
+                    <Progress 
+                      value={project.progress} 
+                      className="h-2"
+                    />
                   </div>
-                  <Progress 
-                    value={project.progress} 
-                    className="h-2"
-                  />
-                </div>
-              ))}
-              {(!ongoingProjects || ongoingProjects.length === 0) && (
+                ))
+              ) : (
                 <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
                   <Users className="h-12 w-12 mb-2 opacity-50" />
-                  <p className="text-sm">No ongoing projects found</p>
+                  <p className="text-sm">
+                    {searchQuery ? 'No projects found matching your search' : 'No ongoing projects found'}
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -400,6 +437,13 @@ export default function PMDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Project View Modal */}
+      <ProjectViewModal
+        projectId={selectedProjectId}
+        open={projectViewModalOpen}
+        onOpenChange={setProjectViewModalOpen}
+      />
     </div>
   );
 }
