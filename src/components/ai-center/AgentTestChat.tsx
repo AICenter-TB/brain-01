@@ -71,10 +71,9 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
       
       // Try to get current user first
       const { data: user, error: userError } = await supabase.auth.getUser();
-      console.log('Current user:', user?.user?.id);
       
       if (userError) {
-        console.error('User error:', userError);
+        console.error('User authentication error');
       }
 
       // Get projects - for AI Center users, they should be able to see all projects for testing
@@ -82,8 +81,6 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
         .from('projects')
         .select('id, nome, user_id')
         .order('created_at', { ascending: false });
-
-      console.log('Projects query result:', { data, error });
 
       if (error) {
         console.error('Error loading projects:', error);

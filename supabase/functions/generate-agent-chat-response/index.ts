@@ -36,7 +36,7 @@ serve(async (req) => {
       selected_documents = []
     } = await req.json();
 
-    console.log('Generating agent response:', { agent_id, project_id, user_message });
+    console.log('Generating agent response for project');
 
     // Fetch agent data
     const { data: agentData, error: agentError } = await supabase
@@ -212,10 +212,10 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
         throw docError;
       }
 
-      console.log('Document saved:', document.id);
+      console.log('Document saved successfully');
 
       // Find stages linked to this agent through the stages table
-      console.log('Looking for stages linked to agent ID:', agentData.id);
+      console.log('Looking for stages linked to agent');
       
       // First, get all stages from the stages table that are linked to this agent
       const { data: linkedStages, error: linkedStagesError } = await supabase
@@ -242,14 +242,14 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
               projectStage.nome.toLowerCase().includes(linkedStage.name.toLowerCase()) ||
               linkedStage.name.toLowerCase().includes(projectStage.nome.toLowerCase())
             );
-            console.log('Checking project stage:', projectStage.nome, 'matches linked stage?', stageMatch, 'status:', projectStage.status);
+            console.log('Checking project stage match');
             return stageMatch && projectStage.status !== 'completed';
           });
 
           console.log('Matched stage:', matchedStage);
 
           if (matchedStage) {
-            console.log('Creating stage completion request for project stage:', matchedStage.id);
+            console.log('Creating stage completion request');
             
             // Check if request already exists for this stage and agent
             const { data: existingRequest } = await supabase
@@ -287,10 +287,9 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
                 .select();
 
               if (requestError) {
-                console.error('Error creating stage completion request:', requestError);
-                console.error('Request error details:', JSON.stringify(requestError));
+                console.error('Error creating stage completion request');
               } else {
-                console.log('Stage completion request created successfully:', newRequest);
+                console.log('Stage completion request created successfully');
               }
             }
           } else {

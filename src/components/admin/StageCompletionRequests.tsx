@@ -89,7 +89,7 @@ export function StageCompletionRequests() {
         }
       }
 
-      console.log('Request approved successfully:', requestId);
+      console.log('Request approved successfully');
       return requestId;
     },
     onSuccess: () => {

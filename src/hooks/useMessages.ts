@@ -160,11 +160,11 @@ export const useMessages = (projectId: string) => {
         .in('block_id', blocks.map(b => b.id));
 
       if (error) {
-        console.error('Error loading members:', error);
+        console.error('Error loading members');
         throw error;
       }
 
-      console.log('Members data loaded:', membersData);
+      console.log('Members data loaded successfully');
 
       // Get unique user IDs
       const userIds = [...new Set(membersData?.map(m => m.user_id) || [])];
@@ -182,10 +182,10 @@ export const useMessages = (projectId: string) => {
         .in('id', userIds);
 
       if (profilesError) {
-        console.error('Error loading profiles:', profilesError);
+        console.error('Error loading profiles');
       }
 
-      console.log('Profiles data loaded:', profilesData);
+      console.log('Profiles loaded successfully');
 
       // Map profiles to members
       const membersWithProfiles = membersData?.map(member => ({
@@ -193,7 +193,7 @@ export const useMessages = (projectId: string) => {
         profiles: profilesData?.find(p => p.id === member.user_id)
       }));
 
-      console.log('Final members with profiles:', membersWithProfiles);
+      console.log('Members mapped successfully');
       setMembers(membersWithProfiles as any || []);
     } catch (error: any) {
       console.error('Error in loadMembers:', error);
@@ -275,7 +275,7 @@ export const useMessages = (projectId: string) => {
       });
 
       if (processError) {
-        console.error('Error processing message:', processError);
+        console.error('Error processing message');
         // Se falhar, enviar mensagem original
         const { data: insertedMessage, error } = await supabase.from('messages').insert({
           block_id: blockId,
@@ -358,7 +358,7 @@ export const useMessages = (projectId: string) => {
       });
 
       if (error) {
-        console.error('Error adding member:', error);
+        console.error('Error adding member');
         throw error;
       }
 
