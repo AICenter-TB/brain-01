@@ -77,9 +77,8 @@ serve(async (req) => {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('OpenAI API error:', errorText);
-      throw new Error(`OpenAI API error: ${errorText}`);
+      console.error('OpenAI API error occurred');
+      throw new Error('Failed to transcribe audio');
     }
 
     const result = await response.json();
@@ -91,9 +90,9 @@ serve(async (req) => {
     );
 
   } catch (error) {
-    console.error('Transcription error:', error);
+    console.error('Transcription error occurred');
     return new Response(
-      JSON.stringify({ error: (error as Error).message || 'Unknown error' }),
+      JSON.stringify({ error: 'An error occurred while transcribing audio' }),
       {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

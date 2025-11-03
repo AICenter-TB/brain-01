@@ -72,9 +72,8 @@ Responda perguntas sobre as conversas de forma clara e objetiva.`
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      console.error('AI API error:', error);
-      throw new Error(`AI API error: ${response.status}`);
+      console.error('AI API error occurred');
+      throw new Error('Failed to generate response');
     }
 
     const data = await response.json();
@@ -85,9 +84,9 @@ Responda perguntas sobre as conversas de forma clara e objetiva.`
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
-    console.error('Error in intelligent-chat function:', error);
+    console.error('Error in intelligent-chat function');
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ error: 'An error occurred while processing your request' }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }

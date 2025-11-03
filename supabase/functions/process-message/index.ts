@@ -66,9 +66,8 @@ Retorne APENAS a mensagem formatada, começando com o emoji.`
           { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-      const error = await response.text();
-      console.error('AI API error:', error);
-      throw new Error(`AI API error: ${response.status}`);
+      console.error('AI API error occurred');
+      throw new Error('Failed to process message');
     }
 
     const data = await response.json();
@@ -79,9 +78,9 @@ Retorne APENAS a mensagem formatada, começando com o emoji.`
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
-    console.error('Error in process-message function:', error);
+    console.error('Error in process-message function');
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: 'An error occurred while processing your request' }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }

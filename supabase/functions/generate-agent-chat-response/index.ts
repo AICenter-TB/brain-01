@@ -46,7 +46,7 @@ serve(async (req) => {
       .single();
 
     if (agentError) {
-      console.error('Error fetching agent:', agentError);
+      console.error('Error fetching agent');
       throw new Error('Agent not found');
     }
 
@@ -58,7 +58,7 @@ serve(async (req) => {
       .single();
 
     if (projectError) {
-      console.error('Error fetching project:', projectError);
+      console.error('Error fetching project');
       throw new Error('Project not found');
     }
 
@@ -176,9 +176,8 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
     });
 
     if (!openAIResponse.ok) {
-      const errorText = await openAIResponse.text();
-      console.error('OpenAI error:', errorText);
-      throw new Error(`OpenAI API error: ${openAIResponse.status}`);
+      console.error('OpenAI API error occurred');
+      throw new Error('Failed to generate response');
     }
 
     const openAIData = await openAIResponse.json();
@@ -208,8 +207,8 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
         .single();
 
       if (docError) {
-        console.error('Error saving document:', docError);
-        throw docError;
+        console.error('Error saving document');
+        throw new Error('Failed to save document');
       }
 
       console.log('Document saved successfully');
@@ -268,7 +267,7 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
                 .eq('id', existingRequest.id);
 
               if (updateError) {
-                console.error('Error updating stage completion request:', updateError);
+                console.error('Error updating stage completion request');
               } else {
                 console.log('Stage completion request updated successfully');
               }
@@ -297,7 +296,7 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
           }
         }
       } else {
-        console.log('No stages linked to this agent in stages table, or error:', linkedStagesError);
+        console.log('No stages linked to this agent in stages table');
       }
 
       return new Response(
@@ -326,11 +325,11 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
     );
 
   } catch (error: any) {
-    console.error('Error in chat function:', error);
+    console.error('Error in chat function');
     
     return new Response(JSON.stringify({
       success: false,
-      error: error.message || 'Internal server error'
+      error: 'An error occurred while processing your request'
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
