@@ -132,7 +132,7 @@ export default function ProjectsDashboard() {
                           <div className="flex flex-col items-start gap-2">
                             <span className="font-semibold text-foreground">{project.nome}</span>
                             <Badge 
-                              className={stageColors[project.stage as keyof typeof stageColors] || "bg-secondary"}
+                              className={stageColors[project.stage as keyof typeof stageColors] || "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0"}
                             >
                               {project.stage || "No Stage"}
                             </Badge>
@@ -270,7 +270,7 @@ export default function ProjectsDashboard() {
                         <h3 className="font-semibold text-lg mb-1">
                           {project.nome} {project.cliente && `- ${project.cliente}`}
                         </h3>
-                        <Badge variant="outline" className={stageColors[project.stage as keyof typeof stageColors] || stageColors["Planning"]}>
+                        <Badge className={stageColors[project.stage as keyof typeof stageColors] || "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0"}>
                           {project.stage}
                         </Badge>
                       </div>
@@ -291,10 +291,10 @@ export default function ProjectsDashboard() {
                             <span className="text-sm font-medium">Stages ({project.stages.length})</span>
                           </div>
                           <div className="flex flex-wrap gap-1">
-                            {project.stages.slice(0, 3).map(stage => <Badge key={stage.id} variant="outline" className="text-xs px-2 py-0.5">
+                            {project.stages.slice(0, 3).map(stage => <Badge key={stage.id} className="text-xs px-2 py-0.5 bg-primary/10 text-primary border border-primary/20">
                                 {stage.nome}
                               </Badge>)}
-                            {project.stages.length > 3 && <Badge variant="outline" className="text-xs px-2 py-0.5">
+                            {project.stages.length > 3 && <Badge className="text-xs px-2 py-0.5 bg-muted text-muted-foreground border border-border">
                                 +{project.stages.length - 3} more
                               </Badge>}
                           </div>
