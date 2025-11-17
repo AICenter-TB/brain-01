@@ -221,7 +221,7 @@ export default function DashboardBackOffice() {
                     ))}
                   </div>
                   <Button 
-                    className="w-full"
+                    className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                     onClick={() => navigate('/projects')}
                   >
                     <Plus className="h-4 w-4 mr-2" />
@@ -335,28 +335,36 @@ export default function DashboardBackOffice() {
                 icon: Users, 
                 iconColor: "text-fuchsia-700" 
               },
-            ].map((item, index) => (
-              <div 
-                key={index}
-                className="rounded-2xl bg-card border border-border shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center transition hover:shadow-md hover:border-primary/30"
-              >
-                {isLoading ? (
-                  <>
-                    <Skeleton className="h-10 w-10 rounded-xl" />
-                    <Skeleton className="h-8 w-16" />
-                    <Skeleton className="h-4 w-24" />
-                  </>
-                ) : (
-                  <>
-                    <div className={`h-10 w-10 rounded-xl grid place-items-center ${item.iconColor} bg-primary/10`}>
-                      <item.icon className="h-5 w-5" />
-                    </div>
-                    <p className="text-2xl font-semibold text-card-foreground">{item.value}</p>
-                    <p className="text-sm text-muted-foreground">{item.title}</p>
-                  </>
-                )}
-              </div>
-            ))}
+            ].map((item, index) => {
+              const borderColors = [
+                'border-l-violet-500',
+                'border-l-fuchsia-500', 
+                'border-l-cyan-500',
+                'border-l-rose-500'
+              ];
+              return (
+                <div 
+                  key={index}
+                  className={`rounded-lg bg-card border-l-4 ${borderColors[index]} border-y border-r border-border shadow-sm p-6 flex flex-col items-center justify-center gap-3 min-h-[160px] text-center transition hover:shadow-md`}
+                >
+                  {isLoading ? (
+                    <>
+                      <Skeleton className="h-10 w-10 rounded-xl" />
+                      <Skeleton className="h-8 w-16" />
+                      <Skeleton className="h-4 w-24" />
+                    </>
+                  ) : (
+                    <>
+                      <div className={`h-12 w-12 rounded-xl grid place-items-center ${item.iconColor} bg-primary/10`}>
+                        <item.icon className="h-6 w-6" />
+                      </div>
+                      <p className="text-3xl font-bold text-card-foreground">{item.value}</p>
+                      <p className="text-sm text-muted-foreground">{item.title}</p>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -366,8 +374,8 @@ export default function DashboardBackOffice() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { 
-                title: "New Project", 
-                description: "Create new project", 
+                title: "Marketing Agent", 
+                description: "Create tasks Marketing", 
                 icon: Bot, 
                 iconBg: "bg-rose-100", 
                 iconColor: "text-rose-700",
