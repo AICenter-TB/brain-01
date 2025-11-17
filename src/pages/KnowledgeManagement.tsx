@@ -203,7 +203,7 @@ export default function KnowledgeManagement() {
 
         {/* Analytics Cards */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
+          <Card className="border-l-4 border-l-violet-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
               <Database className="h-4 w-4 text-muted-foreground" />
@@ -222,9 +222,9 @@ export default function KnowledgeManagement() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-l-fuchsia-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Projects</CardTitle>
+              <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -241,7 +241,7 @@ export default function KnowledgeManagement() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-l-cyan-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Project Docs</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
@@ -260,7 +260,7 @@ export default function KnowledgeManagement() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-l-4 border-l-rose-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Agent Docs</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
@@ -281,20 +281,25 @@ export default function KnowledgeManagement() {
         </div>
 
         {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search across all knowledge base..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search across all knowledge base..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Search className="h-4 w-4" />
+          </Button>
         </div>
 
         {/* Content Tabs */}
         <Tabs defaultValue="by-project" className="space-y-6">
           <TabsList>
-            <TabsTrigger value="by-project">By Project</TabsTrigger>
+            <TabsTrigger value="by-project" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">By Project</TabsTrigger>
             <TabsTrigger value="project-docs">Project Documents</TabsTrigger>
             <TabsTrigger value="agent-docs">Agent Documents</TabsTrigger>
             <TabsTrigger value="semantic-search">
@@ -326,7 +331,7 @@ export default function KnowledgeManagement() {
                     <CardHeader>
                       <CardTitle className="flex items-center justify-between">
                         <span>{projectName}</span>
-                        <Badge variant="secondary">{count} documents</Badge>
+                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90">{count} documents</Badge>
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
