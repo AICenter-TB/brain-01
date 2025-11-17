@@ -8,13 +8,13 @@ import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin } from "lucide-react";
+import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ChevronDown } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
-import ProjectPreview from "@/components/ProjectPreview";
 const stageColors = {
   "Internal Diagnosis": "bg-gradient-to-r from-purple-500 to-purple-600 text-white border-0",
   "Development": "bg-gradient-to-r from-blue-500 to-blue-600 text-white border-0",
@@ -85,18 +85,14 @@ export default function ProjectsDashboard() {
   // Extrair estágios únicos para o filtro
   const uniqueStages = Array.from(new Set(projects.map(p => p.stage).filter(Boolean)));
 
-  // Get most recent project for preview
-  const recentProjects = [...projects].sort((a, b) => 
-    new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
-  );
-  const previewProject = recentProjects[previewIndex];
+  // Get most recent projects for accordion (limit to 3)
+  const recentProjects = [...projects]
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+    .slice(0, 3);
 
-  const handlePreviousProject = () => {
-    setPreviewIndex((prev) => (prev > 0 ? prev - 1 : recentProjects.length - 1));
-  };
-
-  const handleNextProject = () => {
-    setPreviewIndex((prev) => (prev < recentProjects.length - 1 ? prev + 1 : 0));
+  const scrollToRecent = () => {
+    const element = document.getElementById("recent-projects-section");
+    element?.scrollIntoView({ behavior: "smooth" });
   };
   return <div className="min-h-screen bg-background">
       <Header />
@@ -118,24 +114,76 @@ export default function ProjectsDashboard() {
           </Button>
         </div>
 
-        {/* Continue from where you stopped - Recent Project Preview */}
-        {previewProject && (
+        {/* Continue from where you stopped - Accordion */}
+        {recentProjects.length > 0 && (
           <div>
             <div className="mb-4">
               <h2 className="text-2xl font-bold text-foreground mb-1">Continue Where You Stopped</h2>
-              <p className="text-sm text-muted-foreground">Your most recent project is waiting for you</p>
+              <p className="text-sm text-muted-foreground">Your most recent projects are waiting for you</p>
             </div>
-            <ProjectPreview 
-              project={previewProject}
-              onPrevious={handlePreviousProject}
-              onNext={handleNextProject}
-              hasMultiple={recentProjects.length > 1}
-            />
+            
+            <Card>
+              <CardContent className="p-0">
+                <Accordion type="single" collapsible className="w-full">
+                  {recentProjects.map((project, index) => (
+                    <AccordionItem key={project.id} value={`item-${index}`} className="border-b last:border-0">
+                      <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/50">
+                        <div className="flex items-center justify-between w-full pr-4">
+                          <div className="flex flex-col items-start gap-2">
+                            <span className="font-semibold text-foreground">{project.nome}</span>
+                            <Badge 
+                              className={stageColors[project.stage as keyof typeof stageColors] || "bg-secondary"}
+                            >
+                              {project.stage || "No Stage"}
+                            </Badge>
+                          </div>
+                          <span className="text-sm text-muted-foreground">
+                            {formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: enUS })}
+                          </span>
+                        </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="px-6 pb-4">
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-4 w-4" />
+                              <span>{project.stages?.length || 0} Stages</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Users className="h-4 w-4" />
+                              <span>{project.team_count || 0} Team</span>
+                            </div>
+                          </div>
+                          <Progress value={project.progress || 0} className="h-2" />
+                          <Button 
+                            onClick={() => navigate(`/projects/${project.id}`)}
+                            className="w-full"
+                            variant="default"
+                          >
+                            View Project Details
+                          </Button>
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+                
+                <div className="p-4 border-t bg-muted/30">
+                  <Button 
+                    onClick={scrollToRecent}
+                    variant="ghost" 
+                    className="w-full"
+                  >
+                    View More
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* Projects Section */}
-        <Card>
+        <Card id="recent-projects-section">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
