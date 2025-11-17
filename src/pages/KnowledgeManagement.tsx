@@ -206,7 +206,7 @@ export default function KnowledgeManagement() {
           <Card className="border-l-4 border-l-violet-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
-              <Database className="h-4 w-4 text-muted-foreground" />
+              <Database className="h-5 w-5 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               {isLoading ? (
@@ -225,7 +225,7 @@ export default function KnowledgeManagement() {
           <Card className="border-l-4 border-l-fuchsia-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <TrendingUp className="h-5 w-5 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               {isLoading ? (
@@ -244,7 +244,7 @@ export default function KnowledgeManagement() {
           <Card className="border-l-4 border-l-cyan-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Project Docs</CardTitle>
-              <FileText className="h-4 w-4 text-muted-foreground" />
+               <FileText className="h-5 w-5 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               {isLoading ? (
@@ -263,7 +263,7 @@ export default function KnowledgeManagement() {
           <Card className="border-l-4 border-l-rose-500">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Agent Docs</CardTitle>
-              <FileText className="h-4 w-4 text-muted-foreground" />
+              <FileText className="h-5 w-5 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               {isLoading ? (
@@ -283,7 +283,7 @@ export default function KnowledgeManagement() {
         {/* Search Bar */}
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input
               placeholder="Search across all knowledge base..."
               value={searchTerm}
@@ -292,7 +292,7 @@ export default function KnowledgeManagement() {
             />
           </div>
           <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
-            <Search className="h-4 w-4" />
+            <Search className="h-5 w-5" />
           </Button>
         </div>
 
@@ -303,7 +303,7 @@ export default function KnowledgeManagement() {
             <TabsTrigger value="project-docs">Project Documents</TabsTrigger>
             <TabsTrigger value="agent-docs">Agent Documents</TabsTrigger>
             <TabsTrigger value="semantic-search">
-              <Sparkles className="h-4 w-4 mr-2" />
+              <Sparkles className="h-5 w-5 mr-2" />
               Semantic Search
             </TabsTrigger>
           </TabsList>
@@ -380,7 +380,7 @@ export default function KnowledgeManagement() {
                               }
                             )}
                           >
-                            <Download className="h-4 w-4" />
+                            <Download className="h-5 w-5" />
                           </Button>
                         </div>
                       </CardTitle>
@@ -449,7 +449,7 @@ export default function KnowledgeManagement() {
                                 }
                               )}
                             >
-                              <Download className="h-4 w-4" />
+                              <Download className="h-5 w-5" />
                             </Button>
                           </div>
                         </CardTitle>
