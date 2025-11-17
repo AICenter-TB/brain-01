@@ -291,10 +291,10 @@ export default function ProjectsDashboard() {
                             <span className="text-sm font-medium">Stages ({project.stages.length})</span>
                           </div>
                           <div className="flex flex-wrap gap-1">
-                            {project.stages.slice(0, 3).map(stage => <Badge key={stage.id} className="text-xs px-2 py-0.5 bg-primary/10 text-primary border border-primary/20">
+                            {project.stages.slice(0, 3).map(stage => <Badge key={stage.id} variant="secondary" className="text-xs px-2 py-0.5">
                                 {stage.nome}
                               </Badge>)}
-                            {project.stages.length > 3 && <Badge className="text-xs px-2 py-0.5 bg-muted text-muted-foreground border border-border">
+                            {project.stages.length > 3 && <Badge variant="outline" className="text-xs px-2 py-0.5">
                                 +{project.stages.length - 3} more
                               </Badge>}
                           </div>
