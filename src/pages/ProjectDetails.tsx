@@ -83,7 +83,7 @@ export default function ProjectDetails() {
     const now = new Date();
     return startDate <= now && now <= endDate;
   }) || project.stages[0];
-  return <div className="min-h-screen bg-background">
+  return <div className="min-h-screen bg-muted/30">
       <Header />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
@@ -143,7 +143,7 @@ export default function ProjectDetails() {
           <div className="flex-1 min-w-0">
             <Accordion type="multiple" defaultValue={["stages", "agents", "documents"]} className="space-y-4">
               {/* Project Stages */}
-              <AccordionItem value="stages" className="border rounded-lg">
+              <AccordionItem value="stages" className="border rounded-lg bg-card">
                 <AccordionTrigger className="hover:no-underline px-6 py-4">
                   <div className="flex items-center gap-3 w-full">
                     <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -179,7 +179,7 @@ export default function ProjectDetails() {
                           <AccordionItem 
                             key={category.name} 
                             value={category.name}
-                            className="border rounded-lg"
+                            className="border rounded-lg bg-background"
                           >
                             <AccordionTrigger className="hover:no-underline px-4 py-3">
                               <div className="flex items-center gap-3">
@@ -270,7 +270,7 @@ export default function ProjectDetails() {
               </AccordionItem>
 
               {/* Agents Utilized */}
-              <AccordionItem value="agents" className="border rounded-lg">
+              <AccordionItem value="agents" className="border rounded-lg bg-card">
                 <AccordionTrigger className="hover:no-underline px-6 py-4">
                   <div className="flex items-center gap-3 w-full">
                     <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -289,7 +289,7 @@ export default function ProjectDetails() {
                       // 1. Linked to at least one project stage, OR
                       // 2. Have generated documents (results_generated > 0)
                       const linkedAgents = project.project_agents.filter(pa => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
-                      return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg">
+                      return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg bg-background/50">
                           <div className="flex items-center gap-3">
                             
                             <div>
@@ -314,7 +314,7 @@ export default function ProjectDetails() {
               </AccordionItem>
 
               {/* Generated Documents */}
-              <AccordionItem value="documents" className="border rounded-lg">
+              <AccordionItem value="documents" className="border rounded-lg bg-card">
                 <AccordionTrigger className="hover:no-underline px-6 py-4">
                   <div className="flex items-center gap-3 w-full">
                     <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -329,7 +329,7 @@ export default function ProjectDetails() {
               </AccordionItem>
 
               {/* Upload Documents */}
-              <AccordionItem value="upload" className="border rounded-lg">
+              <AccordionItem value="upload" className="border rounded-lg bg-card">
                 <AccordionTrigger className="hover:no-underline px-6 py-4">
                   <div className="flex items-center gap-3 w-full">
                     <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
