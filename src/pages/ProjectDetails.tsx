@@ -227,7 +227,26 @@ export default function ProjectDetails() {
                                       <div className="flex-1 pb-8">
                                         <div className="flex items-center justify-between mb-2">
                                           <div className="flex items-center gap-2">
-                                            <h3 className="font-semibold">{stage.nome}</h3>
+                                            <button
+                                              onClick={() => {
+                                                const agentName = stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : null;
+                                                if (agentName) {
+                                                  // Scroll to agents section
+                                                  const agentsSection = document.querySelector('[value="agents"]');
+                                                  if (agentsSection) {
+                                                    agentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                    // Open the accordion if it's not already open
+                                                    const trigger = agentsSection.querySelector('[data-state]');
+                                                    if (trigger && trigger.getAttribute('data-state') === 'closed') {
+                                                      (trigger as HTMLElement).click();
+                                                    }
+                                                  }
+                                                }
+                                              }}
+                                              className="font-semibold hover:text-primary transition-colors cursor-pointer text-left"
+                                            >
+                                              {stage.nome}
+                                            </button>
                                             <Badge variant="secondary" className="text-xs">
                                               {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
                                             </Badge>
