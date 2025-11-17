@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ExternalLink, Upload, X } from "lucide-react";
+import { Loader2, ExternalLink, Upload, X, Trash2 } from "lucide-react";
 
 interface Agent {
   id: string;
@@ -200,7 +200,33 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
 
   const handleRemoveIcon = () => {
     setSelectedFile(null);
-    setCurrentIconUrl(agent?.icone_url || null);
+    setCurrentIconUrl(null);
+  };
+
+  const handleClearIcon = async () => {
+    if (agent?.id) {
+      const { error } = await supabase
+        .from('agents')
+        .update({ icone_url: null })
+        .eq('id', agent.id);
+      
+      if (error) {
+        toast({
+          title: "Error",
+          description: "Error clearing icon",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
+      toast({
+        title: "Icon cleared",
+        description: "Agent icon has been removed successfully",
+      });
+    }
+    setCurrentIconUrl(null);
+    setSelectedFile(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -294,58 +320,78 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
           </div>
 
           {/* Icon Upload Section */}
-          <div className="space-y-4">
+          <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
             <div className="flex items-center justify-between">
-              <Label>Agent Icon</Label>
+              <Label className="text-base font-semibold">Agent Icon (icone_url)</Label>
               {currentIconUrl && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRemoveIcon}
-                >
-                  <X className="w-4 h-4 mr-2" />
-                  Remove
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRemoveIcon}
+                  >
+                    <X className="w-4 h-4 mr-2" />
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleClearIcon}
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Clear from Database
+                  </Button>
+                </div>
               )}
             </div>
             
             {currentIconUrl ? (
-              <div className="flex items-center gap-4 p-4 border rounded-lg bg-muted/50">
+              <div className="flex items-center gap-4 p-4 border rounded-lg bg-background">
                 <img 
                   src={currentIconUrl} 
                   alt="Agent Icon" 
-                  className="w-16 h-16 rounded-lg object-cover border"
+                  className="w-20 h-20 rounded-lg object-cover border-2"
                   onError={(e) => {
                     console.error('Error loading image:', currentIconUrl);
                     e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0yOCAyOGg4djhoLTh2LTh6IiBmaWxsPSIjOWNhM2FmIi8+Cjwvc3ZnPgo=';
                   }}
                 />
                 <div className="flex-1">
-                  <p className="text-sm font-medium">Agent Icon</p>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedFile ? selectedFile.name : 'Current icon'}
+                  <p className="text-sm font-semibold">Current Icon</p>
+                  <p className="text-xs text-muted-foreground break-all">
+                    {selectedFile ? selectedFile.name : (currentIconUrl.length > 50 ? currentIconUrl.substring(0, 50) + '...' : currentIconUrl)}
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="p-4 border-2 border-dashed rounded-lg text-center">
-                <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground mb-2">
-                  Upload an icon for the agent
+              <div className="p-6 border-2 border-dashed rounded-lg text-center bg-background">
+                <Upload className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
+                <p className="text-sm font-medium mb-1">
+                  No icon uploaded
                 </p>
-                <p className="text-xs text-muted-foreground mb-4">
+                <p className="text-xs text-muted-foreground mb-2">
+                  Upload an icon to customize the agent's appearance
+                </p>
+                <p className="text-xs text-muted-foreground">
                   PNG, JPG or WEBP (max 2MB)
                 </p>
               </div>
             )}
 
-            <Input
-              type="file"
-              accept="image/*"
-              onChange={handleFileSelect}
-              className="cursor-pointer"
-            />
+            <div>
+              <Label htmlFor="icon-upload" className="text-sm text-muted-foreground">
+                Select new icon file
+              </Label>
+              <Input
+                id="icon-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleFileSelect}
+                className="cursor-pointer mt-2"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-4">
