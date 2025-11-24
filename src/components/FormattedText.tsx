@@ -45,8 +45,8 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
           );
           
           formatted.push(
-            <div key={i} className="my-4 overflow-x-auto w-full max-w-full">
-              <table className="border-collapse border border-border rounded-lg w-full">
+            <div key={i} className="my-4 -mx-4 px-4 overflow-x-auto">
+              <table className="border-collapse border border-border rounded-lg min-w-full">
                 <thead className="bg-muted">
                   <tr>
                     {headers.map((header, idx) => (
@@ -60,7 +60,7 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
                   {dataRows.map((row, rowIdx) => (
                     <tr key={rowIdx} className="hover:bg-muted/50">
                       {row.map((cell, cellIdx) => (
-                        <td key={cellIdx} className="border border-border px-3 py-2 text-foreground text-xs md:text-sm">
+                        <td key={cellIdx} className="border border-border px-3 py-2 text-foreground text-xs md:text-sm whitespace-normal break-words">
                           {formatInlineMarkdown(cell)}
                         </td>
                       ))}
