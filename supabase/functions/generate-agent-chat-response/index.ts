@@ -136,8 +136,13 @@ User request: ${user_message}`;
       });
 
       if (!perplexityResponse.ok) {
-        console.error('Error searching with Perplexity');
-        throw new Error('Failed to perform market research');
+        const errorText = await perplexityResponse.text();
+        console.error('Perplexity API error:', {
+          status: perplexityResponse.status,
+          statusText: perplexityResponse.statusText,
+          body: errorText
+        });
+        throw new Error(`Perplexity API failed: ${perplexityResponse.status} - ${errorText}`);
       }
 
       const perplexityData = await perplexityResponse.json();
