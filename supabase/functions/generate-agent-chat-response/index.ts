@@ -169,15 +169,19 @@ USER REQUEST:
 ${user_message}
 
 INSTRUCTIONS:
-Your main job is to organize and format the market research results above in a clear, professional manner. 
-- Present ALL the information from the research results
-- Structure the content with clear headings and sections
-- Use proper Markdown formatting (headings, lists, tables when appropriate, bold for emphasis)
-- Keep ALL data, numbers, URLs and citations from the research
-- Add minimal interpretation - focus on presenting the research clearly
-- Ensure tables are complete and properly formatted
-- Use Portuguese (pt-BR)
-- Make sure the response is complete - do not cut off mid-content`;
+Organize e formate os resultados da pesquisa de mercado acima de forma clara e profissional em Markdown.
+
+REGRAS CRÍTICAS:
+- NÃO use JSON ou estruturas de código - apenas Markdown formatado
+- NÃO crie links clicáveis [texto](url) - mencione URLs apenas como referências de texto quando absolutamente necessário
+- Use APENAS formatação Markdown: títulos (# ## ###), listas (- •), tabelas (|), negrito (**texto**), itálico (*texto*)
+- Apresente TODOS os dados da pesquisa de forma estruturada e visualmente organizada
+- Use tabelas para dados comparativos
+- Use seções com títulos claros
+- Use listas para enumerar pontos
+- Mantenha o conteúdo completo - não corte no meio
+- Escreva em Português (pt-BR)
+- Foque em apresentar a informação de forma clara e fácil de ler na tela
 
       const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
