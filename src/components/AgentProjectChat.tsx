@@ -345,8 +345,12 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0">
+    <Dialog open={isOpen} onOpenChange={onClose} modal>
+      <DialogContent 
+        className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0"
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
         <DialogHeader className="pb-4 border-b px-6 pt-6">
           <div className="flex items-center justify-between gap-2">
             <DialogTitle className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
@@ -407,16 +411,18 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   messages.map((message) => (
                     <div key={message.id}>
                       <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                        <div className="flex flex-col gap-2 max-w-[80%]">
-                          <div className={`rounded-lg px-4 py-2 ${
+                        <div className="flex flex-col gap-2 max-w-[80%] min-w-0 w-full">
+                          <div className={`rounded-lg px-4 py-2 overflow-hidden ${
                             message.role === 'user'
                               ? 'bg-primary text-primary-foreground'
                               : 'bg-muted'
                           }`}>
                             {message.role === 'assistant' ? (
-                              <FormattedText text={message.content} />
+                              <div className="overflow-x-auto max-w-full">
+                                <FormattedText text={message.content} />
+                              </div>
                             ) : (
-                              <p className="text-sm">{message.content}</p>
+                              <p className="text-sm break-words">{message.content}</p>
                             )}
                             <p className="text-xs opacity-70 mt-1">
                               {message.timestamp.toLocaleTimeString()}
