@@ -32,6 +32,7 @@ interface Agent {
   prompt: string | null;
   icone_url: string | null;
   created_at: string;
+  agent_type: string;
 }
 
 export function AgentsManagement() {
