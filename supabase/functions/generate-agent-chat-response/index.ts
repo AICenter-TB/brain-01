@@ -123,7 +123,7 @@ User request: ${user_message}`;
           messages: [
             {
               role: 'system',
-              content: 'You are a market research assistant. Provide comprehensive and accurate information based on current online data.'
+              content: 'You are a market research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.'
             },
             {
               role: 'user',
@@ -131,7 +131,7 @@ User request: ${user_message}`;
             }
           ],
           temperature: 0.2,
-          max_tokens: 2000,
+          max_tokens: 4000,
         }),
       });
 
@@ -162,13 +162,22 @@ PROJECT CONTEXT:
 - Description: ${projectData.descricao || 'No description available'}
 - Client: ${projectData.cliente || 'Not specified'}
 
-MARKET RESEARCH RESULTS:
+MARKET RESEARCH RESULTS (from Perplexity):
 ${searchResults}
 
 USER REQUEST:
 ${user_message}
 
-Based on the market research results above and your expertise, provide a comprehensive, professional response to the user's request. Structure your response clearly and reference the research findings when relevant. Use Portuguese (pt-BR).`;
+INSTRUCTIONS:
+Your main job is to organize and format the market research results above in a clear, professional manner. 
+- Present ALL the information from the research results
+- Structure the content with clear headings and sections
+- Use proper Markdown formatting (headings, lists, tables when appropriate, bold for emphasis)
+- Keep ALL data, numbers, URLs and citations from the research
+- Add minimal interpretation - focus on presenting the research clearly
+- Ensure tables are complete and properly formatted
+- Use Portuguese (pt-BR)
+- Make sure the response is complete - do not cut off mid-content`;
 
       const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -179,11 +188,11 @@ Based on the market research results above and your expertise, provide a compreh
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: 'You are a professional market research analyst. Provide clear, actionable insights.' },
+            { role: 'system', content: 'You are a professional formatter and organizer. Your job is to take research data and present it clearly with proper Markdown formatting. Preserve all information and complete all content.' },
             { role: 'user', content: processingPrompt }
           ],
-          max_tokens: 2000,
-          temperature: 0.7,
+          max_tokens: 4000,
+          temperature: 0.3,
         }),
       });
 
