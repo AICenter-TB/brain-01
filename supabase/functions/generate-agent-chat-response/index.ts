@@ -247,44 +247,6 @@ REGRAS CRÍTICAS:
         console.log('Embeddings created and saved');
       }
 
-      // If save_as_document is true, save as agent document too
-      if (save_as_document) {
-        console.log('Saving as document...');
-        
-        const { data: document, error: docError } = await supabase
-          .from('agent_documents')
-          .insert({
-            project_id: projectData.id,
-            agent_id: agentData.id,
-            title: `${agentData.name} - Market Research ${new Date().toLocaleDateString()}`,
-            content: responseContent,
-            document_type: 'research',
-            status: 'generated',
-            metadata: {
-              generated_from: 'external_research',
-              search_query: searchQuery
-            }
-          })
-          .select()
-          .single();
-
-        if (!docError && document) {
-          console.log('Document saved successfully');
-          
-          return new Response(
-            JSON.stringify({ 
-              success: true,
-              response_content: responseContent,
-              document_id: document.id
-            }),
-            {
-              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-              status: 200,
-            }
-          );
-        }
-      }
-
       // Return the response
       return new Response(
         JSON.stringify({ 
