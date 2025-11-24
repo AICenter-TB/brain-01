@@ -14,6 +14,7 @@ serve(async (req) => {
 
   try {
     const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+    const perplexityApiKey = Deno.env.get('PERPLEXITY_API_KEY');
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
@@ -61,6 +62,228 @@ serve(async (req) => {
       console.error('Error fetching project');
       throw new Error('Project not found');
     }
+
+    // Check if agent is external - use Perplexity flow
+    if (agentData.agent_type === 'external') {
+      console.log('External agent detected - using Perplexity flow');
+      
+      if (!perplexityApiKey) {
+        throw new Error('PERPLEXITY_API_KEY not configured for external agent');
+      }
+
+      // Step 1: Use ChatGPT to format the search query based on agent prompt and user message
+      console.log('Step 1: Formatting search query with ChatGPT...');
+      
+      const queryFormattingPrompt = `You are ${agentData.name}, ${agentData.description}.
+
+${agentData.prompt || ''}
+
+Based on your role and expertise, format the following user request into an optimized search query for market research. Return ONLY the search query, nothing else.
+
+User request: ${user_message}`;
+
+      const queryFormattingResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: 'You are a search query optimizer. Format user requests into effective search queries.' },
+            { role: 'user', content: queryFormattingPrompt }
+          ],
+          max_tokens: 200,
+          temperature: 0.3,
+        }),
+      });
+
+      if (!queryFormattingResponse.ok) {
+        console.error('Error formatting query with ChatGPT');
+        throw new Error('Failed to format search query');
+      }
+
+      const queryFormattingData = await queryFormattingResponse.json();
+      const searchQuery = queryFormattingData.choices[0].message.content.trim();
+      
+      console.log('Formatted search query:', searchQuery);
+
+      // Step 2: Search with Perplexity
+      console.log('Step 2: Searching with Perplexity...');
+      
+      const perplexityResponse = await fetch('https://api.perplexity.ai/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${perplexityApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'llama-3.1-sonar-small-128k-online',
+          messages: [
+            {
+              role: 'system',
+              content: 'You are a market research assistant. Provide comprehensive and accurate information based on current online data.'
+            },
+            {
+              role: 'user',
+              content: searchQuery
+            }
+          ],
+          temperature: 0.2,
+          max_tokens: 2000,
+        }),
+      });
+
+      if (!perplexityResponse.ok) {
+        console.error('Error searching with Perplexity');
+        throw new Error('Failed to perform market research');
+      }
+
+      const perplexityData = await perplexityResponse.json();
+      const searchResults = perplexityData.choices[0].message.content;
+      
+      console.log('Perplexity search completed');
+
+      // Step 3: Use ChatGPT to process results and generate final response
+      console.log('Step 3: Processing results with ChatGPT...');
+      
+      const processingPrompt = `You are ${agentData.name}, ${agentData.description}.
+
+${agentData.prompt || ''}
+
+PROJECT CONTEXT:
+- Project: ${projectData.nome}
+- Description: ${projectData.descricao || 'No description available'}
+- Client: ${projectData.cliente || 'Not specified'}
+
+MARKET RESEARCH RESULTS:
+${searchResults}
+
+USER REQUEST:
+${user_message}
+
+Based on the market research results above and your expertise, provide a comprehensive, professional response to the user's request. Structure your response clearly and reference the research findings when relevant. Use Portuguese (pt-BR).`;
+
+      const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: 'You are a professional market research analyst. Provide clear, actionable insights.' },
+            { role: 'user', content: processingPrompt }
+          ],
+          max_tokens: 2000,
+          temperature: 0.7,
+        }),
+      });
+
+      if (!finalResponse.ok) {
+        console.error('Error processing results with ChatGPT');
+        throw new Error('Failed to generate final response');
+      }
+
+      const finalData = await finalResponse.json();
+      const responseContent = finalData.choices[0].message.content;
+
+      console.log('External agent response generated successfully');
+
+      // Step 4: Create embeddings with OpenAI for vectorization
+      console.log('Step 4: Creating embeddings...');
+      
+      const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'text-embedding-3-small',
+          input: responseContent,
+        }),
+      });
+
+      if (embeddingResponse.ok) {
+        const embeddingData = await embeddingResponse.json();
+        const embedding = embeddingData.data[0].embedding;
+        
+        // Save to documents table with embedding
+        await supabase
+          .from('documents')
+          .insert({
+            project_id: project_id,
+            content: responseContent,
+            document_type: 'external_research',
+            embedding: JSON.stringify(embedding),
+            metadata: {
+              agent_id: agent_id,
+              agent_name: agentData.name,
+              search_query: searchQuery,
+              timestamp: new Date().toISOString()
+            }
+          });
+        
+        console.log('Embeddings created and saved');
+      }
+
+      // If save_as_document is true, save as agent document too
+      if (save_as_document) {
+        console.log('Saving as document...');
+        
+        const { data: document, error: docError } = await supabase
+          .from('agent_documents')
+          .insert({
+            project_id: projectData.id,
+            agent_id: agentData.id,
+            title: `${agentData.name} - Market Research ${new Date().toLocaleDateString()}`,
+            content: responseContent,
+            document_type: 'research',
+            status: 'generated',
+            metadata: {
+              generated_from: 'external_research',
+              search_query: searchQuery
+            }
+          })
+          .select()
+          .single();
+
+        if (!docError && document) {
+          console.log('Document saved successfully');
+          
+          return new Response(
+            JSON.stringify({ 
+              success: true,
+              response_content: responseContent,
+              document_id: document.id
+            }),
+            {
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              status: 200,
+            }
+          );
+        }
+      }
+
+      // Return the response
+      return new Response(
+        JSON.stringify({ 
+          success: true,
+          response_content: responseContent
+        }),
+        {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
+        }
+      );
+    }
+
+
+    // INTERNAL AGENT FLOW - Continue with normal processing
+    console.log('Internal agent detected - using standard flow');
 
     // Build system prompt - start with agent info only if use_agent_prompt is true
     let systemPrompt = '';
