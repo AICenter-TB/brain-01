@@ -128,6 +128,7 @@ export type Database = {
       }
       agents: {
         Row: {
+          agent_type: string
           capabilities: string[] | null
           category: string
           color: string | null
@@ -142,6 +143,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          agent_type?: string
           capabilities?: string[] | null
           category: string
           color?: string | null
@@ -156,6 +158,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agent_type?: string
           capabilities?: string[] | null
           category?: string
           color?: string | null

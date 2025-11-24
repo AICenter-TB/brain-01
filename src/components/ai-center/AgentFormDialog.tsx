@@ -21,6 +21,7 @@ interface Agent {
   icon: string | null;
   prompt: string | null;
   icone_url: string | null;
+  agent_type: string;
 }
 
 interface AgentFormDialogProps {
@@ -54,7 +55,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     icon: 'brain',
     prompt: '',
     capabilities: '',
-    status: 'available'
+    status: 'available',
+    agent_type: 'internal'
   });
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [currentIconUrl, setCurrentIconUrl] = useState<string | null>(null);
@@ -73,7 +75,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         icon: agent.icon || 'brain',
         prompt: agent.prompt || '',
         capabilities: agent.capabilities?.join(', ') || '',
-        status: agent.status
+        status: agent.status,
+        agent_type: agent.agent_type || 'internal'
       });
       setCurrentIconUrl(agent.icone_url);
       setSelectedFile(null);
@@ -86,7 +89,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         icon: 'brain',
         prompt: '',
         capabilities: '',
-        status: 'available'
+        status: 'available',
+        agent_type: 'internal'
       });
       setCurrentIconUrl(null);
       setSelectedFile(null);
@@ -127,7 +131,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         prompt: data.prompt || null,
         capabilities: data.capabilities.split(',').map(c => c.trim()).filter(Boolean),
         status: data.status,
-        icone_url: iconUrl
+        icone_url: iconUrl,
+        agent_type: data.agent_type
       };
 
       if (agent) {
@@ -255,7 +260,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div>
               <Label htmlFor="name">Name *</Label>
               <Input
@@ -282,6 +287,22 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
                       {category}
                     </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="agent-type">Type *</Label>
+              <Select 
+                value={formData.agent_type} 
+                onValueChange={(value) => setFormData(prev => ({ ...prev, agent_type: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="internal">Internal</SelectItem>
+                  <SelectItem value="external">External</SelectItem>
                 </SelectContent>
               </Select>
             </div>
