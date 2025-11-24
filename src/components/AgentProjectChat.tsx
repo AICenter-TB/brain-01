@@ -58,7 +58,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [generateDocument, setGenerateDocument] = useState(false);
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   const [includeProjectVectorization, setIncludeProjectVectorization] = useState(true);
@@ -215,7 +214,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           include_project_vectorization: includeProjectVectorization,
           use_agent_prompt: useAgentPrompt,
           use_chat_context: useChatContext,
-          save_as_document: generateDocument
+          save_as_document: false
         }
       });
 
@@ -242,19 +241,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           selected_documents: selectedDocuments
         });
 
-        if (generateDocument && data?.document_id) {
-          toast({
-            title: "Document generated",
-            description: "The document was created successfully",
-          });
-          await loadProjectDocuments();
-          onNewResult?.();
-        } else {
-          toast({
-            title: "Response received",
-            description: "The agent responded to your message",
-          });
-        }
+        toast({
+          title: "Response received",
+          description: "The agent responded to your message",
+        });
       }
     } catch (error: any) {
       console.error('Error sending message:', error);
@@ -345,11 +335,9 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose} modal>
+    <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0"
-        onInteractOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
       >
         <DialogHeader className="pb-4 border-b px-6 pt-6">
           <div className="flex items-center justify-between gap-2">
@@ -411,14 +399,14 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   messages.map((message) => (
                     <div key={message.id}>
                       <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                        <div className="flex flex-col gap-2 max-w-[80%] min-w-0 w-full">
-                          <div className={`rounded-lg px-4 py-2 overflow-hidden ${
+                       <div className="flex flex-col gap-2 max-w-[80%] w-auto">
+                          <div className={`rounded-lg px-4 py-2 ${
                             message.role === 'user'
                               ? 'bg-primary text-primary-foreground'
                               : 'bg-muted'
                           }`}>
                             {message.role === 'assistant' ? (
-                              <div className="overflow-x-auto max-w-full">
+                              <div className="overflow-x-auto">
                                 <FormattedText text={message.content} />
                               </div>
                             ) : (
@@ -516,17 +504,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     />
                     <Label htmlFor="chat-context" className="text-sm cursor-pointer">
                       Chat context
-                    </Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="generate-document"
-                      checked={generateDocument}
-                      onCheckedChange={(checked) => setGenerateDocument(checked as boolean)}
-                    />
-                    <Label htmlFor="generate-document" className="text-sm cursor-pointer">
-                      Generate document
                     </Label>
                   </div>
                 </div>
