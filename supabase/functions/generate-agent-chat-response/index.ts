@@ -181,7 +181,7 @@ REGRAS CRÍTICAS:
 - Use listas para enumerar pontos
 - Mantenha o conteúdo completo - não corte no meio
 - Escreva em Português (pt-BR)
-- Foque em apresentar a informação de forma clara e fácil de ler na tela
+- Foque em apresentar a informação de forma clara e fácil de ler na tela`;
 
       const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
