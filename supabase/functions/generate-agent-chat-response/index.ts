@@ -316,6 +316,16 @@ ${agentData.prompt || ''}`;
 
     const hasDocuments = document_context.length > 0;
     const hasProjectVectorization = include_project_vectorization;
+    
+    // Check if all flags are disabled (minimal scenario)
+    const allFlagsDisabled = !use_agent_prompt && !hasDocuments && !hasProjectVectorization && !use_chat_context;
+    
+    // If all flags are disabled, add information about the APIs used
+    if (allFlagsDisabled) {
+      systemPrompt += `
+
+When asked about your capabilities, technical details, or "who you are", you should mention that you are powered by OpenAI's language models for general conversations and reasoning, and you have access to Perplexity AI for conducting real-time web searches and market research when needed.`;
+    }
 
     // SCENARIO 1: No flags (no vectorization, no documents)
     // Agent interacts only with agent prompt (if enabled) - already set above
