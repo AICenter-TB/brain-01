@@ -70,16 +70,87 @@ serve(async (req) => {
         throw new Error('PERPLEXITY_API_KEY not configured for external agent');
       }
 
-      // Step 1: Use ChatGPT to format the search query based on agent prompt and user message
-      console.log('Step 1: Formatting search query with ChatGPT...');
+      // Step 1: Synthesize context if available (project data, documents, vectorization)
+      let contextSummary = '';
       
-      const queryFormattingPrompt = `You are ${agentData.name}, ${agentData.description}.
+      if (include_project_vectorization || document_context.length > 0) {
+        console.log('Step 1: Synthesizing context with OpenAI...');
+        
+        let contextToSynthesize = `PROJECT INFORMATION:
+- Project Name: ${projectData.nome}
+- Description: ${projectData.descricao || 'Not specified'}
+- Client: ${projectData.cliente || 'Not specified'}
+- Type: ${projectData.tipo_projeto || 'Not specified'}`;
 
-${agentData.prompt || ''}
+        // Add vectorized project data if enabled
+        if (include_project_vectorization) {
+          const { data: projectVectors, error: vectorError } = await supabase
+            .from('documents')
+            .select('content')
+            .eq('project_id', project_id)
+            .eq('document_type', 'project')
+            .limit(3);
 
-Based on your role and expertise, format the following user request into an optimized search query for market research. Return ONLY the search query, nothing else.
+          if (!vectorError && projectVectors && projectVectors.length > 0) {
+            contextToSynthesize += '\n\nPROJECT VECTORIZED DATA:\n';
+            contextToSynthesize += projectVectors.map(v => v.content.substring(0, 1500)).join('\n\n');
+          }
+        }
 
-User request: ${user_message}`;
+        // Add selected documents if available
+        if (document_context.length > 0) {
+          contextToSynthesize += '\n\nSELECTED DOCUMENTS:\n';
+          document_context.forEach((doc: any, index: number) => {
+            const docContent = doc.content || 'No content available';
+            contextToSynthesize += `\nDocument ${index + 1} - "${doc.title}":\n${docContent.substring(0, 1500)}`;
+          });
+        }
+
+        // Synthesize context into a concise summary
+        const synthesisResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openAIApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            messages: [
+              {
+                role: 'system',
+                content: 'You are a context summarizer. Create a concise, focused summary of the provided information that captures the most relevant points. Keep it under 500 words.'
+              },
+              {
+                role: 'user',
+                content: `Summarize the following project context concisely, focusing on key information that would be relevant for online research:\n\n${contextToSynthesize}`
+              }
+            ],
+            max_tokens: 800,
+            temperature: 0.3,
+          }),
+        });
+
+        if (synthesisResponse.ok) {
+          const synthesisData = await synthesisResponse.json();
+          contextSummary = synthesisData.choices[0].message.content;
+          console.log('Context synthesized successfully');
+        }
+      }
+
+      // Step 2: Create optimized search query
+      console.log('Step 2: Creating optimized search query...');
+      
+      let queryPrompt = `You are ${agentData.name}, ${agentData.description}.
+
+${agentData.prompt || ''}`;
+
+      if (contextSummary) {
+        queryPrompt += `\n\nRELEVANT CONTEXT:\n${contextSummary}`;
+      }
+
+      queryPrompt += `\n\nUser request: ${user_message}
+
+Based on your role, expertise, and the context provided, create an optimized search query for online research. Return ONLY the search query, nothing else.`;
 
       const queryFormattingResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -90,8 +161,8 @@ User request: ${user_message}`;
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: 'You are a search query optimizer. Format user requests into effective search queries.' },
-            { role: 'user', content: queryFormattingPrompt }
+            { role: 'system', content: 'You are a search query optimizer. Format user requests into effective, focused search queries.' },
+            { role: 'user', content: queryPrompt }
           ],
           max_tokens: 200,
           temperature: 0.3,
@@ -108,8 +179,8 @@ User request: ${user_message}`;
       
       console.log('Formatted search query:', searchQuery);
 
-      // Step 2: Search with Perplexity
-      console.log('Step 2: Searching with Perplexity...');
+      // Step 3: Search with Perplexity
+      console.log('Step 3: Searching with Perplexity...');
       
       const perplexityResponse = await fetch('https://api.perplexity.ai/chat/completions', {
         method: 'POST',
@@ -122,7 +193,7 @@ User request: ${user_message}`;
           messages: [
             {
               role: 'system',
-              content: 'You are a market research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.'
+              content: 'You are a research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.'
             },
             {
               role: 'user',
@@ -149,38 +220,37 @@ User request: ${user_message}`;
       
       console.log('Perplexity search completed');
 
-      // Step 3: Use ChatGPT to process results and generate final response
-      console.log('Step 3: Processing results with ChatGPT...');
+      // Step 4: Use ChatGPT to process results and generate final response
+      console.log('Step 4: Processing results with ChatGPT...');
       
-      const processingPrompt = `You are ${agentData.name}, ${agentData.description}.
+      let processingPrompt = `You are ${agentData.name}, ${agentData.description}.
 
-${agentData.prompt || ''}
+${agentData.prompt || ''}`;
 
-PROJECT CONTEXT:
-- Project: ${projectData.nome}
-- Description: ${projectData.descricao || 'No description available'}
-- Client: ${projectData.cliente || 'Not specified'}
+      if (contextSummary) {
+        processingPrompt += `\n\nPROJECT CONTEXT:\n${contextSummary}`;
+      }
 
-MARKET RESEARCH RESULTS (from Perplexity):
+      processingPrompt += `\n\nONLINE RESEARCH RESULTS:
 ${searchResults}
 
 USER REQUEST:
 ${user_message}
 
 INSTRUCTIONS:
-Organize e formate os resultados da pesquisa de mercado acima de forma clara e profissional em Markdown.
+Organize and format the research results above in a clear and professional manner using Markdown.
 
-REGRAS CRÍTICAS:
-- NÃO use JSON ou estruturas de código - apenas Markdown formatado
-- NÃO crie links clicáveis [texto](url) - mencione URLs apenas como referências de texto quando absolutamente necessário
-- Use APENAS formatação Markdown: títulos (# ## ###), listas (- •), tabelas (|), negrito (**texto**), itálico (*texto*)
-- Apresente TODOS os dados da pesquisa de forma estruturada e visualmente organizada
-- Use tabelas para dados comparativos
-- Use seções com títulos claros
-- Use listas para enumerar pontos
-- Mantenha o conteúdo completo - não corte no meio
-- Escreva em Português (pt-BR)
-- Foque em apresentar a informação de forma clara e fácil de ler na tela`;
+CRITICAL RULES:
+- DO NOT use JSON or code structures - only formatted Markdown
+- DO NOT create clickable links [text](url) - mention URLs only as text references when absolutely necessary
+- Use ONLY Markdown formatting: headings (# ## ###), lists (- •), tables (|), bold (**text**), italic (*text*)
+- Present ALL research data in a structured and visually organized way
+- Use tables for comparative data
+- Use sections with clear headings
+- Use lists to enumerate points
+- Keep content complete - do not cut off in the middle
+- Write in Portuguese (pt-BR)
+- Focus on presenting information clearly and easy to read on screen`;
 
       const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -209,8 +279,8 @@ REGRAS CRÍTICAS:
 
       console.log('External agent response generated successfully');
 
-      // Step 4: Create embeddings with OpenAI for vectorization
-      console.log('Step 4: Creating embeddings...');
+      // Step 5: Create embeddings with OpenAI for vectorization
+      console.log('Step 5: Creating embeddings...');
       
       const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
         method: 'POST',
@@ -240,6 +310,7 @@ REGRAS CRÍTICAS:
               agent_id: agent_id,
               agent_name: agentData.name,
               search_query: searchQuery,
+              context_summary: contextSummary || null,
               timestamp: new Date().toISOString()
             }
           });
