@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useAgentDocumentGenerator } from "@/hooks/useAgentDocumentGenerator";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -68,6 +69,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [isDocumentsSidebarOpen, setIsDocumentsSidebarOpen] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
+  const { generateDocument, isGenerating: isGeneratingDoc } = useAgentDocumentGenerator();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -421,36 +423,26 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                               variant="ghost"
                               size="sm"
                               className="self-start gap-2 text-xs h-7"
+                              disabled={isGeneratingDoc}
                               onClick={async () => {
-                                try {
-                                  setIsLoading(true);
-                                  const { data, error } = await supabase.functions.invoke('generate-agent-pdf', {
-                                    body: {
-                                      agent_id: agent.id,
-                                      project_id: projectId,
-                                      content: message.content,
-                                      title: `Document from ${agent.name} - ${new Date().toLocaleDateString()}`
-                                    }
-                                  });
-                                  if (error) throw error;
-                                  toast({
-                                    title: "Document generated",
-                                    description: "The document was created successfully",
-                                  });
+                                const result = await generateDocument(
+                                  message.content,
+                                  agent.name,
+                                  projectId,
+                                  agent.id,
+                                  message.id
+                                );
+                                if (result.success) {
                                   await loadProjectDocuments();
                                   onNewResult?.();
-                                } catch (error: any) {
-                                  toast({
-                                    title: "Error",
-                                    description: "Failed to generate document.",
-                                    variant: "destructive",
-                                  });
-                                } finally {
-                                  setIsLoading(false);
                                 }
                               }}
                             >
-                              <FileCheck className="h-3 w-3" />
+                              {isGeneratingDoc ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <FileCheck className="h-3 w-3" />
+                              )}
                               Generate Document
                             </Button>
                           )}
