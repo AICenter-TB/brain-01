@@ -83,20 +83,23 @@ export default function AdminUsers() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const { error } = await supabase.auth.admin.deleteUser(userId);
+      const { data, error } = await supabase.functions.invoke('delete-user', {
+        body: { userId }
+      });
       if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       toast({
-        title: "Success",
-        description: "User deleted successfully"
+        title: "Sucesso",
+        description: "Usuário deletado com sucesso"
       });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onError: (error) => {
+    onError: (error: any) => {
       toast({
-        title: "Error",
-        description: "Failed to delete user",
+        title: "Erro",
+        description: error.message || "Falha ao deletar usuário",
         variant: "destructive"
       });
     }
@@ -113,7 +116,7 @@ export default function AdminUsers() {
   };
 
   const handleDeleteUser = (userId: string) => {
-    if (window.confirm('Are you sure you want to delete this user?')) {
+    if (window.confirm('Tem certeza que deseja deletar este usuário? Esta ação não pode ser desfeita e o usuário não poderá mais fazer login.')) {
       deleteUserMutation.mutate(userId);
     }
   };
