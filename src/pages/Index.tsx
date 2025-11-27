@@ -6,10 +6,12 @@ import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import FeatureHighlights from "@/components/FeatureHighlights";
 import ActionCard from "@/components/ActionCard";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 const Index = () => {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const { canCreateProjects } = useUserProfile();
   
   const handleCreateProject = () => {
     navigate("/projects/new");
@@ -52,14 +54,16 @@ const Index = () => {
         <section className="py-16 px-6">
           <div className="container mx-auto max-w-6xl">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <ActionCard
-                icon={<Plus className="w-8 h-8" />}
-                title="Create New Project"
-                description="Start a new innovation project with our specialized AI tools"
-                buttonText="Create new project"
-                variant="primary"
-                onClick={handleCreateProject}
-              />
+              {canCreateProjects && (
+                <ActionCard
+                  icon={<Plus className="w-8 h-8" />}
+                  title="Create New Project"
+                  description="Start a new innovation project with our specialized AI tools"
+                  buttonText="Create new project"
+                  variant="primary"
+                  onClick={handleCreateProject}
+                />
+              )}
               
               <ActionCard
                 icon={<BarChart3 className="w-8 h-8" />}

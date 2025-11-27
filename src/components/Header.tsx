@@ -2,6 +2,7 @@ import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard } from
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import { useTheme } from "next-themes";
 import {
   DropdownMenu,
@@ -16,6 +17,7 @@ import { useState } from "react";
 
 const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
+  const { canAccessPMDashboard } = useUserProfile();
   const { theme, setTheme } = useTheme();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileTab, setProfileTab] = useState("profile");
@@ -85,21 +87,25 @@ const Header = () => {
                     <FolderKanban className="mr-2 h-4 w-4" />
                     My Projects
                   </DropdownMenuItem>
-                  {isAdmin() && (
+                  {(isAdmin() || canAccessPMDashboard) && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
-                        <Link to="/admin" className="w-full">
-                          <Settings className="mr-2 h-4 w-4" />
-                          Admin Panel
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link to="/pm-dashboard" className="w-full">
-                          <LayoutDashboard className="mr-2 h-4 w-4" />
-                          PM/PO Dashboard
-                        </Link>
-                      </DropdownMenuItem>
+                      {isAdmin() && (
+                        <DropdownMenuItem asChild>
+                          <Link to="/admin" className="w-full">
+                            <Settings className="mr-2 h-4 w-4" />
+                            Admin Panel
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
+                      {canAccessPMDashboard && (
+                        <DropdownMenuItem asChild>
+                          <Link to="/pm-dashboard" className="w-full">
+                            <LayoutDashboard className="mr-2 h-4 w-4" />
+                            PM/PO Dashboard
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
                     </>
                   )}
                   <DropdownMenuSeparator />
