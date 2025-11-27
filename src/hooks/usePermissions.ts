@@ -6,7 +6,10 @@ export type ProjectRole = 'owner' | 'manager' | 'member' | 'viewer' | 'guest';
 export type Permission = 
   | 'view_project' | 'edit_project' | 'delete_project'
   | 'manage_team' | 'invite_members' | 'manage_stages' 
-  | 'view_stages' | 'comment_project' | 'approve_changes';
+  | 'view_stages' | 'comment_project' | 'approve_changes'
+  | 'create_project' | 'interact_agents' | 'manage_documents'
+  | 'edit_scope' | 'request_stages' | 'request_agents'
+  | 'access_backoffice' | 'manage_users' | 'create_stages_agents';
 
 interface ProjectRoleData {
   role: ProjectRole;
@@ -55,7 +58,12 @@ export function usePermissions(projectId?: string) {
     
     // Check if user is admin using userRoles directly to avoid infinite loops
     const isUserAdmin = userRoles?.includes('admin') || false;
-    if (isUserAdmin) return true;
+    
+    // Admin has special rules: full access except can't create stages/agents
+    if (isUserAdmin) {
+      if (permission === 'create_stages_agents') return false;
+      return true;
+    }
     
     if (!userProjectRole) return false;
 
@@ -71,9 +79,9 @@ export function usePermissions(projectId?: string) {
       case 'owner':
         return true;
       case 'manager':
-        return ['view_project', 'edit_project', 'manage_team', 'invite_members', 'manage_stages', 'view_stages', 'comment_project'].includes(permission);
+        return ['view_project', 'edit_project', 'manage_team', 'invite_members', 'manage_stages', 'view_stages', 'comment_project', 'interact_agents', 'manage_documents', 'edit_scope', 'request_stages', 'request_agents', 'approve_changes', 'create_project'].includes(permission);
       case 'member':
-        return ['view_project', 'edit_project', 'view_stages', 'comment_project'].includes(permission);
+        return ['view_project', 'view_stages', 'interact_agents', 'comment_project'].includes(permission);
       case 'viewer':
         return ['view_project', 'view_stages'].includes(permission);
       case 'guest':
@@ -92,6 +100,15 @@ export function usePermissions(projectId?: string) {
   const canViewStages = () => hasPermission('view_stages');
   const canCommentProject = () => hasPermission('comment_project');
   const canApproveChanges = () => hasPermission('approve_changes');
+  const canCreateProject = () => hasPermission('create_project');
+  const canInteractAgents = () => hasPermission('interact_agents');
+  const canManageDocuments = () => hasPermission('manage_documents');
+  const canEditScope = () => hasPermission('edit_scope');
+  const canRequestStages = () => hasPermission('request_stages');
+  const canRequestAgents = () => hasPermission('request_agents');
+  const canAccessBackoffice = () => hasPermission('access_backoffice');
+  const canManageUsers = () => hasPermission('manage_users');
+  const canCreateStagesAgents = () => hasPermission('create_stages_agents');
 
   const getUserProjectRole = (): ProjectRole | null => {
     return userProjectRole?.role || null;
@@ -120,6 +137,15 @@ export function usePermissions(projectId?: string) {
     canViewStages,
     canCommentProject,
     canApproveChanges,
+    canCreateProject,
+    canInteractAgents,
+    canManageDocuments,
+    canEditScope,
+    canRequestStages,
+    canRequestAgents,
+    canAccessBackoffice,
+    canManageUsers,
+    canCreateStagesAgents,
     getUserProjectRole,
     isProjectOwner,
     isProjectManager,
