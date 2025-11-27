@@ -1,10 +1,8 @@
 export const USER_TYPES = [
   'admin',
   'project_manager', 
-  'client',
   'agent_user',
-  'ai_center',
-  'viewer'
+  'ai_center'
 ] as const;
 
 export type UserType = typeof USER_TYPES[number];
@@ -12,27 +10,21 @@ export type UserType = typeof USER_TYPES[number];
 export const USER_TYPE_LABELS: Record<UserType, string> = {
   admin: 'Administrator',
   project_manager: 'Project Manager',
-  client: 'Client',
   agent_user: 'Agent User',
-  ai_center: 'AI Center',
-  viewer: 'Viewer'
+  ai_center: 'AI Center'
 };
 
 export const USER_TYPE_DESCRIPTIONS: Record<UserType, string> = {
-  admin: 'Full system access and user management',
-  project_manager: 'Manage projects and teams',
-  client: 'View and manage client projects',
-  agent_user: 'Standard user with AI agent access',
-  ai_center: 'AI Center management and operations',
-  viewer: 'Read-only access to assigned content'
+  admin: 'Gestão da plataforma. Acesso ao BackOffice e gerenciamento de usuários. Não pode criar etapas/agentes.',
+  project_manager: 'Dono/gestor do projeto. Pode criar projetos e gerenciar completamente seus projetos. Acesso ao painel PM/PO.',
+  agent_user: 'Usuário operacional. Pode interagir em projetos como membro. Acesso somente leitura em projetos de terceiros.',
+  ai_center: 'Super user operacional. Acesso total à plataforma, pode criar/editar etapas e agentes em qualquer projeto.'
 };
 
 // Default redirect routes for each user type - all redirect to main dashboard
 export const USER_TYPE_REDIRECTS: Record<UserType, string> = {
   admin: '/',
   project_manager: '/',
-  client: '/',
   agent_user: '/',
-  ai_center: '/',
-  viewer: '/'
+  ai_center: '/'
 };
