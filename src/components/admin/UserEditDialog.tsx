@@ -286,6 +286,34 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     setSelectedFile(null);
   };
 
+  const resetPasswordMutation = useMutation({
+    mutationFn: async (email: string) => {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth`
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Email enviado",
+        description: "Um link de redefinição de senha foi enviado para o email do usuário."
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro",
+        description: error.message || "Falha ao enviar email de redefinição",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handleResetPassword = () => {
+    if (window.confirm(`Enviar email de redefinição de senha para ${user.email}?`)) {
+      resetPasswordMutation.mutate(user.email);
+    }
+  };
+
   const projectRoles = ['owner', 'manager', 'member', 'viewer', 'guest'];
 
   return (
@@ -370,13 +398,21 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                 disabled={updateUserMutation.isPending}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2">
               <Button 
                 onClick={handleSaveUser} 
                 disabled={updateUserMutation.isPending || isUploadingImage} 
-                className="w-full"
+                className="flex-1"
               >
                 {updateUserMutation.isPending || isUploadingImage ? 'Salvando...' : 'Salvar Alterações'}
+              </Button>
+              <Button 
+                onClick={handleResetPassword}
+                disabled={resetPasswordMutation.isPending}
+                variant="outline"
+                className="flex-1"
+              >
+                {resetPasswordMutation.isPending ? 'Enviando...' : 'Resetar Senha'}
               </Button>
             </div>
           </div>
