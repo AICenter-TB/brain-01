@@ -4,11 +4,13 @@ import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, Plus, Loader2, MessageSquare, Sparkles } from 'lucide-react';
+import { ArrowLeft, Plus, Loader2, MessageSquare, Sparkles, AlertCircle } from 'lucide-react';
 import { useKanban, KanbanColumn, KanbanTask } from '@/hooks/useKanban';
+import { useProjectOwnership } from '@/hooks/useProjectOwnership';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CreateColumnDialog } from '@/components/kanban/CreateColumnDialog';
 import { CreateTaskDialog } from '@/components/kanban/CreateTaskDialog';
 import { EditColumnDialog } from '@/components/kanban/EditColumnDialog';
@@ -39,6 +41,7 @@ import { GripVertical } from 'lucide-react';
 export default function Kanban() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { isReadOnly } = useProjectOwnership(id);
   const { kanban, isLoading, moveTask, createColumn, updateColumn, deleteColumn, createTask, deleteTask, refetch } = useKanban(id || '');
   
   const [showCreateColumn, setShowCreateColumn] = useState(false);
@@ -287,6 +290,15 @@ export default function Kanban() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
+        {isReadOnly && (
+          <Alert className="mb-6 border-amber-200 bg-amber-50">
+            <AlertCircle className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800">
+              Você está visualizando este Kanban no modo somente leitura. Você não pode criar, editar ou excluir colunas e tarefas.
+            </AlertDescription>
+          </Alert>
+        )}
+
         <div className="mb-6">
           <Button
             variant="ghost"
@@ -309,10 +321,11 @@ export default function Kanban() {
                 size="icon" 
                 onClick={() => setShowCustomPrompt(!showCustomPrompt)}
                 className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}
+                disabled={isReadOnly}
               >
                 <MessageSquare className="h-4 w-4" />
               </Button>
-              <Button onClick={generateKanban} disabled={isGenerating}>
+              <Button onClick={generateKanban} disabled={isGenerating || isReadOnly}>
                 {isGenerating ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -325,7 +338,7 @@ export default function Kanban() {
                   </>
                 )}
               </Button>
-              <Button onClick={() => setShowCreateColumn(true)}>
+              <Button onClick={() => setShowCreateColumn(true)} disabled={isReadOnly}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Column
               </Button>

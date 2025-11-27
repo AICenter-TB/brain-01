@@ -7,15 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
+import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 const stageStatusColors = {
   completed: "text-green-600 bg-green-50 border-green-200",
   in_progress: "text-blue-600 bg-blue-50 border-blue-200",
@@ -43,6 +45,7 @@ export default function ProjectDetails() {
     isLoading,
     error
   } = useProjectDetails(id!);
+  const { isReadOnly } = useProjectOwnership(id);
   const {
     vectorizeProject,
     isVectorizing
@@ -87,6 +90,15 @@ export default function ProjectDetails() {
       <Header />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
+        {isReadOnly && (
+          <Alert className="border-amber-200 bg-amber-50">
+            <AlertCircle className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800">
+              Você está visualizando este projeto no modo somente leitura. Você não pode editar, criar etapas, interagir com agentes ou modificar documentos.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Header Section */}
         <div className="flex flex-col lg:flex-row items-start justify-between gap-4">
           <div className="space-y-4 flex-1 min-w-0">

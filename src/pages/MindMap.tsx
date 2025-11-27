@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, Sparkles, Save, Loader2, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Sparkles, Save, Loader2, MessageSquare, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useProjectOwnership } from '@/hooks/useProjectOwnership';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 interface MindMapData {
   nodes: Node[];
   edges: Edge[];
@@ -21,6 +23,7 @@ export default function MindMap() {
     id: string;
   }>();
   const navigate = useNavigate();
+  const { isReadOnly } = useProjectOwnership(id);
   const {
     toast
   } = useToast();
@@ -171,6 +174,15 @@ export default function MindMap() {
   return <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
+        {isReadOnly && (
+          <Alert className="mb-6 border-amber-200 bg-amber-50">
+            <AlertCircle className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800">
+              Você está visualizando este Mind Map no modo somente leitura. Você não pode gerar, editar ou salvar alterações.
+            </AlertDescription>
+          </Alert>
+        )}
+
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="sm" onClick={() => navigate(`/projects/${id}`)}>
@@ -183,10 +195,16 @@ export default function MindMap() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={() => setShowCustomPrompt(!showCustomPrompt)} className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}>
+            <Button 
+              variant="outline" 
+              size="icon" 
+              onClick={() => setShowCustomPrompt(!showCustomPrompt)} 
+              className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}
+              disabled={isReadOnly}
+            >
               <MessageSquare className="h-4 w-4" />
             </Button>
-            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating}>
+            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating || isReadOnly}>
               {isGenerating ? <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Generating...
@@ -195,7 +213,7 @@ export default function MindMap() {
                   Generate with AI
                 </>}
             </Button>
-            <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0} variant="outline">
+            <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0 || isReadOnly} variant="outline">
               {isSaving ? <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Saving...
