@@ -133,6 +133,7 @@ export function DocumentApprovalsSection({ projectId }: DocumentApprovalsSection
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document-approvals', projectId] });
       queryClient.invalidateQueries({ queryKey: ['document-notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success('Documento aprovado com sucesso!');
     },
     onError: (error) => {
@@ -189,6 +190,7 @@ export function DocumentApprovalsSection({ projectId }: DocumentApprovalsSection
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document-approvals', projectId] });
       queryClient.invalidateQueries({ queryKey: ['document-notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success('Documento rejeitado');
       setRejectingId(null);
       setRejectionReason('');
