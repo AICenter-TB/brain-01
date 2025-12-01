@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ProjectChat } from "./ProjectChat";
 import { StageApprovalSection } from "./StageApprovalSection";
+import { DocumentApprovalsSection } from "./DocumentApprovalsSection";
 
 interface ProjectViewModalProps {
   projectId: string | null;
@@ -106,11 +107,20 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                   )}
                 </div>
 
-                {/* Stage Approvals - Show at top if there are pending */}
+                {/* Document Approvals */}
                 <div>
                   <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                     <FileCheck className="h-5 w-5" />
-                    Stage Approvals
+                    Aprovações de Documentos
+                  </h3>
+                  <DocumentApprovalsSection projectId={projectId} />
+                </div>
+
+                {/* Stage Approvals */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                    <FileCheck className="h-5 w-5" />
+                    Aprovações de Etapas
                   </h3>
                   <StageApprovalSection projectId={projectId} />
                 </div>
