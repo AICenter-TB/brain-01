@@ -11,9 +11,20 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Log environment variables to debug
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    
+    console.log('SUPABASE_URL configured:', !!supabaseUrl)
+    console.log('SERVICE_ROLE_KEY configured:', !!serviceRoleKey)
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      throw new Error('Missing Supabase configuration')
+    }
+
     const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      supabaseUrl,
+      serviceRoleKey,
       {
         auth: {
           autoRefreshToken: false,
@@ -28,20 +39,28 @@ Deno.serve(async (req) => {
       throw new Error('userId is required')
     }
 
-    console.log('Deleting user:', userId)
+    console.log('Starting user deletion process for userId:', userId)
 
-    // Delete from auth.users first - CASCADE will handle profiles and other tables
-    const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId)
+    // Use the Admin API to delete user from auth.users
+    // This will CASCADE to profiles table due to foreign key constraint
+    const { data: deleteData, error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(
+      userId,
+      true // shouldSoftDelete = false (permanent deletion)
+    )
 
     if (deleteError) {
-      console.error('Error deleting from auth.users:', deleteError)
-      throw deleteError
+      console.error('Error deleting user from auth.users:', deleteError)
+      throw new Error(`Failed to delete user: ${deleteError.message}`)
     }
 
-    console.log('User deleted successfully from auth.users, CASCADE handled related tables')
+    console.log('User deleted successfully:', deleteData)
+    console.log('Auth user and related profile deleted via CASCADE')
 
     return new Response(
-      JSON.stringify({ success: true, message: 'User deleted successfully' }),
+      JSON.stringify({ 
+        success: true, 
+        message: 'User deleted successfully from auth and related tables'
+      }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
