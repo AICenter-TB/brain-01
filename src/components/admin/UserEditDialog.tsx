@@ -7,6 +7,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,6 +57,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(user.foto_perfil || null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [showResetPasswordDialog, setShowResetPasswordDialog] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -309,9 +320,12 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const handleResetPassword = () => {
-    if (window.confirm(`Enviar email de redefinição de senha para ${user.email}?`)) {
-      resetPasswordMutation.mutate(user.email);
-    }
+    setShowResetPasswordDialog(true);
+  };
+
+  const confirmResetPassword = () => {
+    resetPasswordMutation.mutate(user.email);
+    setShowResetPasswordDialog(false);
   };
 
   const projectRoles = ['owner', 'manager', 'member', 'viewer', 'guest'];
@@ -472,6 +486,21 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           </Card>
         </div>
       </DialogContent>
+
+      <AlertDialog open={showResetPasswordDialog} onOpenChange={setShowResetPasswordDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar Reset de Senha</AlertDialogTitle>
+            <AlertDialogDescription>
+              Enviar email de redefinição de senha para {user.email}?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmResetPassword}>Enviar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

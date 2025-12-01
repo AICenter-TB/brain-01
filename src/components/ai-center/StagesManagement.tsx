@@ -7,6 +7,16 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { StageFormDialog } from "./StageFormDialog";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Stage {
   id: string;
@@ -34,6 +44,7 @@ export function StagesManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingStage, setEditingStage] = useState<Stage | null>(null);
+  const [stageToDelete, setStageToDelete] = useState<Stage | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -95,8 +106,13 @@ export function StagesManagement() {
   };
 
   const handleDelete = (stage: Stage) => {
-    if (confirm(`Are you sure you want to delete the stage "${stage.name}"?`)) {
-      deleteStageMutation.mutate(stage.id);
+    setStageToDelete(stage);
+  };
+
+  const confirmDelete = () => {
+    if (stageToDelete) {
+      deleteStageMutation.mutate(stageToDelete.id);
+      setStageToDelete(null);
     }
   };
 
@@ -219,6 +235,21 @@ export function StagesManagement() {
         onClose={handleCloseDialog}
         stage={editingStage}
       />
+
+      <AlertDialog open={!!stageToDelete} onOpenChange={() => setStageToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tem certeza?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você realmente deseja deletar o stage "{stageToDelete?.name}"? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>Deletar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
