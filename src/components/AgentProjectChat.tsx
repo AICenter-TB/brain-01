@@ -534,18 +534,30 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   <ScrollArea className="flex-1">
                     <div className="space-y-2 pr-2">
                       {(() => {
-                        // Group documents by agent
-                        const documentsByAgent = projectDocuments.reduce((acc: any, doc) => {
-                          const agentKey = doc.agents?.name || (doc.document_type === 'uploaded' ? 'Uploaded Documents' : 'Other Documents');
-                          if (!acc[agentKey]) {
-                            acc[agentKey] = [];
+                        // Separate generated documents by agent and uploaded documents
+                        const generatedDocs = projectDocuments.filter(doc => doc.document_type !== 'uploaded');
+                        const uploadedDocs = projectDocuments.filter(doc => doc.document_type === 'uploaded');
+
+                        // Group generated documents by agent (only agents with documents)
+                        const documentsByAgent = generatedDocs.reduce((acc: any, doc) => {
+                          const agentName = doc.agents?.name;
+                          if (agentName) {
+                            if (!acc[agentName]) {
+                              acc[agentName] = [];
+                            }
+                            acc[agentName].push(doc);
                           }
-                          acc[agentKey].push(doc);
                           return acc;
                         }, {});
 
+                        const allCategories = [...Object.keys(documentsByAgent)];
+                        if (uploadedDocs.length > 0) {
+                          allCategories.push('Uploaded Documents');
+                        }
+
                         return (
-                          <Accordion type="multiple" defaultValue={Object.keys(documentsByAgent)} className="space-y-2">
+                          <Accordion type="multiple" defaultValue={allCategories} className="space-y-2">
+                            {/* Agent Documents */}
                             {Object.entries(documentsByAgent).map(([agentName, docs]: [string, any]) => (
                               <AccordionItem 
                                 key={agentName} 
@@ -583,10 +595,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                               {doc.title}
                                             </p>
                                             <Badge 
-                                              variant={doc.document_type === 'uploaded' ? 'default' : 'secondary'}
+                                              variant="secondary"
                                               className="text-[10px] px-1.5 py-0 shrink-0"
                                             >
-                                              {doc.document_type === 'uploaded' ? 'Vectorized' : 'Generated'}
+                                              Generated
                                             </Badge>
                                           </div>
                                           <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
@@ -613,6 +625,74 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                 </AccordionContent>
                               </AccordionItem>
                             ))}
+
+                            {/* Uploaded Documents Section */}
+                            {uploadedDocs.length > 0 && (
+                              <AccordionItem 
+                                value="Uploaded Documents"
+                                className="border rounded-lg"
+                              >
+                                <AccordionTrigger className="hover:no-underline px-3 py-2 text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <Upload className="h-3 w-3" />
+                                    <span className="font-medium">Uploaded Documents</span>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                      {uploadedDocs.length}
+                                    </Badge>
+                                  </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="px-2 pb-2">
+                                  <div className="space-y-2">
+                                    {uploadedDocs.map((doc: any) => (
+                                      <div
+                                        key={doc.id}
+                                        className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
+                                          selectedDocuments.includes(doc.id)
+                                            ? 'bg-primary/10 border-primary'
+                                            : 'hover:bg-muted'
+                                        }`}
+                                      >
+                                        <Checkbox 
+                                          checked={selectedDocuments.includes(doc.id)}
+                                          className="mt-0.5 shrink-0"
+                                          onClick={() => toggleDocument(doc.id)}
+                                        />
+                                        <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                                          <div className="flex items-start justify-between gap-2 mb-1">
+                                            <p className="text-xs font-medium line-clamp-2 flex-1">
+                                              {doc.title}
+                                            </p>
+                                            <Badge 
+                                              variant="default"
+                                              className="text-[10px] px-1.5 py-0 shrink-0"
+                                            >
+                                              Uploaded
+                                            </Badge>
+                                          </div>
+                                          <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">
+                                            {doc.content.substring(0, 100)}...
+                                          </p>
+                                          <p className="text-[9px] text-muted-foreground mt-1">
+                                            {new Date(doc.created_at).toLocaleDateString()}
+                                          </p>
+                                        </div>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDocumentToDelete(doc);
+                                          }}
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                        </Button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </AccordionContent>
+                              </AccordionItem>
+                            )}
                           </Accordion>
                         );
                       })()}
