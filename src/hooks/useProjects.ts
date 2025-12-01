@@ -55,38 +55,14 @@ export function useProjects() {
       setIsLoading(true);
       setError(null);
 
-      // Check if user is admin
-      const isAdmin = userRoles?.includes('admin') || false;
-      console.log('[useProjects] Is Admin:', isAdmin);
-
-      // Buscar projetos
-      let query = supabase
+      // RLS policies handle access control - no need for manual filtering
+      const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
           *,
           project_team_members:project_team_members(*),
           project_stages:project_stages(*)
-        `);
-
-      // Admins see all projects, others see only their own or projects with role
-      if (!isAdmin) {
-        // Buscar IDs dos projetos onde o usuário tem acesso (próprios ou com role)
-        const { data: projectRoles } = await supabase
-          .from('project_roles')
-          .select('project_id')
-          .eq('user_id', user.id);
-
-        const projectIdsWithRole = projectRoles?.map(pr => pr.project_id) || [];
-
-        // Aplicar filtro correto dependendo se tem roles ou não
-        if (projectIdsWithRole.length > 0) {
-          query = query.or(`user_id.eq.${user.id},id.in.(${projectIdsWithRole.join(',')})`);
-        } else {
-          query = query.eq('user_id', user.id);
-        }
-      }
-
-      const { data: projectsData, error: projectsError } = await query
+        `)
         .order('updated_at', { ascending: false });
 
       console.log('[useProjects] Query result:', projectsData?.length || 0, 'projects');
@@ -170,7 +146,7 @@ export function useProjects() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, userRoles]);
+  }, [user]); // Removed userRoles dependency to prevent unnecessary refetches
 
   return {
     projects,
