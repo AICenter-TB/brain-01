@@ -1,4 +1,4 @@
-import { Bell } from 'lucide-react';
+import { Bell, FileText, MessageCircle, CheckCircle, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -52,48 +52,93 @@ export const NotificationsDropdown = () => {
             </div>
           ) : (
             <div className="divide-y">
-              {notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className={`p-3 hover:bg-muted/50 cursor-pointer transition-colors ${
-                    !notification.read_at ? 'bg-primary/5' : ''
-                  }`}
-                  onClick={() => !notification.read_at && markAsRead(notification.id)}
-                >
-                  <div className="flex items-start gap-2">
-                    <div
-                      className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0"
-                      style={{
-                        backgroundColor: notification.message_blocks?.color || '#6366f1'
-                      }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium text-xs">
-                          {notification.message_blocks?.name || 'Bloco'}
-                        </span>
-                        {!notification.read_at && (
-                          <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-                            Nova
-                          </Badge>
+              {notifications.map((notification) => {
+                const isMessage = notification.type === 'message';
+                const isDocument = notification.type === 'document';
+                
+                return (
+                  <div
+                    key={notification.id}
+                    className={`p-3 hover:bg-muted/50 cursor-pointer transition-colors ${
+                      !notification.read_at ? 'bg-primary/5' : ''
+                    }`}
+                    onClick={() => !notification.read_at && markAsRead(notification.id, notification.type)}
+                  >
+                    <div className="flex items-start gap-2">
+                      {isMessage ? (
+                        <div
+                          className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0"
+                          style={{
+                            backgroundColor: notification.message_blocks?.color || '#6366f1'
+                          }}
+                        />
+                      ) : (
+                        <div className="mt-1 flex-shrink-0">
+                          {notification.notification_type === 'approval_request' ? (
+                            <FileText className="h-4 w-4 text-primary" />
+                          ) : notification.status === 'approved' ? (
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                          ) : (
+                            <XCircle className="h-4 w-4 text-red-600" />
+                          )}
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          {isMessage ? (
+                            <span className="font-medium text-xs">
+                              {notification.message_blocks?.name || 'Bloco'}
+                            </span>
+                          ) : (
+                            <span className="font-medium text-xs">
+                              {notification.notification_type === 'approval_request' 
+                                ? 'Documento para Aprovação' 
+                                : notification.status === 'approved'
+                                  ? 'Documento Aprovado'
+                                  : 'Documento Rejeitado'}
+                            </span>
+                          )}
+                          {!notification.read_at && (
+                            <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+                              Nova
+                            </Badge>
+                          )}
+                        </div>
+                        
+                        {isMessage ? (
+                          <p className="text-xs text-foreground line-clamp-2 mb-1">
+                            <span className="font-medium">
+                              {notification.messages?.profiles?.display_name || 'Usuário'}:
+                            </span>{' '}
+                            {notification.messages?.content}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-foreground line-clamp-2 mb-1">
+                            <span className="font-medium">
+                              {notification.notification_type === 'approval_request'
+                                ? notification.sender_profile?.display_name || notification.sender_profile?.email || 'Usuário'
+                                : 'PM/PO'}:
+                            </span>{' '}
+                            {notification.notification_type === 'approval_request' 
+                              ? `Documento "${notification.agent_documents?.title}" aguarda aprovação`
+                              : notification.status === 'approved'
+                                ? `Aprovou o documento "${notification.agent_documents?.title}"`
+                                : `Rejeitou o documento "${notification.agent_documents?.title}"${notification.rejection_reason ? ': ' + notification.rejection_reason : ''}`
+                            }
+                          </p>
                         )}
+                        
+                        <p className="text-[10px] text-muted-foreground">
+                          {formatDistanceToNow(new Date(notification.created_at), {
+                            addSuffix: true,
+                            locale: ptBR
+                          })}
+                        </p>
                       </div>
-                      <p className="text-xs text-foreground line-clamp-2 mb-1">
-                        <span className="font-medium">
-                          {notification.messages?.profiles?.display_name || 'Usuário'}:
-                        </span>{' '}
-                        {notification.messages?.content}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {formatDistanceToNow(new Date(notification.created_at), {
-                          addSuffix: true,
-                          locale: ptBR
-                        })}
-                      </p>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </ScrollArea>
