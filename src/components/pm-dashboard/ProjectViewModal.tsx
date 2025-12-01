@@ -3,11 +3,12 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle, FileCheck } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ProjectChat } from "./ProjectChat";
+import { StageApprovalSection } from "./StageApprovalSection";
 
 interface ProjectViewModalProps {
   projectId: string | null;
@@ -103,6 +104,15 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                       <p className="text-sm">{project.descricao}</p>
                     </div>
                   )}
+                </div>
+
+                {/* Stage Approvals - Show at top if there are pending */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                    <FileCheck className="h-5 w-5" />
+                    Stage Approvals
+                  </h3>
+                  <StageApprovalSection projectId={projectId} />
                 </div>
 
                 {/* Project Stages */}
