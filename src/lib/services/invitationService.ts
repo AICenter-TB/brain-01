@@ -13,7 +13,7 @@ export interface InvitationData {
   display_name: string;
   password?: string;
   system_role: 'admin' | 'user';
-  user_type: 'admin' | 'project_manager' | 'client' | 'agent_user' | 'viewer' | 'ai_center';
+  user_type: 'admin' | 'project_manager' | 'agent_user';
   project_assignments: ProjectAssignment[];
   expires_in_days?: number;
   foto_perfil?: string | null;
