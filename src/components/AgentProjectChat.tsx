@@ -119,7 +119,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
       // Format generated documents
       const formattedGenerated = (generatedDocs || []).map(doc => ({
         ...doc,
-        agents: Array.isArray(doc.agents) && doc.agents.length > 0 ? doc.agents[0] : null
+        agents: doc.agents || null
       }));
 
       // Format uploaded documents
