@@ -12,8 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { AudioRecorder } from "@/components/AudioRecorder";
@@ -61,9 +59,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [isLoading, setIsLoading] = useState(false);
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
-  const [includeProjectVectorization, setIncludeProjectVectorization] = useState(true);
-  const [useAgentPrompt, setUseAgentPrompt] = useState(true);
-  const [useChatContext, setUseChatContext] = useState(false);
+  // Always enabled - no UI controls
+  const includeProjectVectorization = true;
+  const useAgentPrompt = true;
+  const useChatContext = true;
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
   const [isDocumentsSidebarOpen, setIsDocumentsSidebarOpen] = useState(true);
@@ -462,45 +461,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
               </div>
             </ScrollArea>
 
-            {/* Message Input with Document Generation Toggle */}
+            {/* Message Input */}
             <div className="space-y-3 mt-4">
-              <div className="flex flex-col gap-2 px-1">
-                <div className="flex items-center gap-4 flex-wrap">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="use-agent-prompt"
-                      checked={useAgentPrompt}
-                      onCheckedChange={(checked) => setUseAgentPrompt(checked as boolean)}
-                    />
-                    <Label htmlFor="use-agent-prompt" className="text-sm cursor-pointer">
-                      Use agent prompt
-                    </Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="include-project"
-                      checked={includeProjectVectorization}
-                      onCheckedChange={(checked) => setIncludeProjectVectorization(checked as boolean)}
-                    />
-                    <Label htmlFor="include-project" className="text-sm cursor-pointer">
-                      Include project
-                    </Label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="chat-context"
-                      checked={useChatContext}
-                      onCheckedChange={(checked) => setUseChatContext(checked as boolean)}
-                    />
-                    <Label htmlFor="chat-context" className="text-sm cursor-pointer">
-                      Chat context
-                    </Label>
-                  </div>
-                </div>
-              </div>
-              
               <div className="flex gap-2">
                 <Textarea
                   placeholder="Type your message or use the microphone..."
