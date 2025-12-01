@@ -107,6 +107,9 @@ verify_jwt = true
 [functions.project-chat]
 verify_jwt = false
 
+[functions.delete-user]
+verify_jwt = true
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
