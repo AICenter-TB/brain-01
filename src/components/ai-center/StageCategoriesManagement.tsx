@@ -6,6 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { StageCategoryFormDialog } from "./StageCategoryFormDialog";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface StageCategory {
   id: string;
@@ -20,6 +30,7 @@ export function StageCategoriesManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<StageCategory | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<StageCategory | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -71,8 +82,13 @@ export function StageCategoriesManagement() {
   };
 
   const handleDelete = (category: StageCategory) => {
-    if (confirm(`Are you sure you want to delete the category "${category.name}"?`)) {
-      deleteCategoryMutation.mutate(category.id);
+    setCategoryToDelete(category);
+  };
+
+  const confirmDelete = () => {
+    if (categoryToDelete) {
+      deleteCategoryMutation.mutate(categoryToDelete.id);
+      setCategoryToDelete(null);
     }
   };
 
@@ -158,6 +174,21 @@ export function StageCategoriesManagement() {
         onClose={handleCloseDialog}
         category={editingCategory}
       />
+
+      <AlertDialog open={!!categoryToDelete} onOpenChange={() => setCategoryToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tem certeza?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você realmente deseja deletar a categoria "{categoryToDelete?.name}"? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>Deletar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
