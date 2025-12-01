@@ -62,7 +62,7 @@ export default function SystemRoleSelect({ value, onValueChange, disabled }: Sys
                     <Icon className="h-4 w-4" />
                     <span className="font-medium">{roleLabels[role]}</span>
                   </div>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs opacity-70">
                     {roleDescriptions[role]}
                   </span>
                 </div>
