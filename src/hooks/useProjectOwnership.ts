@@ -39,8 +39,8 @@ export function useProjectOwnership(projectId?: string) {
     checkOwnership();
   }, [user?.id, projectId]);
 
-  // Determina se o usuário pode editar (owner ou admin com user_type admin/ai_center)
-  const canEdit = isOwner || (isAdmin && (userType === 'admin' || userType === 'ai_center'));
+  // Determina se o usuário pode editar (owner ou admin)
+  const canEdit = isOwner || (isAdmin && userType === 'admin');
   
   // Determina se é read-only (PM ou Agent User vendo projeto de outro)
   const isReadOnly = !canEdit && (userType === 'project_manager' || userType === 'agent_user');

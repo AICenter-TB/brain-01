@@ -70,8 +70,7 @@ export function useUserProfile() {
     updateUserType,
     isAdmin: profile?.system_role === 'admin' || profile?.user_type === 'admin',
     isProjectManager: profile?.user_type === 'project_manager',
-    isAICenter: profile?.user_type === 'ai_center',
-    canCreateProjects: profile?.user_type === 'admin' || profile?.user_type === 'project_manager' || profile?.user_type === 'ai_center',
+    canCreateProjects: profile?.user_type === 'admin' || profile?.user_type === 'project_manager',
     canAccessPMDashboard: profile?.user_type === 'admin' || profile?.user_type === 'project_manager' || profile?.system_role === 'admin',
     userType: profile?.user_type || 'agent_user'
   };
