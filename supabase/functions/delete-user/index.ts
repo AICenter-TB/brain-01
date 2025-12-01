@@ -11,17 +11,27 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // Log environment variables to debug
+    const { userId } = await req.json()
+
+    if (!userId) {
+      throw new Error('userId is required')
+    }
+
+    console.log('=== DELETE USER REQUEST ===')
+    console.log('User ID to delete:', userId)
+
+    // Get Supabase credentials from environment
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
     
-    console.log('SUPABASE_URL configured:', !!supabaseUrl)
-    console.log('SERVICE_ROLE_KEY configured:', !!serviceRoleKey)
+    console.log('Supabase URL:', supabaseUrl)
+    console.log('Service Role Key exists:', !!serviceRoleKey)
 
     if (!supabaseUrl || !serviceRoleKey) {
-      throw new Error('Missing Supabase configuration')
+      throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables')
     }
 
+    // Create admin client with service role key
     const supabaseAdmin = createClient(
       supabaseUrl,
       serviceRoleKey,
@@ -33,33 +43,25 @@ Deno.serve(async (req) => {
       }
     )
 
-    const { userId } = await req.json()
+    console.log('Admin client created successfully')
 
-    if (!userId) {
-      throw new Error('userId is required')
-    }
-
-    console.log('Starting user deletion process for userId:', userId)
-
-    // Use the Admin API to delete user from auth.users
-    // This will CASCADE to profiles table due to foreign key constraint
-    const { data: deleteData, error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(
-      userId,
-      true // shouldSoftDelete = false (permanent deletion)
-    )
+    // Delete user from auth.users using admin API
+    // This bypasses RLS and will CASCADE to profiles table
+    console.log('Calling auth.admin.deleteUser...')
+    const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (deleteError) {
-      console.error('Error deleting user from auth.users:', deleteError)
-      throw new Error(`Failed to delete user: ${deleteError.message}`)
+      console.error('ERROR deleting user:', deleteError)
+      throw new Error(`Failed to delete user from auth: ${deleteError.message}`)
     }
 
-    console.log('User deleted successfully:', deleteData)
-    console.log('Auth user and related profile deleted via CASCADE')
+    console.log('✓ User successfully deleted from auth.users')
+    console.log('✓ CASCADE deleted related records from profiles table')
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: 'User deleted successfully from auth and related tables'
+        message: 'User permanently deleted from auth.users and all related tables'
       }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
