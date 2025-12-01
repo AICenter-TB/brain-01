@@ -19,6 +19,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { FormattedText } from '@/components/FormattedText';
 
 interface StageApprovalSectionProps {
   projectId: string;
@@ -303,9 +304,9 @@ export function StageApprovalSection({ projectId }: StageApprovalSectionProps) {
             <DialogTitle>{viewingDocument?.title}</DialogTitle>
           </DialogHeader>
           <ScrollArea className="h-[60vh] pr-4">
-            <div 
-              className="prose prose-sm max-w-none dark:prose-invert"
-              dangerouslySetInnerHTML={{ __html: viewingDocument?.content || '' }}
+            <FormattedText 
+              text={viewingDocument?.content || ''} 
+              className="px-2"
             />
           </ScrollArea>
         </DialogContent>
