@@ -28,15 +28,20 @@ Deno.serve(async (req) => {
       throw new Error('userId is required')
     }
 
-    // Delete user using admin API (requires service_role key)
+    console.log('Deleting user:', userId)
+
+    // Delete from auth.users first - CASCADE will handle profiles and other tables
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (deleteError) {
+      console.error('Error deleting from auth.users:', deleteError)
       throw deleteError
     }
 
+    console.log('User deleted successfully from auth.users, CASCADE handled related tables')
+
     return new Response(
-      JSON.stringify({ success: true }),
+      JSON.stringify({ success: true, message: 'User deleted successfully' }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
