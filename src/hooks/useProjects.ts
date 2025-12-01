@@ -40,7 +40,7 @@ export function useProjects() {
   const [projects, setProjects] = useState<ProjectWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { user, userRoles } = useAuth();
 
   const fetchProjects = async () => {
     if (!user) return;
@@ -49,15 +49,10 @@ export function useProjects() {
       setIsLoading(true);
       setError(null);
 
-      // Buscar IDs dos projetos onde o usuário tem acesso (próprios ou com role)
-      const { data: projectRoles } = await supabase
-        .from('project_roles')
-        .select('project_id')
-        .eq('user_id', user.id);
+      // Check if user is admin
+      const isAdmin = userRoles?.includes('admin') || false;
 
-      const projectIdsWithRole = projectRoles?.map(pr => pr.project_id) || [];
-
-      // Buscar projetos próprios ou com role
+      // Buscar projetos
       let query = supabase
         .from('projects')
         .select(`
@@ -66,11 +61,22 @@ export function useProjects() {
           project_stages:project_stages(*)
         `);
 
-      // Aplicar filtro correto dependendo se tem roles ou não
-      if (projectIdsWithRole.length > 0) {
-        query = query.or(`user_id.eq.${user.id},id.in.(${projectIdsWithRole.join(',')})`);
-      } else {
-        query = query.eq('user_id', user.id);
+      // Admins see all projects, others see only their own or projects with role
+      if (!isAdmin) {
+        // Buscar IDs dos projetos onde o usuário tem acesso (próprios ou com role)
+        const { data: projectRoles } = await supabase
+          .from('project_roles')
+          .select('project_id')
+          .eq('user_id', user.id);
+
+        const projectIdsWithRole = projectRoles?.map(pr => pr.project_id) || [];
+
+        // Aplicar filtro correto dependendo se tem roles ou não
+        if (projectIdsWithRole.length > 0) {
+          query = query.or(`user_id.eq.${user.id},id.in.(${projectIdsWithRole.join(',')})`);
+        } else {
+          query = query.eq('user_id', user.id);
+        }
       }
 
       const { data: projectsData, error: projectsError } = await query
@@ -153,7 +159,7 @@ export function useProjects() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user]);
+  }, [user, userRoles]);
 
   return {
     projects,
