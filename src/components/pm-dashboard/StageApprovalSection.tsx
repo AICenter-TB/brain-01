@@ -84,6 +84,22 @@ export function StageApprovalSection({ projectId }: StageApprovalSectionProps) {
         }
       }
 
+      // Create approval response notification for the requester
+      const { error: notifError } = await supabase
+        .from('document_notifications')
+        .insert({
+          project_id: projectId,
+          document_id: request.document_id,
+          sender_id: userId!,
+          recipient_id: request.requested_by,
+          notification_type: 'approval_response',
+          status: 'approved'
+        });
+
+      if (notifError) {
+        console.error('Error creating notification:', notifError);
+      }
+
       return requestId;
     },
     onSuccess: () => {
@@ -98,17 +114,40 @@ export function StageApprovalSection({ projectId }: StageApprovalSectionProps) {
 
   const rejectMutation = useMutation({
     mutationFn: async ({ requestId, reason }: { requestId: string; reason: string }) => {
+      const request = pendingRequests?.find(r => r.id === requestId);
+      if (!request) throw new Error('Request not found');
+
+      const userId = (await supabase.auth.getUser()).data.user?.id;
+
       const { error } = await supabase
         .from('stage_completion_requests')
         .update({
           status: 'rejected',
-          approved_by: (await supabase.auth.getUser()).data.user?.id,
+          approved_by: userId,
           approved_at: new Date().toISOString(),
           rejection_reason: reason,
         })
         .eq('id', requestId);
 
       if (error) throw error;
+
+      // Create rejection notification for the requester
+      const { error: notifError } = await supabase
+        .from('document_notifications')
+        .insert({
+          project_id: projectId,
+          document_id: request.document_id,
+          sender_id: userId!,
+          recipient_id: request.requested_by,
+          notification_type: 'approval_response',
+          status: 'rejected',
+          rejection_reason: reason
+        });
+
+      if (notifError) {
+        console.error('Error creating notification:', notifError);
+      }
+
       return requestId;
     },
     onSuccess: () => {

@@ -198,6 +198,70 @@ export type Database = {
         }
         Relationships: []
       }
+      document_notifications: {
+        Row: {
+          created_at: string
+          document_id: string
+          id: string
+          notification_type: string
+          project_id: string
+          read_at: string | null
+          recipient_id: string
+          rejection_reason: string | null
+          sender_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          document_id: string
+          id?: string
+          notification_type: string
+          project_id: string
+          read_at?: string | null
+          recipient_id: string
+          rejection_reason?: string | null
+          sender_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          id?: string
+          notification_type?: string
+          project_id?: string
+          read_at?: string | null
+          recipient_id?: string
+          rejection_reason?: string | null
+          sender_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_notifications_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "agent_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_notifications_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "document_notifications_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           content: string
@@ -1248,6 +1312,7 @@ export type Database = {
           descricao: string | null
           id: string
           nome: string
+          pm_po_id: string | null
           status: string
           tipo_projeto: string | null
           updated_at: string
@@ -1259,6 +1324,7 @@ export type Database = {
           descricao?: string | null
           id?: string
           nome: string
+          pm_po_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string
@@ -1270,6 +1336,7 @@ export type Database = {
           descricao?: string | null
           id?: string
           nome?: string
+          pm_po_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string

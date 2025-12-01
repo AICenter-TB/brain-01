@@ -8,8 +8,13 @@ export interface SaveProjectResult {
   error?: string;
 }
 
-export async function saveProject(payload: ProjectPayload, userId: string): Promise<SaveProjectResult> {
+export async function saveProject(payload: ProjectPayload, userId: string, pmpoId?: string): Promise<SaveProjectResult> {
   try {
+    // Validate that PM/PO is provided
+    if (!pmpoId) {
+      return { success: false, error: 'A PM/PO must be assigned to the project' };
+    }
+
     // Start a transaction by wrapping everything in a single operation
     const { data: project, error: projectError } = await supabase
       .from('projects')
@@ -19,7 +24,8 @@ export async function saveProject(payload: ProjectPayload, userId: string): Prom
         tipo_projeto: payload.basic.tipo,
         cliente: payload.basic.cliente,
         descricao: payload.basic.descricao,
-        status: payload.status
+        status: payload.status,
+        pm_po_id: pmpoId
       })
       .select('id')
       .single();
