@@ -43,7 +43,13 @@ export function useProjects() {
   const { user, userRoles } = useAuth();
 
   const fetchProjects = async () => {
-    if (!user) return;
+    if (!user) {
+      console.log('[useProjects] No user found');
+      return;
+    }
+
+    console.log('[useProjects] User:', user.id);
+    console.log('[useProjects] User Roles:', userRoles);
 
     try {
       setIsLoading(true);
@@ -51,6 +57,7 @@ export function useProjects() {
 
       // Check if user is admin
       const isAdmin = userRoles?.includes('admin') || false;
+      console.log('[useProjects] Is Admin:', isAdmin);
 
       // Buscar projetos
       let query = supabase
@@ -82,7 +89,11 @@ export function useProjects() {
       const { data: projectsData, error: projectsError } = await query
         .order('updated_at', { ascending: false });
 
-      if (projectsError) throw projectsError;
+      console.log('[useProjects] Query result:', projectsData?.length || 0, 'projects');
+      if (projectsError) {
+        console.error('[useProjects] Query error:', projectsError);
+        throw projectsError;
+      }
 
       // Buscar stage completion requests aprovados para todos os projetos
       const { data: completionRequests } = await supabase
