@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Info, Plus } from "lucide-react";
+import { Upload, Info, Plus, UserCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +13,7 @@ import DocumentationSupport from "./DocumentationSupport";
 import { useClients } from "@/hooks/useClients";
 import { useProjectTypes } from "@/hooks/useProjectTypes";
 import { useSectors } from "@/hooks/useSectors";
+import { supabase } from "@/integrations/supabase/client";
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
   defaultValues?: Partial<BasicInfoFormData>;
@@ -32,6 +33,8 @@ const BasicInfoForm = ({
   
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
+  const [pmpoUsers, setPmpoUsers] = useState<Array<{ id: string; display_name: string | null; email: string | null; cargo: string | null }>>([]);
+  const [pmpoLoading, setPmpoLoading] = useState(true);
   const {
     register,
     handleSubmit,
@@ -49,12 +52,39 @@ const BasicInfoForm = ({
   });
   const watchedValues = watch();
 
+  // Load PM/PO users
+  useEffect(() => {
+    const loadPMPOUsers = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, display_name, email, cargo')
+          .eq('user_type', 'project_manager')
+          .order('display_name');
+
+        if (error) throw error;
+        setPmpoUsers(data || []);
+      } catch (error) {
+        console.error('Error loading PM/PO users:', error);
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to load PM/PO users"
+        });
+      } finally {
+        setPmpoLoading(false);
+      }
+    };
+
+    loadPMPOUsers();
+  }, []);
+
   // Communicate validation state and form data to parent
   useEffect(() => {
     if (onValidationChange) {
       // Consider new client name when creating a new client
       const clientValue = isCreatingNewClient ? newClientName.trim() : watchedValues.cliente;
-      const hasAllRequiredFields = !!(watchedValues.nomeProjeto && watchedValues.tipoProjeto && clientValue && watchedValues.setor && watchedValues.descricao);
+      const hasAllRequiredFields = !!(watchedValues.nomeProjeto && watchedValues.tipoProjeto && clientValue && watchedValues.setor && watchedValues.pmpoId && watchedValues.descricao);
       const formIsValid = isValid && hasAllRequiredFields;
 
       // Create form data with current client value for validation
@@ -64,7 +94,7 @@ const BasicInfoForm = ({
       } : watchedValues;
       onValidationChange(formIsValid, formIsValid ? currentFormData : null);
     }
-  }, [onValidationChange, isValid, watchedValues.nomeProjeto, watchedValues.tipoProjeto, watchedValues.cliente, watchedValues.setor, watchedValues.descricao, isCreatingNewClient, newClientName]);
+  }, [onValidationChange, isValid, watchedValues.nomeProjeto, watchedValues.tipoProjeto, watchedValues.cliente, watchedValues.setor, watchedValues.pmpoId, watchedValues.descricao, isCreatingNewClient, newClientName]);
   const handleCreateNewClient = async () => {
     if (newClientName.trim()) {
       const newClient = await createClient(newClientName.trim());
@@ -209,6 +239,45 @@ const BasicInfoForm = ({
             {errors.cliente && <p className="text-destructive text-sm">{errors.cliente.message}</p>}
           </div>
 
+          {/* PM/PO */}
+          <div className="space-y-2">
+            <Label htmlFor="pmpoId" className="text-sm font-medium text-foreground flex items-center gap-2">
+              <UserCircle2 className="w-4 h-4" />
+              Project Manager/PO *
+            </Label>
+            <Select value={watchedValues.pmpoId} onValueChange={value => setValue("pmpoId", value)}>
+              <SelectTrigger className={errors.pmpoId ? "border-destructive" : ""}>
+                <SelectValue placeholder={pmpoLoading ? "Loading..." : "Select PM/PO"} />
+              </SelectTrigger>
+              <SelectContent>
+                {pmpoLoading ? (
+                  <SelectItem value="loading" disabled>Loading...</SelectItem>
+                ) : pmpoUsers.length === 0 ? (
+                  <SelectItem value="empty" disabled>No PM/PO users found</SelectItem>
+                ) : (
+                  pmpoUsers.map(user => (
+                    <SelectItem key={user.id} value={user.id}>
+                      <div className="flex flex-col">
+                        <span className="font-medium">
+                          {user.display_name || user.email}
+                        </span>
+                        {user.cargo && (
+                          <span className="text-xs text-muted-foreground">
+                            {user.cargo}
+                          </span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+            {errors.pmpoId && <p className="text-destructive text-sm">{errors.pmpoId.message}</p>}
+          </div>
+        </div>
+
+        {/* Third Row: Setor/Indústria */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Setor/Indústria */}
           <div className="space-y-2">
             <Label htmlFor="setor" className="text-sm font-medium text-foreground">

@@ -32,6 +32,7 @@ export interface ProjectDetails {
   tipo_projeto?: string;
   status: string;
   user_id: string;
+  pm_po_id?: string | null;
   created_at: string;
   updated_at: string;
   team_members: Array<{

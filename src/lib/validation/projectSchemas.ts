@@ -14,6 +14,9 @@ export const basicInfoSchema = z.object({
   setor: z
     .string()
     .min(1, "Sector is required"),
+  pmpoId: z
+    .string()
+    .min(1, "PM/PO is required"),
   descricao: z
     .string()
     .min(20, "Description must have at least 20 characters")

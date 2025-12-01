@@ -242,6 +242,15 @@ const ProjectSetup = () => {
       return;
     }
 
+    if (!basicInfo?.pmpoId) {
+      toast({
+        variant: "destructive",
+        title: "PM/PO Required",
+        description: "Please select a Project Manager/Product Owner."
+      });
+      return;
+    }
+
     try {
       const store = {
         basicInfo,
@@ -253,7 +262,7 @@ const ProjectSetup = () => {
       };
       const payload = buildProjectPayload(store, "active");
       
-      const result = await saveActive(payload);
+      const result = await saveActive(payload, basicInfo.pmpoId);
       
       if (result.success) {
         toast({

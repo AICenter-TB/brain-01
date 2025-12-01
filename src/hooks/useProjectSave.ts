@@ -10,7 +10,7 @@ export function useProjectSave() {
   const { user } = useAuth();
   const { vectorizeProject } = useProjectVectorization();
 
-  const save = async (payload: ProjectPayload): Promise<SaveProjectResult> => {
+  const save = async (payload: ProjectPayload, pmpoId?: string): Promise<SaveProjectResult> => {
     if (!user) {
       const result = { success: false, error: "User not authenticated" };
       setError(result.error!);
@@ -21,7 +21,7 @@ export function useProjectSave() {
     setError(null);
 
     try {
-      const result = await saveProject(payload, user.id);
+      const result = await saveProject(payload, user.id, pmpoId);
       
       if (!result.success) {
         setError(result.error || "Failed to save project");
@@ -44,12 +44,12 @@ export function useProjectSave() {
     }
   };
 
-  const saveDraft = async (payload: ProjectPayload) => {
-    return save({ ...payload, status: "draft" });
+  const saveDraft = async (payload: ProjectPayload, pmpoId?: string) => {
+    return save({ ...payload, status: "draft" }, pmpoId);
   };
 
-  const saveActive = async (payload: ProjectPayload) => {
-    return save({ ...payload, status: "active" });
+  const saveActive = async (payload: ProjectPayload, pmpoId?: string) => {
+    return save({ ...payload, status: "active" }, pmpoId);
   };
 
   return {

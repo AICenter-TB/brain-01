@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
+import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
@@ -43,13 +44,22 @@ export default function ProjectDetails() {
   const {
     project,
     isLoading,
-    error
+    error,
+    refetch
   } = useProjectDetails(id!);
   const { isReadOnly } = useProjectOwnership(id);
   const {
     vectorizeProject,
     isVectorizing
   } = useProjectVectorization();
+  const [showPMPOModal, setShowPMPOModal] = useState(false);
+
+  // Check if project has PM/PO assigned
+  useEffect(() => {
+    if (project && !project.pm_po_id) {
+      setShowPMPOModal(true);
+    }
+  }, [project]);
   if (isLoading) {
     return <div className="min-h-screen bg-background">
         <Header />
@@ -88,6 +98,16 @@ export default function ProjectDetails() {
   }) || project.stages[0];
   return <div className="min-h-screen bg-muted/30">
       <Header />
+      
+      <SelectPMPOModal 
+        open={showPMPOModal}
+        onClose={() => {
+          setShowPMPOModal(false);
+          refetch();
+        }}
+        projectId={id!}
+        currentPMPO={project?.pm_po_id}
+      />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
         {isReadOnly && (

@@ -1,0 +1,149 @@
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { UserCircle2 } from 'lucide-react';
+
+interface SelectPMPOModalProps {
+  open: boolean;
+  onClose: () => void;
+  projectId: string;
+  currentPMPO?: string | null;
+}
+
+interface PMPOUser {
+  id: string;
+  display_name: string | null;
+  email: string | null;
+  cargo: string | null;
+}
+
+export function SelectPMPOModal({ open, onClose, projectId, currentPMPO }: SelectPMPOModalProps) {
+  const [pmpoUsers, setPmpoUsers] = useState<PMPOUser[]>([]);
+  const [selectedPMPO, setSelectedPMPO] = useState<string>(currentPMPO || '');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      loadPMPOUsers();
+    }
+  }, [open]);
+
+  const loadPMPOUsers = async () => {
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, display_name, email, cargo')
+        .eq('user_type', 'project_manager')
+        .order('display_name');
+
+      if (error) throw error;
+      setPmpoUsers(data || []);
+    } catch (error) {
+      console.error('Error loading PM/PO users:', error);
+      toast.error('Failed to load PM/PO users');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!selectedPMPO) {
+      toast.error('Please select a PM/PO');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ pm_po_id: selectedPMPO })
+        .eq('id', projectId);
+
+      if (error) throw error;
+
+      toast.success('PM/PO assigned successfully');
+      onClose();
+    } catch (error) {
+      console.error('Error assigning PM/PO:', error);
+      toast.error('Failed to assign PM/PO');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <UserCircle2 className="h-5 w-5 text-primary" />
+            Select Project Manager/Product Owner
+          </DialogTitle>
+          <DialogDescription>
+            Every project must have a PM/PO assigned. Please select one from the list below.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          {isLoading ? (
+            <div className="text-center py-4 text-sm text-muted-foreground">
+              Loading PM/PO users...
+            </div>
+          ) : pmpoUsers.length === 0 ? (
+            <div className="text-center py-4 text-sm text-muted-foreground">
+              No PM/PO users found. Please contact an administrator.
+            </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">PM/PO *</label>
+                <Select value={selectedPMPO} onValueChange={setSelectedPMPO}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a PM/PO" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pmpoUsers.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        <div className="flex flex-col">
+                          <span className="font-medium">
+                            {user.display_name || user.email}
+                          </span>
+                          {user.cargo && (
+                            <span className="text-xs text-muted-foreground">
+                              {user.cargo}
+                            </span>
+                          )}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={onClose}
+                  disabled={isSaving}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={!selectedPMPO || isSaving}
+                >
+                  {isSaving ? 'Saving...' : 'Assign PM/PO'}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
