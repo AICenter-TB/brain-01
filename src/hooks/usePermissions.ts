@@ -59,9 +59,8 @@ export function usePermissions(projectId?: string) {
     // Check if user is admin using userRoles directly to avoid infinite loops
     const isUserAdmin = userRoles?.includes('admin') || false;
     
-    // Admin has special rules: full access except can't create stages/agents
+    // Admin has full access to everything, including creating stages/agents
     if (isUserAdmin) {
-      if (permission === 'create_stages_agents') return false;
       return true;
     }
     
@@ -116,12 +115,14 @@ export function usePermissions(projectId?: string) {
 
   const isProjectOwner = (): boolean => {
     const isUserAdmin = userRoles?.includes('admin') || false;
-    return userProjectRole?.role === 'owner' || isUserAdmin;
+    // Admins always have owner-level access to all projects
+    return isUserAdmin || userProjectRole?.role === 'owner';
   };
 
   const isProjectManager = (): boolean => {
     const isUserAdmin = userRoles?.includes('admin') || false;
-    return ['owner', 'manager'].includes(userProjectRole?.role || '') || isUserAdmin;
+    // Admins always have manager-level access to all projects
+    return isUserAdmin || ['owner', 'manager'].includes(userProjectRole?.role || '');
   };
 
   return {
