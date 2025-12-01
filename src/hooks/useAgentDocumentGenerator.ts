@@ -70,7 +70,30 @@ export function useAgentDocumentGenerator() {
 
       if (docError) throw docError;
 
-      toast.success('Documento PDF gerado com sucesso!');
+      // Get project PM/PO for approval notification
+      const { data: projectData } = await supabase
+        .from('projects')
+        .select('pm_po_id, user_id')
+        .eq('id', projectId)
+        .single();
+
+      // Create approval notification for PM/PO if exists
+      if (projectData?.pm_po_id) {
+        await supabase
+          .from('document_notifications')
+          .insert({
+            project_id: projectId,
+            document_id: docData.id,
+            sender_id: projectData.user_id,
+            recipient_id: projectData.pm_po_id,
+            notification_type: 'approval_request',
+            status: 'pending'
+          });
+        
+        toast.success('Documento gerado e enviado para aprovação!');
+      } else {
+        toast.success('Documento PDF gerado com sucesso!');
+      }
       
       return {
         success: true,
