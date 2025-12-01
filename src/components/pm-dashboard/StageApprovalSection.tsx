@@ -106,6 +106,7 @@ export function StageApprovalSection({ projectId }: StageApprovalSectionProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stage-completion-requests', projectId] });
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success('Stage approved successfully');
     },
     onError: (error) => {
@@ -153,6 +154,7 @@ export function StageApprovalSection({ projectId }: StageApprovalSectionProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stage-completion-requests', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success('Stage rejected');
       setRejectingId(null);
       setRejectionReason('');
