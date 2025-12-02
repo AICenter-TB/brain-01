@@ -159,6 +159,22 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       return { success: false, error: 'Failed to assign project owner role' };
     }
 
+    // Insert project role for the PM/PO as manager (if different from owner)
+    if (pmpoId && pmpoId !== userId) {
+      const { error: pmpoRoleError } = await supabase
+        .from('project_roles')
+        .insert({
+          user_id: pmpoId,
+          project_id: projectId,
+          role: 'manager'
+        });
+
+      if (pmpoRoleError) {
+        console.error('Error inserting PM/PO project role:', pmpoRoleError);
+        // Don't fail the entire operation, PM/PO can still access via pm_po_id
+      }
+    }
+
     return { success: true, projectId };
 
   } catch (error) {

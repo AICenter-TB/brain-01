@@ -1679,6 +1679,10 @@ export type Database = {
         Args: { _block_id: string; _user_id: string }
         Returns: boolean
       }
+      is_project_member: {
+        Args: { project_id_param: string; user_id_param: string }
+        Returns: boolean
+      }
       match_documents: {
         Args: {
           filter?: Json
