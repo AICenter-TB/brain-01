@@ -1,12 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FileText, Download, ExternalLink, Upload, Loader2 } from 'lucide-react';
+import { FileText, Download, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
 
@@ -31,11 +29,8 @@ interface GeneratedDocumentsProps {
 
 export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const { toast } = useToast();
-  const [isUploading, setIsUploading] = useState(false);
 
-  const { data: documents = [], isLoading: loading, refetch } = useQuery({
+  const { data: documents = [], isLoading: loading } = useQuery({
     queryKey: ['agent-documents', projectId],
     queryFn: async () => {
       console.log('Fetching documents for project:', projectId);
@@ -214,89 +209,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     return format(new Date(dateString), "MMM dd, yyyy 'at' HH:mm");
   };
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!projectId || !user) {
-      toast({
-        title: "Erro",
-        description: "Projeto ou usuário não identificado",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsUploading(true);
-
-    try {
-      // Upload file to storage
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${projectId}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('agent-documents')
-        .upload(filePath, file);
-
-      if (uploadError) {
-        console.error('Error uploading file:', uploadError);
-        throw uploadError;
-      }
-
-      // Create document record in new table
-      const { data: documentData, error: documentError } = await supabase
-        .from('project_uploaded_documents')
-        .insert({
-          project_id: projectId,
-          user_id: user.id,
-          title: file.name,
-          file_path: filePath,
-          file_type: file.type,
-          file_size: file.size,
-          content: '', // Will be extracted during vectorization
-          metadata: {
-            original_name: file.name,
-          }
-        })
-        .select()
-        .single();
-
-      if (documentError) {
-        console.error('Error creating document record:', documentError);
-        throw documentError;
-      }
-
-      // Vectorize the document
-      const { error: vectorizeError } = await supabase.functions.invoke('vectorize-uploaded-document', {
-        body: { document_id: documentData.id }
-      });
-
-      if (vectorizeError) {
-        console.error('Error vectorizing document:', vectorizeError);
-        // Don't throw - document is uploaded, vectorization can be retried
-      }
-
-      toast({
-        title: "Sucesso",
-        description: "Arquivo enviado e vetorizado com sucesso!",
-      });
-
-      queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['uploaded-documents', projectId] });
-    } catch (error: any) {
-      console.error('Error uploading file:', error);
-      toast({
-        title: "Erro no Upload",
-        description: error.message || "Erro ao enviar arquivo",
-        variant: "destructive",
-      });
-    } finally {
-      setIsUploading(false);
-      event.target.value = '';
-    }
-  };
-
   if (loading) {
     return (
       <Card>
@@ -331,7 +243,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     );
   }
 
-  const uploadedDocuments = documents.filter(doc => doc.document_type === 'uploaded');
   const generatedDocuments = documents.filter(doc => doc.document_type !== 'uploaded');
 
   return (
@@ -432,79 +343,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Upload className="h-5 w-5" />
-            Upload Documents
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Upload .txt files to use as context for agents
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <input
-              type="file"
-              accept=".txt"
-              onChange={handleFileUpload}
-              disabled={isUploading}
-              className="hidden"
-              id="document-upload"
-            />
-            <label htmlFor="document-upload">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={isUploading}
-                asChild
-              >
-                <span className="cursor-pointer">
-                  {isUploading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Uploading...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-4 w-4 mr-2" />
-                      Upload TXT File
-                    </>
-                  )}
-                </span>
-              </Button>
-            </label>
-          </div>
-
-          {uploadedDocuments.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium">Documentos Vetorizados ({uploadedDocuments.length})</h4>
-              <div className="max-h-[300px] overflow-y-auto space-y-2 pr-2">
-                {uploadedDocuments.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="w-8 h-8 bg-emerald-500/10 rounded-lg flex items-center justify-center shrink-0">
-                      <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{doc.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDate(doc.created_at)}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
-                      Vetorizado
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }
