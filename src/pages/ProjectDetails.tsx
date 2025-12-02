@@ -10,6 +10,7 @@ import { useProjectDetails } from "@/hooks/useProjectDetails";
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
+import { DocumentUpload } from "@/components/DocumentUpload";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle } from "lucide-react";
 
@@ -173,7 +174,7 @@ export default function ProjectDetails() {
 
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
           <div className="flex-1 min-w-0">
-            <Accordion type="multiple" defaultValue={["stages", "agents", "documents"]} className="space-y-4">
+            <Accordion type="multiple" defaultValue={["stages", "agents", "documents", "upload"]} className="space-y-4">
               {/* Project Stages */}
               <AccordionItem value="stages" className="border rounded-lg bg-card">
                 <AccordionTrigger className="hover:no-underline px-6 py-4">
@@ -390,9 +391,7 @@ export default function ProjectDetails() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-4">
-                  <div className="text-center py-8 text-muted-foreground">
-                    <p>Document upload functionality will be available here.</p>
-                  </div>
+                  <DocumentUpload projectId={id!} />
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
