@@ -9,7 +9,8 @@ import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network } from 'lucide-reac
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
 import { InlineMessage } from '@/components/ui/inline-message';
-import brainLogo from "@/assets/brain-logo.png";
+import brainLogoLight from "@/assets/brain-logo.png";
+import brainLogoDark from "@/assets/brain-logo-dark.png";
 
 interface FeedbackMessage {
   type: 'destructive' | 'success' | 'info' | 'warning';
@@ -131,7 +132,7 @@ function getAuthErrorMessage(errorMessage: string): string {
         <div className="hidden lg:flex lg:w-1/2 flex-col justify-center items-center p-12 relative">
           <div className="max-w-md text-center space-y-8">
             <img 
-              src={brainLogo} 
+              src={theme === 'dark' ? brainLogoDark : brainLogoLight} 
               alt="BRAIN — Bakery's repository for AI Network" 
               className="h-20 w-auto mx-auto mb-8"
             />
@@ -194,7 +195,7 @@ function getAuthErrorMessage(errorMessage: string): string {
             {/* Logo for mobile */}
             <div className="flex items-center justify-center lg:hidden mb-4">
               <img 
-                src={brainLogo} 
+                src={theme === 'dark' ? brainLogoDark : brainLogoLight} 
                 alt="BRAIN — Bakery's repository for AI Network" 
                 className="h-14 w-auto"
               />
