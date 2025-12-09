@@ -8,8 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
+import { InlineMessage } from '@/components/ui/inline-message';
 import brainLogo from "@/assets/brain-logo.png";
+
+interface FeedbackMessage {
+  type: 'destructive' | 'success' | 'info' | 'warning';
+  message: string;
+}
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -17,10 +22,10 @@ export default function Auth() {
   const [isLoading, setIsLoading] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
   const { signIn, user } = useAuth();
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
-  const { toast } = useToast();
 
   useEffect(() => {
     if (user) {
@@ -28,39 +33,75 @@ export default function Auth() {
     }
   }, [user, navigate]);
 
+  // Clear feedback when switching between login and recovery
+  useEffect(() => {
+    setFeedback(null);
+  }, [showRecovery]);
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
+    setFeedback(null);
     setIsLoading(true);
     const { error } = await signIn(email, password);
+    
+    if (error) {
+      setFeedback({
+        type: 'destructive',
+        message: getAuthErrorMessage(error.message)
+      });
+    }
     setIsLoading(false);
   };
 
   const handlePasswordRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recoveryEmail) return;
-    
+    setFeedback(null);
     setIsLoading(true);
+    
     const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, {
       redirectTo: `${window.location.origin}/auth?recovery=true`
     });
     
     if (error) {
-      toast({
-        title: "Erro",
-        description: error.message,
-        variant: "destructive"
+      setFeedback({
+        type: 'destructive',
+        message: getAuthErrorMessage(error.message)
       });
     } else {
-      toast({
-        title: "Email enviado",
-        description: "Verifique seu email para redefinir a senha."
+      setFeedback({
+        type: 'success',
+        message: 'Recovery email sent. Please check your inbox for instructions.'
       });
-      setShowRecovery(false);
       setRecoveryEmail('');
     }
     setIsLoading(false);
   };
+
+// Helper function to translate common auth errors to user-friendly English messages
+function getAuthErrorMessage(errorMessage: string): string {
+  const errorMap: Record<string, string> = {
+    'Invalid login credentials': 'Invalid email or password. Please try again.',
+    'Email not confirmed': 'Please verify your email address before signing in.',
+    'User not found': 'No account found with this email address.',
+    'Invalid email': 'Please enter a valid email address.',
+    'Password should be at least 6 characters': 'Password must be at least 6 characters long.',
+    'Email rate limit exceeded': 'Too many attempts. Please try again later.',
+    'User already registered': 'An account with this email already exists.',
+    'Signup disabled': 'New registrations are currently disabled.',
+  };
+
+  // Check if error message contains any of the known patterns
+  for (const [key, value] of Object.entries(errorMap)) {
+    if (errorMessage.toLowerCase().includes(key.toLowerCase())) {
+      return value;
+    }
+  }
+
+  // Default fallback for unknown errors
+  return 'An error occurred. Please try again.';
+}
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
@@ -202,6 +243,16 @@ export default function Auth() {
                           'Send Recovery Email'
                         )}
                       </Button>
+                      
+                      {/* Inline feedback message */}
+                      {feedback && (
+                        <InlineMessage 
+                          variant={feedback.type} 
+                          message={feedback.message}
+                          onDismiss={() => setFeedback(null)}
+                        />
+                      )}
+                      
                       <Button 
                         type="button" 
                         variant="ghost" 
@@ -257,6 +308,16 @@ export default function Auth() {
                           </>
                         )}
                       </Button>
+                      
+                      {/* Inline feedback message */}
+                      {feedback && (
+                        <InlineMessage 
+                          variant={feedback.type} 
+                          message={feedback.message}
+                          onDismiss={() => setFeedback(null)}
+                        />
+                      )}
+                      
                       <Button 
                         type="button" 
                         variant="link" 
