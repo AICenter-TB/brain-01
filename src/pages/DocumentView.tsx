@@ -8,6 +8,7 @@ import { ArrowLeft, Download, Calendar, User } from 'lucide-react';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { FormattedText } from '@/components/FormattedText';
+import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 
 interface DocumentData {
   id: string;
@@ -128,21 +129,17 @@ export default function DocumentView() {
     <div className="min-h-full bg-background">
       
       <main className="container mx-auto px-4 py-8 max-w-4xl">
+        <PageBreadcrumb
+          items={[
+            { label: "Projects", href: "/projects" },
+            ...(document.projects ? [{ label: document.projects.nome, href: `/projects/${document.project_id}` }] : []),
+            { label: document.title }
+          ]}
+        />
+
         {/* Header */}
         <div className="flex items-start justify-between mb-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={handleBack}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="h-4 w-4 mr-1" />
-                Back
-              </Button>
-            </div>
-            
             <h1 className="text-3xl font-bold text-foreground">
               {document.title}
             </h1>
