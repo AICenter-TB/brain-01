@@ -14,7 +14,8 @@ import {
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { ProfileModal } from "@/components/ProfileModal";
 import { useState } from "react";
-import brainLogo from "@/assets/brain-logo.png";
+import brainLogoLight from "@/assets/brain-logo.png";
+import brainLogoDark from "@/assets/brain-logo-dark.png";
 
 const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
@@ -38,7 +39,7 @@ const Header = () => {
             className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <img
-              src={brainLogo}
+              src={theme === 'dark' ? brainLogoDark : brainLogoLight}
               alt="BRAIN — Bakery's repository for AI Network"
               className="h-8 sm:h-10 w-auto transition-none"
               style={{ imageRendering: 'crisp-edges' }}
