@@ -128,30 +128,44 @@ export function AppSidebar() {
     >
       {/* Header with Logo */}
       <div className={cn(
-        "flex h-16 items-center border-b border-sidebar-border px-4",
-        collapsed ? "justify-center" : "justify-between"
+        "flex items-center border-b border-sidebar-border",
+        collapsed ? "h-14 justify-center px-2" : "h-14 justify-between px-4"
       )}>
         <Link to="/" className="flex items-center gap-2">
           {collapsed ? (
             <img
               src="/favicon.png"
               alt="BRAIN"
-              className="h-8 w-8 object-contain transition-all duration-300"
+              className="h-7 w-7 object-contain transition-all duration-300"
             />
           ) : (
             <img
               src={theme === "dark" ? brainLogoDark : brainLogoLight}
               alt="BRAIN"
-              className="h-9 w-auto transition-all duration-300"
+              className="h-8 w-auto transition-all duration-300"
               style={{ imageRendering: "crisp-edges" }}
             />
           )}
         </Link>
-        {!collapsed && (
+        {collapsed ? (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 ml-1"
+                onClick={() => setCollapsed(false)}
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Expand</TooltipContent>
+          </Tooltip>
+        ) : (
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-7 w-7"
             onClick={() => setCollapsed(true)}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -261,22 +275,6 @@ export function AppSidebar() {
           </Button>
         )}
 
-        {/* Expand Button (only when collapsed) */}
-        {collapsed && (
-          <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="w-full h-10 mt-2"
-                onClick={() => setCollapsed(false)}
-              >
-                <ChevronRight className="h-5 w-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">Expand Sidebar</TooltipContent>
-          </Tooltip>
-        )}
       </div>
     </aside>
   );
