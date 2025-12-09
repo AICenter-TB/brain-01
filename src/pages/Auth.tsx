@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Moon, Sun, ArrowLeft } from 'lucide-react';
+import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import brainLogo from "@/assets/brain-logo.png";
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -21,18 +22,17 @@ export default function Auth() {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
 
-  // Single redirect check on mount and when user changes
   useEffect(() => {
     if (user) {
       navigate('/', { replace: true });
     }
   }, [user, navigate]);
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
     setIsLoading(true);
     const { error } = await signIn(email, password);
-    // Don't navigate manually - let the useEffect handle it
     setIsLoading(false);
   };
 
@@ -61,100 +61,223 @@ export default function Auth() {
     }
     setIsLoading(false);
   };
-  return <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
-      <div className="w-full max-w-md">
-        {/* Theme Toggle */}
-        <div className="flex justify-end mb-4">
-          <Button variant="ghost" size="sm" className="h-9 w-9" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            <span className="sr-only">Alternar tema</span>
-          </Button>
-        </div>
-        
-        <div className="flex items-center justify-center mb-8">
-          <img src={theme === 'dark' ? "/brand/brain-logo-dark.png" : "/brand/brain-logo-light.png"} alt="BRAIN — Bakery's repository for AI Network" className="h-14 w-auto ml-[-10px]" />
+
+  return (
+    <div className="min-h-screen relative overflow-hidden bg-background">
+      {/* Animated background grid */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,hsl(var(--border)/0.3)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border)/0.3)_1px,transparent_1px)] bg-[size:60px_60px]" />
+      
+      {/* Gradient orbs */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl animate-pulse" />
+      <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-primary/15 rounded-full blur-3xl animate-pulse delay-700" />
+      <div className="absolute top-1/2 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl animate-pulse delay-1000" />
+      
+      {/* Circuit lines decoration */}
+      <svg className="absolute inset-0 w-full h-full opacity-5" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="circuit" x="0" y="0" width="100" height="100" patternUnits="userSpaceOnUse">
+            <path d="M10 10 L50 10 L50 50 L90 50" fill="none" stroke="currentColor" strokeWidth="0.5"/>
+            <circle cx="10" cy="10" r="2" fill="currentColor"/>
+            <circle cx="50" cy="50" r="2" fill="currentColor"/>
+            <circle cx="90" cy="50" r="2" fill="currentColor"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#circuit)" className="text-primary"/>
+      </svg>
+
+      <div className="relative z-10 min-h-screen flex">
+        {/* Left side - Branding */}
+        <div className="hidden lg:flex lg:w-1/2 flex-col justify-center items-center p-12 relative">
+          <div className="max-w-md text-center space-y-8">
+            <img 
+              src={brainLogo} 
+              alt="BRAIN — Bakery's repository for AI Network" 
+              className="h-20 w-auto mx-auto mb-8"
+            />
+            <h1 className="text-4xl font-bold text-foreground tracking-tight">
+              Accelerate Corporate Innovation
+            </h1>
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              Connect strategy, new business models and startups to transform complex challenges into real solutions.
+            </p>
+            
+            {/* Feature highlights */}
+            <div className="grid gap-4 mt-8">
+              <div className="flex items-center gap-4 p-4 rounded-xl bg-card/50 backdrop-blur-sm border border-border/50">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Zap className="w-5 h-5 text-primary" />
+                </div>
+                <div className="text-left">
+                  <p className="font-medium text-foreground">AI-Powered Agents</p>
+                  <p className="text-sm text-muted-foreground">Intelligent automation for your projects</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4 p-4 rounded-xl bg-card/50 backdrop-blur-sm border border-border/50">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Network className="w-5 h-5 text-primary" />
+                </div>
+                <div className="text-left">
+                  <p className="font-medium text-foreground">Connected Ecosystem</p>
+                  <p className="text-sm text-muted-foreground">Seamless integration across all stages</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4 p-4 rounded-xl bg-card/50 backdrop-blur-sm border border-border/50">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Shield className="w-5 h-5 text-primary" />
+                </div>
+                <div className="text-left">
+                  <p className="font-medium text-foreground">Enterprise Security</p>
+                  <p className="text-sm text-muted-foreground">Your data protected at all times</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle>{showRecovery ? 'Recuperar Senha' : 'Welcome'}</CardTitle>
-            <CardDescription>
-              {showRecovery 
-                ? 'Digite seu email para receber instruções de recuperação'
-                : 'Acesse sua conta com credenciais autorizadas'
-              }
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {showRecovery ? (
-              <form onSubmit={handlePasswordRecovery} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="recoveryEmail">Email</Label>
-                  <Input 
-                    id="recoveryEmail" 
-                    type="email" 
-                    placeholder="your@email.com" 
-                    value={recoveryEmail} 
-                    onChange={e => setRecoveryEmail(e.target.value)} 
-                    required 
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Button type="submit" className="w-full bg-coral hover:bg-coral/90" disabled={isLoading || !recoveryEmail}>
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Enviando...
-                      </>
-                    ) : (
-                      'Enviar Email de Recuperação'
-                    )}
-                  </Button>
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    className="w-full" 
-                    onClick={() => setShowRecovery(false)}
-                  >
-                    <ArrowLeft className="w-4 h-4 mr-2" />
-                    Voltar ao Login
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" placeholder="your@email.com" value={email} onChange={e => setEmail(e.target.value)} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <Input id="password" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required />
-                </div>
-                <div className="space-y-2">
-                  <Button type="submit" className="w-full bg-coral hover:bg-coral/90" disabled={isLoading || !email || !password}>
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Signing in...
-                      </>
-                    ) : (
-                      'Sign In'
-                    )}
-                  </Button>
-                  <Button 
-                    type="button" 
-                    variant="link" 
-                    className="w-full text-sm text-muted-foreground" 
-                    onClick={() => setShowRecovery(true)}
-                  >
-                    Esqueceu sua senha?
-                  </Button>
-                </div>
-              </form>
-            )}
-          </CardContent>
-        </Card>
+        {/* Right side - Login form */}
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12">
+          <div className="w-full max-w-md space-y-6">
+            {/* Theme Toggle */}
+            <div className="flex justify-end">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-9 w-9 rounded-full bg-card/50 backdrop-blur-sm border border-border/50 hover:bg-card" 
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <span className="sr-only">Alternar tema</span>
+              </Button>
+            </div>
+            
+            {/* Logo for mobile */}
+            <div className="flex items-center justify-center lg:hidden mb-4">
+              <img 
+                src={brainLogo} 
+                alt="BRAIN — Bakery's repository for AI Network" 
+                className="h-14 w-auto"
+              />
+            </div>
+
+            <Card className="backdrop-blur-md bg-card/80 border-border/50 shadow-2xl">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-12 h-1 rounded-full bg-gradient-to-r from-primary to-cyan-500 mb-4" />
+                <CardTitle className="text-2xl font-bold">
+                  {showRecovery ? 'Recover Password' : 'Welcome Back'}
+                </CardTitle>
+                <CardDescription className="text-muted-foreground">
+                  {showRecovery 
+                    ? 'Enter your email to receive recovery instructions'
+                    : 'Sign in with your authorized credentials'
+                  }
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-4">
+                {showRecovery ? (
+                  <form onSubmit={handlePasswordRecovery} className="space-y-5">
+                    <div className="space-y-2">
+                      <Label htmlFor="recoveryEmail" className="text-sm font-medium">Email</Label>
+                      <Input 
+                        id="recoveryEmail" 
+                        type="email" 
+                        placeholder="your@email.com" 
+                        value={recoveryEmail} 
+                        onChange={e => setRecoveryEmail(e.target.value)} 
+                        required 
+                        className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors"
+                      />
+                    </div>
+                    <div className="space-y-3 pt-2">
+                      <Button 
+                        type="submit" 
+                        className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-all duration-200 hover:shadow-lg hover:shadow-primary/25" 
+                        disabled={isLoading || !recoveryEmail}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Sending...
+                          </>
+                        ) : (
+                          'Send Recovery Email'
+                        )}
+                      </Button>
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        className="w-full h-10 text-muted-foreground hover:text-foreground" 
+                        onClick={() => setShowRecovery(false)}
+                      >
+                        <ArrowLeft className="w-4 h-4 mr-2" />
+                        Back to Login
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleSignIn} className="space-y-5">
+                    <div className="space-y-2">
+                      <Label htmlFor="email" className="text-sm font-medium">Email</Label>
+                      <Input 
+                        id="email" 
+                        type="email" 
+                        placeholder="your@email.com" 
+                        value={email} 
+                        onChange={e => setEmail(e.target.value)} 
+                        required 
+                        className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="password" className="text-sm font-medium">Password</Label>
+                      <Input 
+                        id="password" 
+                        type="password" 
+                        placeholder="••••••••" 
+                        value={password} 
+                        onChange={e => setPassword(e.target.value)} 
+                        required 
+                        className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors"
+                      />
+                    </div>
+                    <div className="space-y-3 pt-2">
+                      <Button 
+                        type="submit" 
+                        className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-all duration-200 hover:shadow-lg hover:shadow-primary/25" 
+                        disabled={isLoading || !email || !password}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Signing in...
+                          </>
+                        ) : (
+                          <>
+                            <Zap className="w-4 h-4 mr-2" />
+                            Sign In
+                          </>
+                        )}
+                      </Button>
+                      <Button 
+                        type="button" 
+                        variant="link" 
+                        className="w-full text-sm text-muted-foreground hover:text-primary" 
+                        onClick={() => setShowRecovery(true)}
+                      >
+                        Forgot your password?
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Footer */}
+            <p className="text-center text-xs text-muted-foreground">
+              Protected by enterprise-grade security
+            </p>
+          </div>
+        </div>
       </div>
-    </div>;
+    </div>
+  );
 }
