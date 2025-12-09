@@ -1,192 +1,212 @@
 import { useState, useEffect, useCallback } from "react";
-import { Plus, BarChart3, Briefcase, Moon, Sun, Sparkles } from "lucide-react";
+import { Plus, BarChart3, Briefcase, Moon, Sun, ArrowRight, Cpu, Zap, Network } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from 'next-themes';
 import { Button } from "@/components/ui/button";
-import Header from "@/components/Header";
-import HeroSection from "@/components/HeroSection";
-import FeatureHighlights from "@/components/FeatureHighlights";
-import ActionCard from "@/components/ActionCard";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import Scene3D from "@/components/3d/Scene3D";
+import brainLogo from "@/assets/brain-logo.png";
 
 const Index = () => {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
   const { canCreateProjects } = useUserProfile();
   const [mouse, setMouse] = useState({ x: 0, y: 0 });
-  const [scrollY, setScrollY] = useState(0);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    setIsVisible(true);
+  }, []);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     setMouse({
-      x: e.clientX - window.innerWidth / 2,
-      y: e.clientY - window.innerHeight / 2,
+      x: (e.clientX / window.innerWidth) * 100,
+      y: (e.clientY / window.innerHeight) * 100,
     });
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    setScrollY(window.scrollY);
   }, []);
 
   useEffect(() => {
     window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('scroll', handleScroll);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, [handleMouseMove, handleScroll]);
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, [handleMouseMove]);
   
-  const handleCreateProject = () => {
-    navigate("/projects/new");
-  };
-
-  const handleAccessDashboard = () => {
-    navigate("/projects");
-  };
-
-  const handleAccessBackoffice = () => {
-    navigate("/backoffice");
-  };
+  const handleCreateProject = () => navigate("/projects/new");
+  const handleAccessDashboard = () => navigate("/projects");
+  const handleAccessBackoffice = () => navigate("/backoffice");
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
-      {/* Animated gradient background */}
-      <div className="fixed inset-0 z-0">
-        <div 
-          className="absolute inset-0 bg-gradient-to-br from-background via-background to-primary/5"
-          style={{
-            transform: `translateY(${scrollY * 0.1}px)`,
-          }}
-        />
-        <div 
-          className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[150px] animate-pulse"
-          style={{
-            transform: `translate(${mouse.x * 0.02}px, ${mouse.y * 0.02}px)`,
-            transition: 'transform 0.5s ease-out',
-          }}
-        />
-        <div 
-          className="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-[120px] animate-pulse"
-          style={{
-            animationDelay: '1s',
-            transform: `translate(${mouse.x * -0.015}px, ${mouse.y * -0.015}px)`,
-            transition: 'transform 0.5s ease-out',
-          }}
-        />
-        <div 
-          className="absolute top-1/2 left-1/2 w-[400px] h-[400px] bg-purple-500/10 rounded-full blur-[100px] animate-pulse"
-          style={{
-            animationDelay: '2s',
-            transform: `translate(${mouse.x * 0.01}px, ${mouse.y * 0.01}px)`,
-            transition: 'transform 0.5s ease-out',
-          }}
-        />
-      </div>
-
-      {/* 3D Scene */}
-      <div className="fixed inset-0 z-[1] pointer-events-none">
-        <Scene3D mouse={mouse} />
-      </div>
-
-      {/* Grid pattern overlay */}
+    <div className="h-screen w-screen bg-background overflow-hidden relative flex flex-col">
+      {/* Animated gradient that follows mouse */}
       <div 
-        className="fixed inset-0 z-[2] pointer-events-none opacity-[0.015]"
+        className="fixed inset-0 z-0 opacity-30 pointer-events-none"
         style={{
-          backgroundImage: `linear-gradient(hsl(var(--foreground)) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--foreground)) 1px, transparent 1px)`,
-          backgroundSize: '50px 50px',
+          background: `radial-gradient(circle at ${mouse.x}% ${mouse.y}%, hsl(var(--primary) / 0.15) 0%, transparent 50%)`,
+          transition: 'background 0.3s ease-out',
         }}
       />
 
-      {/* Theme Toggle */}
-      <div className="fixed top-4 right-4 z-50">
+      {/* Tech grid pattern */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <svg className="w-full h-full opacity-[0.03]">
+          <defs>
+            <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+              <path d="M 60 0 L 0 0 0 60" fill="none" stroke="currentColor" strokeWidth="1"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)" className="text-foreground" />
+        </svg>
+      </div>
+
+      {/* Animated circuit lines */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-1/4 left-0 w-full h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent animate-pulse" />
+        <div className="absolute top-3/4 left-0 w-full h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent animate-pulse" style={{ animationDelay: '1s' }} />
+        <div className="absolute left-1/4 top-0 h-full w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent animate-pulse" style={{ animationDelay: '0.5s' }} />
+        <div className="absolute right-1/4 top-0 h-full w-px bg-gradient-to-b from-transparent via-cyan-500/20 to-transparent animate-pulse" style={{ animationDelay: '1.5s' }} />
+      </div>
+
+      {/* Floating particles */}
+      {[...Array(20)].map((_, i) => (
+        <div
+          key={i}
+          className="fixed w-1 h-1 bg-primary/30 rounded-full pointer-events-none animate-pulse"
+          style={{
+            left: `${Math.random() * 100}%`,
+            top: `${Math.random() * 100}%`,
+            animationDelay: `${Math.random() * 3}s`,
+            animationDuration: `${2 + Math.random() * 2}s`,
+          }}
+        />
+      ))}
+
+      {/* Header */}
+      <header className="relative z-20 flex items-center justify-between px-6 py-4">
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full" />
+            <img 
+              src={brainLogo} 
+              alt="Brain Logo" 
+              className="h-10 w-auto relative z-10"
+            />
+          </div>
+          <span className="text-xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
+            Brain
+          </span>
+        </div>
+
         <Button 
           variant="ghost" 
           size="sm" 
-          className="h-10 w-10 rounded-full bg-background/50 backdrop-blur-md border border-border/50 hover:bg-background/80 hover:scale-110 transition-all duration-300"
+          className="h-10 w-10 rounded-full bg-background/50 backdrop-blur-md border border-border/50 hover:bg-background/80"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         >
-          {theme === 'dark' ? (
-            <Sun className="h-4 w-4" />
-          ) : (
-            <Moon className="h-4 w-4" />
-          )}
-          <span className="sr-only">Toggle theme</span>
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
-      </div>
-      
-      {/* Content */}
-      <div className="relative z-10">
-        <Header />
-        
-        <main>
-          <HeroSection mouse={mouse} />
-          <FeatureHighlights />
-          
-          {/* Action Cards Section */}
-          <section className="py-20 px-6 relative">
-            {/* Section glow */}
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent pointer-events-none" />
-            
-            <div className="container mx-auto max-w-6xl relative">
-              {/* Section header */}
-              <div className="text-center mb-12">
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary text-sm font-medium mb-4">
-                  <Sparkles className="w-4 h-4" />
-                  Get Started
-                </div>
-                <h2 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
-                  Choose Your Path
-                </h2>
-              </div>
+      </header>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {canCreateProjects && (
-                  <div className="group">
-                    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent p-[1px] transition-all duration-500 hover:shadow-2xl hover:shadow-primary/20">
-                      <ActionCard
-                        icon={<Plus className="w-8 h-8" />}
-                        title="Create New Project"
-                        description="Start a new innovation project with our specialized AI tools"
-                        buttonText="Create new project"
-                        variant="primary"
-                        onClick={handleCreateProject}
-                      />
-                    </div>
-                  </div>
-                )}
-                
-                <div className="group">
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-500/20 via-cyan-500/10 to-transparent p-[1px] transition-all duration-500 hover:shadow-2xl hover:shadow-cyan-500/20">
-                    <ActionCard
-                      icon={<BarChart3 className="w-8 h-8" />}
-                      title="Access Dashboard"
-                      description="View metrics, reports and track the progress of your projects"
-                      buttonText="Access Dashboard"
-                      onClick={handleAccessDashboard}
-                    />
-                  </div>
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pb-8">
+        {/* Hero Text */}
+        <div className={`text-center mb-10 transition-all duration-1000 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-medium mb-4">
+            <Cpu className="w-3 h-3" />
+            AI-Powered Innovation Platform
+          </div>
+          
+          <h1 className="text-3xl md:text-5xl font-bold mb-3 leading-tight">
+            <span className="bg-gradient-to-r from-foreground via-primary to-cyan-400 bg-clip-text text-transparent">
+              Accelerate Corporate
+            </span>
+            <br />
+            <span className="bg-gradient-to-r from-cyan-400 to-primary bg-clip-text text-transparent">
+              Innovation
+            </span>
+          </h1>
+          
+          <p className="text-muted-foreground text-sm md:text-base max-w-lg mx-auto">
+            Connect strategy, new business models and startups to transform challenges into{' '}
+            <span className="text-primary font-medium">real solutions</span>
+          </p>
+        </div>
+
+        {/* Stats Row */}
+        <div className={`flex gap-8 md:gap-16 mb-10 transition-all duration-1000 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+          {[
+            { value: '50+', label: 'AI Agents', icon: Network },
+            { value: '100%', label: 'Automated', icon: Zap },
+            { value: '10x', label: 'Faster', icon: Cpu },
+          ].map((stat, i) => (
+            <div key={i} className="text-center group cursor-default">
+              <stat.icon className="w-4 h-4 mx-auto mb-1 text-primary/60" />
+              <div className="text-2xl md:text-3xl font-bold text-primary group-hover:scale-110 transition-transform">
+                {stat.value}
+              </div>
+              <div className="text-xs text-muted-foreground">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Action Cards */}
+        <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl w-full transition-all duration-1000 delay-300 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+          {canCreateProjects && (
+            <button
+              onClick={handleCreateProject}
+              className="group relative p-6 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 hover:border-primary/40 transition-all duration-300 hover:shadow-lg hover:shadow-primary/10 text-left"
+            >
+              <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="relative z-10">
+                <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                  <Plus className="w-5 h-5 text-primary" />
                 </div>
-                
-                <div className="group">
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-500/20 via-purple-500/10 to-transparent p-[1px] transition-all duration-500 hover:shadow-2xl hover:shadow-purple-500/20">
-                    <ActionCard
-                      icon={<Briefcase className="w-8 h-8" />}
-                      title="Backoffice"
-                      description="Manage settings, users and administer the platform"
-                      buttonText="Access Backoffice"
-                      onClick={handleAccessBackoffice}
-                    />
-                  </div>
+                <h3 className="font-semibold text-foreground mb-1">Create Project</h3>
+                <p className="text-xs text-muted-foreground mb-3">Start a new innovation project</p>
+                <div className="flex items-center gap-1 text-xs text-primary font-medium">
+                  Get Started <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
                 </div>
+              </div>
+            </button>
+          )}
+
+          <button
+            onClick={handleAccessDashboard}
+            className="group relative p-6 rounded-xl bg-gradient-to-br from-cyan-500/10 to-cyan-500/5 border border-cyan-500/20 hover:border-cyan-500/40 transition-all duration-300 hover:shadow-lg hover:shadow-cyan-500/10 text-left"
+          >
+            <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-cyan-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="relative z-10">
+              <div className="w-10 h-10 rounded-lg bg-cyan-500/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                <BarChart3 className="w-5 h-5 text-cyan-500" />
+              </div>
+              <h3 className="font-semibold text-foreground mb-1">Dashboard</h3>
+              <p className="text-xs text-muted-foreground mb-3">View metrics and track progress</p>
+              <div className="flex items-center gap-1 text-xs text-cyan-500 font-medium">
+                Access <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
               </div>
             </div>
-          </section>
+          </button>
 
-          {/* Footer gradient */}
-          <div className="h-32 bg-gradient-to-t from-background to-transparent" />
-        </main>
-      </div>
+          <button
+            onClick={handleAccessBackoffice}
+            className="group relative p-6 rounded-xl bg-gradient-to-br from-violet-500/10 to-violet-500/5 border border-violet-500/20 hover:border-violet-500/40 transition-all duration-300 hover:shadow-lg hover:shadow-violet-500/10 text-left"
+          >
+            <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-violet-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="relative z-10">
+              <div className="w-10 h-10 rounded-lg bg-violet-500/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                <Briefcase className="w-5 h-5 text-violet-500" />
+              </div>
+              <h3 className="font-semibold text-foreground mb-1">Backoffice</h3>
+              <p className="text-xs text-muted-foreground mb-3">Manage settings and users</p>
+              <div className="flex items-center gap-1 text-xs text-violet-500 font-medium">
+                Manage <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
+          </button>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="relative z-10 text-center py-4 text-xs text-muted-foreground">
+        © 2024 Brain · AI-Powered Innovation
+      </footer>
     </div>
   );
 };
