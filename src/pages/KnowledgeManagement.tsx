@@ -7,7 +7,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Search, FileText, Database, TrendingUp, Download, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import Header from "@/components/Header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import jsPDF from "jspdf";
@@ -189,8 +188,7 @@ export default function KnowledgeManagement() {
   }, [documents, agentDocuments]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-full bg-background">
       
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}

@@ -2,7 +2,6 @@ import { useState, useCallback, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactFlow, { Node, Edge, addEdge, Connection, useNodesState, useEdgesState, Controls, Background, BackgroundVariant, MiniMap } from 'reactflow';
 import 'reactflow/dist/style.css';
-import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -171,8 +170,7 @@ export default function MindMap() {
       setIsSaving(false);
     }
   };
-  return <div className="min-h-screen bg-background">
-      <Header />
+  return <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8">
         {isReadOnly && (
           <Alert className="mb-6 border-amber-200 bg-amber-50">

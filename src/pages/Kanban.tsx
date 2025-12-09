@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -252,8 +251,7 @@ export default function Kanban() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-full bg-background">
         <main className="container mx-auto px-4 py-8">
           <div className="mb-6">
             <Skeleton className="h-10 w-48 mb-4" />
@@ -271,8 +269,7 @@ export default function Kanban() {
 
   if (!kanban) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-full bg-background">
         <main className="container mx-auto px-4 py-8">
           <div className="text-center">
             <p className="text-muted-foreground">No kanban board found</p>
@@ -287,8 +284,7 @@ export default function Kanban() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8">
         {isReadOnly && (
           <Alert className="mb-6 border-amber-200 bg-amber-50">
