@@ -128,21 +128,24 @@ export function AppSidebar() {
     >
       {/* Header with Logo */}
       <div className={cn(
-        "flex items-center border-b border-sidebar-border",
-        collapsed ? "h-14 justify-center px-2" : "h-14 justify-between px-4"
+        "flex items-center border-b border-sidebar-border h-14",
+        collapsed ? "justify-between px-2 gap-1" : "justify-between px-4"
       )}>
-        <Link to="/" className="flex items-center gap-2">
+        <Link to="/" className="flex items-center">
           {collapsed ? (
             <img
               src="/favicon.png"
               alt="BRAIN"
-              className="h-7 w-7 object-contain transition-all duration-300"
+              className={cn(
+                "h-7 w-7 object-contain transition-all duration-300",
+                theme === "dark" && "brightness-0 invert"
+              )}
             />
           ) : (
             <img
               src={theme === "dark" ? brainLogoDark : brainLogoLight}
               alt="BRAIN"
-              className="h-8 w-auto transition-all duration-300"
+              className="h-10 w-auto transition-all duration-300"
               style={{ imageRendering: "crisp-edges" }}
             />
           )}
@@ -153,10 +156,10 @@ export function AppSidebar() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 ml-1"
+                className="h-7 w-7 shrink-0"
                 onClick={() => setCollapsed(false)}
               >
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">Expand</TooltipContent>
@@ -190,8 +193,7 @@ export function AppSidebar() {
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon"
-                className="w-full h-10"
+                className="w-full h-10 flex items-center justify-center"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               >
                 {theme === "dark" ? (
@@ -226,7 +228,7 @@ export function AppSidebar() {
             <TooltipTrigger asChild>
               <Link
                 to="#"
-                className="flex items-center justify-center rounded-lg px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                className="flex items-center justify-center rounded-lg h-10 text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
               >
                 <User className="h-5 w-5" />
               </Link>
@@ -255,8 +257,7 @@ export function AppSidebar() {
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon"
-                className="w-full h-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="w-full h-10 flex items-center justify-center text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => signOut()}
               >
                 <LogOut className="h-5 w-5" />
