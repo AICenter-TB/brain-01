@@ -128,10 +128,10 @@ export function AppSidebar() {
     >
       {/* Header with Logo */}
       <div className={cn(
-        "flex items-center border-b border-sidebar-border h-14",
-        collapsed ? "justify-between px-2 gap-1" : "justify-between px-4"
+        "relative flex items-center border-b border-sidebar-border h-14",
+        collapsed ? "justify-center px-2" : "justify-between px-4"
       )}>
-        <Link to="/" className="flex items-center">
+        <Link to="/" className="flex items-center justify-center">
           {collapsed ? (
             <img
               src="/favicon.png"
@@ -156,10 +156,10 @@ export function AppSidebar() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 shrink-0"
+                className="absolute -right-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-sidebar-background border border-sidebar-border shadow-sm hover:bg-accent"
                 onClick={() => setCollapsed(false)}
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">Expand</TooltipContent>
