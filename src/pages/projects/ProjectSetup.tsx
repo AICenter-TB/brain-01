@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import Header from "@/components/Header";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectSave } from "@/hooks/useProjectSave";
 import { buildProjectPayload } from "@/lib/project/buildPayload";
@@ -172,8 +171,7 @@ const ProjectSetup = () => {
   // Show loading while fetching project data for editing
   if (isEditing && projectLoading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-full bg-background">
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-6xl mx-auto">
             <div className="text-center">
@@ -189,8 +187,7 @@ const ProjectSetup = () => {
   // Show error if project not found
   if (isEditing && projectError) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-full bg-background">
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-6xl mx-auto">
             <div className="text-center">
@@ -543,8 +540,7 @@ const ProjectSetup = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-full bg-background">
       
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-6xl mx-auto">

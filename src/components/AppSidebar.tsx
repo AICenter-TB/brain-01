@@ -1,0 +1,278 @@
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useTheme } from "next-themes";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useUserProfile } from "@/hooks/useUserProfile";
+import {
+  Plus,
+  LayoutDashboard,
+  Briefcase,
+  FolderKanban,
+  User,
+  LogOut,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Moon,
+  Sun,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import brainLogoLight from "@/assets/brain-logo.png";
+import brainLogoDark from "@/assets/brain-logo-dark.png";
+
+interface NavItem {
+  title: string;
+  icon: React.ElementType;
+  href: string;
+  show: boolean;
+}
+
+export function AppSidebar() {
+  const [collapsed, setCollapsed] = useState(false);
+  const location = useLocation();
+  const { user, signOut, isAdmin } = useAuth();
+  const { canAccessPMDashboard } = useUserProfile();
+  const { theme, setTheme } = useTheme();
+
+  const navItems: NavItem[] = [
+    {
+      title: "Create Project",
+      icon: Plus,
+      href: "/projects/new",
+      show: true,
+    },
+    {
+      title: "Dashboard",
+      icon: LayoutDashboard,
+      href: "/",
+      show: true,
+    },
+    {
+      title: "My Projects",
+      icon: FolderKanban,
+      href: "/projects",
+      show: true,
+    },
+    {
+      title: "BackOffice",
+      icon: Briefcase,
+      href: "/backoffice",
+      show: true,
+    },
+    {
+      title: "PM/PO Dashboard",
+      icon: LayoutDashboard,
+      href: "/pm-dashboard",
+      show: canAccessPMDashboard,
+    },
+    {
+      title: "Admin Panel",
+      icon: Settings,
+      href: "/admin",
+      show: isAdmin(),
+    },
+  ];
+
+  const isActive = (path: string) => {
+    if (path === "/") return location.pathname === "/";
+    return location.pathname.startsWith(path);
+  };
+
+  const NavLink = ({ item }: { item: NavItem }) => {
+    const active = isActive(item.href);
+    const Icon = item.icon;
+
+    const linkContent = (
+      <Link
+        to={item.href}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200",
+          active
+            ? "bg-primary text-primary-foreground shadow-md"
+            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        )}
+      >
+        <Icon className={cn("h-5 w-5 shrink-0", active && "text-primary-foreground")} />
+        {!collapsed && <span className="truncate">{item.title}</span>}
+      </Link>
+    );
+
+    if (collapsed) {
+      return (
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
+          <TooltipContent side="right" className="font-medium">
+            {item.title}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+
+    return linkContent;
+  };
+
+  if (!user) return null;
+
+  return (
+    <aside
+      className={cn(
+        "sticky top-0 z-40 flex h-screen flex-col border-r border-border bg-sidebar-background transition-all duration-300",
+        collapsed ? "w-[68px]" : "w-64"
+      )}
+    >
+      {/* Header with Logo */}
+      <div className={cn(
+        "flex h-16 items-center border-b border-sidebar-border px-4",
+        collapsed ? "justify-center" : "justify-between"
+      )}>
+        <Link to="/" className="flex items-center gap-2">
+          <img
+            src={theme === "dark" ? brainLogoDark : brainLogoLight}
+            alt="BRAIN"
+            className={cn(
+              "transition-all duration-300",
+              collapsed ? "h-8 w-8 object-contain" : "h-9 w-auto"
+            )}
+            style={{ imageRendering: "crisp-edges" }}
+          />
+        </Link>
+        {!collapsed && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setCollapsed(true)}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        {navItems
+          .filter((item) => item.show)
+          .map((item) => (
+            <NavLink key={item.href} item={item} />
+          ))}
+      </nav>
+
+      {/* Footer */}
+      <div className="border-t border-sidebar-border p-3 space-y-1">
+        {/* Theme Toggle */}
+        {collapsed ? (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="w-full h-10"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-5 w-5" />
+                ) : (
+                  <Moon className="h-5 w-5" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {theme === "dark" ? "Light Mode" : "Dark Mode"}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          >
+            {theme === "dark" ? (
+              <Sun className="h-5 w-5" />
+            ) : (
+              <Moon className="h-5 w-5" />
+            )}
+            <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+          </Button>
+        )}
+
+        {/* Profile */}
+        {collapsed ? (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Link
+                to="#"
+                className="flex items-center justify-center rounded-lg px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <User className="h-5 w-5" />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right">Profile</TooltipContent>
+          </Tooltip>
+        ) : (
+          <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <User className="h-4 w-4" />
+            </div>
+            <div className="flex-1 truncate">
+              <p className="text-sm font-medium text-foreground truncate">
+                {user.email?.split("@")[0]}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {user.email}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Sign Out */}
+        {collapsed ? (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="w-full h-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => signOut()}
+              >
+                <LogOut className="h-5 w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Sign Out</TooltipContent>
+          </Tooltip>
+        ) : (
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 px-3 py-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => signOut()}
+          >
+            <LogOut className="h-5 w-5" />
+            <span>Sign Out</span>
+          </Button>
+        )}
+
+        {/* Expand Button (only when collapsed) */}
+        {collapsed && (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="w-full h-10 mt-2"
+                onClick={() => setCollapsed(false)}
+              >
+                <ChevronRight className="h-5 w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Expand Sidebar</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -3,7 +3,6 @@ import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network } from "lu
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import Header from "@/components/Header";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -42,10 +41,7 @@ const Index = () => {
       </svg>
 
       {/* Content */}
-      <div className="relative z-10 min-h-screen flex flex-col">
-        {/* Header - using the global Header component */}
-        <Header />
-
+      <div className="relative z-10 min-h-full flex flex-col">
         {/* Main Content */}
         <main className="flex-1 flex flex-col items-center justify-center px-6 py-8">
           <div className="max-w-4xl w-full space-y-8">

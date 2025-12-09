@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -62,8 +61,7 @@ export default function ProjectDetails() {
     }
   }, [project]);
   if (isLoading) {
-    return <div className="min-h-screen bg-background">
-        <Header />
+    return <div className="min-h-full bg-background">
         <main className="container mx-auto px-4 py-8">
           <div className="text-center py-8">
             <p className="text-muted-foreground">Loading project details...</p>
@@ -72,8 +70,7 @@ export default function ProjectDetails() {
       </div>;
   }
   if (error || !project) {
-    return <div className="min-h-screen bg-background">
-        <Header />
+    return <div className="min-h-full bg-background">
         <main className="container mx-auto px-4 py-8">
           <div className="text-center py-8">
             <p className="text-muted-foreground">Project not found or error loading project.</p>
@@ -97,8 +94,7 @@ export default function ProjectDetails() {
     const now = new Date();
     return startDate <= now && now <= endDate;
   }) || project.stages[0];
-  return <div className="min-h-screen bg-muted/30">
-      <Header />
+  return <div className="min-h-full bg-muted/30">
       
       <SelectPMPOModal 
         open={showPMPOModal}

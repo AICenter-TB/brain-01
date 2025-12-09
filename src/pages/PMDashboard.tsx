@@ -9,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search } from "lucide-react";
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
-import Header from "@/components/Header";
 import { format, subMonths, startOfMonth } from "date-fns";
 import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
 import { useState } from "react";
@@ -160,8 +159,7 @@ export default function PMDashboard() {
   const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f59e0b'];
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-full bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>

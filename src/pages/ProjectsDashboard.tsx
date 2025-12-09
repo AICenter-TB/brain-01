@@ -1,5 +1,4 @@
 import { useState } from "react";
-import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -94,8 +93,7 @@ export default function ProjectsDashboard() {
     const element = document.getElementById("recent-projects-section");
     element?.scrollIntoView({ behavior: "smooth" });
   };
-  return <div className="min-h-screen bg-background">
-      <Header />
+  return <div className="min-h-full bg-background">
       
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}

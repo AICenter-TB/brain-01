@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ThemeProvider } from "next-themes";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { MainLayout } from "@/components/MainLayout";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
@@ -46,34 +47,34 @@ const App: React.FC = () => {
       >
         <AuthProvider>
           <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-          <ScrollToTop />
-          <Routes>
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-            <Route path="/backoffice" element={<ProtectedRoute><DashboardBackOffice /></ProtectedRoute>} />
-            <Route path="/conhecimento" element={<ProtectedRoute><KnowledgeManagement /></ProtectedRoute>} />
-            <Route path="/projects" element={<ProtectedRoute><ProjectsDashboard /></ProtectedRoute>} />
-            <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetails /></ProtectedRoute>} />
-            <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MindMap /></ProtectedRoute>} />
-            <Route path="/projects/:id/kanban" element={<ProtectedRoute><Kanban /></ProtectedRoute>} />
-            <Route path="/projects/:id/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
-            <Route path="/projects/:id/setup" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
-            <Route path="/projects/new" element={<ProtectedRoute><ProjectSetup /></ProtectedRoute>} />
-            <Route path="/documents/:id" element={<ProtectedRoute><DocumentView /></ProtectedRoute>} />
-            <Route path="/filling-guide" element={<ProtectedRoute><FillingGuide /></ProtectedRoute>} />
-            <Route path="/pm-dashboard" element={<ProtectedRoute><PMDashboard /></ProtectedRoute>} />
-            <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
-    </AuthProvider>
-  </ThemeProvider>
-</QueryClientProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <ScrollToTop />
+              <Routes>
+                <Route path="/auth" element={<Auth />} />
+                <Route path="/" element={<ProtectedRoute><MainLayout><Index /></MainLayout></ProtectedRoute>} />
+                <Route path="/backoffice" element={<ProtectedRoute><MainLayout><DashboardBackOffice /></MainLayout></ProtectedRoute>} />
+                <Route path="/conhecimento" element={<ProtectedRoute><MainLayout><KnowledgeManagement /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects" element={<ProtectedRoute><MainLayout><ProjectsDashboard /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/:id" element={<ProtectedRoute><MainLayout><ProjectDetails /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MainLayout><MindMap /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/:id/kanban" element={<ProtectedRoute><MainLayout><Kanban /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/:id/messages" element={<ProtectedRoute><MainLayout><Messages /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/:id/setup" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/new" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
+                <Route path="/documents/:id" element={<ProtectedRoute><MainLayout><DocumentView /></MainLayout></ProtectedRoute>} />
+                <Route path="/filling-guide" element={<ProtectedRoute><MainLayout><FillingGuide /></MainLayout></ProtectedRoute>} />
+                <Route path="/pm-dashboard" element={<ProtectedRoute><MainLayout><PMDashboard /></MainLayout></ProtectedRoute>} />
+                <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
+                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </BrowserRouter>
+          </TooltipProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 };
 

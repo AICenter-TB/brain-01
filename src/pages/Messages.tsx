@@ -7,7 +7,6 @@ import { MessagesFlow } from '@/components/messages/MessagesFlow';
 import { UserSidebar } from '@/components/messages/UserSidebar';
 import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
-import Header from '@/components/Header';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -86,8 +85,7 @@ const Messages = () => {
   }, [isLoading, blocks.length, projectId, isProjectOwner, isAdmin]);
 
   return (
-    <div className="flex flex-col h-screen bg-background">
-      <Header />
+    <div className="flex flex-col h-full bg-background">
       
       <div className="flex-1 flex overflow-hidden">
         {/* Canvas Principal */}

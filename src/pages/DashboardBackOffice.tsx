@@ -8,7 +8,6 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
-import Header from "@/components/Header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PredictiveDashboard } from "@/components/PredictiveDashboard";
 
@@ -168,8 +167,7 @@ export default function DashboardBackOffice() {
   const isLoading = loadingProjects || loadingAllDocuments || loadingUsers || loadingStages || loadingAgentDocs;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-full bg-background">
       
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -99,8 +98,7 @@ export default function DocumentView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-full bg-background">
         <main className="container mx-auto px-4 py-8">
           <div className="text-center py-8">
             <p className="text-muted-foreground">Loading document...</p>
@@ -112,8 +110,7 @@ export default function DocumentView() {
 
   if (!document) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-full bg-background">
         <main className="container mx-auto px-4 py-8">
           <div className="text-center py-8">
             <p className="text-muted-foreground">Document not found.</p>
@@ -128,8 +125,7 @@ export default function DocumentView() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-full bg-background">
       
       <main className="container mx-auto px-4 py-8 max-w-4xl">
         {/* Header */}
