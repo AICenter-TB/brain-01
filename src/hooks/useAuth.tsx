@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
 
 interface AuthContextType {
   user: User | null;
@@ -26,7 +25,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [loading, setLoading] = useState(true);
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
-  const { toast } = useToast();
 
   const fetchUserRoles = async (userId: string) => {
     setRolesLoading(true);
@@ -101,53 +99,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
         password
       });
 
-      if (error) {
-        let message = 'Erro ao fazer login';
-        if (error.message.includes('Invalid login credentials')) {
-          message = 'Email ou senha incorretos';
-        } else if (error.message.includes('Email not confirmed')) {
-          message = 'Por favor, confirme seu email antes de fazer login';
-        }
-        
-        toast({
-          title: "Erro ao fazer login",
-          description: message,
-          variant: "destructive"
-        });
-      } else {
-        toast({
-          title: "Login realizado!",
-          description: "Bem-vindo de volta!"
-        });
-      }
-
       return { error };
     } catch (error) {
       console.error('Sign in error:', error);
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro inesperado. Tente novamente.",
-        variant: "destructive"
-      });
       return { error };
     }
   };
 
   const signOut = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        toast({
-          title: "Erro ao sair",
-          description: "Ocorreu um erro ao fazer logout",
-          variant: "destructive"
-        });
-      } else {
-        toast({
-          title: "Logout realizado",
-          description: "Você foi desconectado com sucesso"
-        });
-      }
+      await supabase.auth.signOut();
     } catch (error) {
       console.error('Sign out error:', error);
     }
