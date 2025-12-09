@@ -7,6 +7,7 @@ import { MessagesFlow } from '@/components/messages/MessagesFlow';
 import { UserSidebar } from '@/components/messages/UserSidebar';
 import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
+import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -16,6 +17,7 @@ const Messages = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isProjectOwner, setIsProjectOwner] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState<string>('');
   const { isAdmin } = useAuth();
   
   const {
@@ -35,7 +37,7 @@ const Messages = () => {
     createNotificationForMessage
   } = useMessages(projectId!);
 
-  // Verificar se usuário é dono do projeto
+  // Verificar se usuário é dono do projeto e buscar nome
   useEffect(() => {
     const checkProjectOwner = async () => {
       if (!projectId) return;
@@ -45,11 +47,12 @@ const Messages = () => {
 
       const { data: project } = await supabase
         .from('projects')
-        .select('user_id')
+        .select('user_id, nome')
         .eq('id', projectId)
         .single();
 
       setIsProjectOwner(project?.user_id === user.user.id);
+      if (project?.nome) setProjectName(project.nome);
     };
 
     checkProjectOwner();
@@ -86,6 +89,15 @@ const Messages = () => {
 
   return (
     <div className="flex flex-col h-full bg-background">
+      <div className="container mx-auto px-4 py-4">
+        <PageBreadcrumb
+          items={[
+            { label: "Projects", href: "/projects" },
+            { label: projectName || "Project", href: `/projects/${projectId}` },
+            { label: "Messages" }
+          ]}
+        />
+      </div>
       
       <div className="flex-1 flex overflow-hidden">
         {/* Canvas Principal */}

@@ -6,11 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, Sparkles, Save, Loader2, MessageSquare, AlertCircle } from 'lucide-react';
+import { Sparkles, Save, Loader2, MessageSquare, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useProjectOwnership } from '@/hooks/useProjectOwnership';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 interface MindMapData {
   nodes: Node[];
   edges: Edge[];
@@ -172,6 +173,14 @@ export default function MindMap() {
   };
   return <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8">
+        <PageBreadcrumb
+          items={[
+            { label: "Projects", href: "/projects" },
+            { label: projectName || "Project", href: `/projects/${id}` },
+            { label: "Mind Map" }
+          ]}
+        />
+
         {isReadOnly && (
           <Alert className="mb-6 border-amber-200 bg-amber-50">
             <AlertCircle className="h-4 w-4 text-amber-600" />
@@ -182,15 +191,9 @@ export default function MindMap() {
         )}
 
         <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" onClick={() => navigate(`/projects/${id}`)}>
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Project
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold">Mind Map</h1>
-              <p className="text-sm text-muted-foreground">{projectName}</p>
-            </div>
+          <div>
+            <h1 className="text-2xl font-bold">Mind Map</h1>
+            <p className="text-sm text-muted-foreground">{projectName}</p>
           </div>
           <div className="flex gap-2">
             <Button 

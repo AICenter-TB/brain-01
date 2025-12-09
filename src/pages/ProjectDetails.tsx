@@ -11,6 +11,7 @@ import { ProjectActionsSidebar } from "@/components/ProjectActionsSidebar";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
@@ -107,6 +108,13 @@ export default function ProjectDetails() {
       />
       
       <main className="container mx-auto px-4 py-8 space-y-8">
+        <PageBreadcrumb
+          items={[
+            { label: "Projects", href: "/projects" },
+            { label: project.nome }
+          ]}
+        />
+
         {isReadOnly && (
           <Alert className="border-amber-200 bg-amber-50">
             <AlertCircle className="h-4 w-4 text-amber-600" />
@@ -120,11 +128,6 @@ export default function ProjectDetails() {
         <div className="flex flex-col lg:flex-row items-start justify-between gap-4">
           <div className="space-y-4 flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="ghost" size="sm" onClick={() => navigate('/projects')} className="text-muted-foreground hover:text-foreground">
-                <ArrowLeft className="h-4 w-4 mr-1" />
-                Back
-              </Button>
-              <span className="text-muted-foreground">|</span>
               <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                 Project Details
               </Badge>

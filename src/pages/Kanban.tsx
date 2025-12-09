@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 import { CreateColumnDialog } from '@/components/kanban/CreateColumnDialog';
 import { CreateTaskDialog } from '@/components/kanban/CreateTaskDialog';
 import { EditColumnDialog } from '@/components/kanban/EditColumnDialog';
@@ -42,6 +43,7 @@ export default function Kanban() {
   const navigate = useNavigate();
   const { isReadOnly } = useProjectOwnership(id);
   const { kanban, isLoading, moveTask, createColumn, updateColumn, deleteColumn, createTask, deleteTask, refetch } = useKanban(id || '');
+  const [projectName, setProjectName] = useState<string>('');
   
   const [showCreateColumn, setShowCreateColumn] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState<string | null>(null);
@@ -286,6 +288,14 @@ export default function Kanban() {
   return (
     <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8">
+        <PageBreadcrumb
+          items={[
+            { label: "Projects", href: "/projects" },
+            { label: projectName || "Project", href: `/projects/${id}` },
+            { label: "Kanban" }
+          ]}
+        />
+
         {isReadOnly && (
           <Alert className="mb-6 border-amber-200 bg-amber-50">
             <AlertCircle className="h-4 w-4 text-amber-600" />
@@ -296,14 +306,6 @@ export default function Kanban() {
         )}
 
         <div className="mb-6">
-          <Button
-            variant="ghost"
-            onClick={() => navigate(`/projects/${id}`)}
-            className="mb-4"
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Project
-          </Button>
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold mb-2">{kanban.name}</h1>
