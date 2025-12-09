@@ -132,15 +132,20 @@ export function AppSidebar() {
         collapsed ? "justify-center" : "justify-between"
       )}>
         <Link to="/" className="flex items-center gap-2">
-          <img
-            src={theme === "dark" ? brainLogoDark : brainLogoLight}
-            alt="BRAIN"
-            className={cn(
-              "transition-all duration-300",
-              collapsed ? "h-8 w-8 object-contain" : "h-9 w-auto"
-            )}
-            style={{ imageRendering: "crisp-edges" }}
-          />
+          {collapsed ? (
+            <img
+              src="/favicon.png"
+              alt="BRAIN"
+              className="h-8 w-8 object-contain transition-all duration-300"
+            />
+          ) : (
+            <img
+              src={theme === "dark" ? brainLogoDark : brainLogoLight}
+              alt="BRAIN"
+              className="h-9 w-auto transition-all duration-300"
+              style={{ imageRendering: "crisp-edges" }}
+            />
+          )}
         </Link>
         {!collapsed && (
           <Button
