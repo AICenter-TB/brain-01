@@ -1,15 +1,12 @@
 import { useState, useEffect } from "react";
-import { Plus, BarChart3, Briefcase, Moon, Sun, ArrowRight, Zap, Shield, Network } from "lucide-react";
+import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useTheme } from 'next-themes';
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import brainLogo from "@/assets/brain-logo.png";
+import Header from "@/components/Header";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { theme, setTheme } = useTheme();
   const { canCreateProjects } = useUserProfile();
   const [isVisible, setIsVisible] = useState(false);
 
@@ -46,25 +43,8 @@ const Index = () => {
 
       {/* Content */}
       <div className="relative z-10 min-h-screen flex flex-col">
-        {/* Header */}
-        <header className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <img 
-              src={brainLogo} 
-              alt="BRAIN" 
-              className="h-10 w-auto"
-            />
-          </div>
-
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="h-9 w-9 rounded-full bg-card/50 backdrop-blur-sm border border-border/50 hover:bg-card"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
-        </header>
+        {/* Header - using the global Header component */}
+        <Header />
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col items-center justify-center px-6 py-8">
