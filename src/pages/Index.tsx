@@ -7,6 +7,7 @@ import HeroSection from "@/components/HeroSection";
 import FeatureHighlights from "@/components/FeatureHighlights";
 import ActionCard from "@/components/ActionCard";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import brainLogo from "@/assets/brain-logo.png";
 
 const Index = () => {
   const navigate = useNavigate();
