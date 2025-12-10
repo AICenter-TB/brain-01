@@ -81,6 +81,11 @@ export function AppSidebar() {
 
   const isActive = (path: string) => {
     if (path === "/") return location.pathname === "/";
+    // For /projects, only match exact /projects, not /projects/new
+    if (path === "/projects") {
+      return location.pathname === "/projects" || 
+             (location.pathname.startsWith("/projects/") && !location.pathname.startsWith("/projects/new"));
+    }
     return location.pathname.startsWith(path);
   };
 
