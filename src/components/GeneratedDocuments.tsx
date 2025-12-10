@@ -1,12 +1,24 @@
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FileText, Download, ExternalLink } from 'lucide-react';
+import { FileText, Download, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
+import { DocumentEditModal } from './DocumentEditModal';
+import { toast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface AgentDocument {
   id: string;
@@ -29,8 +41,11 @@ interface GeneratedDocumentsProps {
 
 export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const queryClient = useQueryClient();
+  const [editingDocument, setEditingDocument] = useState<AgentDocument | null>(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
 
-  // Fetch project data for name and client
   const { data: projectData } = useQuery({
     queryKey: ['project-info', projectId],
     queryFn: async () => {
@@ -48,54 +63,33 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const { data: documents = [], isLoading: loading } = useQuery({
     queryKey: ['agent-documents', projectId],
     queryFn: async () => {
-      console.log('Fetching documents for project:', projectId);
-      
-      // Buscar documentos gerados
       const { data: documentsData, error: docsError } = await supabase
         .from('agent_documents')
         .select('*')
         .eq('project_id', projectId)
         .order('created_at', { ascending: false });
 
-      if (docsError) {
-        console.error('Error fetching agent documents:', docsError);
-        throw docsError;
-      }
+      if (docsError) throw docsError;
 
-      console.log('Agent documents fetched:', documentsData?.length || 0);
-
-      // Buscar documentos upados da nova tabela
       const { data: uploadedDocsData, error: uploadedError } = await supabase
         .from('project_uploaded_documents')
         .select('*')
         .eq('project_id', projectId)
         .order('created_at', { ascending: false });
 
-      if (uploadedError) {
-        console.error('Error fetching uploaded documents:', uploadedError);
-        throw uploadedError;
-      }
+      if (uploadedError) throw uploadedError;
 
-      console.log('Uploaded documents fetched:', uploadedDocsData?.length || 0);
-
-      // Buscar agentes separadamente
       const agentIds = [...new Set(documentsData?.map(doc => doc.agent_id).filter(Boolean) || [])];
       
       let agentsData: any[] = [];
       if (agentIds.length > 0) {
-        const { data: fetchedAgents, error: agentsError } = await supabase
+        const { data: fetchedAgents } = await supabase
           .from('agents')
           .select('id, name, category, color')
           .in('id', agentIds);
-
-        if (agentsError) {
-          console.error('Error fetching agents:', agentsError);
-        } else {
-          agentsData = fetchedAgents || [];
-        }
+        agentsData = fetchedAgents || [];
       }
 
-      // Combinar documentos gerados com agentes
       const generatedDocs = (documentsData || []).map(doc => ({
         ...doc,
         agents: agentsData?.find(agent => agent.id === doc.agent_id) || {
@@ -105,7 +99,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         }
       }));
 
-      // Formatar documentos upados para o mesmo formato
       const uploadedDocs = (uploadedDocsData || []).map(doc => ({
         id: doc.id,
         title: doc.title,
@@ -123,10 +116,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         }
       }));
 
-      const allDocs = [...generatedDocs, ...uploadedDocs];
-      console.log('Total documents:', allDocs.length);
-      
-      return allDocs;
+      return [...generatedDocs, ...uploadedDocs];
     },
     refetchOnMount: true,
     refetchOnWindowFocus: true,
@@ -134,7 +124,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   });
 
   useEffect(() => {
-    // Subscribe to new documents for real-time updates
     const channel = supabase
       .channel('documents_changes')
       .on(
@@ -146,7 +135,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           filter: `project_id=eq.${projectId}`
         },
         () => {
-          console.log('New agent document created, invalidating query...');
           queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
         }
       )
@@ -159,7 +147,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           filter: `project_id=eq.${projectId}`
         },
         () => {
-          console.log('New uploaded document created, invalidating query...');
           queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
         }
       )
@@ -170,7 +157,6 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     };
   }, [projectId, queryClient]);
 
-  // Group documents by agent
   const groupedDocuments = documents.reduce((acc, doc) => {
     const agentId = doc.agent_id;
     if (!acc[agentId]) {
@@ -183,7 +169,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const handleViewDocument = async (document: AgentDocument) => {
     try {
       const pdfGenerator = new PDFGenerator();
-      const pdf = pdfGenerator.generate({
+      pdfGenerator.generate({
         title: document.title,
         agentName: document.agents?.name || 'Unknown',
         date: formatDate(document.created_at),
@@ -221,6 +207,46 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       pdfGenerator.save(filename);
     } catch (error) {
       console.error('Error generating PDF:', error);
+    }
+  };
+
+  const handleEdit = (document: AgentDocument) => {
+    setEditingDocument(document);
+    setEditModalOpen(true);
+  };
+
+  const handleDeleteClick = (document: AgentDocument) => {
+    setDocumentToDelete(document);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!documentToDelete) return;
+
+    try {
+      const { error } = await supabase
+        .from('agent_documents')
+        .delete()
+        .eq('id', documentToDelete.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Document deleted",
+        description: "The document has been deleted successfully.",
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
+    } catch (error) {
+      console.error('Error deleting document:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete document. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleteDialogOpen(false);
+      setDocumentToDelete(null);
     }
   };
 
@@ -334,8 +360,20 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                                   size="sm"
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    handleEdit(doc);
+                                  }}
+                                  title="Edit document"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     handleDownload(doc);
                                   }}
+                                  title="Download PDF"
                                 >
                                   <Download className="h-4 w-4" />
                                 </Button>
@@ -346,8 +384,21 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                                     e.stopPropagation();
                                     handleViewDocument(doc);
                                   }}
+                                  title="Open in new tab"
                                 >
                                   <ExternalLink className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteClick(doc);
+                                  }}
+                                  title="Delete document"
+                                  className="text-destructive hover:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4" />
                                 </Button>
                               </div>
                             </div>
@@ -362,6 +413,29 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         </CardContent>
       </Card>
 
+      <DocumentEditModal
+        open={editModalOpen}
+        onOpenChange={setEditModalOpen}
+        document={editingDocument}
+        onSave={() => queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] })}
+      />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Document</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{documentToDelete?.title}"? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
