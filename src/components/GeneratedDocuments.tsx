@@ -30,6 +30,21 @@ interface GeneratedDocumentsProps {
 export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const queryClient = useQueryClient();
 
+  // Fetch project data for name and client
+  const { data: projectData } = useQuery({
+    queryKey: ['project-info', projectId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('projects')
+        .select('nome, cliente')
+        .eq('id', projectId)
+        .single();
+      
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const { data: documents = [], isLoading: loading } = useQuery({
     queryKey: ['agent-documents', projectId],
     queryFn: async () => {
@@ -172,7 +187,9 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         title: document.title,
         agentName: document.agents?.name || 'Unknown',
         date: formatDate(document.created_at),
-        content: document.content
+        content: document.content,
+        projectName: projectData?.nome,
+        clientName: projectData?.cliente || undefined
       });
       
       const pdfBlob = pdfGenerator.getBlob();
@@ -192,7 +209,9 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
         title: document.title,
         agentName: document.agents?.name || 'Unknown',
         date: formatDate(document.created_at),
-        content: document.content
+        content: document.content,
+        projectName: projectData?.nome,
+        clientName: projectData?.cliente || undefined
       });
       
       const sanitizedTitle = document.title.replace(/[^a-z0-9]/gi, '-').toLowerCase();

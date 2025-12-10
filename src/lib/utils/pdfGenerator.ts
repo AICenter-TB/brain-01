@@ -5,6 +5,8 @@ interface PDFGeneratorOptions {
   agentName: string;
   date: string;
   content: string;
+  projectName?: string;
+  clientName?: string;
 }
 
 export class PDFGenerator {
@@ -29,23 +31,49 @@ export class PDFGenerator {
   }
 
   generate(options: PDFGeneratorOptions): jsPDF {
-    this.renderHeader(options.title, options.agentName, options.date);
+    this.renderHeader(options);
     this.renderContent(options.content);
     this.renderFooters();
     return this.pdf;
   }
 
-  private renderHeader(title: string, agentName: string, date: string) {
+  private renderHeader(options: PDFGeneratorOptions) {
+    const { title, agentName, date, projectName, clientName } = options;
+    
+    // Project/Client name in highlight
+    if (projectName || clientName) {
+      this.pdf.setFontSize(12);
+      this.pdf.setFont('helvetica', 'bold');
+      this.pdf.setTextColor(80, 80, 80);
+      
+      let headerText = '';
+      if (projectName && clientName) {
+        headerText = `${projectName} – ${clientName}`;
+      } else if (projectName) {
+        headerText = projectName;
+      } else if (clientName) {
+        headerText = clientName;
+      }
+      
+      this.pdf.text(headerText, this.margin, this.margin);
+      this.yPosition = this.margin + 8;
+    } else {
+      this.yPosition = this.margin;
+    }
+    
+    // Main title
     this.pdf.setFontSize(18);
     this.pdf.setFont('helvetica', 'bold');
+    this.pdf.setTextColor(0);
     const titleLines = this.pdf.splitTextToSize(title, this.maxLineWidth);
     titleLines.forEach((line: string) => {
-      this.pdf.text(line, this.margin, this.margin);
-      this.yPosition = this.margin;
+      this.pdf.text(line, this.margin, this.yPosition);
+      this.yPosition += 8;
     });
     
-    this.yPosition += 10;
+    this.yPosition += 2;
     
+    // Agent and date info
     this.pdf.setFontSize(10);
     this.pdf.setFont('helvetica', 'normal');
     this.pdf.setTextColor(100);
@@ -54,6 +82,7 @@ export class PDFGenerator {
     this.pdf.text(`Date: ${date}`, this.margin, this.yPosition);
     this.yPosition += 10;
     
+    // Separator line
     this.pdf.setDrawColor(200);
     this.pdf.line(this.margin, this.yPosition, this.pageWidth - this.rightMargin, this.yPosition);
     this.yPosition += 10;
