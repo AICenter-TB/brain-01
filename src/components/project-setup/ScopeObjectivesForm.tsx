@@ -1,9 +1,10 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Info, Plus, X, Trash2 } from "lucide-react";
+import { Upload, Info, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect, useRef } from "react";
 import { 
@@ -283,24 +284,22 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           
           {/* Focus Areas Tags */}
           {watchedValues.areasFoco && watchedValues.areasFoco.length > 0 && (
-            <div className="space-y-2 mt-3">
+            <div className="flex flex-wrap gap-2 mt-3">
               {watchedValues.areasFoco.map((area, index) => (
-                <div key={`area-${index}-${area}`} className="flex gap-2">
-                  <Input
-                    value={area}
-                    readOnly
-                    className="bg-muted"
-                  />
-                  <Button
+                <Badge
+                  key={`area-${index}-${area}`}
+                  variant="secondary"
+                  className="px-3 py-1.5 text-sm font-medium bg-muted hover:bg-muted/80 gap-2"
+                >
+                  {area}
+                  <button
                     type="button"
-                    variant="outline"
-                    size="icon"
                     onClick={() => removeFocusArea(index)}
-                    className="text-muted-foreground hover:text-destructive"
+                    className="ml-1 hover:text-destructive transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </Badge>
               ))}
             </div>
           )}
@@ -339,24 +338,22 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           
           {/* Priorities Tags */}
           {prioridades.length > 0 && prioridades.some(p => p.value.trim()) && (
-            <div className="space-y-2 mt-3">
+            <div className="flex flex-wrap gap-2 mt-3">
               {prioridades.filter(p => p.value.trim()).map((prioridade, index) => (
-                <div key={`prio-${index}-${prioridade.value}`} className="flex gap-2">
-                  <Input
-                    value={prioridade.value}
-                    readOnly
-                    className="bg-muted"
-                  />
-                  <Button
+                <Badge
+                  key={`prio-${index}-${prioridade.value}`}
+                  variant="outline"
+                  className="px-3 py-1.5 text-sm font-medium border-coral/30 bg-coral/5 text-foreground gap-2"
+                >
+                  {prioridade.value}
+                  <button
                     type="button"
-                    variant="outline"
-                    size="icon"
                     onClick={() => removePrioridade(index)}
-                    className="text-muted-foreground hover:text-destructive"
+                    className="ml-1 hover:text-destructive transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </Badge>
               ))}
             </div>
           )}
@@ -392,24 +389,22 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           
           {/* Objectives Tags */}
           {objetivos.length > 0 && objetivos.some(o => o.value.trim()) && (
-            <div className="space-y-2 mt-3">
+            <div className="flex flex-wrap gap-2 mt-3">
               {objetivos.filter(o => o.value.trim()).map((objetivo, index) => (
-                <div key={`obj-${index}-${objetivo.value}`} className="flex gap-2">
-                  <Input
-                    value={objetivo.value}
-                    readOnly
-                    className="bg-muted"
-                  />
-                  <Button
+                <Badge
+                  key={`obj-${index}-${objetivo.value}`}
+                  variant="secondary"
+                  className="px-3 py-1.5 text-sm font-medium bg-primary/10 text-primary border border-primary/20 gap-2"
+                >
+                  {objetivo.value}
+                  <button
                     type="button"
-                    variant="outline"
-                    size="icon"
                     onClick={() => removeObjetivo(index)}
-                    className="text-muted-foreground hover:text-destructive"
+                    className="ml-1 hover:text-destructive transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </Badge>
               ))}
             </div>
           )}
