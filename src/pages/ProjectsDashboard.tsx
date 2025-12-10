@@ -402,5 +402,6 @@ export default function ProjectsDashboard() {
           </CardContent>
         </Card>
       </main>
-    </div>;
+    </div>
+  );
 }
