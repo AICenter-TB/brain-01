@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Plus, User, Users } from "lucide-react";
+import { Upload, Plus, User, Users, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,8 +15,7 @@ import {
 } from "@/lib/validation/projectSchemas";
 import { PROJECT_ROLES, PERMISSIONS, ROLE_TEMPLATES, type ProjectRole, type Permission } from "@/lib/roles";
 import TeamList from "./TeamList";
-import TeamMemberAutocomplete from "./TeamMemberAutocomplete";
-import { type TeamMemberSuggestion } from "@/lib/services/teamMemberService";
+import TeamMemberModal from "./TeamMemberModal";
 
 interface TeamFormProps {
   onSubmit: (data: TeamConfigFormData) => void;
@@ -26,6 +25,7 @@ interface TeamFormProps {
 const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
   const { toast } = useToast();
   const [teamMembers, setTeamMembers] = useState<TeamMemberFormData[]>(defaultValues?.membros || []);
+  const [showMemberModal, setShowMemberModal] = useState(false);
   
   // Form for adding individual members
   const [nome, setNome] = useState("");
@@ -278,23 +278,35 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
 
       {/* Add Member Section */}
       <div className="mb-8">
-        <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-          <Plus className="w-5 h-5 text-coral" />
-          {editingIndex !== null ? "Edit Team Member" : "Add Team Member"}
-        </h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Plus className="w-5 h-5 text-coral" />
+            {editingIndex !== null ? "Edit Team Member" : "Add Team Member"}
+          </h3>
+          
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowMemberModal(true)}
+            className="gap-2 border-coral text-coral hover:bg-coral/10"
+          >
+            <UserPlus className="w-4 h-4" />
+            Select from Directory
+          </Button>
+        </div>
         
         <div className="space-y-4">
           {/* First Row: Name and Email */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <TeamMemberAutocomplete
+            <div className="space-y-2">
+              <Label className="text-sm font-medium text-foreground">
+                Full Name *
+              </Label>
+              <Input
                 value={nome}
-                onChange={setNome}
-                onMemberSelect={(member: TeamMemberSuggestion) => {
-                  setNome(member.nome);
-                  setEmail(member.email);
-                }}
+                onChange={(e) => setNome(e.target.value)}
                 placeholder="Ex: John Smith"
+                className="focus-visible:ring-2 focus-visible:ring-coral/40"
               />
             </div>
             
@@ -396,7 +408,16 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
         </div>
       )}
 
-      {/* Form submission handled through onSubmit callback */}
+      {/* Member Selection Modal */}
+      <TeamMemberModal
+        open={showMemberModal}
+        onOpenChange={setShowMemberModal}
+        onSelect={(member) => {
+          setNome(member.nome);
+          setEmail(member.email);
+        }}
+        selectedEmails={teamMembers.map(m => m.email.toLowerCase())}
+      />
     </div>
   );
 };

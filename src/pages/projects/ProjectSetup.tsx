@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectSave } from "@/hooks/useProjectSave";
 import { buildProjectPayload } from "@/lib/project/buildPayload";
@@ -15,6 +15,7 @@ import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm"
 import TeamForm from "@/components/project-setup/TeamForm";
 import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
+import { PDFGenerator } from "@/lib/utils/pdfGenerator";
 
 const ProjectSetup = () => {
   const { id } = useParams<{ id: string }>();
@@ -300,6 +301,93 @@ const ProjectSetup = () => {
     forceScrollToTop();
   };
 
+  const handleGeneratePDF = () => {
+    const generator = new PDFGenerator();
+    
+    let content = `# PROJECT SUMMARY\n\n`;
+    
+    // Basic Information
+    content += `## 1. Basic Information\n\n`;
+    content += `**Project Name:** ${basicInfo?.nomeProjeto || "Not set"}\n`;
+    content += `**Client:** ${basicInfo?.cliente || "Not set"}\n`;
+    content += `**Project Type:** ${basicInfo?.tipoProjeto || "Not set"}\n`;
+    content += `**Sector:** ${basicInfo?.setor || "Not set"}\n`;
+    if (basicInfo?.descricao) {
+      content += `**Description:** ${basicInfo.descricao}\n`;
+    }
+    content += `\n`;
+
+    // Scope & Objectives
+    content += `## 2. Scope & Objectives\n\n`;
+    content += `### Focus Areas\n`;
+    scopeObjectives?.areasFoco?.forEach((area, i) => {
+      content += `- ${area}\n`;
+    });
+    content += `\n### Main Priorities\n`;
+    scopeObjectives?.prioridades?.forEach((priority, i) => {
+      content += `- ${priority}\n`;
+    });
+    content += `\n### Specific Objectives\n`;
+    scopeObjectives?.objetivosEspecificos?.forEach((obj, i) => {
+      content += `- ${obj}\n`;
+    });
+    content += `\n### Timeline\n`;
+    content += `**Start Date:** ${scopeObjectives?.dataInicio || "Not set"}\n`;
+    content += `**Expected End Date:** ${scopeObjectives?.dataFimPrevista || "Not set"}\n`;
+    content += `\n`;
+
+    // Team Configuration
+    content += `## 3. Team Configuration\n\n`;
+    if (teamConfig?.membros && teamConfig.membros.length > 0) {
+      teamConfig.membros.forEach((member, i) => {
+        content += `### ${member.nome}\n`;
+        content += `- Email: ${member.email}\n`;
+        content += `- Role: ${member.papel}\n`;
+        content += `- Permissions: ${member.permissoes.join(", ")}\n\n`;
+      });
+    } else {
+      content += `No team members added.\n\n`;
+    }
+
+    // Schedule
+    content += `## 4. Project Schedule\n\n`;
+    if (etapas && etapas.length > 0) {
+      etapas.forEach((etapa, i) => {
+        content += `### ${i + 1}. ${etapa.nome}\n`;
+        if (etapa.descricao) {
+          content += `${etapa.descricao}\n`;
+        }
+        content += `- Start: ${new Date(etapa.inicio).toLocaleDateString()}\n`;
+        content += `- End: ${new Date(etapa.fimPrevisto).toLocaleDateString()}\n`;
+        if (etapa.responsavelEmail) {
+          content += `- Responsible: ${etapa.responsavelEmail}\n`;
+        }
+        content += `\n`;
+      });
+    } else {
+      content += `No stages defined.\n\n`;
+    }
+
+    // Preferences
+    content += `## 5. Preferences\n\n`;
+    content += `**Communication Style:** ${preferences?.comunicacao || "Not set"}\n`;
+
+    generator.generate({
+      title: basicInfo?.nomeProjeto || "Project Summary",
+      agentName: "Project Setup",
+      date: new Date().toLocaleDateString(),
+      content
+    });
+
+    const filename = `${(basicInfo?.nomeProjeto || "project").replace(/\s+/g, "_")}_summary.pdf`;
+    generator.save(filename);
+
+    toast({
+      title: "PDF Generated",
+      description: "The project summary has been downloaded."
+    });
+  };
+
   const renderStep = () => {
     switch (currentStep) {
       case 1:
@@ -350,11 +438,21 @@ const ProjectSetup = () => {
       case 6:
         return (
           <div className="space-y-6">
-            <div className="text-center mb-6">
-              <h3 className="text-2xl font-bold mb-2">Project Summary</h3>
-              <p className="text-muted-foreground">
-                Review all information before {isEditing ? "saving" : "creating"} the project
-              </p>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-2xl font-bold mb-2">Project Summary</h3>
+                <p className="text-muted-foreground">
+                  Review all information before {isEditing ? "saving" : "creating"} the project
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                onClick={handleGeneratePDF}
+                className="gap-2 border-coral text-coral hover:bg-coral/10"
+              >
+                <FileText className="w-4 h-4" />
+                Generate PDF
+              </Button>
             </div>
             
             <div className="space-y-6">
