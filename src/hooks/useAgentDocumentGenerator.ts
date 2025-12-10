@@ -11,7 +11,9 @@ export function useAgentDocumentGenerator() {
     agentName: string,
     projectId: string,
     agentId: string,
-    messageId: string
+    messageId: string,
+    projectName?: string,
+    clientName?: string
   ) => {
     setIsGenerating(true);
     try {
@@ -21,7 +23,9 @@ export function useAgentDocumentGenerator() {
         title: `${agentName} Analysis Report`,
         agentName: agentName,
         date: new Date().toLocaleDateString('pt-BR'),
-        content: content
+        content: content,
+        projectName: projectName,
+        clientName: clientName
       });
 
       // Convert PDF to blob
