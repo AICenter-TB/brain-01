@@ -14,21 +14,28 @@ import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
-const stageColors = {
-  "Internal Diagnosis": "bg-gradient-to-r from-purple-500 to-purple-600 text-white border-0",
-  "Development": "bg-gradient-to-r from-blue-500 to-blue-600 text-white border-0",
-  "Competency Mapping": "bg-gradient-to-r from-yellow-500 to-yellow-600 text-white border-0",
-  "Planning": "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0",
-  "Execution": "bg-gradient-to-r from-green-500 to-green-600 text-white border-0",
-  "Monitoring": "bg-gradient-to-r from-orange-500 to-orange-600 text-white border-0",
-  "Finalization": "bg-gradient-to-r from-slate-500 to-slate-600 text-white border-0",
-  "Diagnóstico Interno": "bg-gradient-to-r from-purple-500 to-purple-600 text-white border-0",
-  "Desenvolvimento": "bg-gradient-to-r from-blue-500 to-blue-600 text-white border-0",
-  "Mapeamento de Competências": "bg-gradient-to-r from-yellow-500 to-yellow-600 text-white border-0",
-  "Planejamento": "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0",
-  "Execução": "bg-gradient-to-r from-green-500 to-green-600 text-white border-0",
-  "Monitoramento": "bg-gradient-to-r from-orange-500 to-orange-600 text-white border-0",
-  "Finalização": "bg-gradient-to-r from-slate-500 to-slate-600 text-white border-0"
+const stageColors: Record<string, string> = {
+  "Internal Diagnosis": "bg-purple-600 text-white",
+  "Development": "bg-blue-600 text-white",
+  "Competency Mapping": "bg-yellow-600 text-white",
+  "Planning": "bg-gray-600 text-white",
+  "Execution": "bg-green-600 text-white",
+  "Monitoring": "bg-orange-600 text-white",
+  "Finalization": "bg-slate-600 text-white",
+  "Diagnóstico Interno": "bg-purple-600 text-white",
+  "Desenvolvimento": "bg-blue-600 text-white",
+  "Mapeamento de Competências": "bg-yellow-600 text-white",
+  "Planejamento": "bg-gray-600 text-white",
+  "Execução": "bg-green-600 text-white",
+  "Monitoramento": "bg-orange-600 text-white",
+  "Finalização": "bg-slate-600 text-white",
+  "Interview Co-Creator": "bg-purple-600 text-white",
+  "default": "bg-coral text-white"
+};
+
+const getStageColor = (stage: string | null | undefined) => {
+  if (!stage) return stageColors["default"];
+  return stageColors[stage] || stageColors["default"];
 };
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
@@ -128,14 +135,24 @@ export default function ProjectsDashboard() {
                       <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/50">
                         <div className="flex items-center justify-between w-full pr-4">
                           <div className="flex flex-col items-start gap-2">
-                            <span className="font-semibold text-foreground">{project.nome}</span>
-                            <Badge 
-                              className={stageColors[project.stage as keyof typeof stageColors] || "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0"}
-                            >
-                              {project.stage || "No Stage"}
-                            </Badge>
+                            <span className="font-semibold text-foreground text-left">
+                              {project.nome}
+                              {project.cliente && (
+                                <span className="text-muted-foreground font-normal"> – {project.cliente}</span>
+                              )}
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                              <Badge className={`${getStageColor(project.stage)} px-3 py-1 text-xs font-medium rounded-full`}>
+                                {project.stage || "No Stage"}
+                              </Badge>
+                              {project.tipo_projeto && (
+                                <Badge variant="outline" className="px-3 py-1 text-xs font-medium rounded-full border-muted-foreground/30">
+                                  {project.tipo_projeto}
+                                </Badge>
+                              )}
+                            </div>
                           </div>
-                          <span className="text-sm text-muted-foreground">
+                          <span className="text-sm text-muted-foreground whitespace-nowrap ml-4">
                             {formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: enUS })}
                           </span>
                         </div>
@@ -265,12 +282,22 @@ export default function ProjectsDashboard() {
                     <CardContent className="p-6">
                       {/* Card Header */}
                       <div className="mb-4">
-                        <h3 className="font-semibold text-lg mb-1">
-                          {project.nome} {project.cliente && `- ${project.cliente}`}
+                        <h3 className="font-semibold text-lg mb-2 line-clamp-2">
+                          {project.nome}
+                          {project.cliente && (
+                            <span className="text-muted-foreground font-normal text-base"> – {project.cliente}</span>
+                          )}
                         </h3>
-                        <Badge className={stageColors[project.stage as keyof typeof stageColors] || "bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0"}>
-                          {project.stage}
-                        </Badge>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge className={`${getStageColor(project.stage)} px-3 py-1 text-xs font-medium rounded-full`}>
+                            {project.stage || "No Stage"}
+                          </Badge>
+                          {project.tipo_projeto && (
+                            <Badge variant="outline" className="px-3 py-1 text-xs font-medium rounded-full border-muted-foreground/30">
+                              {project.tipo_projeto}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
 
                       {/* Progress */}
