@@ -7,13 +7,13 @@ import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ChevronDown } from "lucide-react";
+import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ArrowRight, Sparkles, TrendingUp, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
+
 const stageColors: Record<string, string> = {
   "Internal Diagnosis": "bg-purple-600 text-white",
   "Development": "bg-blue-600 text-white",
@@ -37,6 +37,7 @@ const getStageColor = (stage: string | null | undefined) => {
   if (!stage) return stageColors["default"];
   return stageColors[stage] || stageColors["default"];
 };
+
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
   const {
@@ -54,24 +55,21 @@ export default function ProjectsDashboard() {
   const [progressRange, setProgressRange] = useState([0, 100]);
   const [searchTerm, setSearchTerm] = useState("");
   const [previewIndex, setPreviewIndex] = useState(0);
+
   const handleCreateProject = () => {
     navigate("/projects/new");
   };
+
   const handleVectorizeProject = async (projectId: string, e: React.MouseEvent) => {
-    e.stopPropagation(); // Evita navegação do card
+    e.stopPropagation();
     await vectorizeProject(projectId);
   };
 
   // Filtrar e ordenar projetos
   const filteredProjects = projects.filter(project => {
-    // Filtro por estágio
     if (stageFilter !== "all" && project.stage !== stageFilter) return false;
-
-    // Filtro por progresso
     const progress = project.progress || 0;
     if (progress < progressRange[0] || progress > progressRange[1]) return false;
-
-    // Filter by title search
     if (searchTerm && !project.nome.toLowerCase().includes(searchTerm.toLowerCase())) return false;
     return true;
   }).sort((a, b) => {
@@ -83,15 +81,13 @@ export default function ProjectsDashboard() {
       case "created_at":
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       default:
-        // updated_at
         return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     }
   });
 
-  // Extrair estágios únicos para o filtro
   const uniqueStages = Array.from(new Set(projects.map(p => p.stage).filter(Boolean)));
 
-  // Get most recent projects for accordion (limit to 3)
+  // Get most recent projects for quick access (limit to 3)
   const recentProjects = [...projects]
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
     .slice(0, 3);
@@ -100,8 +96,9 @@ export default function ProjectsDashboard() {
     const element = document.getElementById("recent-projects-section");
     element?.scrollIntoView({ behavior: "smooth" });
   };
-  return <div className="min-h-full bg-background">
-      
+
+  return (
+    <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Header Section */}
         <div className="flex items-center justify-between">
@@ -113,90 +110,100 @@ export default function ProjectsDashboard() {
               Track and manage all your projects
             </p>
           </div>
-          <Button onClick={handleCreateProject} className="flex items-center gap-2">
+          <Button onClick={handleCreateProject} size="default" className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             New Project
           </Button>
         </div>
 
-        {/* Continue from where you stopped - Accordion */}
+        {/* Continue Where You Stopped - Modern Cards */}
         {recentProjects.length > 0 && (
-          <div>
-            <div className="mb-4">
-              <h2 className="text-2xl font-bold text-foreground mb-1">Continue Where You Stopped</h2>
-              <p className="text-sm text-muted-foreground">Your most recent projects are waiting for you</p>
-            </div>
-            
-            <Card>
-              <CardContent className="p-0">
-                <Accordion type="single" collapsible className="w-full">
-                  {recentProjects.map((project, index) => (
-                    <AccordionItem key={project.id} value={`item-${index}`} className="border-b last:border-0">
-                      <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/50">
-                        <div className="flex items-center justify-between w-full pr-4">
-                          <div className="flex flex-col items-start gap-2">
-                            <span className="font-semibold text-foreground text-left">
-                              {project.nome}
-                              {project.cliente && (
-                                <span className="text-muted-foreground font-normal"> – {project.cliente}</span>
-                              )}
-                            </span>
-                            <div className="flex flex-wrap gap-2">
-                              <Badge className={`${getStageColor(project.stage)} px-3 py-1 text-xs font-medium rounded-full`}>
-                                {project.stage || "No Stage"}
-                              </Badge>
-                              {project.tipo_projeto && (
-                                <Badge variant="outline" className="px-3 py-1 text-xs font-medium rounded-full border-muted-foreground/30">
-                                  {project.tipo_projeto}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <span className="text-sm text-muted-foreground whitespace-nowrap ml-4">
-                            {formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: enUS })}
-                          </span>
-                        </div>
-                      </AccordionTrigger>
-                      <AccordionContent className="px-6 pb-4">
-                        <div className="space-y-4">
-                          <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-4 w-4" />
-                              <span>{project.stages?.length || 0} Stages</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Users className="h-4 w-4" />
-                              <span>{project.team_count || 0} Team</span>
-                            </div>
-                          </div>
-                          <Progress value={project.progress || 0} className="h-2" />
-                          <Button 
-                            onClick={() => navigate(`/projects/${project.id}`)}
-                            className="w-full"
-                            variant="default"
-                          >
-                            View Project Details
-                          </Button>
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
-                
-                <div className="p-4 border-t bg-muted/30">
-                  <Button 
-                    onClick={scrollToRecent}
-                    variant="ghost" 
-                    className="w-full"
-                  >
-                    View More
-                  </Button>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                  <Sparkles className="h-5 w-5 text-primary" />
                 </div>
-              </CardContent>
-            </Card>
+                <div>
+                  <h2 className="text-xl font-semibold text-foreground">Continue Where You Stopped</h2>
+                  <p className="text-sm text-muted-foreground">Your most recent projects</p>
+                </div>
+              </div>
+              <Button variant="ghost" size="sm" onClick={scrollToRecent} className="text-muted-foreground hover:text-foreground">
+                View all
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {recentProjects.map((project, index) => (
+                <Card 
+                  key={project.id}
+                  className="group relative overflow-hidden border-border/50 hover:border-primary/30 hover:shadow-lg transition-all duration-300 cursor-pointer bg-gradient-to-br from-card to-card/80"
+                  onClick={() => navigate(`/projects/${project.id}`)}
+                >
+                  {/* Gradient accent bar */}
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-primary/70 to-primary/40" />
+                  
+                  <CardContent className="p-5">
+                    <div className="space-y-4">
+                      {/* Header */}
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-semibold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors">
+                            {project.nome}
+                          </h3>
+                          <Badge className={`${getStageColor(project.stage)} shrink-0 text-[10px] px-2 py-0.5 font-medium`}>
+                            {project.stage || "Active"}
+                          </Badge>
+                        </div>
+                        {project.cliente && (
+                          <p className="text-sm text-muted-foreground flex items-center gap-1">
+                            <span className="truncate">{project.cliente}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Progress */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Progress</span>
+                          <span className="text-xs font-semibold text-foreground">{project.progress || 0}%</span>
+                        </div>
+                        <Progress value={project.progress || 0} className="h-1.5" />
+                      </div>
+
+                      {/* Footer */}
+                      <div className="flex items-center justify-between pt-2 border-t border-border/50">
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            <span>{project.stages?.length || 0}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            <span>{project.team_count || 0}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-primary transition-colors">
+                          <span>Open</span>
+                          <ArrowRight className="h-3 w-3 transform group-hover:translate-x-0.5 transition-transform" />
+                        </div>
+                      </div>
+
+                      {/* Updated time badge */}
+                      <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span className="text-[10px] text-muted-foreground bg-muted/80 px-2 py-0.5 rounded-full">
+                          {formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: enUS })}
+                        </span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           </div>
         )}
-
         {/* Projects Section */}
         <Card id="recent-projects-section">
           <CardHeader className="border-b">
