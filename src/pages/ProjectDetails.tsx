@@ -191,13 +191,17 @@ export default function ProjectDetails() {
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-4">
                   {(() => {
-                    // Group stages by category
+                    // Group stages by category (only stages with categories)
                     const stagesByCategory = project.stages.reduce((acc: any, stage: any) => {
-                      const categoryKey = stage.stage_categories?.name || 'Uncategorized';
+                      // Skip stages without category
+                      if (!stage.stage_categories?.name) {
+                        return acc;
+                      }
+                      const categoryKey = stage.stage_categories.name;
                       if (!acc[categoryKey]) {
                         acc[categoryKey] = {
                           name: categoryKey,
-                          color: stage.stage_categories?.color || '#6366f1',
+                          color: stage.stage_categories.color || '#6366f1',
                           stages: []
                         };
                       }
@@ -205,9 +209,15 @@ export default function ProjectDetails() {
                       return acc;
                     }, {});
 
+                    // Get stages without category
+                    const uncategorizedStages = project.stages.filter((stage: any) => !stage.stage_categories?.name);
+
                     return (
-                      <Accordion type="multiple" className="space-y-4">
-                        {Object.values(stagesByCategory).map((category: any) => (
+                      <div className="space-y-4">
+                        {/* Categorized stages with accordion */}
+                        {Object.keys(stagesByCategory).length > 0 && (
+                          <Accordion type="multiple" className="space-y-4">
+                            {Object.values(stagesByCategory).map((category: any) => (
                           <AccordionItem 
                             key={category.name} 
                             value={category.name}
@@ -313,8 +323,76 @@ export default function ProjectDetails() {
                               </div>
                             </AccordionContent>
                           </AccordionItem>
-                        ))}
-                      </Accordion>
+                            ))}
+                          </Accordion>
+                        )}
+
+                        {/* Uncategorized stages without header - just show the stages directly */}
+                        {uncategorizedStages.length > 0 && (
+                          <div className="space-y-4">
+                            {uncategorizedStages.map((stage: any, index: number) => {
+                              const startDate = new Date(stage.inicio);
+                              const endDate = new Date(stage.fim_previsto);
+                              const now = new Date();
+
+                              let status: keyof typeof stageStatusColors;
+                              if (stage.status === 'completed') {
+                                status = 'completed';
+                              } else if (stage.status === 'pending') {
+                                status = 'pending';
+                              } else if (endDate < now) {
+                                status = 'completed';
+                              } else if (startDate <= now && now <= endDate) {
+                                status = 'in_progress';
+                              } else {
+                                status = 'pending';
+                              }
+                              return (
+                                <div key={stage.id} className="flex gap-4 border rounded-lg p-4 bg-background">
+                                  <div className="flex flex-col items-center">
+                                    <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-blue-500 border-blue-500 text-white' : 'bg-background border-muted-foreground text-muted-foreground'}`}>
+                                      {status === 'completed' ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="flex-1">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-semibold">{stage.nome}</span>
+                                        <Badge variant="secondary" className="text-xs">
+                                          {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
+                                        </Badge>
+                                      </div>
+                                      <Badge variant="outline" className={stageStatusColors[status]}>
+                                        {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
+                                      </Badge>
+                                    </div>
+                                    
+                                    {stage.descricao && (
+                                      <p className="text-sm text-muted-foreground mb-3">
+                                        {stage.descricao}
+                                      </p>
+                                    )}
+                                    
+                                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                                      <div className="flex items-center gap-1">
+                                        <Calendar className="h-3 w-3" />
+                                        {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
+                                      </div>
+                                      {stage.responsavel_email && (
+                                        <div className="flex items-center gap-1">
+                                          <Users className="h-3 w-3" />
+                                          {stage.responsavel_email}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     );
                   })()}
                 </AccordionContent>
