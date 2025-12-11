@@ -146,21 +146,21 @@ export default function ProjectsDashboard() {
                   <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-primary/70 to-primary/40" />
                   
                   <CardContent className="p-5">
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                       {/* Header */}
                       <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-semibold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors">
-                            {project.nome}
-                          </h3>
-                          <Badge className={`${getStageColor(project.stage)} shrink-0 text-[10px] px-2 py-0.5 font-medium`}>
-                            {project.stage || "Active"}
-                          </Badge>
-                        </div>
+                        <h3 className="font-semibold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors pr-2">
+                          {project.nome}
+                        </h3>
                         {project.cliente && (
-                          <p className="text-sm text-muted-foreground flex items-center gap-1">
-                            <span className="truncate">{project.cliente}</span>
+                          <p className="text-sm text-muted-foreground truncate">
+                            {project.cliente}
                           </p>
+                        )}
+                        {project.stage && (
+                          <span className="inline-flex items-center text-[10px] font-medium text-primary/80 bg-primary/10 px-2 py-0.5 rounded-md w-fit">
+                            {project.stage}
+                          </span>
                         )}
                       </div>
 
@@ -189,13 +189,6 @@ export default function ProjectsDashboard() {
                           <span>Open</span>
                           <ArrowRight className="h-3 w-3 transform group-hover:translate-x-0.5 transition-transform" />
                         </div>
-                      </div>
-
-                      {/* Updated time badge */}
-                      <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="text-[10px] text-muted-foreground bg-muted/80 px-2 py-0.5 rounded-full">
-                          {formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: enUS })}
-                        </span>
                       </div>
                     </div>
                   </CardContent>
