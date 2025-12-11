@@ -1,15 +1,18 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
-import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle, FileCheck } from "lucide-react";
+import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle, FileCheck, UserCog } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ProjectChat } from "./ProjectChat";
 import { StageApprovalSection } from "./StageApprovalSection";
 import { DocumentApprovalsSection } from "./DocumentApprovalsSection";
+import { SelectPMPOModal } from "./SelectPMPOModal";
+import { useState, useEffect } from "react";
 
 interface ProjectViewModalProps {
   projectId: string | null;
@@ -18,6 +21,9 @@ interface ProjectViewModalProps {
 }
 
 export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewModalProps) {
+  const [pmpoModalOpen, setPmpoModalOpen] = useState(false);
+  const queryClient = useQueryClient();
+
   const { data: project, isLoading } = useQuery({
     queryKey: ['project-details', projectId],
     queryFn: async () => {
@@ -51,6 +57,30 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     },
     enabled: !!projectId && open,
   });
+
+  // Fetch PM/PO profile if assigned
+  const { data: pmpoProfile } = useQuery({
+    queryKey: ['pmpo-profile', project?.pm_po_id],
+    queryFn: async () => {
+      if (!project?.pm_po_id) return null;
+      
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, display_name, email, cargo')
+        .eq('id', project.pm_po_id)
+        .single();
+
+      if (error) return null;
+      return data;
+    },
+    enabled: !!project?.pm_po_id,
+  });
+
+  // Invalidate queries when PM/PO modal closes
+  const handlePmpoModalClose = () => {
+    setPmpoModalOpen(false);
+    queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
+  };
 
   if (!open || !projectId) return null;
 
@@ -97,6 +127,34 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                       <p className="text-sm text-muted-foreground">Created</p>
                       <p className="text-sm">{project?.created_at ? format(new Date(project.created_at), 'PPP') : 'N/A'}</p>
                     </div>
+                  </div>
+
+                  {/* PM/PO Assignment */}
+                  <div className="space-y-2 p-3 bg-muted/50 rounded-lg border border-border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <UserCog className="h-4 w-4 text-muted-foreground" />
+                        <p className="text-sm font-medium">PM/PO Responsible</p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPmpoModalOpen(true)}
+                      >
+                        {pmpoProfile ? 'Change' : 'Assign'}
+                      </Button>
+                    </div>
+                    {pmpoProfile ? (
+                      <div className="text-sm">
+                        <p className="font-medium">{pmpoProfile.display_name}</p>
+                        <p className="text-muted-foreground">{pmpoProfile.email}</p>
+                        {pmpoProfile.cargo && (
+                          <p className="text-xs text-muted-foreground">{pmpoProfile.cargo}</p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No PM/PO assigned</p>
+                    )}
                   </div>
 
                   {project?.descricao && (
@@ -283,6 +341,14 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
           </div>
         )}
       </DialogContent>
+
+      {/* PM/PO Selection Modal */}
+      <SelectPMPOModal
+        open={pmpoModalOpen}
+        onClose={handlePmpoModalClose}
+        projectId={projectId}
+        currentPMPO={project?.pm_po_id || undefined}
+      />
     </Dialog>
   );
 }

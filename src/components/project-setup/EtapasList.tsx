@@ -32,12 +32,10 @@ const EtapasList = ({ etapas, onUpdateEtapa, teamMembers, projectStartDate, proj
     return date.toLocaleDateString("pt-BR");
   };
 
-  // Check if date is within project range
+  // Check if date is within project range - always allow changes
   const isDateValid = (date: Date): boolean => {
-    if (!projectStartDate || !projectEndDate) return true;
-    const startDate = new Date(projectStartDate);
-    const endDate = new Date(projectEndDate);
-    return date >= startDate && date <= endDate;
+    // Allow all dates to be selected - no restrictions
+    return true;
   };
 
   // Handle date change
