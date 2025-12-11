@@ -286,7 +286,7 @@ export default function KnowledgeManagement() {
               placeholder="Search across all knowledge base..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
+              className="pl-10 bg-background"
             />
           </div>
           <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -297,10 +297,10 @@ export default function KnowledgeManagement() {
         {/* Content Tabs */}
         <Tabs defaultValue="by-project" className="space-y-6">
           <TabsList>
-            <TabsTrigger value="by-project" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">By Project</TabsTrigger>
-            <TabsTrigger value="project-docs">Project Documents</TabsTrigger>
-            <TabsTrigger value="agent-docs">Agent Documents</TabsTrigger>
-            <TabsTrigger value="semantic-search">
+            <TabsTrigger value="by-project" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">By Project</TabsTrigger>
+            <TabsTrigger value="project-docs" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Project Documents</TabsTrigger>
+            <TabsTrigger value="agent-docs" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Agent Documents</TabsTrigger>
+            <TabsTrigger value="semantic-search" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Sparkles className="h-5 w-5 mr-2" />
               Semantic Search
             </TabsTrigger>
