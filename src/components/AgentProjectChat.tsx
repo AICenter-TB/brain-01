@@ -164,12 +164,13 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     }
   };
 
-  const handleSendMessage = async () => {
-    if (!newMessage.trim() || !user) return;
+  const handleSendMessage = async (messageOverride?: string) => {
+    const messageToSend = messageOverride || newMessage;
+    if (!messageToSend.trim() || !user) return;
 
     const userMessage: ChatMessage = {
       id: `temp-${Date.now()}`,
-      content: newMessage,
+      content: messageToSend,
       role: 'user',
       timestamp: new Date()
     };
@@ -397,58 +398,78 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     <p className="text-sm">The agent has access to the project's vectorized data and the documents you select.</p>
                   </div>
                 ) : (
-                  messages.map((message) => (
-                    <div key={message.id}>
-                      <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                       <div className="flex flex-col gap-2 max-w-[80%] w-auto">
-                          <div className={`rounded-lg px-4 py-2 ${
-                            message.role === 'user'
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-muted'
-                          }`}>
-                            {message.role === 'assistant' ? (
-                              <div className="overflow-x-auto">
-                                <FormattedText text={message.content} />
-                              </div>
-                            ) : (
-                              <p className="text-sm break-words">{message.content}</p>
-                            )}
-                            <p className="text-xs opacity-70 mt-1">
-                              {message.timestamp.toLocaleTimeString()}
-                            </p>
-                          </div>
-                          {message.role === 'assistant' && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="self-start gap-2 text-xs h-7"
-                              disabled={isGeneratingDoc}
-                              onClick={async () => {
-                                const result = await generateDocument(
-                                  message.content,
-                                  agent.name,
-                                  projectId,
-                                  agent.id,
-                                  message.id
-                                );
-                                if (result.success) {
-                                  await loadProjectDocuments();
-                                  onNewResult?.();
-                                }
-                              }}
-                            >
-                              {isGeneratingDoc ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
+                  messages.map((message, index) => {
+                    // Detecta se a mensagem do assistente pede confirmação
+                    const needsConfirmation = message.role === 'assistant' && 
+                      index === messages.length - 1 && // Apenas última mensagem
+                      /posso prosseguir|pode prosseguir|deseja continuar|quer que eu continue|devo continuar|devo prosseguir|posso continuar|confirma|confirmar|gostaria que eu|quer que eu|deseja que eu|\?$/i.test(message.content);
+
+                    return (
+                      <div key={message.id}>
+                        <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                         <div className="flex flex-col gap-2 max-w-[80%] w-auto">
+                            <div className={`rounded-lg px-4 py-2 ${
+                              message.role === 'user'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted'
+                            }`}>
+                              {message.role === 'assistant' ? (
+                                <div className="overflow-x-auto">
+                                  <FormattedText text={message.content} />
+                                </div>
                               ) : (
-                                <FileCheck className="h-3 w-3" />
+                                <p className="text-sm break-words">{message.content}</p>
                               )}
-                              Generate Document
-                            </Button>
-                          )}
+                              <p className="text-xs opacity-70 mt-1">
+                                {message.timestamp.toLocaleTimeString()}
+                              </p>
+                            </div>
+                            {message.role === 'assistant' && (
+                              <div className="flex flex-wrap gap-2">
+                                {needsConfirmation && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="self-start gap-2 text-xs h-7 border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground"
+                                    disabled={isLoading}
+                                    onClick={() => handleSendMessage("Sim, pode prosseguir.")}
+                                  >
+                                    Prossiga
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="self-start gap-2 text-xs h-7"
+                                  disabled={isGeneratingDoc}
+                                  onClick={async () => {
+                                    const result = await generateDocument(
+                                      message.content,
+                                      agent.name,
+                                      projectId,
+                                      agent.id,
+                                      message.id
+                                    );
+                                    if (result.success) {
+                                      await loadProjectDocuments();
+                                      onNewResult?.();
+                                    }
+                                  }}
+                                >
+                                  {isGeneratingDoc ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <FileCheck className="h-3 w-3" />
+                                  )}
+                                  Generate Document
+                                </Button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
                 {isLoading && (
                   <div className="flex justify-start">
@@ -476,7 +497,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   onTranscription={(text) => setNewMessage(prev => prev + (prev ? ' ' : '') + text)}
                 />
                 <Button 
-                  onClick={handleSendMessage} 
+                  onClick={() => handleSendMessage()} 
                   disabled={isLoading || !newMessage.trim()}
                 >
                   {isLoading ? (

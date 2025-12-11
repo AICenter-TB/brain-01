@@ -113,10 +113,11 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
     }
   };
 
-  const sendMessage = async () => {
-    if (!inputMessage.trim() || !selectedProjectId) return;
+  const sendMessage = async (messageOverride?: string) => {
+    const messageToSend = messageOverride || inputMessage;
+    if (!messageToSend.trim() || !selectedProjectId) return;
 
-    const userMessage = inputMessage.trim();
+    const userMessage = messageToSend.trim();
     setInputMessage("");
     setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
     setIsLoading(true);
@@ -200,6 +201,12 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
     }
   };
 
+  // Detecta se a mensagem pede confirmação
+  const needsConfirmation = (content: string, index: number) => {
+    return index === messages.length - 1 && 
+      /posso prosseguir|pode prosseguir|deseja continuar|quer que eu continue|devo continuar|devo prosseguir|posso continuar|confirma|confirmar|gostaria que eu|quer que eu|deseja que eu|\?$/i.test(content);
+  };
+
   const handleTranscription = (text: string) => {
     setInputMessage(text);
     toast({
@@ -272,17 +279,30 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
                   key={index}
                   className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div
-                    className={`max-w-[80%] rounded-lg p-4 ${
-                      message.role === 'user'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted'
-                    }`}
-                  >
-                    {message.role === 'assistant' ? (
-                      <FormattedText text={message.content} />
-                    ) : (
-                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                  <div className="flex flex-col gap-2">
+                    <div
+                      className={`max-w-[80%] rounded-lg p-4 ${
+                        message.role === 'user'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted'
+                      }`}
+                    >
+                      {message.role === 'assistant' ? (
+                        <FormattedText text={message.content} />
+                      ) : (
+                        <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      )}
+                    </div>
+                    {message.role === 'assistant' && needsConfirmation(message.content, index) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="self-start gap-2 text-xs h-7 border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground"
+                        disabled={isLoading}
+                        onClick={() => sendMessage("Sim, pode prosseguir.")}
+                      >
+                        Prossiga
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -317,7 +337,7 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
               disabled={!selectedProjectId || isLoading}
             />
             <Button 
-              onClick={sendMessage} 
+              onClick={() => sendMessage()} 
               disabled={isLoading || !inputMessage.trim() || !selectedProjectId}
             >
               {isLoading ? (
