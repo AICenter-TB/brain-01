@@ -298,11 +298,13 @@ export function AppSidebar() {
             className="w-full justify-start gap-3 px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           >
-            {theme === "dark" ? (
-              <Sun className="h-5 w-5" />
-            ) : (
-              <Moon className="h-5 w-5" />
-            )}
+            <div className="flex items-center justify-center w-8">
+              {theme === "dark" ? (
+                <Sun className="h-5 w-5" />
+              ) : (
+                <Moon className="h-5 w-5" />
+              )}
+            </div>
             <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
           </Button>
         )}
@@ -356,7 +358,9 @@ export function AppSidebar() {
             className="w-full justify-start gap-3 px-3 py-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
             onClick={() => signOut()}
           >
-            <LogOut className="h-5 w-5" />
+            <div className="flex items-center justify-center w-8">
+              <LogOut className="h-5 w-5" />
+            </div>
             <span>Sign Out</span>
           </Button>
         )}
