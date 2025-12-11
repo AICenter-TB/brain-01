@@ -161,23 +161,12 @@ export default function PMDashboard() {
   return (
     <div className="min-h-full bg-background">
       <div className="container mx-auto px-4 py-8">
-        {/* Header with search */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>
-            <p className="text-muted-foreground">
-              This interface aims to provide an overview for project leaders and managers.
-            </p>
-          </div>
-          <div className="relative w-full md:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search projects..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>
+          <p className="text-muted-foreground">
+            This interface aims to provide an overview for project leaders and managers.
+          </p>
         </div>
 
         {/* Stats Cards */}
@@ -330,6 +319,15 @@ export default function PMDashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Ongoing Projects</CardTitle>
+              <div className="relative mt-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search projects..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {filteredProjects.length > 0 ? (
