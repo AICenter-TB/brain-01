@@ -206,6 +206,21 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     });
   };
 
+  const handleRoleChange = (index: number, newRole: ProjectRole) => {
+    const updatedMembers = [...teamMembers];
+    updatedMembers[index] = {
+      ...updatedMembers[index],
+      papel: newRole,
+      permissoes: ROLE_TEMPLATES[newRole]
+    };
+    setTeamMembers(updatedMembers);
+    
+    toast({
+      title: "Role updated",
+      description: `${updatedMembers[index].nome}'s role changed to ${newRole}.`
+    });
+  };
+
   const togglePermission = (permission: Permission) => {
     if (permissoes.includes(permission)) {
       setPermissoes(permissoes.filter(p => p !== permission));
@@ -398,6 +413,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           members={teamMembers}
           onEdit={handleEditMember}
           onRemove={handleRemoveMember}
+          onRoleChange={handleRoleChange}
         />
       </div>
 
