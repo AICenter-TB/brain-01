@@ -161,56 +161,76 @@ export default function PMDashboard() {
   return (
     <div className="min-h-full bg-background">
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>
-          <p className="text-muted-foreground">
-            This interface aims to provide an overview for project leaders and managers.
-          </p>
+        {/* Header with search */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>
+            <p className="text-muted-foreground">
+              This interface aims to provide an overview for project leaders and managers.
+            </p>
+          </div>
+          <div className="relative w-full md:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search projects..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Projects</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{projectsStats?.totalProjects || 0}</div>
-              <p className="text-xs text-muted-foreground mt-1">All projects in system</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <Card className="relative overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-1">Total Projects</p>
+                  <div className="text-2xl font-bold">{projectsStats?.totalProjects || 0}</div>
+                  <p className="text-[10px] text-muted-foreground mt-1">All projects in system</p>
+                </div>
+                <Users className="h-4 w-4 text-muted-foreground/50" />
+              </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Active Projects</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{projectsStats?.activeProjects || 0}</div>
-              <p className="text-xs text-muted-foreground mt-1">Currently running</p>
+          <Card className="relative overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-1">Active Projects</p>
+                  <div className="text-2xl font-bold">{projectsStats?.activeProjects || 0}</div>
+                  <p className="text-[10px] text-muted-foreground mt-1">Currently running</p>
+                </div>
+                <TrendingUp className="h-4 w-4 text-muted-foreground/50" />
+              </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Completion Rate</CardTitle>
-              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{projectsStats?.completionRate || 0}%</div>
-              <Progress value={projectsStats?.completionRate || 0} className="mt-2" />
+          <Card className="relative overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <p className="text-xs font-medium text-muted-foreground mb-1">Completion Rate</p>
+                  <div className="text-2xl font-bold">{projectsStats?.completionRate || 0}%</div>
+                  <Progress value={projectsStats?.completionRate || 0} className="mt-2 h-1.5" />
+                </div>
+                <CheckCircle2 className="h-4 w-4 text-muted-foreground/50" />
+              </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Completed Projects</CardTitle>
-              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{projectsStats?.completedProjects || 0}</div>
-              <p className="text-xs text-muted-foreground mt-1">Total finished</p>
+          <Card className="relative overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-1">Completed Projects</p>
+                  <div className="text-2xl font-bold">{projectsStats?.completedProjects || 0}</div>
+                  <p className="text-[10px] text-muted-foreground mt-1">Total finished</p>
+                </div>
+                <CheckCircle2 className="h-4 w-4 text-muted-foreground/50" />
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -310,15 +330,6 @@ export default function PMDashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Ongoing Projects</CardTitle>
-              <div className="relative mt-4">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search projects..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {filteredProjects.length > 0 ? (
