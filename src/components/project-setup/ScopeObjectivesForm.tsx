@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Info, Plus, X } from "lucide-react";
+import { Upload, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -305,7 +305,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           )}
           
           {errors.areasFoco && (
-            <p className="text-destructive text-sm">{errors.areasFoco.message}</p>
+            <p className="text-destructive text-sm font-medium bg-destructive/10 px-3 py-2 rounded-md border border-destructive/20">{errors.areasFoco.message}</p>
           )}
         </div>
 
@@ -410,7 +410,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
           )}
           
           {errors.objetivosEspecificos && (
-            <p className="text-destructive text-sm">{errors.objetivosEspecificos.message}</p>
+            <p className="text-destructive text-sm font-medium bg-destructive/10 px-3 py-2 rounded-md border border-destructive/20">{errors.objetivosEspecificos.message}</p>
           )}
         </div>
 
@@ -431,7 +431,7 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                 className={errors.dataInicio ? "border-destructive" : ""}
               />
               {errors.dataInicio && (
-                <p className="text-destructive text-sm">{errors.dataInicio.message}</p>
+                <p className="text-destructive text-sm font-medium bg-destructive/10 px-3 py-2 rounded-md border border-destructive/20">{errors.dataInicio.message}</p>
               )}
             </div>
 
@@ -447,19 +447,10 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                 className={errors.dataFimPrevista ? "border-destructive" : ""}
               />
               {errors.dataFimPrevista && (
-                <p className="text-destructive text-sm">{errors.dataFimPrevista.message}</p>
+                <p className="text-destructive text-sm font-medium bg-destructive/10 px-3 py-2 rounded-md border border-destructive/20">{errors.dataFimPrevista.message}</p>
               )}
             </div>
           </div>
-        </div>
-
-
-        {/* Hint */}
-        <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border">
-          <Info className="w-5 h-5 text-muted-foreground mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Define specific and measurable objectives to facilitate tracking and evaluation of results.
-          </p>
         </div>
       </form>
     </div>
