@@ -29,10 +29,12 @@ const BasicInfoForm = ({
   } = useToast();
   const { clients, isLoading: clientsLoading, createClient } = useClients();
   const { projectTypes, isLoading: projectTypesLoading } = useProjectTypes();
-  const { sectors, isLoading: sectorsLoading } = useSectors();
+  const { sectors, isLoading: sectorsLoading, createSector } = useSectors();
   
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
+  const [isCreatingNewSector, setIsCreatingNewSector] = useState(false);
+  const [newSectorName, setNewSectorName] = useState("");
   const [pmpoUsers, setPmpoUsers] = useState<Array<{ id: string; display_name: string | null; email: string | null; cargo: string | null }>>([]);
   const [pmpoLoading, setPmpoLoading] = useState(true);
   const {
@@ -105,6 +107,28 @@ const BasicInfoForm = ({
       }
     }
   };
+  
+  const handleCreateNewSector = async () => {
+    if (newSectorName.trim()) {
+      const newSector = await createSector(newSectorName.trim());
+      if (newSector) {
+        setValue("setor", newSector.name);
+        setNewSectorName("");
+        setIsCreatingNewSector(false);
+      }
+    }
+  };
+
+  const handleSectorChange = (value: string) => {
+    if (value === "create-new") {
+      setIsCreatingNewSector(true);
+      setValue("setor", "");
+    } else {
+      setValue("setor", value);
+      setIsCreatingNewSector(false);
+    }
+  };
+
   const handleClientChange = (value: string) => {
     if (value === "create-new") {
       setIsCreatingNewClient(true);
@@ -114,6 +138,7 @@ const BasicInfoForm = ({
       setIsCreatingNewClient(false);
     }
   };
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -283,22 +308,52 @@ const BasicInfoForm = ({
             <Label htmlFor="setor" className="text-sm font-medium text-foreground">
               Sector/Industry *
             </Label>
-            <Select value={watchedValues.setor} onValueChange={value => setValue("setor", value)}>
-              <SelectTrigger className={errors.setor ? "border-destructive" : ""}>
-                <SelectValue placeholder="Select sector" />
-              </SelectTrigger>
-              <SelectContent>
-                {sectorsLoading ? (
-                  <SelectItem value="loading" disabled>Loading...</SelectItem>
-                ) : (
-                  sectors.map(sector => (
-                    <SelectItem key={sector.id} value={sector.name}>
+            {!isCreatingNewSector ? (
+              <Select onValueChange={handleSectorChange} value={watchedValues.setor || ""} disabled={sectorsLoading}>
+                <SelectTrigger className={errors.setor ? "border-destructive" : ""}>
+                  <SelectValue placeholder={sectorsLoading ? "Loading sectors..." : "Select sector"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sectors.map(sector => (
+                    <SelectItem key={`sector-${sector.id}`} value={sector.name}>
                       {sector.name}
                     </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
+                  ))}
+                  <SelectItem value="create-new">
+                    + Create new sector
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={newSectorName}
+                  onChange={e => setNewSectorName(e.target.value)}
+                  placeholder="Enter new sector name"
+                  className={errors.setor ? "border-destructive" : ""}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCreateNewSector();
+                    }
+                  }}
+                />
+                <Button type="button" variant="outline" size="icon" onClick={handleCreateNewSector} disabled={!newSectorName.trim()}>
+                  <Plus className="w-4 h-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setIsCreatingNewSector(false);
+                    setNewSectorName("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
             {errors.setor && <p className="text-destructive text-sm">{errors.setor.message}</p>}
           </div>
         </div>

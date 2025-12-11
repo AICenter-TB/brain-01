@@ -1,15 +1,18 @@
 import { Pencil, Trash2, User, Mail, Shield, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type TeamMemberFormData } from "@/lib/validation/projectSchemas";
+import { PROJECT_ROLES, type ProjectRole } from "@/lib/roles";
 
 interface TeamListProps {
   members: TeamMemberFormData[];
   onEdit: (index: number) => void;
   onRemove: (index: number) => void;
+  onRoleChange?: (index: number, newRole: ProjectRole) => void;
 }
 
-const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
+const TeamList = ({ members, onEdit, onRemove, onRoleChange }: TeamListProps) => {
   if (members.length === 0) {
     return (
       <div className="text-center py-12 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
@@ -57,12 +60,30 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
               </div>
               
               <div className="col-span-2">
-                <Badge 
-                  variant={member.papel === "Owner" ? "default" : "secondary"}
-                  className={member.papel === "Owner" ? "bg-primary hover:bg-primary/90" : ""}
-                >
-                  {member.papel}
-                </Badge>
+                {onRoleChange ? (
+                  <Select
+                    value={member.papel}
+                    onValueChange={(value) => onRoleChange(index, value as ProjectRole)}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROJECT_ROLES.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {role}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Badge 
+                    variant={member.papel === "Owner" ? "default" : "secondary"}
+                    className={member.papel === "Owner" ? "bg-primary hover:bg-primary/90" : ""}
+                  >
+                    {member.papel}
+                  </Badge>
+                )}
               </div>
               
               <div className="col-span-3">
@@ -149,12 +170,30 @@ const TeamList = ({ members, onEdit, onRemove }: TeamListProps) => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-muted-foreground" />
-                <Badge 
-                  variant={member.papel === "Owner" ? "default" : "secondary"}
-                  className={member.papel === "Owner" ? "bg-primary hover:bg-primary/90" : ""}
-                >
-                  {member.papel}
-                </Badge>
+                {onRoleChange ? (
+                  <Select
+                    value={member.papel}
+                    onValueChange={(value) => onRoleChange(index, value as ProjectRole)}
+                  >
+                    <SelectTrigger className="h-8 text-xs min-w-[140px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROJECT_ROLES.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {role}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Badge 
+                    variant={member.papel === "Owner" ? "default" : "secondary"}
+                    className={member.papel === "Owner" ? "bg-primary hover:bg-primary/90" : ""}
+                  >
+                    {member.papel}
+                  </Badge>
+                )}
               </div>
             </div>
             
