@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle, FileCheck, UserCog } from "lucide-react";
+import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle, FileCheck, UserCog, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -12,7 +12,9 @@ import { ProjectChat } from "./ProjectChat";
 import { StageApprovalSection } from "./StageApprovalSection";
 import { DocumentApprovalsSection } from "./DocumentApprovalsSection";
 import { SelectPMPOModal } from "./SelectPMPOModal";
+import { ProjectEditModal } from "./ProjectEditModal";
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 
 interface ProjectViewModalProps {
   projectId: string | null;
@@ -22,7 +24,9 @@ interface ProjectViewModalProps {
 
 export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewModalProps) {
   const [pmpoModalOpen, setPmpoModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const queryClient = useQueryClient();
+  const { user, isAdmin } = useAuth();
 
   const { data: project, isLoading } = useQuery({
     queryKey: ['project-details', projectId],
@@ -87,8 +91,19 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl max-h-[90vh]">
-        <DialogHeader>
+        <DialogHeader className="flex flex-row items-center justify-between">
           <DialogTitle className="text-2xl">{project?.nome || 'Project Details'}</DialogTitle>
+          {(isAdmin || user?.id === project?.user_id || user?.id === project?.pm_po_id) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditModalOpen(true)}
+              className="ml-4"
+            >
+              <Pencil className="h-4 w-4 mr-2" />
+              Edit Project
+            </Button>
+          )}
         </DialogHeader>
 
         {isLoading ? (
@@ -348,6 +363,13 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
         onClose={handlePmpoModalClose}
         projectId={projectId}
         currentPMPO={project?.pm_po_id || undefined}
+      />
+
+      {/* Project Edit Modal */}
+      <ProjectEditModal
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        project={project}
       />
     </Dialog>
   );
