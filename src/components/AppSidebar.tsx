@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Plus,
   LayoutDashboard,
@@ -14,8 +16,10 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Moon,
   Sun,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +27,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import brainLogoLight from "@/assets/brain-logo.png";
 import brainLogoDark from "@/assets/brain-logo-dark.png";
 
@@ -31,14 +40,34 @@ interface NavItem {
   icon: React.ElementType;
   href: string;
   show: boolean;
+  hasSubmenu?: boolean;
 }
 
 export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, signOut, isAdmin } = useAuth();
   const { canAccessPMDashboard } = useUserProfile();
   const { theme, setTheme } = useTheme();
+
+  // Fetch user's recent projects
+  const { data: recentProjects } = useQuery({
+    queryKey: ['sidebar-projects', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data, error } = await supabase
+        .from('projects')
+        .select('id, nome, cliente')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!user?.id,
+  });
 
   const navItems: NavItem[] = [
     {
@@ -58,6 +87,7 @@ export function AppSidebar() {
       icon: FolderKanban,
       href: "/projects",
       show: true,
+      hasSubmenu: true,
     },
     {
       title: "BackOffice",
@@ -92,6 +122,56 @@ export function AppSidebar() {
   const NavLink = ({ item }: { item: NavItem }) => {
     const active = isActive(item.href);
     const Icon = item.icon;
+
+    // Special handling for My Projects with submenu
+    if (item.hasSubmenu && !collapsed) {
+      return (
+        <Collapsible open={projectsOpen} onOpenChange={setProjectsOpen}>
+          <CollapsibleTrigger asChild>
+            <button
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 w-full",
+                active
+                  ? "bg-primary text-primary-foreground shadow-md"
+                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              )}
+            >
+              <Icon className={cn("h-5 w-5 shrink-0", active && "text-primary-foreground")} />
+              <span className="truncate flex-1 text-left">{item.title}</span>
+              <ChevronDown className={cn(
+                "h-4 w-4 transition-transform duration-200",
+                projectsOpen && "rotate-180"
+              )} />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pl-4 mt-1 space-y-1">
+            <Link
+              to="/projects"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            >
+              <span>View All Projects</span>
+            </Link>
+            {recentProjects && recentProjects.length > 0 && (
+              <>
+                <div className="px-3 py-1 text-xs text-muted-foreground/60 font-medium">
+                  Recent Projects
+                </div>
+                {recentProjects.map((project) => (
+                  <Link
+                    key={project.id}
+                    to={`/projects/${project.id}`}
+                    className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors group"
+                  >
+                    <span className="truncate flex-1">{project.nome}</span>
+                    <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </Link>
+                ))}
+              </>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      );
+    }
 
     const linkContent = (
       <Link
