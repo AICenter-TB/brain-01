@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import { SemanticSearch } from "@/components/SemanticSearch";
 export default function KnowledgeManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const exportToPDF = (title: string, content: string, metadata?: any) => {
     try {
@@ -166,16 +168,22 @@ export default function KnowledgeManagement() {
       ...(agentDocuments?.map(d => d.project_id) || [])
     ]).size;
 
-    // Documents by project
-    const docsByProject: { [key: string]: number } = {};
+    // Documents by project with project ID
+    const docsByProject: { [key: string]: { count: number; projectId: string | null } } = {};
     documents?.forEach(doc => {
       const projectName = doc.projects?.nome || 'Unknown';
-      docsByProject[projectName] = (docsByProject[projectName] || 0) + 1;
+      if (!docsByProject[projectName]) {
+        docsByProject[projectName] = { count: 0, projectId: doc.project_id };
+      }
+      docsByProject[projectName].count += 1;
     });
     agentDocuments?.forEach(doc => {
       const project = projects?.find(p => p.id === doc.project_id);
       const projectName = project?.nome || 'Unknown';
-      docsByProject[projectName] = (docsByProject[projectName] || 0) + 1;
+      if (!docsByProject[projectName]) {
+        docsByProject[projectName] = { count: 0, projectId: doc.project_id };
+      }
+      docsByProject[projectName].count += 1;
     });
 
     return {
@@ -185,7 +193,7 @@ export default function KnowledgeManagement() {
       agentDocuments: agentDocuments?.length || 0,
       docsByProject
     };
-  }, [documents, agentDocuments]);
+  }, [documents, agentDocuments, projects]);
 
   return (
     <div className="min-h-full bg-background">
@@ -324,18 +332,22 @@ export default function KnowledgeManagement() {
               </div>
             ) : (
               <div className="grid gap-6">
-                {Object.entries(analytics.docsByProject).map(([projectName, count]) => (
-                  <Card key={projectName}>
+                {Object.entries(analytics.docsByProject).map(([projectName, data]) => (
+                  <Card 
+                    key={projectName} 
+                    className="cursor-pointer hover:border-primary/50 hover:shadow-md transition-all"
+                    onClick={() => data.projectId && navigate(`/projects/${data.projectId}`)}
+                  >
                     <CardHeader>
                       <CardTitle className="flex items-center justify-between">
                         <span>{projectName}</span>
-                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90">{count} documents</Badge>
+                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90">{data.count} documents</Badge>
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">
-                          Total of {count} documents in this project
+                          Total of {data.count} documents in this project
                         </p>
                       </div>
                     </CardContent>
