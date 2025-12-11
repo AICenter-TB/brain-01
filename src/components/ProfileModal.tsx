@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +32,13 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   const { user } = useAuth();
   const { profile } = useUserProfile();
   const [activeTab, setActiveTab] = useState(defaultTab);
+
+  // Sync activeTab when defaultTab changes or dialog opens
+  useEffect(() => {
+    if (open) {
+      setActiveTab(defaultTab);
+    }
+  }, [open, defaultTab]);
   const [displayName, setDisplayName] = useState(profile?.display_name || "");
   const [cargo, setCargo] = useState(profile?.cargo || "");
   const [bio, setBio] = useState(profile?.bio || "");

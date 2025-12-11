@@ -138,7 +138,7 @@ const Header = () => {
         open={profileModalOpen} 
         onOpenChange={(open) => {
           setProfileModalOpen(open);
-          if (open) setProfileTab("profile");
+          if (!open) setProfileTab("profile");
         }}
         defaultTab={profileTab}
       />
