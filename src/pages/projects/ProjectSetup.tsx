@@ -297,6 +297,19 @@ const ProjectSetup = () => {
   };
 
   const handleStepClick = (step: number) => {
+    // Only allow clicking on completed steps or the next sequential step
+    const validatedSteps = getValidatedSteps();
+    const maxAllowedStep = Math.max(...validatedSteps, 0) + 1;
+    
+    if (step > maxAllowedStep) {
+      toast({
+        variant: "destructive",
+        title: "Complete previous steps",
+        description: "Please complete the previous steps before proceeding."
+      });
+      return;
+    }
+    
     setCurrentStep(step);
     forceScrollToTop();
   };
