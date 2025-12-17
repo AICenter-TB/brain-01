@@ -14,6 +14,7 @@ import { useClients } from "@/hooks/useClients";
 import { useProjectTypes } from "@/hooks/useProjectTypes";
 import { useSectors } from "@/hooks/useSectors";
 import { supabase } from "@/integrations/supabase/client";
+
 interface BasicInfoFormProps {
   onSubmit: (data: BasicInfoFormData) => void;
   defaultValues?: Partial<BasicInfoFormData>;
@@ -28,13 +29,15 @@ const BasicInfoForm = ({
     toast
   } = useToast();
   const { clients, isLoading: clientsLoading, createClient } = useClients();
-  const { projectTypes, isLoading: projectTypesLoading } = useProjectTypes();
+  const { projectTypes, isLoading: projectTypesLoading, createProjectType } = useProjectTypes();
   const { sectors, isLoading: sectorsLoading, createSector } = useSectors();
   
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [isCreatingNewSector, setIsCreatingNewSector] = useState(false);
   const [newSectorName, setNewSectorName] = useState("");
+  const [isCreatingNewProjectType, setIsCreatingNewProjectType] = useState(false);
+  const [newProjectTypeName, setNewProjectTypeName] = useState("");
   const [pmpoUsers, setPmpoUsers] = useState<Array<{ id: string; display_name: string | null; email: string | null; cargo: string | null }>>([]);
   const [pmpoLoading, setPmpoLoading] = useState(true);
   const {
@@ -116,6 +119,27 @@ const BasicInfoForm = ({
         setNewSectorName("");
         setIsCreatingNewSector(false);
       }
+    }
+  };
+
+  const handleCreateNewProjectType = async () => {
+    if (newProjectTypeName.trim()) {
+      const newType = await createProjectType(newProjectTypeName.trim());
+      if (newType) {
+        setValue("tipoProjeto", newType.name);
+        setNewProjectTypeName("");
+        setIsCreatingNewProjectType(false);
+      }
+    }
+  };
+
+  const handleProjectTypeChange = (value: string) => {
+    if (value === "create-new") {
+      setIsCreatingNewProjectType(true);
+      setValue("tipoProjeto", "");
+    } else {
+      setValue("tipoProjeto", value);
+      setIsCreatingNewProjectType(false);
     }
   };
 
@@ -205,22 +229,52 @@ const BasicInfoForm = ({
             <Label htmlFor="tipoProjeto" className="text-sm font-medium text-foreground">
               Project Type *
             </Label>
-            <Select value={watchedValues.tipoProjeto} onValueChange={value => setValue("tipoProjeto", value)}>
-              <SelectTrigger className={errors.tipoProjeto ? "border-destructive" : ""}>
-                <SelectValue placeholder="Select type" />
-              </SelectTrigger>
-              <SelectContent>
-                {projectTypesLoading ? (
-                  <SelectItem value="loading" disabled>Loading...</SelectItem>
-                ) : (
-                  projectTypes.map(type => (
+            {!isCreatingNewProjectType ? (
+              <Select onValueChange={handleProjectTypeChange} value={watchedValues.tipoProjeto || ""} disabled={projectTypesLoading}>
+                <SelectTrigger className={errors.tipoProjeto ? "border-destructive" : ""}>
+                  <SelectValue placeholder={projectTypesLoading ? "Loading..." : "Select type"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {projectTypes.map(type => (
                     <SelectItem key={type.id} value={type.name}>
                       {type.name}
                     </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
+                  ))}
+                  <SelectItem value="create-new">
+                    + Create new type
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={newProjectTypeName}
+                  onChange={e => setNewProjectTypeName(e.target.value)}
+                  placeholder="Enter new project type"
+                  className={errors.tipoProjeto ? "border-destructive" : ""}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCreateNewProjectType();
+                    }
+                  }}
+                />
+                <Button type="button" variant="outline" size="icon" onClick={handleCreateNewProjectType} disabled={!newProjectTypeName.trim()}>
+                  <Plus className="w-4 h-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setIsCreatingNewProjectType(false);
+                    setNewProjectTypeName("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
             {errors.tipoProjeto && <p className="text-destructive text-sm">{errors.tipoProjeto.message}</p>}
           </div>
         </div>
