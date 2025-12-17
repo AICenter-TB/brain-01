@@ -122,6 +122,36 @@ export function AppSidebar() {
   const NavLink = ({ item }: { item: NavItem }) => {
     const active = isActive(item.href);
     const Icon = item.icon;
+    const isCreateProject = item.href === "/projects/new";
+
+    // Special handling for Create Project - prominent button
+    if (isCreateProject) {
+      const createButton = (
+        <Link
+          to={item.href}
+          className={cn(
+            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 mb-2",
+            "bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:shadow-lg"
+          )}
+        >
+          <Icon className="h-5 w-5 shrink-0" />
+          {!collapsed && <span className="truncate">{item.title}</span>}
+        </Link>
+      );
+
+      if (collapsed) {
+        return (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>{createButton}</TooltipTrigger>
+            <TooltipContent side="right" className="font-medium">
+              {item.title}
+            </TooltipContent>
+          </Tooltip>
+        );
+      }
+
+      return createButton;
+    }
 
     // Special handling for My Projects with submenu
     if (item.hasSubmenu && !collapsed) {
