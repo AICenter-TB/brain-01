@@ -1,473 +1,452 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Search, FileText, Database, TrendingUp, Download, Sparkles } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { 
+  ArrowLeft, 
+  ChevronRight, 
+  FileText, 
+  Send, 
+  Mic, 
+  Download,
+  Bot,
+  FolderOpen,
+  Settings
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
 import jsPDF from "jspdf";
-import { SemanticSearch } from "@/components/SemanticSearch";
+
+interface Agent {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string;
+  status: string;
+  icon: string | null;
+  color: string | null;
+}
+
+interface StageCategory {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+interface AgentDocument {
+  id: string;
+  title: string;
+  content: string;
+  agent_id: string;
+  project_id: string;
+  status: string | null;
+  created_at: string;
+  metadata: any;
+}
 
 export default function KnowledgeManagement() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const { toast } = useToast();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
+  const [chatMessage, setChatMessage] = useState("");
+  const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
+  const [isSending, setIsSending] = useState(false);
+  const [agentsOpen, setAgentsOpen] = useState(true);
+  const [categoriesOpen, setCategoriesOpen] = useState(true);
+  const [documentsOpen, setDocumentsOpen] = useState(true);
 
-  const exportToPDF = (title: string, content: string, metadata?: any) => {
-    try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = 20;
-      const maxWidth = pageWidth - 2 * margin;
-      let yPosition = margin;
-
-      // Title
-      doc.setFontSize(18);
-      doc.setFont("helvetica", "bold");
-      const titleLines = doc.splitTextToSize(title, maxWidth);
-      doc.text(titleLines, margin, yPosition);
-      yPosition += titleLines.length * 10 + 10;
-
-      // Metadata
-      if (metadata) {
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "normal");
-        if (metadata.project) {
-          doc.text(`Project: ${metadata.project}`, margin, yPosition);
-          yPosition += 7;
-        }
-        if (metadata.client) {
-          doc.text(`Client: ${metadata.client}`, margin, yPosition);
-          yPosition += 7;
-        }
-        if (metadata.date) {
-          doc.text(`Date: ${metadata.date}`, margin, yPosition);
-          yPosition += 7;
-        }
-        if (metadata.type) {
-          doc.text(`Type: ${metadata.type}`, margin, yPosition);
-          yPosition += 7;
-        }
-        yPosition += 10;
-      }
-
-      // Content
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "normal");
-      const contentLines = doc.splitTextToSize(content, maxWidth);
-      
-      contentLines.forEach((line: string) => {
-        if (yPosition > pageHeight - margin) {
-          doc.addPage();
-          yPosition = margin;
-        }
-        doc.text(line, margin, yPosition);
-        yPosition += 7;
-      });
-
-      doc.save(`${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`);
-      
-      toast({
-        title: "PDF Exported",
-        description: "Document has been exported successfully",
-      });
-    } catch (error) {
-      console.error("Error exporting PDF:", error);
-      toast({
-        title: "Export Failed",
-        description: "There was an error exporting the document",
-        variant: "destructive",
-      });
-    }
-  };
-
-  // Fetch all projects
-  const { data: projects, isLoading: loadingProjects } = useQuery({
-    queryKey: ['knowledge-projects'],
+  // Fetch agents
+  const { data: agents, isLoading: loadingAgents } = useQuery({
+    queryKey: ['knowledge-agents'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('projects')
+        .from('agents')
         .select('*')
-        .order('created_at', { ascending: false });
+        .eq('status', 'available')
+        .order('name');
       if (error) throw error;
-      return data;
+      return data as Agent[];
     }
   });
 
-  // Fetch all documents
-  const { data: documents, isLoading: loadingDocuments } = useQuery({
-    queryKey: ['knowledge-documents'],
+  // Fetch stage categories
+  const { data: categories, isLoading: loadingCategories } = useQuery({
+    queryKey: ['knowledge-categories'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('documents')
-        .select(`
-          *,
-          projects!inner(nome, cliente)
-        `)
-        .order('created_at', { ascending: false });
+        .from('stage_categories')
+        .select('*')
+        .order('name');
       if (error) throw error;
-      return data;
+      return data as StageCategory[];
     }
   });
 
-  // Fetch all agent documents
-  const { data: agentDocuments, isLoading: loadingAgentDocs } = useQuery({
+  // Fetch agent documents (without project binding)
+  const { data: agentDocuments, isLoading: loadingDocuments } = useQuery({
     queryKey: ['knowledge-agent-documents'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('agent_documents')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(50);
       if (error) throw error;
-      return data;
+      return data as AgentDocument[];
     }
   });
 
-  const isLoading = loadingProjects || loadingDocuments || loadingAgentDocs;
+  // Select first agent by default
+  useEffect(() => {
+    if (agents && agents.length > 0 && !selectedAgent) {
+      setSelectedAgent(agents[0]);
+    }
+  }, [agents, selectedAgent]);
 
-  // Filter documents based on search
-  const filteredDocuments = useMemo(() => {
-    if (!documents) return [];
-    
-    return documents.filter(doc => {
-      const searchLower = searchTerm.toLowerCase();
-      const projectName = doc.projects?.nome?.toLowerCase() || '';
-      const projectClient = doc.projects?.cliente?.toLowerCase() || '';
-      const content = doc.content?.toLowerCase() || '';
+  const handleSendMessage = async () => {
+    if (!chatMessage.trim() || !selectedAgent) return;
+
+    const userMessage = chatMessage.trim();
+    setChatMessage("");
+    setChatHistory(prev => [...prev, { role: 'user', content: userMessage }]);
+    setIsSending(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
+        body: {
+          agentId: selectedAgent.id,
+          message: userMessage,
+          context: {
+            agentName: selectedAgent.name,
+            agentDescription: selectedAgent.description,
+            history: chatHistory.slice(-10)
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      setChatHistory(prev => [...prev, { 
+        role: 'assistant', 
+        content: data?.response || 'I apologize, but I was unable to generate a response. Please try again.'
+      }]);
+    } catch (error) {
+      console.error('Chat error:', error);
+      setChatHistory(prev => [...prev, { 
+        role: 'assistant', 
+        content: 'I apologize, but there was an error processing your request. Please try again.'
+      }]);
+      toast({
+        title: "Error",
+        description: "Failed to get response from agent",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const exportToPDF = (doc: AgentDocument) => {
+    try {
+      const pdf = new jsPDF();
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const margin = 20;
+      const maxWidth = pageWidth - 2 * margin;
+      let yPosition = margin;
+
+      pdf.setFontSize(18);
+      pdf.setFont("helvetica", "bold");
+      const titleLines = pdf.splitTextToSize(doc.title, maxWidth);
+      pdf.text(titleLines, margin, yPosition);
+      yPosition += titleLines.length * 10 + 10;
+
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(`Created: ${new Date(doc.created_at).toLocaleDateString()}`, margin, yPosition);
+      yPosition += 7;
+      pdf.text(`Status: ${doc.status || 'pending'}`, margin, yPosition);
+      yPosition += 15;
+
+      pdf.setFontSize(11);
+      const contentLines = pdf.splitTextToSize(doc.content, maxWidth);
+      contentLines.forEach((line: string) => {
+        if (yPosition > pdf.internal.pageSize.getHeight() - margin) {
+          pdf.addPage();
+          yPosition = margin;
+        }
+        pdf.text(line, margin, yPosition);
+        yPosition += 7;
+      });
+
+      pdf.save(`${doc.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`);
       
-      return projectName.includes(searchLower) || 
-             projectClient.includes(searchLower) || 
-             content.includes(searchLower);
-    });
-  }, [documents, searchTerm]);
+      toast({
+        title: "PDF Exported",
+        description: "Document exported successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Export Failed",
+        description: "Error exporting document",
+        variant: "destructive",
+      });
+    }
+  };
 
-  // Filter agent documents based on search
-  const filteredAgentDocs = useMemo(() => {
-    if (!agentDocuments) return [];
-    
-    return agentDocuments.filter(doc => {
-      const searchLower = searchTerm.toLowerCase();
-      const title = doc.title?.toLowerCase() || '';
-      const content = doc.content?.toLowerCase() || '';
-      
-      return title.includes(searchLower) || content.includes(searchLower);
-    });
-  }, [agentDocuments, searchTerm]);
-
-  // Calculate analytics
-  const analytics = useMemo(() => {
-    const totalDocs = (documents?.length || 0) + (agentDocuments?.length || 0);
-    const projectsWithDocs = new Set([
-      ...(documents?.map(d => d.project_id) || []),
-      ...(agentDocuments?.map(d => d.project_id) || [])
-    ]).size;
-
-    // Documents by project with project ID
-    const docsByProject: { [key: string]: { count: number; projectId: string | null } } = {};
-    documents?.forEach(doc => {
-      const projectName = doc.projects?.nome || 'Unknown';
-      if (!docsByProject[projectName]) {
-        docsByProject[projectName] = { count: 0, projectId: doc.project_id };
-      }
-      docsByProject[projectName].count += 1;
-    });
-    agentDocuments?.forEach(doc => {
-      const project = projects?.find(p => p.id === doc.project_id);
-      const projectName = project?.nome || 'Unknown';
-      if (!docsByProject[projectName]) {
-        docsByProject[projectName] = { count: 0, projectId: doc.project_id };
-      }
-      docsByProject[projectName].count += 1;
-    });
-
-    return {
-      totalDocuments: totalDocs,
-      projectsWithDocs,
-      projectDocuments: documents?.length || 0,
-      agentDocuments: agentDocuments?.length || 0,
-      docsByProject
-    };
-  }, [documents, agentDocuments, projects]);
+  const filteredDocsByAgent = agentDocuments?.filter(doc => 
+    !selectedAgent || doc.agent_id === selectedAgent.id
+  ) || [];
 
   return (
-    <div className="min-h-full bg-background">
-      
-      <main className="container mx-auto px-4 py-8 space-y-8">
-        {/* Header Section */}
-        <div className="space-y-4">
-          <h1 className="text-4xl font-bold text-foreground">Knowledge Management</h1>
-          <p className="text-xl text-muted-foreground">
-            Access and manage your complete knowledge base across all projects
-          </p>
-        </div>
-
-        {/* Analytics Cards */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-l-4 border-l-violet-500">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
-              <Database className="h-5 w-5 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-8 w-16" />
-              ) : (
+    <div className="min-h-full bg-background flex">
+      {/* Left Sidebar */}
+      <aside className="w-72 border-r border-border bg-card/50 flex flex-col">
+        <ScrollArea className="flex-1 p-4">
+          {/* All Agents */}
+          <Collapsible open={agentsOpen} onOpenChange={setAgentsOpen}>
+            <CollapsibleTrigger className="flex items-center gap-2 w-full text-left mb-2 font-medium text-foreground">
+              <ChevronRight className={`h-4 w-4 transition-transform ${agentsOpen ? 'rotate-90' : ''}`} />
+              All Agents
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-1 ml-2">
+              {loadingAgents ? (
                 <>
-                  <div className="text-2xl font-bold">{analytics.totalDocuments}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Across all projects
-                  </p>
+                  {[1, 2, 3, 4, 5].map(i => (
+                    <Skeleton key={i} className="h-8 w-full" />
+                  ))}
                 </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-fuchsia-500">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-8 w-16" />
               ) : (
-                <>
-                  <div className="text-2xl font-bold">{analytics.projectsWithDocs}</div>
-                  <p className="text-xs text-muted-foreground">
-                    With documentation
-                  </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-cyan-500">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Project Docs</CardTitle>
-               <FileText className="h-5 w-5 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-8 w-16" />
-              ) : (
-                <>
-                  <div className="text-2xl font-bold">{analytics.projectDocuments}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Project documents
-                  </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-rose-500">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Agent Docs</CardTitle>
-              <FileText className="h-5 w-5 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-8 w-16" />
-              ) : (
-                <>
-                  <div className="text-2xl font-bold">{analytics.agentDocuments}</div>
-                  <p className="text-xs text-muted-foreground">
-                    AI-generated docs
-                  </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Search Bar */}
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              placeholder="Search across all knowledge base..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 bg-background"
-            />
-          </div>
-          <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
-            <Search className="h-5 w-5" />
-          </Button>
-        </div>
-
-        {/* Content Tabs */}
-        <Tabs defaultValue="by-project" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="by-project" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">By Project</TabsTrigger>
-            <TabsTrigger value="project-docs" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Project Documents</TabsTrigger>
-            <TabsTrigger value="agent-docs" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Agent Documents</TabsTrigger>
-            <TabsTrigger value="semantic-search" className="hover:bg-primary/10 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-              <Sparkles className="h-5 w-5 mr-2" />
-              Semantic Search
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="semantic-search">
-            <SemanticSearch onResultSelect={(result) => {
-              toast({
-                title: "Document Selected",
-                description: `Viewing: ${result.metadata?.title || 'Document'}`,
-              });
-            }} />
-          </TabsContent>
-
-          <TabsContent value="by-project" className="space-y-6">
-            {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-32 w-full" />
-                ))}
-              </div>
-            ) : (
-              <div className="grid gap-6">
-                {Object.entries(analytics.docsByProject).map(([projectName, data]) => (
-                  <Card 
-                    key={projectName} 
-                    className="cursor-pointer hover:border-primary/50 hover:shadow-md transition-all"
-                    onClick={() => data.projectId && navigate(`/projects/${data.projectId}`)}
+                agents?.map(agent => (
+                  <button
+                    key={agent.id}
+                    onClick={() => {
+                      setSelectedAgent(agent);
+                      setChatHistory([]);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
+                      selectedAgent?.id === agent.id 
+                        ? 'bg-primary text-primary-foreground' 
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }`}
                   >
-                    <CardHeader>
-                      <CardTitle className="flex items-center justify-between">
-                        <span>{projectName}</span>
-                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90">{data.count} documents</Badge>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-2">
-                        <p className="text-sm text-muted-foreground">
-                          Total of {data.count} documents in this project
-                        </p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
+                    {agent.name}
+                  </button>
+                ))
+              )}
+            </CollapsibleContent>
+          </Collapsible>
 
-          <TabsContent value="project-docs" className="space-y-6">
-            {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} className="h-24 w-full" />
-                ))}
+          {/* Categories */}
+          <Collapsible open={categoriesOpen} onOpenChange={setCategoriesOpen} className="mt-6">
+            <CollapsibleTrigger className="flex items-center gap-2 w-full text-left mb-2 font-medium text-foreground">
+              <ChevronRight className={`h-4 w-4 transition-transform ${categoriesOpen ? 'rotate-90' : ''}`} />
+              Categories
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-1 ml-2">
+              {loadingCategories ? (
+                <>
+                  {[1, 2, 3].map(i => (
+                    <Skeleton key={i} className="h-8 w-full" />
+                  ))}
+                </>
+              ) : (
+                categories?.map(category => (
+                  <button
+                    key={category.id}
+                    className="w-full text-left px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                  >
+                    {category.name}
+                  </button>
+                ))
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+
+          {/* Documents Quick Access */}
+          <Collapsible open={documentsOpen} onOpenChange={setDocumentsOpen} className="mt-6">
+            <CollapsibleTrigger className="flex items-center gap-2 w-full text-left mb-2 font-medium text-foreground">
+              <ChevronRight className={`h-4 w-4 transition-transform ${documentsOpen ? 'rotate-90' : ''}`} />
+              Documents
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-1 ml-2">
+              <div className="text-xs text-muted-foreground px-3 py-2">
+                {agentDocuments?.length || 0} documents available
               </div>
-            ) : filteredDocuments.length > 0 ? (
-              <div className="space-y-4">
-                {filteredDocuments.map((doc) => (
-                  <Card key={doc.id}>
-                    <CardHeader>
-                      <CardTitle className="text-lg flex items-start justify-between">
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-5 w-5" />
-                          <span>{doc.projects?.nome || 'Unknown Project'}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline">{doc.document_type}</Badge>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => exportToPDF(
-                              doc.projects?.nome || 'Document',
-                              doc.content,
-                              {
-                                project: doc.projects?.nome,
-                                client: doc.projects?.cliente,
-                                date: new Date(doc.created_at).toLocaleDateString(),
-                                type: doc.document_type
-                              }
-                            )}
+            </CollapsibleContent>
+          </Collapsible>
+        </ScrollArea>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col">
+        {/* Header */}
+        <header className="border-b border-border p-4 flex items-center gap-4">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+          <Badge className="bg-primary/10 text-primary border-primary/20">AgentsBRAIN</Badge>
+        </header>
+
+        <div className="flex-1 p-6 overflow-auto">
+          {/* Title Section */}
+          <div className="mb-8">
+            <h1 className="text-4xl font-bold text-foreground mb-2">AgentsBRAIN</h1>
+            <p className="text-muted-foreground">
+              Search for information, analyze documents, and connect to platform projects quickly and accurately.
+            </p>
+          </div>
+
+          {/* Agent Info and Chat */}
+          <div className="grid lg:grid-cols-[1fr,2fr] gap-6 mb-8">
+            {/* Selected Agent Card */}
+            <Card className="border-border">
+              <CardHeader className="flex flex-row items-start gap-4">
+                <div className="p-3 rounded-lg bg-primary/10">
+                  <Bot className="h-8 w-8 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xl">{selectedAgent?.name || 'Select an Agent'}</CardTitle>
+                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
+                      Active
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-2 line-clamp-4">
+                    {selectedAgent?.description || 'Select an agent from the sidebar to start chatting.'}
+                  </p>
+                </div>
+              </CardHeader>
+            </Card>
+
+            {/* Chat Area */}
+            <Card className="border-border flex flex-col h-[400px]">
+              <CardContent className="flex-1 flex flex-col p-4">
+                {/* Chat Messages */}
+                <ScrollArea className="flex-1 pr-4 mb-4">
+                  {chatHistory.length === 0 ? (
+                    <div className="flex items-center justify-center h-full text-muted-foreground">
+                      <p>Start a conversation with the agent...</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {chatHistory.map((msg, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                        >
+                          <div
+                            className={`max-w-[80%] rounded-lg px-4 py-2 ${
+                              msg.role === 'user'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-foreground'
+                            }`}
                           >
-                            <Download className="h-5 w-5" />
-                          </Button>
+                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                          </div>
                         </div>
-                      </CardTitle>
-                      <CardDescription>
-                        Client: {doc.projects?.cliente || 'N/A'} • 
-                        Created: {new Date(doc.created_at).toLocaleDateString()}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {doc.content}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center py-12">
-                  <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">No project documents found</p>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value="agent-docs" className="space-y-6">
-            {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} className="h-24 w-full" />
-                ))}
-              </div>
-            ) : filteredAgentDocs.length > 0 ? (
-              <div className="space-y-4">
-                {filteredAgentDocs.map((doc) => {
-                  const project = projects?.find(p => p.id === doc.project_id);
-                  return (
-                    <Card key={doc.id}>
-                      <CardHeader>
-                        <CardTitle className="text-lg flex items-start justify-between">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <FileText className="h-5 w-5" />
-                              <span>{doc.title}</span>
+                      ))}
+                      {isSending && (
+                        <div className="flex justify-start">
+                          <div className="bg-muted rounded-lg px-4 py-2">
+                            <div className="flex gap-1">
+                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
+                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce delay-100" />
+                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce delay-200" />
                             </div>
-                            <div className="text-sm font-normal text-muted-foreground">
-                              {project?.nome || 'Unknown Project'}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </ScrollArea>
+
+                {/* Input Area */}
+                <div className="flex gap-2 items-end">
+                  <Textarea
+                    placeholder="Conversar com Agent"
+                    value={chatMessage}
+                    onChange={(e) => setChatMessage(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
+                    }}
+                    className="flex-1 resize-none min-h-[44px] max-h-[120px]"
+                    rows={1}
+                  />
+                  <Button variant="ghost" size="icon" className="text-muted-foreground">
+                    <Mic className="h-5 w-5" />
+                  </Button>
+                  <Button 
+                    size="icon" 
+                    onClick={handleSendMessage}
+                    disabled={!chatMessage.trim() || isSending}
+                    className="bg-primary hover:bg-primary/90"
+                  >
+                    <Send className="h-5 w-5" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Documents Section */}
+          <div>
+            <h2 className="text-2xl font-bold text-foreground mb-4 flex items-center gap-2">
+              <FolderOpen className="h-6 w-6" />
+              Documents
+            </h2>
+
+            {loadingDocuments ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map(i => (
+                  <Skeleton key={i} className="h-40 w-full" />
+                ))}
+              </div>
+            ) : filteredDocsByAgent.length > 0 ? (
+              <div className="space-y-4">
+                {filteredDocsByAgent.map(doc => {
+                  const agent = agents?.find(a => a.id === doc.agent_id);
+                  return (
+                    <Card key={doc.id} className="border-border">
+                      <CardHeader>
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-start gap-3">
+                            <FileText className="h-5 w-5 text-primary mt-1" />
+                            <div>
+                              <CardTitle className="text-lg">{doc.title}</CardTitle>
+                              <p className="text-sm text-muted-foreground">
+                                Project ID: {doc.project_id?.slice(0, 8)}... • 
+                                Created: {new Date(doc.created_at).toLocaleDateString()} • 
+                                Status: {doc.status || 'pending'}
+                              </p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline">{doc.document_type}</Badge>
-                            <Badge variant="secondary">Agent</Badge>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => exportToPDF(
-                                doc.title,
-                                doc.content,
-                                {
-                                  project: project?.nome,
-                                  client: project?.cliente,
-                                  date: new Date(doc.created_at).toLocaleDateString(),
-                                  type: doc.document_type,
-                                  status: doc.status
-                                }
-                              )}
+                            <Badge variant="outline">pdf</Badge>
+                            {agent && (
+                              <Badge className="bg-primary/10 text-primary border-primary/20">
+                                {agent.name.split(' ').slice(-1)[0]}
+                              </Badge>
+                            )}
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              onClick={() => exportToPDF(doc)}
                             >
-                              <Download className="h-5 w-5" />
+                              <Download className="h-4 w-4" />
                             </Button>
                           </div>
-                        </CardTitle>
-                        <CardDescription>
-                          Client: {project?.cliente || 'N/A'} • 
-                          Created: {new Date(doc.created_at).toLocaleDateString()} •
-                          Status: {doc.status}
-                        </CardDescription>
+                        </div>
                       </CardHeader>
                       <CardContent>
                         <p className="text-sm text-muted-foreground line-clamp-3">
@@ -479,15 +458,18 @@ export default function KnowledgeManagement() {
                 })}
               </div>
             ) : (
-              <Card>
+              <Card className="border-border">
                 <CardContent className="flex flex-col items-center justify-center py-12">
                   <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground">No agent documents found</p>
+                  <p className="text-muted-foreground">No documents generated yet</p>
+                  <p className="text-sm text-muted-foreground">
+                    Start a conversation with an agent to generate documents
+                  </p>
                 </CardContent>
               </Card>
             )}
-          </TabsContent>
-        </Tabs>
+          </div>
+        </div>
       </main>
     </div>
   );
