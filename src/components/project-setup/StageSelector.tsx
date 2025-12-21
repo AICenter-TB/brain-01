@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Circle, Clock, Users, Package } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Users, Package, CheckSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface StageCategory {
@@ -110,6 +110,34 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
     }
   };
 
+  const handleSelectAllStages = () => {
+    if (!stages || stages.length === 0) return;
+    
+    // Check if all stages from current category are already selected
+    const allSelected = stages.every(stage => isStageSelected(stage.id));
+    
+    if (allSelected) {
+      // Deselect all stages from current category
+      const newSelection = internalSelectedStages.filter(
+        selected => !stages.some(stage => stage.id === selected.id)
+      );
+      setInternalSelectedStages(newSelection);
+      toast({
+        title: "Stages removed",
+        description: `All stages from this category were removed`,
+      });
+    } else {
+      // Add all stages that are not yet selected
+      const stagesToAdd = stages.filter(stage => !isStageSelected(stage.id));
+      const newSelection = [...internalSelectedStages, ...stagesToAdd];
+      setInternalSelectedStages(newSelection);
+      toast({
+        title: "Stages added",
+        description: `${stagesToAdd.length} stages were added to project`,
+      });
+    }
+  };
+
   const isStageSelected = (stageId: string) => {
     return internalSelectedStages.some(s => s.id === stageId);
   };
@@ -164,9 +192,24 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
       {/* Stages Selection */}
       {selectedCategoryId && (
         <div>
-          <h3 className="text-lg font-semibold text-foreground mb-4">
-            Select Stages
-          </h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-foreground">
+              Select Stages
+            </h3>
+            {stages && stages.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSelectAllStages}
+                className="gap-2"
+              >
+                <CheckSquare className="w-4 h-4" />
+                {stages.every(stage => isStageSelected(stage.id)) 
+                  ? "Deselect All" 
+                  : "Select All Stages"}
+              </Button>
+            )}
+          </div>
           
           {stagesLoading ? (
             <div>Loading stages...</div>
