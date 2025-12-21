@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, FileText, Users, Clock, BarChart2, Settings, Bell, Filter, Search, FileIcon } from "lucide-react";
+import { ArrowLeft, FileText, Users, Clock, BarChart2, Settings, Bell, Filter, Search, FileIcon, Send, Mic } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,66 +7,55 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-
-interface Notification {
-  id: string;
-  title: string;
-  description: string;
-  time: string;
-}
-
-interface DocumentCategory {
-  id: string;
-  name: string;
-  count: number;
-  icon: string;
-}
-
-interface RecentFile {
-  id: string;
-  name: string;
-  category: string;
-  time: string;
-}
+import { useMarketingDashboard } from "@/hooks/useMarketingDashboard";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 const MarketingDashboard = () => {
   const navigate = useNavigate();
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatMessage, setChatMessage] = useState("");
 
-  // Mock data
-  const stats = [
-    { label: "Marketing Plans Created", value: "247", icon: FileText },
-    { label: "Contents Generated", value: "1,8k", icon: BarChart2 },
-    { label: "Active Users", value: "3", icon: Users },
-    { label: "Hours Operated With AI", value: "4h", icon: Clock },
+  const {
+    notifications,
+    documents,
+    stats,
+    plans,
+    isLoading,
+    markAllNotificationsAsRead
+  } = useMarketingDashboard();
+
+  const statsDisplay = [
+    { label: "Marketing Plans Created", value: stats.plansCreated.toString(), icon: FileText },
+    { label: "Contents Generated", value: stats.contentsGenerated > 1000 ? `${(stats.contentsGenerated / 1000).toFixed(1)}k` : stats.contentsGenerated.toString(), icon: BarChart2 },
+    { label: "Active Users", value: stats.activeUsers.toString(), icon: Users },
+    { label: "Hours Operated With AI", value: stats.hoursOperated, icon: Clock },
   ];
 
-  const notifications: Notification[] = [
-    { id: "1", title: "New plan created", description: "Create comprehensive marketing strategist and campaing plans with AI-powered insights anda recommendations", time: "5 min ago" },
-    { id: "2", title: "Content is ready", description: "AI generated 15 social media posts for next week", time: "5 min ago" },
-    { id: "3", title: "New plan created", description: "Create comprehensive marketing strategist and campaing plans with AI-powered insights anda recommendations", time: "5 min ago" },
+  const documentCategories = [
+    { id: "1", name: "Plans", count: plans.filter(p => p.type === 'plan').length || 0, icon: "📋" },
+    { id: "2", name: "Contents", count: plans.filter(p => p.type === 'content').length || 0, icon: "📝" },
+    { id: "3", name: "Reports", count: documents.filter(d => d.category === 'report').length || 0, icon: "📊" },
+    { id: "4", name: "Campaigns", count: documents.filter(d => d.category === 'campaign').length || 0, icon: "📣" },
   ];
 
-  const documentCategories: DocumentCategory[] = [
-    { id: "1", name: "Plans", count: 45, icon: "📋" },
-    { id: "2", name: "Contents", count: 45, icon: "📝" },
-    { id: "3", name: "Reports", count: 30, icon: "📊" },
-    { id: "4", name: "Campaigns", count: 20, icon: "📣" },
-  ];
-
-  const recentFiles: RecentFile[] = [
-    { id: "1", name: "QA Marketing Strategy.pdf", category: "Content", time: "5 hours ago" },
-    { id: "2", name: "QA Marketing Strategy.pdf", category: "Content", time: "5 hours ago" },
-    { id: "3", name: "QA Marketing Strategy.pdf", category: "Content", time: "5 hours ago" },
-    { id: "4", name: "QA Marketing Strategy.pdf", category: "Content", time: "5 hours ago" },
-    { id: "5", name: "QA Marketing Strategy.pdf", category: "Content", time: "5 hours ago" },
-    { id: "6", name: "QA Marketing Strategy.pdf", category: "Content", time: "5 hours ago" },
-  ];
+  const recentFiles = plans.slice(0, 6).map(plan => ({
+    id: plan.id,
+    name: plan.title,
+    category: plan.type,
+    time: format(new Date(plan.created_at), "dd/MM 'às' HH:mm", { locale: ptBR })
+  }));
 
   const handleStartAgent = (agentType: string) => {
     setSelectedAgent(agentType);
     setChatOpen(true);
+  };
+
+  const handleSendMessage = () => {
+    if (!chatMessage.trim()) return;
+    // TODO: Integrate with AI agent
+    setChatMessage("");
   };
 
   return (
@@ -91,7 +80,7 @@ const MarketingDashboard = () => {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          {stats.map((stat, index) => (
+          {statsDisplay.map((stat, index) => (
             <Card key={index} className="bg-card border-border/50">
               <CardContent className="p-4">
                 <div className="p-2 rounded-lg bg-primary/10 w-fit mb-3">
@@ -159,11 +148,17 @@ const MarketingDashboard = () => {
                     <Bell className="w-4 h-4 text-primary" />
                   </div>
                   <div>
-                    <CardTitle className="text-base">Notifications</CardTitle>
+                    <CardTitle className="text-base">Notifications ({notifications.filter(n => !n.read_at).length})</CardTitle>
                     <p className="text-xs text-muted-foreground">Stay updated with your team</p>
                   </div>
                 </div>
-                <Button variant="link" size="sm" className="text-primary p-0 h-auto">
+                <Button 
+                  variant="link" 
+                  size="sm" 
+                  className="text-primary p-0 h-auto"
+                  onClick={markAllNotificationsAsRead}
+                  disabled={notifications.filter(n => !n.read_at).length === 0}
+                >
                   Mark all read
                 </Button>
               </div>
@@ -171,25 +166,33 @@ const MarketingDashboard = () => {
             <CardContent className="pt-2">
               <ScrollArea className="h-[280px]">
                 <div className="space-y-3">
-                  {notifications.map((notification) => (
-                    <div 
-                      key={notification.id}
-                      className="p-3 rounded-lg bg-primary/5 border border-primary/10"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-lg bg-primary/10 mt-0.5">
-                          <Bell className="w-3 h-3 text-primary" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium text-sm text-foreground">{notification.title}</p>
-                            <span className="text-xs text-muted-foreground whitespace-nowrap">{notification.time}</span>
+                  {notifications.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm">
+                      Nenhuma notificação
+                    </div>
+                  ) : (
+                    notifications.map((notification) => (
+                      <div 
+                        key={notification.id}
+                        className={`p-3 rounded-lg border ${notification.read_at ? 'bg-muted/30 border-border/50' : 'bg-primary/5 border-primary/10'}`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="p-2 rounded-lg bg-primary/10 mt-0.5">
+                            <Bell className="w-3 h-3 text-primary" />
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{notification.description}</p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-medium text-sm text-foreground">{notification.title}</p>
+                              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                                {format(new Date(notification.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{notification.description}</p>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </ScrollArea>
             </CardContent>
