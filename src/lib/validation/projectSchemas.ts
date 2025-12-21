@@ -42,33 +42,15 @@ export const scopeObjectivesSchema = z.object({
   dataFimPrevista: z
     .string()
     .min(1, "Expected end date is required"),
-}).superRefine((data, ctx) => {
-  // Validate start date is not in the past
-  if (data.dataInicio) {
-    const today = new Date();
-    const todayString = today.getFullYear() + '-' + 
-      String(today.getMonth() + 1).padStart(2, '0') + '-' + 
-      String(today.getDate()).padStart(2, '0');
-    
-    if (data.dataInicio < todayString) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Start date cannot be in the past",
-        path: ["dataInicio"]
-      });
-    }
-  }
-  
+}).refine((data) => {
   // Validate end date is after start date
   if (data.dataInicio && data.dataFimPrevista) {
-    if (new Date(data.dataInicio) >= new Date(data.dataFimPrevista)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "End date must be later than start date",
-        path: ["dataFimPrevista"]
-      });
-    }
+    return new Date(data.dataInicio) < new Date(data.dataFimPrevista);
   }
+  return true;
+}, {
+  message: "End date must be later than start date",
+  path: ["dataFimPrevista"]
 });
 
 export type ScopeObjectivesFormData = z.infer<typeof scopeObjectivesSchema>;
