@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network } from "lucide-react";
+import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network, TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -16,6 +16,7 @@ const Index = () => {
   const handleCreateProject = () => navigate("/projects/new");
   const handleAccessDashboard = () => navigate("/projects");
   const handleAccessBackoffice = () => navigate("/backoffice");
+  const handleAccessMarketing = () => navigate("/marketing");
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
@@ -89,7 +90,7 @@ const Index = () => {
             </div>
 
             {/* Action Cards */}
-            <div className={`grid md:grid-cols-3 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+            <div className={`grid md:grid-cols-4 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
               {canCreateProjects && (
                 <Card 
                   className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
@@ -136,6 +137,22 @@ const Index = () => {
                   <p className="text-sm text-muted-foreground mb-4">Manage settings, users and platform admin</p>
                   <div className="flex items-center gap-1 text-sm text-primary font-medium">
                     Manage <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card 
+                className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
+                onClick={handleAccessMarketing}
+              >
+                <CardContent className="p-6">
+                  <div className="p-3 rounded-lg bg-primary/10 w-fit mb-4 group-hover:bg-primary/20 transition-colors">
+                    <TrendingUp className="w-6 h-6 text-primary" />
+                  </div>
+                  <h3 className="font-semibold text-foreground mb-2">Marketing Dashboard</h3>
+                  <p className="text-sm text-muted-foreground mb-4">Start a view metrics, reports and track for content and marketing</p>
+                  <div className="flex items-center gap-1 text-sm text-primary font-medium">
+                    Access <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </CardContent>
               </Card>
