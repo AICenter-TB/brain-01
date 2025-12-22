@@ -12,6 +12,7 @@ import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis
 import { format, subMonths, startOfMonth } from "date-fns";
 import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
 import { useState } from "react";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function PMDashboard() {
   const { user } = useAuth();
@@ -161,6 +162,7 @@ export default function PMDashboard() {
   return (
     <div className="min-h-full bg-background">
       <div className="container mx-auto px-4 py-8">
+        <PageBreadcrumb items={[{ label: "PM/PO Dashboard" }]} />
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>

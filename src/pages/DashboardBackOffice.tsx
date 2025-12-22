@@ -10,6 +10,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PredictiveDashboard } from "@/components/PredictiveDashboard";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
@@ -170,6 +171,7 @@ export default function DashboardBackOffice() {
     <div className="min-h-full bg-background">
       
       <main className="container mx-auto px-4 py-8 space-y-8">
+        <PageBreadcrumb items={[{ label: "Backoffice" }]} />
         {/* Header Section */}
         <div className="text-center space-y-4">
           <h1 className="whitespace-nowrap leading-tight tracking-tight text-foreground text-[clamp(20px,4.5vw,52px)] sm:text-[clamp(24px,4.5vw,56px)] font-bold mb-6">

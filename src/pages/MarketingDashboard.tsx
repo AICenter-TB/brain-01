@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMarketingDashboard } from "@/hooks/useMarketingDashboard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 const MarketingDashboard = () => {
   const navigate = useNavigate();
@@ -61,17 +62,8 @@ const MarketingDashboard = () => {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-6 max-w-7xl">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="sm" onClick={() => navigate("/")}>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-          <Badge className="bg-primary/10 text-primary hover:bg-primary/20">
-            Marketing Dashboard
-          </Badge>
-        </div>
-
+        <PageBreadcrumb items={[{ label: "Marketing Dashboard" }]} />
+        
         {/* Title */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-foreground">Marketing Dashboard</h1>
