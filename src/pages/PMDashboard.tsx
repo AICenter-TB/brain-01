@@ -4,14 +4,15 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search } from "lucide-react";
+import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search, Filter } from "lucide-react";
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, subMonths, startOfMonth } from "date-fns";
 import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function PMDashboard() {
@@ -19,6 +20,11 @@ export default function PMDashboard() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectViewModalOpen, setProjectViewModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  
+  // Filter states
+  const [memberFilter, setMemberFilter] = useState<string>("all");
+  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [quarterFilter, setQuarterFilter] = useState<string>("all");
 
   // Fetch all projects statistics
   const { data: projectsStats } = useQuery({
@@ -159,16 +165,104 @@ export default function PMDashboard() {
 
   const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f59e0b'];
 
+  // Get quarters for filter
+  const quarterOptions = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    return [
+      { value: "all", label: "All Quarters" },
+      { value: `${currentYear}-Q1`, label: `Q1 ${currentYear}` },
+      { value: `${currentYear}-Q2`, label: `Q2 ${currentYear}` },
+      { value: `${currentYear}-Q3`, label: `Q3 ${currentYear}` },
+      { value: `${currentYear}-Q4`, label: `Q4 ${currentYear}` },
+      { value: `${currentYear - 1}-Q1`, label: `Q1 ${currentYear - 1}` },
+      { value: `${currentYear - 1}-Q2`, label: `Q2 ${currentYear - 1}` },
+      { value: `${currentYear - 1}-Q3`, label: `Q3 ${currentYear - 1}` },
+      { value: `${currentYear - 1}-Q4`, label: `Q4 ${currentYear - 1}` },
+    ];
+  }, []);
+
+  // Get unique project names for filter
+  const projectOptions = useMemo(() => {
+    const projects = projectsStats?.projects || [];
+    return [
+      { value: "all", label: "All Projects" },
+      ...projects.map(p => ({ value: p.id, label: p.nome }))
+    ];
+  }, [projectsStats?.projects]);
+
   return (
     <div className="min-h-full bg-background">
       <div className="container mx-auto px-4 py-8">
         <PageBreadcrumb items={[{ label: "PM/PO Dashboard" }]} />
         {/* Header */}
-        <div className="mb-8">
+        <div className="mb-6">
           <h1 className="text-4xl font-bold mb-2">PM/PO Projects Interface</h1>
           <p className="text-muted-foreground">
             This interface aims to provide an overview for project leaders and managers.
           </p>
+        </div>
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-4 mb-8 p-4 bg-muted/30 rounded-xl border border-border">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium text-muted-foreground">Filters:</span>
+          </div>
+          
+          <Select value={memberFilter} onValueChange={setMemberFilter}>
+            <SelectTrigger className="w-[180px] bg-background">
+              <SelectValue placeholder="Members" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Members</SelectItem>
+              {teamManagers?.map(manager => (
+                <SelectItem key={manager.id} value={manager.id}>
+                  {manager.display_name || manager.email}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={projectFilter} onValueChange={setProjectFilter}>
+            <SelectTrigger className="w-[200px] bg-background">
+              <SelectValue placeholder="Projects" />
+            </SelectTrigger>
+            <SelectContent>
+              {projectOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={quarterFilter} onValueChange={setQuarterFilter}>
+            <SelectTrigger className="w-[150px] bg-background">
+              <SelectValue placeholder="Quarter" />
+            </SelectTrigger>
+            <SelectContent>
+              {quarterOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {(memberFilter !== "all" || projectFilter !== "all" || quarterFilter !== "all") && (
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => {
+                setMemberFilter("all");
+                setProjectFilter("all");
+                setQuarterFilter("all");
+              }}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
 
         {/* Stats Cards */}
