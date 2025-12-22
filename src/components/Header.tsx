@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard } from "lucide-react";
+import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -48,6 +48,18 @@ const Header = () => {
 
           {/* Navigation */}
           <div className="flex items-center gap-2">
+            {/* Support Button - Teams */}
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="h-9 w-9"
+              onClick={() => window.open('https://teams.microsoft.com/l/chat/0/0?users=support@bakery.com', '_blank')}
+              title="Support"
+            >
+              <HelpCircle className="h-4 w-4" />
+              <span className="sr-only">Support</span>
+            </Button>
+            
             {/* Notifications - only show when logged in */}
             {user && <NotificationsDropdown />}
             
