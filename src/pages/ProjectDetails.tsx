@@ -12,7 +12,8 @@ import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle } from "lucide-react";
+import { StageDetailsModal } from "@/components/StageDetailsModal";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle, Eye } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
@@ -54,6 +55,8 @@ export default function ProjectDetails() {
     isVectorizing
   } = useProjectVectorization();
   const [showPMPOModal, setShowPMPOModal] = useState(false);
+  const [selectedStage, setSelectedStage] = useState<any>(null);
+  const [showStageModal, setShowStageModal] = useState(false);
 
   // Check if project has PM/PO assigned
   useEffect(() => {
@@ -293,9 +296,23 @@ export default function ProjectDetails() {
                                               {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
                                             </Badge>
                                           </div>
-                                          <Badge variant="outline" className={stageStatusColors[status]}>
-                                            {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
-                                          </Badge>
+                                          <div className="flex items-center gap-2">
+                                            <Badge variant="outline" className={stageStatusColors[status]}>
+                                              {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
+                                            </Badge>
+                                            <Button
+                                              variant="ghost"
+                                              size="icon"
+                                              className="h-8 w-8"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedStage(stage);
+                                                setShowStageModal(true);
+                                              }}
+                                            >
+                                              <Eye className="h-4 w-4" />
+                                            </Button>
+                                          </div>
                                         </div>
                                         
                                         {stage.descricao && (
@@ -363,9 +380,23 @@ export default function ProjectDetails() {
                                           {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
                                         </Badge>
                                       </div>
-                                      <Badge variant="outline" className={stageStatusColors[status]}>
-                                        {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
-                                      </Badge>
+                                      <div className="flex items-center gap-2">
+                                        <Badge variant="outline" className={stageStatusColors[status]}>
+                                          {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
+                                        </Badge>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-8 w-8"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedStage(stage);
+                                            setShowStageModal(true);
+                                          }}
+                                        >
+                                          <Eye className="h-4 w-4" />
+                                        </Button>
+                                      </div>
                                     </div>
                                     
                                     {stage.descricao && (
@@ -482,5 +513,16 @@ export default function ProjectDetails() {
           </div>
         </div>
       </main>
+
+      {/* Stage Details Modal */}
+      <StageDetailsModal
+        open={showStageModal}
+        onClose={() => {
+          setShowStageModal(false);
+          setSelectedStage(null);
+        }}
+        stage={selectedStage}
+        projectId={id!}
+      />
     </div>;
 }
