@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { 
-  ArrowLeft, 
   ChevronRight, 
   FileText, 
   Send, 
@@ -24,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { FormattedText } from "@/components/FormattedText";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import jsPDF from "jspdf";
 
 interface Agent {
@@ -343,12 +343,8 @@ export default function KnowledgeManagement() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col">
         {/* Header */}
-        <header className="border-b border-border p-4 flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
-          </Button>
-          <Badge className="bg-primary/10 text-primary border-primary/20">AgentsBRAIN</Badge>
+        <header className="border-b border-border p-4">
+          <PageBreadcrumb items={[{ label: "AgentsBRAIN" }]} />
         </header>
 
         <div className="flex-1 p-6 overflow-auto">

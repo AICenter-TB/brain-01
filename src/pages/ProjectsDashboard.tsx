@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjects } from "@/hooks/useProjects";
 import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ArrowRight, Sparkles, TrendingUp, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
@@ -100,6 +101,7 @@ export default function ProjectsDashboard() {
   return (
     <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8 space-y-8">
+        <PageBreadcrumb items={[{ label: "Projects Dashboard" }]} />
         {/* Header Section */}
         <div className="flex items-center justify-between">
           <div>

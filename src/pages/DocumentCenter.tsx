@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 const DocumentCenter = () => {
   const navigate = useNavigate();
@@ -252,15 +253,7 @@ const DocumentCenter = () => {
       <div className="flex-1 flex flex-col">
         {/* Header */}
         <div className="p-6 border-b border-border">
-          <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/")}>
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back
-            </Button>
-            <Badge className="bg-primary/10 text-primary hover:bg-primary/20">
-              Central de Documento
-            </Badge>
-          </div>
+          <PageBreadcrumb items={[{ label: "Central de Documentos" }]} />
 
           <h1 className="text-3xl font-bold text-foreground">Central de Documentos</h1>
           <p className="text-muted-foreground mt-1">Welcome back! Here's what's happening with your AI agents today</p>

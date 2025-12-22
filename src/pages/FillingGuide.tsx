@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, FileText, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function FillingGuide() {
   const navigate = useNavigate();
@@ -8,15 +9,11 @@ export default function FillingGuide() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-4xl mx-auto p-8">
+        <PageBreadcrumb items={[{ label: "Filling Guide" }]} />
+        
         {/* Header */}
         <div className="flex items-center gap-4 mb-8">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate(-1)}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
+          <FileText className="w-8 h-8 text-primary" />
           <div>
             <h1 className="text-3xl font-bold text-foreground">Filling Guide</h1>
             <p className="text-muted-foreground">Complete guide to filling out your project information</p>
