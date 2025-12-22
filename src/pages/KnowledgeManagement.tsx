@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
+import { FormattedText } from "@/components/FormattedText";
 import jsPDF from "jspdf";
 
 interface Agent {
@@ -352,7 +353,11 @@ export default function KnowledgeManagement() {
                                 : 'bg-muted text-foreground'
                             }`}
                           >
-                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                            {msg.role === 'assistant' ? (
+                              <FormattedText text={msg.content} />
+                            ) : (
+                              <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                            )}
                           </div>
                         </div>
                       ))}
