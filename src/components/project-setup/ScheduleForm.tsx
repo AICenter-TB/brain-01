@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Plus, Calendar, Clock, Info, FileText, BookOpen, User } from "lucide-react";
+import { Upload, Plus, Calendar, Clock, Info, FileText, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -273,23 +273,6 @@ const ScheduleForm = ({
           />
         </div>}
 
-      {/* Documentação de Apoio */}
-      <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 mb-6">
-        <h3 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-primary" />
-          Support Documentation
-        </h3>
-        <p className="text-muted-foreground text-sm mb-4">
-          To help define scope and objectives, download our reference materials:
-        </p>
-        <div className="flex gap-3 flex-wrap">
-          
-          <Button variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/guia-escopo.pdf", "_blank")}>
-            <BookOpen className="w-4 h-4 mr-2" />
-            Scope Guide
-          </Button>
-        </div>
-      </div>
 
       {/* Dica */}
       <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border">

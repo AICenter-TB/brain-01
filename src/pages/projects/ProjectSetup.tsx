@@ -268,7 +268,7 @@ const ProjectSetup = () => {
           description: `Your project has been ${isEditing ? "updated" : "created"} successfully!`
         });
         if (!isEditing) reset();
-        navigate(isEditing ? `/projects/${id}` : "/");
+        navigate(`/projects/${result.projectId || id}`);
       } else {
         toast({
           variant: "destructive",
