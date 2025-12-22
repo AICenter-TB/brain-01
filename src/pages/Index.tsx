@@ -98,15 +98,17 @@ const Index = () => {
                 className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
                 onClick={handleAccessDocumentCenter}
               >
-                <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                  <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
-                    <Search className="w-6 h-6 text-primary" />
+                <CardContent className="p-5 sm:p-6">
+                  <div className="flex items-start gap-4 mb-4">
+                    <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
+                      <Search className="w-6 h-6 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-foreground text-base">Acesse a Central de Documentos</h3>
+                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">Start a view metric, reports and track for content and marketing</p>
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-foreground">Acesse a central de documento</h3>
-                    <p className="text-sm text-muted-foreground mt-1">Start a view metric, reports and track for content and marketing</p>
-                  </div>
-                  <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto shrink-0">
+                  <Button className="bg-primary hover:bg-primary/90 w-full">
                     Central de Documentos <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </CardContent>
@@ -116,15 +118,17 @@ const Index = () => {
                 className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
                 onClick={handleAccessAgentsBrain}
               >
-                <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                  <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
-                    <Bot className="w-6 h-6 text-primary" />
+                <CardContent className="p-5 sm:p-6">
+                  <div className="flex items-start gap-4 mb-4">
+                    <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
+                      <Bot className="w-6 h-6 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-foreground text-base">AgentsBRAIN</h3>
+                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">Search for information, analyze documents, and connect to platform projects quickly and accurately.</p>
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-foreground">AgentsBRAIN</h3>
-                    <p className="text-sm text-muted-foreground mt-1">Search for information, analyze documents, and connect to platform projects quickly and accurately.</p>
-                  </div>
-                  <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto shrink-0">
+                  <Button className="bg-primary hover:bg-primary/90 w-full">
                     AgentsBRAIN <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </CardContent>
