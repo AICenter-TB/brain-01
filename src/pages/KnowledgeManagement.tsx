@@ -16,7 +16,8 @@ import {
   Download,
   Bot,
   FolderOpen,
-  Settings
+  Settings,
+  FileOutput
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,6 +60,7 @@ export default function KnowledgeManagement() {
   const [chatMessage, setChatMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [agentsOpen, setAgentsOpen] = useState(true);
   const [categoriesOpen, setCategoriesOpen] = useState(true);
   const [documentsOpen, setDocumentsOpen] = useState(true);
@@ -91,7 +93,7 @@ export default function KnowledgeManagement() {
   });
 
   // Fetch agent documents (without project binding)
-  const { data: agentDocuments, isLoading: loadingDocuments } = useQuery({
+  const { data: agentDocuments, isLoading: loadingDocuments, refetch: refetchDocuments } = useQuery({
     queryKey: ['knowledge-agent-documents'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -204,6 +206,56 @@ export default function KnowledgeManagement() {
     }
   };
 
+  const handleGenerateDocument = async () => {
+    if (!selectedAgent || chatHistory.length === 0) {
+      toast({
+        title: "Cannot generate document",
+        description: "Please have a conversation with the agent first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      // Combine chat history into document content
+      const documentContent = chatHistory
+        .map(msg => `${msg.role === 'user' ? 'User' : 'Agent'}: ${msg.content}`)
+        .join('\n\n');
+
+      const documentTitle = `${selectedAgent.name} - Document ${new Date().toLocaleDateString()}`;
+
+      const { error } = await supabase
+        .from('agent_documents')
+        .insert({
+          agent_id: selectedAgent.id,
+          project_id: '00000000-0000-0000-0000-000000000000',
+          title: documentTitle,
+          content: documentContent,
+          status: 'generated',
+          document_type: 'chat_export',
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Document generated",
+        description: "Your document has been saved successfully.",
+      });
+
+      refetchDocuments();
+    } catch (error) {
+      console.error('Generate document error:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate document",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const filteredDocsByAgent = agentDocuments?.filter(doc => 
     !selectedAgent || doc.agent_id === selectedAgent.id
   ) || [];
@@ -312,18 +364,18 @@ export default function KnowledgeManagement() {
           <div className="grid lg:grid-cols-[1fr,2fr] gap-6 mb-8">
             {/* Selected Agent Card */}
             <Card className="border-border">
-              <CardHeader className="flex flex-row items-start gap-4">
-                <div className="p-3 rounded-lg bg-primary/10">
-                  <Bot className="h-8 w-8 text-primary" />
+              <CardHeader className="pb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <CardTitle className="text-xl">{selectedAgent?.name || 'Select an Agent'}</CardTitle>
+                  <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
+                    Active
+                  </Badge>
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-xl">{selectedAgent?.name || 'Select an Agent'}</CardTitle>
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                      Active
-                    </Badge>
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <Bot className="h-6 w-6 text-primary" />
                   </div>
-                  <p className="text-sm text-muted-foreground mt-2 line-clamp-4">
+                  <p className="text-sm text-muted-foreground line-clamp-4">
                     {selectedAgent?.description || 'Select an agent from the sidebar to start chatting.'}
                   </p>
                 </div>
@@ -391,6 +443,16 @@ export default function KnowledgeManagement() {
                     className="flex-1 resize-none min-h-[44px] max-h-[120px]"
                     rows={1}
                   />
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="text-primary border-primary/30 hover:bg-primary/10"
+                    onClick={handleGenerateDocument}
+                    disabled={chatHistory.length === 0 || isGenerating}
+                    title="Generate Document"
+                  >
+                    <FileOutput className="h-5 w-5" />
+                  </Button>
                   <Button variant="ghost" size="icon" className="text-muted-foreground">
                     <Mic className="h-5 w-5" />
                   </Button>
