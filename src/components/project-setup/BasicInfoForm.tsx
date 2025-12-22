@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { basicInfoSchema, type BasicInfoFormData } from "@/lib/validation/projectSchemas";
-import DocumentationSupport from "./DocumentationSupport";
+
 import { useClients } from "@/hooks/useClients";
 import { useProjectTypes } from "@/hooks/useProjectTypes";
 import { useSectors } from "@/hooks/useSectors";
@@ -421,8 +421,6 @@ const BasicInfoForm = ({
           {errors.descricao && <p className="text-destructive text-sm">{errors.descricao.message}</p>}
         </div>
 
-        {/* Documentation Support */}
-        <DocumentationSupport />
 
         {/* Hint */}
         <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border mt-6">

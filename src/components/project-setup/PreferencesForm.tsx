@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Upload, Info, Download, BookOpen, FileText } from "lucide-react";
+import { Upload, Info, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -182,23 +182,6 @@ const PreferencesForm = ({
           </form>
         </Form>
 
-        {/* Documentation Support */}
-        <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 mb-6">
-          <h3 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-primary" />
-            Support Documentation
-          </h3>
-          <p className="text-muted-foreground text-sm mb-4">
-            To help define preferences, download our reference materials:
-          </p>
-          <div className="flex gap-3 flex-wrap">
-            
-            <Button type="button" variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => window.open("/docs/guia-preferencias.pdf", "_blank")}>
-              <BookOpen className="w-4 h-4 mr-2" />
-              Preferences Guide
-            </Button>
-          </div>
-        </div>
 
         {/* Tip */}
         <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-xl">
