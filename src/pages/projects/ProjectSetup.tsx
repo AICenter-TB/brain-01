@@ -451,21 +451,11 @@ const ProjectSetup = () => {
       case 6:
         return (
           <div className="space-y-6">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h3 className="text-2xl font-bold mb-2">Project Summary</h3>
-                <p className="text-muted-foreground">
-                  Review all information before {isEditing ? "saving" : "creating"} the project
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={handleGeneratePDF}
-                className="gap-2 border-coral text-coral hover:bg-coral/10"
-              >
-                <FileText className="w-4 h-4" />
-                Generate PDF
-              </Button>
+            <div className="mb-6">
+              <h3 className="text-2xl font-bold mb-2">Project Summary</h3>
+              <p className="text-muted-foreground">
+                Review all information before {isEditing ? "saving" : "creating"} the project
+              </p>
             </div>
             
             <div className="space-y-6">
@@ -691,25 +681,38 @@ const ProjectSetup = () => {
               {currentStep === 1 ? "Back to Dashboard" : "Previous"}
             </Button>
 
-            {currentStep < totalSteps ? (
-              <Button
-                onClick={handleNext}
-                disabled={!canProceedToNext()}
-                className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
-              >
-                Next
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            ) : (
-              <Button
-                onClick={handleSubmit}
-                disabled={!isValidProject() || isLoading}
-                className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
-              >
-                {isLoading ? (isEditing ? "Saving..." : "Creating...") : (isEditing ? "Save Changes" : "Create Project")}
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            )}
+            <div className="flex items-center gap-3">
+              {currentStep === totalSteps && (
+                <Button
+                  variant="outline"
+                  onClick={handleGeneratePDF}
+                  className="gap-2 border-coral text-coral hover:bg-coral/10"
+                >
+                  <FileText className="w-4 h-4" />
+                  Generate PDF
+                </Button>
+              )}
+              
+              {currentStep < totalSteps ? (
+                <Button
+                  onClick={handleNext}
+                  disabled={!canProceedToNext()}
+                  className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
+                >
+                  Next
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleSubmit}
+                  disabled={!isValidProject() || isLoading}
+                  className="flex items-center gap-2 bg-coral text-coral-foreground hover:bg-coral/90"
+                >
+                  {isLoading ? (isEditing ? "Saving..." : "Creating...") : (isEditing ? "Save Changes" : "Create Project")}
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>
