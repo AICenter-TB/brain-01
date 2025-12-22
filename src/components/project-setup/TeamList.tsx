@@ -1,4 +1,4 @@
-import { Pencil, Trash2, User, Mail, Shield, Users } from "lucide-react";
+import { Trash2, User, Mail, Shield, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -7,12 +7,11 @@ import { PROJECT_ROLES, type ProjectRole } from "@/lib/roles";
 
 interface TeamListProps {
   members: TeamMemberFormData[];
-  onEdit: (index: number) => void;
   onRemove: (index: number) => void;
   onRoleChange?: (index: number, newRole: ProjectRole) => void;
 }
 
-const TeamList = ({ members, onEdit, onRemove, onRoleChange }: TeamListProps) => {
+const TeamList = ({ members, onRemove, onRoleChange }: TeamListProps) => {
   if (members.length === 0) {
     return (
       <div className="text-center py-12 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
@@ -101,21 +100,12 @@ const TeamList = ({ members, onEdit, onRemove, onRoleChange }: TeamListProps) =>
                 </div>
               </div>
               
-              <div className="col-span-1 flex justify-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onEdit(index)}
-                  className="h-8 w-8 p-0 hover:bg-accent hover:text-accent-foreground"
-                  aria-label={`Editar ${member.nome}`}
-                >
-                  <Pencil className="w-4 h-4" />
-                </Button>
+              <div className="col-span-1 flex justify-center">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => onRemove(index)}
-                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600"
+                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
                   aria-label={`Remover ${member.nome}`}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -145,21 +135,12 @@ const TeamList = ({ members, onEdit, onRemove, onRoleChange }: TeamListProps) =>
                 </div>
               </div>
               
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onEdit(index)}
-                  className="h-8 w-8 p-0 hover:bg-accent hover:text-accent-foreground"
-                  aria-label={`Editar ${member.nome}`}
-                >
-                  <Pencil className="w-4 h-4" />
-                </Button>
+              <div className="flex">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => onRemove(index)}
-                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600"
+                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
                   aria-label={`Remover ${member.nome}`}
                 >
                   <Trash2 className="w-4 h-4" />
