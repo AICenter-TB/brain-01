@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, Circle, Clock, Users, Package, CheckSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
 interface StageCategory {
   id: string;
   name: string;
@@ -40,6 +39,7 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [internalSelectedStages, setInternalSelectedStages] = useState<Stage[]>(selectedStages);
   const { toast } = useToast();
+  const stagesSectionRef = useRef<HTMLDivElement>(null);
 
   const { data: categories, isLoading: categoriesLoading } = useQuery({
     queryKey: ['stage-categories'],
@@ -88,6 +88,10 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
 
   const handleCategorySelect = (categoryId: string) => {
     setSelectedCategoryId(categoryId);
+    // Scroll to stages section after a short delay for the content to render
+    setTimeout(() => {
+      stagesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
   };
 
   const handleStageToggle = (stage: Stage) => {
@@ -191,7 +195,7 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
 
       {/* Stages Selection */}
       {selectedCategoryId && (
-        <div>
+        <div ref={stagesSectionRef}>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-foreground">
               Select Stages
