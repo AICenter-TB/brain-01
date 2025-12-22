@@ -93,13 +93,6 @@ export const teamMemberSchema = z.object({
 
 export const teamConfigSchema = z.object({
   membros: z.array(teamMemberSchema).min(1, "Add at least 1 member")
-}).refine((data) => {
-  // Check if there's at least one Owner
-  const owners = data.membros.filter(m => m.papel === "Owner");
-  return owners.length >= 1;
-}, {
-  message: "There must be at least 1 member with Owner role",
-  path: ["membros"]
 });
 
 export type TeamMemberFormData = z.infer<typeof teamMemberSchema>;
