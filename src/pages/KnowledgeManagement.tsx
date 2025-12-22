@@ -119,15 +119,18 @@ export default function KnowledgeManagement() {
     setIsSending(true);
 
     try {
+      // Use a dummy project_id since we're using agents without project binding
+      const dummyProjectId = '00000000-0000-0000-0000-000000000000';
+      
       const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
         body: {
-          agentId: selectedAgent.id,
-          message: userMessage,
-          context: {
-            agentName: selectedAgent.name,
-            agentDescription: selectedAgent.description,
-            history: chatHistory.slice(-10)
-          }
+          agent_id: selectedAgent.id,
+          project_id: dummyProjectId,
+          user_message: userMessage,
+          chat_history: chatHistory.slice(-10),
+          include_project_vectorization: false,
+          use_agent_prompt: true,
+          use_chat_context: true
         }
       });
 
@@ -135,7 +138,7 @@ export default function KnowledgeManagement() {
 
       setChatHistory(prev => [...prev, { 
         role: 'assistant', 
-        content: data?.response || 'I apologize, but I was unable to generate a response. Please try again.'
+        content: data?.response_content || 'I apologize, but I was unable to generate a response. Please try again.'
       }]);
     } catch (error) {
       console.error('Chat error:', error);

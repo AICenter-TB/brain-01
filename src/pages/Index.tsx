@@ -93,20 +93,20 @@ const Index = () => {
             </div>
 
             {/* Featured Cards Row */}
-            <div className={`grid md:grid-cols-2 gap-4 transition-all duration-700 delay-150 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+            <div className={`grid grid-cols-1 lg:grid-cols-2 gap-4 transition-all duration-700 delay-150 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
               <Card 
                 className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
                 onClick={handleAccessDocumentCenter}
               >
-                <CardContent className="p-6 flex items-center gap-4">
-                  <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
                     <Search className="w-6 h-6 text-primary" />
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-foreground">Acesse a central de documento</h3>
-                    <p className="text-sm text-muted-foreground">Start a view metric, reports and track for content and marketing</p>
+                    <p className="text-sm text-muted-foreground mt-1">Start a view metric, reports and track for content and marketing</p>
                   </div>
-                  <Button className="bg-primary hover:bg-primary/90">
+                  <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto shrink-0">
                     Central de Documentos <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </CardContent>
@@ -116,15 +116,15 @@ const Index = () => {
                 className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
                 onClick={handleAccessAgentsBrain}
               >
-                <CardContent className="p-6 flex items-center gap-4">
-                  <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
                     <Bot className="w-6 h-6 text-primary" />
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-foreground">AgentsBRAIN</h3>
-                    <p className="text-sm text-muted-foreground">Search for information, analyze documents, and connect to platform projects quickly and accurately.</p>
+                    <p className="text-sm text-muted-foreground mt-1">Search for information, analyze documents, and connect to platform projects quickly and accurately.</p>
                   </div>
-                  <Button className="bg-primary hover:bg-primary/90">
+                  <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto shrink-0">
                     AgentsBRAIN <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </CardContent>

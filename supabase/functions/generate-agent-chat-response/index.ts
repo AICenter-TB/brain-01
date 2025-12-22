@@ -50,16 +50,31 @@ serve(async (req) => {
       throw new Error('Agent not found');
     }
 
-    // Fetch project data
-    const { data: projectData, error: projectError } = await supabase
-      .from('projects')
-      .select('*')
-      .eq('id', project_id)
-      .single();
+    // Fetch project data - optional for AgentsBRAIN standalone mode
+    let projectData = null;
+    const isDummyProject = project_id === '00000000-0000-0000-0000-000000000000';
+    
+    if (!isDummyProject) {
+      const { data: projectResult, error: projectError } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('id', project_id)
+        .single();
 
-    if (projectError) {
-      console.error('Error fetching project');
-      throw new Error('Project not found');
+      if (projectError) {
+        console.error('Error fetching project');
+        throw new Error('Project not found');
+      }
+      projectData = projectResult;
+    } else {
+      // Use dummy project data for standalone mode
+      projectData = {
+        nome: 'AgentsBRAIN Session',
+        descricao: 'Standalone agent conversation',
+        cliente: 'N/A',
+        tipo_projeto: 'conversation'
+      };
+      console.log('Using standalone AgentsBRAIN mode');
     }
 
     // Check if agent is external - use Perplexity flow
