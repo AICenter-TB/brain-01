@@ -436,7 +436,7 @@ export default function ProjectDetails() {
                     <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
                       <Zap className="h-4 w-4 text-primary" />
                     </div>
-                    <div className="font-semibold text-left">Agents Utilized</div>
+                    <div className="font-semibold text-left">Available Agents</div>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-4">
@@ -449,25 +449,75 @@ export default function ProjectDetails() {
                       // 1. Linked to at least one project stage, OR
                       // 2. Have generated documents (results_generated > 0)
                       const linkedAgents = project.project_agents.filter(pa => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
-                      return linkedAgents.length > 0 ? linkedAgents.map(projectAgent => <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg bg-background/50">
-                          <div className="flex items-center gap-3">
-                            
-                            <div>
-                              <div className="font-medium">{projectAgent.agent.name}</div>
-                              <div className="text-sm text-muted-foreground">
-                                {projectAgent.agent.category} • {projectAgent.status}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                Expected: {projectAgent.agent.capabilities.join(', ')}
-                              </div>
-                            </div>
+                      
+                      if (linkedAgents.length === 0) {
+                        return (
+                          <div className="text-center py-8 text-muted-foreground">
+                            No agents linked to project stages yet.
                           </div>
-                          <div className="flex items-center gap-2">
-                            <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
-                          </div>
-                        </div>) : <div className="text-center py-8 text-muted-foreground">
-                        No agents linked to project stages yet.
-                      </div>;
+                        );
+                      }
+
+                      // Group agents by category
+                      const agentsByCategory = linkedAgents.reduce((acc: Record<string, typeof linkedAgents>, pa) => {
+                        const category = pa.agent.category || 'Other';
+                        if (!acc[category]) {
+                          acc[category] = [];
+                        }
+                        acc[category].push(pa);
+                        return acc;
+                      }, {});
+
+                      return (
+                        <Accordion type="multiple" className="space-y-3">
+                          {Object.entries(agentsByCategory).map(([category, agents]) => (
+                            <AccordionItem 
+                              key={category} 
+                              value={category}
+                              className="border rounded-lg bg-background"
+                            >
+                              <AccordionTrigger className="hover:no-underline px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                  <div 
+                                    className={`w-3 h-3 rounded-full ${agentColors[category] || 'bg-primary'}`}
+                                  />
+                                  <span className="font-medium">{category}</span>
+                                  <Badge variant="outline" className="text-xs">
+                                    {agents.length} agent{agents.length > 1 ? 's' : ''}
+                                  </Badge>
+                                </div>
+                              </AccordionTrigger>
+                              <AccordionContent className="px-4 pb-4">
+                                <div className="space-y-3">
+                                  {agents.map(projectAgent => (
+                                    <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg bg-muted/30">
+                                      <div className="flex items-center gap-3">
+                                        <div 
+                                          className={`w-2.5 h-2.5 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-primary'}`}
+                                        />
+                                        <div>
+                                          <div className="font-medium">{projectAgent.agent.name}</div>
+                                          <div className="text-sm text-muted-foreground">
+                                            {projectAgent.status}
+                                          </div>
+                                          {projectAgent.agent.capabilities && projectAgent.agent.capabilities.length > 0 && (
+                                            <div className="text-xs text-muted-foreground mt-1">
+                                              {projectAgent.agent.capabilities.join(', ')}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                        <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </AccordionContent>
+                            </AccordionItem>
+                          ))}
+                        </Accordion>
+                      );
                     })()}
                   </div>
                 </AccordionContent>
