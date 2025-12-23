@@ -379,10 +379,10 @@ export default function KnowledgeManagement() {
             </Card>
 
             {/* Chat Area */}
-            <Card className="border-border flex flex-col h-[400px]">
-              <CardContent className="flex-1 flex flex-col p-4">
+            <Card className="border-border flex flex-col h-[400px] overflow-hidden">
+              <CardContent className="flex-1 flex flex-col p-4 min-h-0">
                 {/* Chat Messages */}
-                <ScrollArea className="flex-1 pr-4 mb-4">
+                <ScrollArea className="flex-1 pr-4 mb-4 min-h-0">
                   {chatHistory.length === 0 ? (
                     <div className="flex items-center justify-center h-full text-muted-foreground">
                       <p>Start a conversation with the agent...</p>
