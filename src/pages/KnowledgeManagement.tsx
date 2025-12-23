@@ -92,13 +92,14 @@ export default function KnowledgeManagement() {
     }
   });
 
-  // Fetch agent documents (without project binding)
+  // Fetch agent documents (only from chat exports, not project documents)
   const { data: agentDocuments, isLoading: loadingDocuments, refetch: refetchDocuments } = useQuery({
-    queryKey: ['knowledge-agent-documents'],
+    queryKey: ['knowledge-agent-documents-chat'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('agent_documents')
         .select('*')
+        .eq('document_type', 'chat_export')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
