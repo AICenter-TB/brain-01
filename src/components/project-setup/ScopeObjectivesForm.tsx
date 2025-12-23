@@ -75,7 +75,9 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
                                     prioridadeValues.length > 0 && 
                                     objetivoValues.length > 0);
         
-        const formIsValid = isValid && hasRequiredFields;
+        // Apenas verifica os campos obrigatórios, não depende do isValid do react-hook-form
+        // para evitar que ao editar um campo o botão fique desabilitado
+        const formIsValid = hasRequiredFields;
         
         onValidationChangeRef.current?.(formIsValid, formIsValid ? { 
           ...watchedValues, 
@@ -87,12 +89,11 @@ const ScopeObjectivesForm = ({ onSubmit, onValidationChange, defaultValues }: Sc
       return () => clearTimeout(timer);
     }
   }, [
-    isValid,
-    watchedValues.areasFoco?.length,
+    watchedValues.areasFoco,
     watchedValues.dataInicio,
     watchedValues.dataFimPrevista,
-    prioridades.length,
-    objetivos.length
+    prioridades,
+    objetivos
   ]);
 
   const handleFormSubmit = (data: ScopeObjectivesFormData) => {
