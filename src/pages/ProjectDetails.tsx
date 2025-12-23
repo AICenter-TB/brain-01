@@ -27,14 +27,19 @@ const stageStatusColors = {
   pending: "text-gray-600 bg-gray-50 border-gray-200"
 };
 const agentColors: Record<string, string> = {
+  // Real categories from database
+  Analysis: "bg-cyan-500",
+  Planning: "bg-amber-500",
+  Research: "bg-blue-500",
+  // Fallback categories
   Discovery: "bg-rose-500",
   Strategy: "bg-emerald-500",
-  Research: "bg-blue-500",
   Technology: "bg-purple-500",
   Business: "bg-red-500",
-  Analytics: "bg-cyan-500",
+  Analytics: "bg-teal-500",
   Innovation: "bg-orange-500",
-  Management: "bg-lime-500"
+  Management: "bg-lime-500",
+  Other: "bg-gray-500"
 };
 export default function ProjectDetails() {
   const {
