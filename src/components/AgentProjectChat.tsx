@@ -407,14 +407,14 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                     return (
                       <div key={message.id}>
                         <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                         <div className="flex flex-col gap-2 max-w-[80%] w-auto">
-                            <div className={`rounded-lg px-4 py-2 ${
+                         <div className="flex flex-col gap-2 max-w-[80%] w-full min-w-0">
+                            <div className={`rounded-lg px-4 py-2 overflow-hidden ${
                               message.role === 'user'
                                 ? 'bg-primary text-primary-foreground'
                                 : 'bg-muted'
                             }`}>
                               {message.role === 'assistant' ? (
-                                <div className="overflow-x-auto">
+                                <div className="overflow-x-auto overflow-y-hidden break-words [&>*]:break-words [&_pre]:overflow-x-auto [&_pre]:max-w-full [&_code]:break-all [&_p]:break-words [&_li]:break-words">
                                   <FormattedText text={message.content} />
                                 </div>
                               ) : (
