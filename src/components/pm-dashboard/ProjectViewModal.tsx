@@ -13,6 +13,7 @@ import { StageApprovalSection } from "./StageApprovalSection";
 import { DocumentApprovalsSection } from "./DocumentApprovalsSection";
 import { SelectPMPOModal } from "./SelectPMPOModal";
 import { ProjectEditModal } from "./ProjectEditModal";
+import { StageEditModal } from "./StageEditModal";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -25,6 +26,8 @@ interface ProjectViewModalProps {
 export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewModalProps) {
   const [pmpoModalOpen, setPmpoModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [stageEditModalOpen, setStageEditModalOpen] = useState(false);
+  const [selectedStage, setSelectedStage] = useState<any>(null);
   const queryClient = useQueryClient();
   const { user, isAdmin } = useAuth();
 
@@ -226,17 +229,33 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                                     )}
                                     <span className="font-medium">{stage.nome}</span>
                                   </div>
-                                  <Badge variant={
-                                    isCompleted ? 'default' :
-                                    isInProgress ? 'secondary' :
-                                    'outline'
-                                  }>
-                                    {stage.status || 'pending'}
-                                  </Badge>
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant={
+                                      isCompleted ? 'default' :
+                                      isInProgress ? 'secondary' :
+                                      'outline'
+                                    }>
+                                      {stage.status || 'pending'}
+                                    </Badge>
+                                  </div>
                                 </div>
                               </AccordionTrigger>
                               <AccordionContent>
                                 <div className="space-y-3 pl-8 pt-2">
+                                  <div className="flex justify-end mb-2">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        setSelectedStage(stage);
+                                        setStageEditModalOpen(true);
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4 mr-2" />
+                                      Edit Stage
+                                    </Button>
+                                  </div>
+                                  
                                   {stage.descricao && (
                                     <div>
                                       <p className="text-sm text-muted-foreground">Description</p>
@@ -370,6 +389,17 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         project={project}
+      />
+
+      {/* Stage Edit Modal */}
+      <StageEditModal
+        open={stageEditModalOpen}
+        onClose={() => {
+          setStageEditModalOpen(false);
+          setSelectedStage(null);
+        }}
+        stage={selectedStage}
+        projectId={projectId}
       />
     </Dialog>
   );
