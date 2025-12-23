@@ -306,14 +306,14 @@ export default function Kanban() {
         )}
 
         <div className="mb-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold mb-2">{kanban.name}</h1>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-3xl font-bold mb-2 truncate">{kanban.name}</h1>
               <p className="text-muted-foreground">
                 Manage tasks and track progress visually
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-shrink-0">
               <Button 
                 variant="outline" 
                 size="icon" 
