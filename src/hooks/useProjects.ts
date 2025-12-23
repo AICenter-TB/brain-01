@@ -71,28 +71,18 @@ export function useProjects() {
         throw projectsError;
       }
 
-      // Buscar stage completion requests aprovados para todos os projetos
-      const { data: completionRequests } = await supabase
-        .from('stage_completion_requests')
-        .select('stage_id, status')
-        .eq('status', 'approved');
-
-      const approvedStageIds = new Set(
-        completionRequests?.map(req => req.stage_id) || []
-      );
-
       // Calcular dados derivados para cada projeto
       const projectsWithDetails: ProjectWithDetails[] = (projectsData || []).map(project => {
         const stages = (project.project_stages || []).sort((a: any, b: any) => a.ordem - b.ordem);
         const teamMembers = project.project_team_members || [];
         
-        // Calcular progresso baseado nos stage_completion_requests aprovados
+        // Calcular progresso baseado no status 'completed' das stages
         let progress = 0;
         const now = new Date();
         
         if (stages.length > 0) {
           const completedStages = stages.filter((stage: any) => 
-            approvedStageIds.has(stage.id)
+            stage.status === 'completed'
           );
           progress = Math.round((completedStages.length / stages.length) * 100);
         }
@@ -127,7 +117,7 @@ export function useProjects() {
   useEffect(() => {
     fetchProjects();
 
-    // Subscribe to real-time updates
+    // Subscribe to real-time updates for projects and stages
     const channel = supabase
       .channel('projects_changes')
       .on(
@@ -138,7 +128,18 @@ export function useProjects() {
           table: 'projects'
         },
         () => {
-          fetchProjects(); // Refetch quando houver mudanças
+          fetchProjects();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'project_stages'
+        },
+        () => {
+          fetchProjects(); // Refetch quando stages forem atualizadas
         }
       )
       .subscribe();
