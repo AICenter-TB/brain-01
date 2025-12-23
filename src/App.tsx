@@ -13,6 +13,7 @@ import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import DashboardBackOffice from "./pages/DashboardBackOffice";
 import ProjectsDashboard from "./pages/ProjectsDashboard";
+import MyProjects from "./pages/MyProjects";
 import KnowledgeManagement from "./pages/KnowledgeManagement";
 import ProjectDetails from "./pages/ProjectDetails";
 import DocumentView from "./pages/DocumentView";
@@ -59,6 +60,7 @@ const App: React.FC = () => {
                 <Route path="/backoffice" element={<ProtectedRoute><MainLayout><DashboardBackOffice /></MainLayout></ProtectedRoute>} />
                 <Route path="/conhecimento" element={<ProtectedRoute><MainLayout><KnowledgeManagement /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects" element={<ProtectedRoute><MainLayout><ProjectsDashboard /></MainLayout></ProtectedRoute>} />
+                <Route path="/my-projects" element={<ProtectedRoute><MainLayout><MyProjects /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects/:id" element={<ProtectedRoute><MainLayout><ProjectDetails /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MainLayout><MindMap /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects/:id/kanban" element={<ProtectedRoute><MainLayout><Kanban /></MainLayout></ProtectedRoute>} />

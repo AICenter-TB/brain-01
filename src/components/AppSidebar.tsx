@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
-import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { supabase } from "@/integrations/supabase/client";
 import {
   Plus,
   LayoutDashboard,
@@ -19,7 +17,6 @@ import {
   ChevronDown,
   Moon,
   Sun,
-  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,23 +49,6 @@ export function AppSidebar() {
   const { canAccessPMDashboard } = useUserProfile();
   const { theme, setTheme } = useTheme();
 
-  // Fetch user's recent projects
-  const { data: recentProjects } = useQuery({
-    queryKey: ['sidebar-projects', user?.id],
-    queryFn: async () => {
-      if (!user?.id) return [];
-      const { data, error } = await supabase
-        .from('projects')
-        .select('id, nome, cliente')
-        .eq('user_id', user.id)
-        .order('updated_at', { ascending: false })
-        .limit(5);
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!user?.id,
-  });
-
   const navItems: NavItem[] = [
     {
       title: "Create Project",
@@ -77,13 +57,13 @@ export function AppSidebar() {
       show: true,
     },
     {
-      title: "Dashboard",
+      title: "Homepage",
       icon: LayoutDashboard,
       href: "/",
       show: true,
     },
     {
-      title: "My Projects",
+      title: "Projects",
       icon: FolderKanban,
       href: "/projects",
       show: true,
@@ -153,7 +133,7 @@ export function AppSidebar() {
       return createButton;
     }
 
-    // Special handling for My Projects with submenu
+    // Special handling for Projects with submenu
     if (item.hasSubmenu && !collapsed) {
       return (
         <Collapsible open={projectsOpen} onOpenChange={setProjectsOpen}>
@@ -176,28 +156,17 @@ export function AppSidebar() {
           </CollapsibleTrigger>
           <CollapsibleContent className="pl-4 mt-1 space-y-1">
             <Link
+              to="/my-projects"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            >
+              <span>My Projects</span>
+            </Link>
+            <Link
               to="/projects"
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
             >
               <span>View All Projects</span>
             </Link>
-            {recentProjects && recentProjects.length > 0 && (
-              <>
-                <div className="px-3 py-1 text-xs text-muted-foreground/60 font-medium">
-                  Recent Projects
-                </div>
-                {recentProjects.map((project) => (
-                  <Link
-                    key={project.id}
-                    to={`/projects/${project.id}`}
-                    className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors group"
-                  >
-                    <span className="truncate flex-1">{project.nome}</span>
-                    <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </Link>
-                ))}
-              </>
-            )}
           </CollapsibleContent>
         </Collapsible>
       );
