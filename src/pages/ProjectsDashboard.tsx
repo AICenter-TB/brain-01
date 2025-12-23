@@ -149,18 +149,18 @@ export default function ProjectsDashboard() {
                   
                   <CardContent className="p-5">
                     <div className="space-y-3">
-                      {/* Header */}
-                      <div className="space-y-2">
-                        <h3 className="font-semibold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors pr-2">
-                          {project.nome}
-                        </h3>
+                      {/* Header - Client highlighted, project name below */}
+                      <div className="space-y-1">
                         {project.cliente && (
-                          <p className="text-sm text-muted-foreground truncate">
+                          <h3 className="font-bold text-lg text-foreground group-hover:text-primary transition-colors">
                             {project.cliente}
-                          </p>
+                          </h3>
                         )}
+                        <p className="text-sm text-muted-foreground line-clamp-2 leading-tight">
+                          {project.nome}
+                        </p>
                         {project.stage && (
-                          <span className="inline-flex items-center text-[10px] font-medium text-primary/80 bg-primary/10 px-2 py-0.5 rounded-md w-fit">
+                          <span className="inline-flex items-center text-[10px] font-medium text-primary/80 bg-primary/10 px-2 py-0.5 rounded-md w-fit mt-1">
                             {project.stage}
                           </span>
                         )}
@@ -282,14 +282,16 @@ export default function ProjectsDashboard() {
                     onClick={() => navigate(`/projects/${project.id}`)}
                   >
                     <CardContent className="p-6">
-                      {/* Card Header */}
+                      {/* Card Header - Client highlighted, project name below */}
                       <div className="mb-4">
-                        <h3 className="font-semibold text-lg mb-2 line-clamp-2">
+                        {project.cliente && (
+                          <h3 className="font-bold text-lg mb-1 text-foreground group-hover:text-primary transition-colors">
+                            {project.cliente}
+                          </h3>
+                        )}
+                        <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
                           {project.nome}
-                          {project.cliente && (
-                            <span className="text-muted-foreground font-normal text-base"> – {project.cliente}</span>
-                          )}
-                        </h3>
+                        </p>
                         <div className="flex flex-wrap gap-2">
                           <Badge className={`${getStageColor(project.stage)} px-3 py-1 text-xs font-medium rounded-full`}>
                             {project.stage || "No Stage"}
