@@ -107,6 +107,7 @@ export function StageApprovalSection({ projectId }: StageApprovalSectionProps) {
       queryClient.invalidateQueries({ queryKey: ['stage-completion-requests', projectId] });
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] }); // Atualiza lista de projetos para mostrar novo progresso
       toast.success('Stage approved successfully');
     },
     onError: (error) => {

@@ -292,9 +292,25 @@ export default function ProjectDetails() {
                                             >
                                               {stage.nome}
                                             </button>
-                                            <Badge variant="secondary" className="text-xs">
-                                              {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
-                                            </Badge>
+                                            {/* Show agents as badges - grouped if multiple */}
+                                            {stage.agentes_ia && stage.agentes_ia.length > 0 ? (
+                                              <div className="flex flex-wrap gap-1">
+                                                {stage.agentes_ia.slice(0, 2).map((agentName: string, agentIndex: number) => (
+                                                  <Badge key={agentIndex} variant="secondary" className="text-xs">
+                                                    {agentName}
+                                                  </Badge>
+                                                ))}
+                                                {stage.agentes_ia.length > 2 && (
+                                                  <Badge variant="outline" className="text-xs">
+                                                    +{stage.agentes_ia.length - 2}
+                                                  </Badge>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <Badge variant="secondary" className="text-xs text-muted-foreground">
+                                                No agent
+                                              </Badge>
+                                            )}
                                           </div>
                                           <div className="flex items-center gap-2">
                                             <Badge variant="outline" className={stageStatusColors[status]}>
@@ -374,11 +390,27 @@ export default function ProjectDetails() {
                                   
                                   <div className="flex-1">
                                     <div className="flex items-center justify-between mb-2">
-                                      <div className="flex items-center gap-2">
+                                      <div className="flex items-center gap-2 flex-wrap">
                                         <span className="font-semibold">{stage.nome}</span>
-                                        <Badge variant="secondary" className="text-xs">
-                                          {stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : "No agent"}
-                                        </Badge>
+                                        {/* Show agents as badges - grouped if multiple */}
+                                        {stage.agentes_ia && stage.agentes_ia.length > 0 ? (
+                                          <div className="flex flex-wrap gap-1">
+                                            {stage.agentes_ia.slice(0, 2).map((agentName: string, agentIndex: number) => (
+                                              <Badge key={agentIndex} variant="secondary" className="text-xs">
+                                                {agentName}
+                                              </Badge>
+                                            ))}
+                                            {stage.agentes_ia.length > 2 && (
+                                              <Badge variant="outline" className="text-xs">
+                                                +{stage.agentes_ia.length - 2}
+                                              </Badge>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <Badge variant="secondary" className="text-xs text-muted-foreground">
+                                            No agent
+                                          </Badge>
+                                        )}
                                       </div>
                                       <div className="flex items-center gap-2">
                                         <Badge variant="outline" className={stageStatusColors[status]}>
