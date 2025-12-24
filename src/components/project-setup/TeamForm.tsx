@@ -163,7 +163,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       </div>
 
       {/* Validation Errors */}
-      {errors.membros && (
+      {typeof errors.membros?.message === "string" && errors.membros.message.length > 0 && (
         <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
           <p className="text-destructive text-sm">{errors.membros.message}</p>
         </div>

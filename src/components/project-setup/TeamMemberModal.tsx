@@ -1,10 +1,16 @@
 import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Search, User, Check } from "lucide-react";
+import { Search, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Profile {
@@ -92,6 +98,9 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">Select Team Member</DialogTitle>
+          <DialogDescription className="sr-only">
+            Search and select a pre-registered team member from the directory.
+          </DialogDescription>
         </DialogHeader>
 
         {/* Search */}
