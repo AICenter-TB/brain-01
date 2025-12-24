@@ -57,7 +57,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     }
   }, [teamMembers]);
 
-  const handleAddMemberFromDirectory = (member: { nome: string; email: string }) => {
+  const handleAddMemberFromDirectory = (member: { nome: string; email: string; cargo?: string }) => {
     // Check for duplicate email
     const normalizedEmail = member.email.toLowerCase().trim();
     const isDuplicate = teamMembers.some(m => m.email.toLowerCase() === normalizedEmail);
