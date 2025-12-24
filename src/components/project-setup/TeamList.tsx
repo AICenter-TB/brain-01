@@ -87,14 +87,14 @@ const TeamList = ({ members, onRemove, onRoleChange }: TeamListProps) => {
               
               <div className="col-span-3">
                 <div className="flex flex-wrap gap-1">
-                  {member.permissoes.slice(0, 2).map((permission) => (
+                  {(member.permissoes || []).slice(0, 2).map((permission) => (
                     <Badge key={permission} variant="outline" className="text-xs">
                       {permission}
                     </Badge>
                   ))}
-                  {member.permissoes.length > 2 && (
+                  {(member.permissoes || []).length > 2 && (
                     <Badge variant="outline" className="text-xs">
-                      +{member.permissoes.length - 2}
+                      +{(member.permissoes || []).length - 2}
                     </Badge>
                   )}
                 </div>
@@ -183,7 +183,7 @@ const TeamList = ({ members, onRemove, onRoleChange }: TeamListProps) => {
                 Permissões
               </div>
               <div className="flex flex-wrap gap-1">
-                {member.permissoes.map((permission) => (
+                {(member.permissoes || []).map((permission) => (
                   <Badge key={permission} variant="outline" className="text-xs">
                     {permission}
                   </Badge>
