@@ -16,6 +16,7 @@ import TeamForm from "@/components/project-setup/TeamForm";
 import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
 import { PDFGenerator } from "@/lib/utils/pdfGenerator";
+import { ROLE_TEMPLATES, type ProjectRole } from "@/lib/roles";
 
 const ProjectSetup = () => {
   const { id } = useParams<{ id: string }>();
@@ -135,7 +136,7 @@ const ProjectSetup = () => {
             nome: member.nome,
             email: member.email,
             papel: member.papel,
-            permissoes: [] // Load permissions if available
+            permissoes: ROLE_TEMPLATES[member.papel as ProjectRole] || []
           }))
         };
         setTeamConfig(teamData);
