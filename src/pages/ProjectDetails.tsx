@@ -45,22 +45,23 @@ const agentColors: Record<string, string> = {
 // Component for agents section with expand/collapse all functionality
 function AgentsAccordionSection({ project, projectId }: { project: any; projectId: string }) {
   const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
-  const [isAgentsOpen, setIsAgentsOpen] = useState(true);
-  
+
   // Get all agent names from project_stages
-  const stageAgentNames = new Set(project.stages.flatMap((stage: any) => stage.agentes_ia || []).filter(Boolean));
+  const stageAgentNames = new Set(
+    project.stages.flatMap((stage: any) => stage.agentes_ia || []).filter(Boolean)
+  );
 
   // Filter to show only agents that are either:
   // 1. Linked to at least one project stage, OR
   // 2. Have generated documents (results_generated > 0)
-  const linkedAgents = project.project_agents.filter((pa: any) => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
+  const linkedAgents = project.project_agents.filter(
+    (pa: any) => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0
+  );
 
   // Group agents by category
   const agentsByCategory = linkedAgents.reduce((acc: Record<string, typeof linkedAgents>, pa: any) => {
-    const category = pa.agent.category || 'Other';
-    if (!acc[category]) {
-      acc[category] = [];
-    }
+    const category = pa.agent.category || "Other";
+    if (!acc[category]) acc[category] = [];
     acc[category].push(pa);
     return acc;
   }, {});
@@ -69,35 +70,34 @@ function AgentsAccordionSection({ project, projectId }: { project: any; projectI
   const allExpanded = expandedCategories.length === allCategories.length && allCategories.length > 0;
 
   const toggleAll = (e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
-    if (allExpanded) {
-      setExpandedCategories([]);
-    } else {
-      setExpandedCategories(allCategories);
-    }
+    if (allExpanded) setExpandedCategories([]);
+    else setExpandedCategories(allCategories);
   };
 
   return (
-    <AccordionItem value="agents" className="border rounded-lg bg-card overflow-hidden">
+    <AccordionItem value="agents" className="border rounded-lg bg-card">
       <AccordionTrigger className="hover:no-underline px-6 py-4">
-        <div className="flex items-center justify-between w-full pr-2">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-              <Zap className="h-4 w-4 text-primary" />
-            </div>
-            <div className="flex-1 text-left">
-              <div className="font-semibold">Available Agents</div>
-              <p className="text-sm text-muted-foreground font-normal">
-                {linkedAgents.length} agent{linkedAgents.length !== 1 ? 's' : ''} linked
-              </p>
-            </div>
+        <div className="flex items-center gap-3 w-full">
+          <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+            <Zap className="h-4 w-4 text-primary" />
           </div>
+
+          <div className="flex-1 text-left">
+            <div className="font-semibold">Available Agents</div>
+            <p className="text-sm text-muted-foreground font-normal">
+              {linkedAgents.length} agent{linkedAgents.length !== 1 ? "s" : ""} linked
+            </p>
+          </div>
+
           {linkedAgents.length > 0 && (
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={toggleAll}
-              className="text-muted-foreground hover:text-foreground ml-4"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
+              aria-label={allExpanded ? "Collapse all agent groups" : "Expand all agent groups"}
             >
               {allExpanded ? (
                 <ChevronsDownUp className="h-4 w-4" />
@@ -108,57 +108,55 @@ function AgentsAccordionSection({ project, projectId }: { project: any; projectI
           )}
         </div>
       </AccordionTrigger>
+
       <AccordionContent className="px-6 pb-4">
         {linkedAgents.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            No agents linked to project stages yet.
-          </div>
+          <div className="text-center py-8 text-muted-foreground">No agents linked to project stages yet.</div>
         ) : (
-          <Accordion 
-            type="multiple" 
+          <Accordion
+            type="multiple"
             value={expandedCategories}
             onValueChange={setExpandedCategories}
             className="space-y-3"
           >
             {Object.entries(agentsByCategory).map(([category, agents]: [string, any[]]) => (
-              <AccordionItem 
-                key={category} 
-                value={category}
-                className="border rounded-lg bg-background overflow-hidden"
-              >
+              <AccordionItem key={category} value={category} className="border rounded-lg bg-background overflow-hidden">
                 <AccordionTrigger className="hover:no-underline px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <div 
-                      className={`w-3 h-3 rounded-full ${agentColors[category] || 'bg-primary'}`}
-                    />
+                    <div className={`w-3 h-3 rounded-full ${agentColors[category] || "bg-primary"}`} />
                     <span className="font-medium">{category}</span>
                     <Badge variant="outline" className="text-xs">
-                      {agents.length} agent{agents.length > 1 ? 's' : ''}
+                      {agents.length} agent{agents.length > 1 ? "s" : ""}
                     </Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-4 pt-0">
                   <div className="space-y-3 pt-2">
                     {agents.map((projectAgent: any) => (
-                      <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg bg-muted/30">
+                      <div
+                        key={projectAgent.id}
+                        className="flex items-center justify-between p-4 border rounded-lg bg-muted/30"
+                      >
                         <div className="flex items-center gap-3">
-                          <div 
-                            className={`w-2.5 h-2.5 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-primary'}`}
+                          <div
+                            className={`w-2.5 h-2.5 rounded-full ${agentColors[projectAgent.agent.category] || "bg-primary"}`}
                           />
                           <div>
                             <div className="font-medium">{projectAgent.agent.name}</div>
-                            <div className="text-sm text-muted-foreground">
-                              {projectAgent.status}
-                            </div>
+                            <div className="text-sm text-muted-foreground">{projectAgent.status}</div>
                             {projectAgent.agent.capabilities && projectAgent.agent.capabilities.length > 0 && (
                               <div className="text-xs text-muted-foreground mt-1">
-                                {projectAgent.agent.capabilities.join(', ')}
+                                {projectAgent.agent.capabilities.join(", ")}
                               </div>
                             )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={projectId} />
+                          <AgentResultsDialog
+                            agentId={projectAgent.agent_id}
+                            agentName={projectAgent.agent.name}
+                            projectId={projectId}
+                          />
                         </div>
                       </div>
                     ))}
