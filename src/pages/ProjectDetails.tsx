@@ -13,7 +13,7 @@ import { DocumentUpload } from "@/components/DocumentUpload";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { StageDetailsModal } from "@/components/StageDetailsModal";
-import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle, Eye } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Users, FileText, Target, CheckCircle, Circle, BarChart3, Zap, Activity, TrendingUp, MapPin, Brain, Kanban as KanbanIcon, MessageSquare, Upload, AlertCircle, Eye, ChevronsUpDown, ChevronsDownUp } from "lucide-react";
 
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { formatDistanceToNow } from "date-fns";
@@ -41,6 +41,127 @@ const agentColors: Record<string, string> = {
   Management: "bg-lime-500",
   Other: "bg-gray-500"
 };
+
+// Component for agents categories with expand/collapse all functionality
+function AgentsCategoriesSection({ project, projectId }: { project: any; projectId: string }) {
+  const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
+  
+  // Get all agent names from project_stages
+  const stageAgentNames = new Set(project.stages.flatMap((stage: any) => stage.agentes_ia || []).filter(Boolean));
+
+  // Filter to show only agents that are either:
+  // 1. Linked to at least one project stage, OR
+  // 2. Have generated documents (results_generated > 0)
+  const linkedAgents = project.project_agents.filter((pa: any) => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
+  
+  if (linkedAgents.length === 0) {
+    return (
+      <div className="text-center py-8 text-muted-foreground">
+        No agents linked to project stages yet.
+      </div>
+    );
+  }
+
+  // Group agents by category
+  const agentsByCategory = linkedAgents.reduce((acc: Record<string, typeof linkedAgents>, pa: any) => {
+    const category = pa.agent.category || 'Other';
+    if (!acc[category]) {
+      acc[category] = [];
+    }
+    acc[category].push(pa);
+    return acc;
+  }, {});
+
+  const allCategories = Object.keys(agentsByCategory);
+  const allExpanded = expandedCategories.length === allCategories.length;
+
+  const toggleAll = () => {
+    if (allExpanded) {
+      setExpandedCategories([]);
+    } else {
+      setExpandedCategories(allCategories);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={toggleAll}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          {allExpanded ? (
+            <>
+              <ChevronsDownUp className="h-4 w-4 mr-2" />
+              Collapse All
+            </>
+          ) : (
+            <>
+              <ChevronsUpDown className="h-4 w-4 mr-2" />
+              Expand All
+            </>
+          )}
+        </Button>
+      </div>
+      
+      <Accordion 
+        type="multiple" 
+        value={expandedCategories}
+        onValueChange={setExpandedCategories}
+        className="space-y-3"
+      >
+        {Object.entries(agentsByCategory).map(([category, agents]: [string, any[]]) => (
+          <AccordionItem 
+            key={category} 
+            value={category}
+            className="border rounded-lg bg-background overflow-hidden"
+          >
+            <AccordionTrigger className="hover:no-underline px-4 py-3">
+              <div className="flex items-center gap-3">
+                <div 
+                  className={`w-3 h-3 rounded-full ${agentColors[category] || 'bg-primary'}`}
+                />
+                <span className="font-medium">{category}</span>
+                <Badge variant="outline" className="text-xs">
+                  {agents.length} agent{agents.length > 1 ? 's' : ''}
+                </Badge>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="px-4 pb-4 pt-0">
+              <div className="space-y-3 pt-2">
+                {agents.map((projectAgent: any) => (
+                  <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg bg-muted/30">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className={`w-2.5 h-2.5 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-primary'}`}
+                      />
+                      <div>
+                        <div className="font-medium">{projectAgent.agent.name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {projectAgent.status}
+                        </div>
+                        {projectAgent.agent.capabilities && projectAgent.agent.capabilities.length > 0 && (
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {projectAgent.agent.capabilities.join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={projectId} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    </div>
+  );
+}
 export default function ProjectDetails() {
   const {
     id
@@ -318,86 +439,7 @@ export default function ProjectDetails() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-4">
-                  <div className="space-y-4">
-                    {(() => {
-                      // Get all agent names from project_stages
-                      const stageAgentNames = new Set(project.stages.flatMap(stage => stage.agentes_ia || []).filter(Boolean));
-
-                      // Filter to show only agents that are either:
-                      // 1. Linked to at least one project stage, OR
-                      // 2. Have generated documents (results_generated > 0)
-                      const linkedAgents = project.project_agents.filter(pa => stageAgentNames.has(pa.agent.name) || pa.results_generated > 0);
-                      
-                      if (linkedAgents.length === 0) {
-                        return (
-                          <div className="text-center py-8 text-muted-foreground">
-                            No agents linked to project stages yet.
-                          </div>
-                        );
-                      }
-
-                      // Group agents by category
-                      const agentsByCategory = linkedAgents.reduce((acc: Record<string, typeof linkedAgents>, pa) => {
-                        const category = pa.agent.category || 'Other';
-                        if (!acc[category]) {
-                          acc[category] = [];
-                        }
-                        acc[category].push(pa);
-                        return acc;
-                      }, {});
-
-                      return (
-                        <Accordion type="multiple" className="space-y-3">
-                          {Object.entries(agentsByCategory).map(([category, agents]) => (
-                            <AccordionItem 
-                              key={category} 
-                              value={category}
-                              className="border rounded-lg bg-background"
-                            >
-                              <AccordionTrigger className="hover:no-underline px-4 py-3">
-                                <div className="flex items-center gap-3">
-                                  <div 
-                                    className={`w-3 h-3 rounded-full ${agentColors[category] || 'bg-primary'}`}
-                                  />
-                                  <span className="font-medium">{category}</span>
-                                  <Badge variant="outline" className="text-xs">
-                                    {agents.length} agent{agents.length > 1 ? 's' : ''}
-                                  </Badge>
-                                </div>
-                              </AccordionTrigger>
-                              <AccordionContent className="px-4 pb-4">
-                                <div className="space-y-3">
-                                  {agents.map(projectAgent => (
-                                    <div key={projectAgent.id} className="flex items-center justify-between p-4 border rounded-lg bg-muted/30">
-                                      <div className="flex items-center gap-3">
-                                        <div 
-                                          className={`w-2.5 h-2.5 rounded-full ${agentColors[projectAgent.agent.category] || 'bg-primary'}`}
-                                        />
-                                        <div>
-                                          <div className="font-medium">{projectAgent.agent.name}</div>
-                                          <div className="text-sm text-muted-foreground">
-                                            {projectAgent.status}
-                                          </div>
-                                          {projectAgent.agent.capabilities && projectAgent.agent.capabilities.length > 0 && (
-                                            <div className="text-xs text-muted-foreground mt-1">
-                                              {projectAgent.agent.capabilities.join(', ')}
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-                                      <div className="flex items-center gap-2">
-                                        <AgentResultsDialog agentId={projectAgent.agent_id} agentName={projectAgent.agent.name} projectId={id!} />
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </AccordionContent>
-                            </AccordionItem>
-                          ))}
-                        </Accordion>
-                      );
-                    })()}
-                  </div>
+                  <AgentsCategoriesSection project={project} projectId={id!} />
                 </AccordionContent>
               </AccordionItem>
 
