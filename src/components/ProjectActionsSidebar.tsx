@@ -151,136 +151,130 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
   };
 
   return (
-    <div className="w-full lg:w-96 lg:min-w-[384px] xl:w-[420px] bg-background border-l border-border h-full overflow-y-auto">
-      <div className="p-4 lg:p-6">
-        <Card className="border border-border rounded-lg bg-card overflow-hidden">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-base lg:text-lg">
-                <div className="w-6 h-6 bg-primary/10 rounded flex items-center justify-center">
-                  <Play className="h-3 w-3 text-primary" />
-                </div>
-                Available Agents
-              </CardTitle>
-
-              {totalAgents > 0 && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={toggleAllStages}
-                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                  aria-label={allExpanded ? "Collapse all agent groups" : "Expand all agent groups"}
-                >
-                  {allExpanded ? <ChevronsDownUp className="h-4 w-4" /> : <ChevronsUpDown className="h-4 w-4" />}
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-
-          <CardContent className="pt-0">
-            {loading ? (
-              <div className="text-center py-8">
-                <p className="text-sm text-muted-foreground">Loading agents...</p>
+    <div className="w-full lg:w-96 lg:min-w-[384px] xl:w-[420px] bg-background border-l border-border h-full overflow-y-auto p-4 lg:p-6">
+      <Card className="border border-border rounded-lg bg-card overflow-hidden">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2 text-base lg:text-lg">
+              <div className="w-6 h-6 bg-primary/10 rounded flex items-center justify-center">
+                <Play className="h-3 w-3 text-primary" />
               </div>
-            ) : totalAgents === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-sm text-muted-foreground">No agents available yet.</p>
-              </div>
-            ) : (
-              <Accordion
-                type="multiple"
-                value={expandedStages}
-                onValueChange={(v) => setExpandedStages(v as string[])}
-                className="space-y-3"
+              Available Agents
+            </CardTitle>
+
+            {totalAgents > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleAllStages}
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                aria-label={allExpanded ? "Collapse all agent groups" : "Expand all agent groups"}
               >
-                {stageGroups.map((group) => (
-                  <AccordionItem
-                    key={group.id}
-                    value={group.id}
-                    className="border rounded-lg bg-background overflow-hidden"
-                  >
-                    <AccordionTrigger className="hover:no-underline px-4 py-3 hover:bg-muted/50">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="w-8 h-8 rounded-lg flex items-center justify-center"
-                          style={{ backgroundColor: `${group.color}20` }}
-                        >
-                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: group.color }} />
-                        </div>
-                        <div className="text-left">
-                          <div className="font-medium text-sm">{group.name}</div>
-                          <p className="text-xs text-muted-foreground font-normal">
-                            {group.agents.length} agent{group.agents.length !== 1 ? "s" : ""}
-                          </p>
-                        </div>
-                      </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="px-4 pb-4">
-                      <div className="space-y-3">
-                        {group.agents.map((agent) => (
-                          <Card key={agent.id} className="border border-border overflow-hidden">
-                            <CardHeader className="pb-2 lg:pb-3">
-                              <div className="flex items-start gap-3">
-                                {agent.icone_url ? (
-                                  <img
-                                    src={agent.icone_url}
-                                    alt={agent.name}
-                                    className="w-10 h-10 rounded-lg object-cover shrink-0"
-                                    loading="lazy"
-                                  />
-                                ) : (
-                                  <div
-                                    className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-                                    style={{ backgroundColor: `${agent.color}20` }}
-                                  >
-                                    <span className="text-xl" style={{ color: agent.color }}>
-                                      {agent.icon}
-                                    </span>
-                                  </div>
-                                )}
-                                <div className="flex-1 min-w-0">
-                                  <CardTitle className="text-sm lg:text-base font-medium leading-tight">
-                                    {agent.name}
-                                  </CardTitle>
-                                  <p className="text-xs text-muted-foreground leading-relaxed mt-1 line-clamp-2">
-                                    {agent.description}
-                                  </p>
-                                </div>
-                              </div>
-                            </CardHeader>
-
-                            <CardContent className="pt-0 space-y-3">
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="text-xs">
-                                  {agent.category}
-                                </Badge>
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                  <Clock className="h-3 w-3" />
-                                  {agent.estimated_duration}
-                                </div>
-                              </div>
-
-                              <Button
-                                size="sm"
-                                onClick={() => handleStartAgentClick(agent)}
-                                disabled={startingAgents.has(agent.id)}
-                                className="w-full text-xs h-8"
-                              >
-                                <Play className="h-3 w-3 mr-1" />
-                                {startingAgents.has(agent.id) ? "Starting..." : "Start Agent"}
-                              </Button>
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
+                {allExpanded ? <ChevronsDownUp className="h-4 w-4" /> : <ChevronsUpDown className="h-4 w-4" />}
+              </Button>
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-0">
+          {loading ? (
+            <div className="text-center py-8">
+              <p className="text-sm text-muted-foreground">Loading agents...</p>
+            </div>
+          ) : totalAgents === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-sm text-muted-foreground">No agents available yet.</p>
+            </div>
+          ) : (
+            <Accordion
+              type="multiple"
+              value={expandedStages}
+              onValueChange={(v) => setExpandedStages(v as string[])}
+              className="space-y-3"
+            >
+              {stageGroups.map((group) => (
+                <AccordionItem key={group.id} value={group.id} className="border rounded-lg bg-background overflow-hidden">
+                  <AccordionTrigger className="hover:no-underline px-4 py-3 hover:bg-muted/50">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-8 h-8 rounded-lg flex items-center justify-center"
+                        style={{ backgroundColor: `${group.color}20` }}
+                      >
+                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: group.color }} />
+                      </div>
+                      <div className="text-left">
+                        <div className="font-medium text-sm">{group.name}</div>
+                        <p className="text-xs text-muted-foreground font-normal">
+                          {group.agents.length} agent{group.agents.length !== 1 ? "s" : ""}
+                        </p>
+                      </div>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-4 pb-4">
+                    <div className="space-y-3">
+                      {group.agents.map((agent) => (
+                        <Card key={agent.id} className="border border-border overflow-hidden">
+                          <CardHeader className="pb-2 lg:pb-3">
+                            <div className="flex items-start gap-3">
+                              {agent.icone_url ? (
+                                <img
+                                  src={agent.icone_url}
+                                  alt={agent.name}
+                                  className="w-10 h-10 rounded-lg object-cover shrink-0"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div
+                                  className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                                  style={{ backgroundColor: `${agent.color}20` }}
+                                >
+                                  <span className="text-xl" style={{ color: agent.color }}>
+                                    {agent.icon}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <CardTitle className="text-sm lg:text-base font-medium leading-tight">
+                                  {agent.name}
+                                </CardTitle>
+                                <p className="text-xs text-muted-foreground leading-relaxed mt-1 line-clamp-2">
+                                  {agent.description}
+                                </p>
+                              </div>
+                            </div>
+                          </CardHeader>
+
+                          <CardContent className="pt-0 space-y-3">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="text-xs">
+                                {agent.category}
+                              </Badge>
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                {agent.estimated_duration}
+                              </div>
+                            </div>
+
+                            <Button
+                              size="sm"
+                              onClick={() => handleStartAgentClick(agent)}
+                              disabled={startingAgents.has(agent.id)}
+                              className="w-full text-xs h-8"
+                            >
+                              <Play className="h-3 w-3 mr-1" />
+                              {startingAgents.has(agent.id) ? "Starting..." : "Start Agent"}
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          )}
+        </CardContent>
+      </Card>
 
       {chatAgent && (
         <AgentProjectChat
