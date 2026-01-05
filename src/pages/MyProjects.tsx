@@ -143,14 +143,14 @@ export default function MyProjects() {
                       <FolderKanban className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                      <CardTitle className="text-lg line-clamp-1">
-                        {project.nome}
-                      </CardTitle>
                       {project.cliente && (
-                        <p className="text-sm text-muted-foreground">
+                        <CardTitle className="text-lg line-clamp-1 text-primary font-bold">
                           {project.cliente}
-                        </p>
+                        </CardTitle>
                       )}
+                      <p className="text-sm text-muted-foreground line-clamp-1">
+                        {project.nome}
+                      </p>
                     </div>
                   </div>
                   <Badge variant="outline" className={getStatusColor(project.status)}>
