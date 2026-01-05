@@ -198,271 +198,112 @@ export default function ProjectDetails() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-4">
-                  {(() => {
-                    // Group stages by category (only stages with categories)
-                    const stagesByCategory = project.stages.reduce((acc: any, stage: any) => {
-                      // Skip stages without category
-                      if (!stage.stage_categories?.name) {
-                        return acc;
+                  <div className="space-y-3">
+                    {project.stages.map((stage: any) => {
+                      const startDate = new Date(stage.inicio);
+                      const endDate = new Date(stage.fim_previsto);
+                      const now = new Date();
+
+                      let status: keyof typeof stageStatusColors;
+                      if (stage.status === 'completed') {
+                        status = 'completed';
+                      } else if (stage.status === 'pending') {
+                        status = 'pending';
+                      } else if (endDate < now) {
+                        status = 'completed';
+                      } else if (startDate <= now && now <= endDate) {
+                        status = 'in_progress';
+                      } else {
+                        status = 'pending';
                       }
-                      const categoryKey = stage.stage_categories.name;
-                      if (!acc[categoryKey]) {
-                        acc[categoryKey] = {
-                          name: categoryKey,
-                          color: stage.stage_categories.color || '#6366f1',
-                          stages: []
-                        };
-                      }
-                      acc[categoryKey].stages.push(stage);
-                      return acc;
-                    }, {});
 
-                    // Get stages without category
-                    const uncategorizedStages = project.stages.filter((stage: any) => !stage.stage_categories?.name);
+                      const agentName = stage.agentes_ia && stage.agentes_ia.length > 0 
+                        ? stage.agentes_ia[0] 
+                        : null;
 
-                    return (
-                      <div className="space-y-4">
-                        {/* Categorized stages with accordion */}
-                        {Object.keys(stagesByCategory).length > 0 && (
-                          <Accordion type="multiple" className="space-y-4">
-                            {Object.values(stagesByCategory).map((category: any) => (
-                          <AccordionItem 
-                            key={category.name} 
-                            value={category.name}
-                            className="border rounded-lg bg-background"
-                          >
-                            <AccordionTrigger className="hover:no-underline px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <div 
-                                  className="w-3 h-3 rounded-full"
-                                  style={{ backgroundColor: category.color }}
-                                />
-                                <span className="font-medium">{category.name}</span>
-                                <Badge variant="outline" className="text-xs">
-                                  {category.stages.length} stages
-                                </Badge>
-                              </div>
-                            </AccordionTrigger>
-                            <AccordionContent className="px-4 pb-4">
-                              <div className="space-y-4">
-                                {category.stages.map((stage: any, index: number) => {
-                                  const startDate = new Date(stage.inicio);
-                                  const endDate = new Date(stage.fim_previsto);
-                                  const now = new Date();
-
-                                  // Use database status if available, otherwise fallback to date-based calculation
-                                  let status: keyof typeof stageStatusColors;
-                                  if (stage.status === 'completed') {
-                                    status = 'completed';
-                                  } else if (stage.status === 'pending') {
-                                    status = 'pending';
-                                  } else if (endDate < now) {
-                                    status = 'completed';
-                                  } else if (startDate <= now && now <= endDate) {
-                                    status = 'in_progress';
-                                  } else {
-                                    status = 'pending';
-                                  }
-                                  return (
-                                    <div key={stage.id} className="flex gap-4">
-                                      {/* Timeline indicator */}
-                                      <div className="flex flex-col items-center">
-                                        <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-blue-500 border-blue-500 text-white' : 'bg-background border-muted-foreground text-muted-foreground'}`}>
-                                          {status === 'completed' ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-                                        </div>
-                                        {index < category.stages.length - 1 && <div className="w-px h-12 bg-muted-foreground/20 mt-2" />}
-                                      </div>
-                                      
-                                      {/* Stage content */}
-                                      <div className="flex-1 pb-8">
-                                        <div className="flex items-center justify-between mb-2">
-                                          <div className="flex items-center gap-2">
-                                            <button
-                                              onClick={() => {
-                                                const agentName = stage.agentes_ia && stage.agentes_ia.length > 0 ? stage.agentes_ia[0] : null;
-                                                if (agentName) {
-                                                  // Scroll to agents section
-                                                  const agentsSection = document.querySelector('[value="agents"]');
-                                                  if (agentsSection) {
-                                                    agentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                                    // Open the accordion if it's not already open
-                                                    const trigger = agentsSection.querySelector('[data-state]');
-                                                    if (trigger && trigger.getAttribute('data-state') === 'closed') {
-                                                      (trigger as HTMLElement).click();
-                                                    }
-                                                  }
-                                                }
-                                              }}
-                                              className="font-semibold hover:text-primary transition-colors cursor-pointer text-left"
-                                            >
-                                              {stage.nome}
-                                            </button>
-                                            {/* Show agents as badges - grouped if multiple */}
-                                            {stage.agentes_ia && stage.agentes_ia.length > 0 ? (
-                                              <div className="flex flex-wrap gap-1">
-                                                {stage.agentes_ia.slice(0, 2).map((agentName: string, agentIndex: number) => (
-                                                  <Badge key={agentIndex} variant="secondary" className="text-xs">
-                                                    {agentName}
-                                                  </Badge>
-                                                ))}
-                                                {stage.agentes_ia.length > 2 && (
-                                                  <Badge variant="outline" className="text-xs">
-                                                    +{stage.agentes_ia.length - 2}
-                                                  </Badge>
-                                                )}
-                                              </div>
-                                            ) : (
-                                              <Badge variant="secondary" className="text-xs text-muted-foreground">
-                                                No agent
-                                              </Badge>
-                                            )}
-                                          </div>
-                                          <div className="flex items-center gap-2">
-                                            <Badge variant="outline" className={stageStatusColors[status]}>
-                                              {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
-                                            </Badge>
-                                            <Button
-                                              variant="ghost"
-                                              size="icon"
-                                              className="h-8 w-8"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                setSelectedStage(stage);
-                                                setShowStageModal(true);
-                                              }}
-                                            >
-                                              <Eye className="h-4 w-4" />
-                                            </Button>
-                                          </div>
-                                        </div>
-                                        
-                                        {stage.descricao && (
-                                          <p className="text-sm text-muted-foreground mb-3">
-                                            {stage.descricao}
-                                          </p>
-                                        )}
-                                        
-                                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                                          <div className="flex items-center gap-1">
-                                            <Calendar className="h-3 w-3" />
-                                            {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
-                                          </div>
-                                          {stage.responsavel_email && (
-                                            <div className="flex items-center gap-1">
-                                              <Users className="h-3 w-3" />
-                                              {stage.responsavel_email}
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </AccordionContent>
-                          </AccordionItem>
-                            ))}
-                          </Accordion>
-                        )}
-
-                        {/* Uncategorized stages without header - just show the stages directly */}
-                        {uncategorizedStages.length > 0 && (
-                          <div className="space-y-4">
-                            {uncategorizedStages.map((stage: any, index: number) => {
-                              const startDate = new Date(stage.inicio);
-                              const endDate = new Date(stage.fim_previsto);
-                              const now = new Date();
-
-                              let status: keyof typeof stageStatusColors;
-                              if (stage.status === 'completed') {
-                                status = 'completed';
-                              } else if (stage.status === 'pending') {
-                                status = 'pending';
-                              } else if (endDate < now) {
-                                status = 'completed';
-                              } else if (startDate <= now && now <= endDate) {
-                                status = 'in_progress';
-                              } else {
-                                status = 'pending';
-                              }
-                              return (
-                                <div key={stage.id} className="flex gap-4 border rounded-lg p-4 bg-background">
-                                  <div className="flex flex-col items-center">
-                                    <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-blue-500 border-blue-500 text-white' : 'bg-background border-muted-foreground text-muted-foreground'}`}>
-                                      {status === 'completed' ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-                                    </div>
-                                  </div>
-                                  
-                                  <div className="flex-1">
-                                    <div className="flex items-center justify-between mb-2">
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-semibold">{stage.nome}</span>
-                                        {/* Show agents as badges - grouped if multiple */}
-                                        {stage.agentes_ia && stage.agentes_ia.length > 0 ? (
-                                          <div className="flex flex-wrap gap-1">
-                                            {stage.agentes_ia.slice(0, 2).map((agentName: string, agentIndex: number) => (
-                                              <Badge key={agentIndex} variant="secondary" className="text-xs">
-                                                {agentName}
-                                              </Badge>
-                                            ))}
-                                            {stage.agentes_ia.length > 2 && (
-                                              <Badge variant="outline" className="text-xs">
-                                                +{stage.agentes_ia.length - 2}
-                                              </Badge>
-                                            )}
-                                          </div>
-                                        ) : (
-                                          <Badge variant="secondary" className="text-xs text-muted-foreground">
-                                            No agent
-                                          </Badge>
-                                        )}
-                                      </div>
-                                      <div className="flex items-center gap-2">
-                                        <Badge variant="outline" className={stageStatusColors[status]}>
-                                          {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
-                                        </Badge>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setSelectedStage(stage);
-                                            setShowStageModal(true);
-                                          }}
-                                        >
-                                          <Eye className="h-4 w-4" />
-                                        </Button>
-                                      </div>
-                                    </div>
-                                    
-                                    {stage.descricao && (
-                                      <p className="text-sm text-muted-foreground mb-3">
-                                        {stage.descricao}
-                                      </p>
-                                    )}
-                                    
-                                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                                      <div className="flex items-center gap-1">
-                                        <Calendar className="h-3 w-3" />
-                                        {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
-                                      </div>
-                                      {stage.responsavel_email && (
-                                        <div className="flex items-center gap-1">
-                                          <Users className="h-3 w-3" />
-                                          {stage.responsavel_email}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                      return (
+                        <div 
+                          key={stage.id} 
+                          className="flex gap-4 border rounded-lg p-4 bg-background hover:shadow-sm transition-shadow"
+                        >
+                          <div className="flex flex-col items-center">
+                            <div className={`w-10 h-10 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-primary border-primary text-primary-foreground' : 'bg-background border-muted-foreground/30 text-muted-foreground'}`}>
+                              {status === 'completed' ? <CheckCircle className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                          
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                <button
+                                  onClick={() => {
+                                    if (agentName) {
+                                      const agentsSection = document.querySelector('[value="agents"]');
+                                      if (agentsSection) {
+                                        agentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        const trigger = agentsSection.querySelector('[data-state]');
+                                        if (trigger && trigger.getAttribute('data-state') === 'closed') {
+                                          (trigger as HTMLElement).click();
+                                        }
+                                      }
+                                    }
+                                  }}
+                                  className="font-semibold hover:text-primary transition-colors cursor-pointer text-left"
+                                >
+                                  {stage.nome}
+                                </button>
+                                {agentName ? (
+                                  <Badge variant="secondary" className="text-xs whitespace-nowrap">
+                                    {agentName}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-xs text-muted-foreground whitespace-nowrap">
+                                    No agent
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 flex-shrink-0">
+                                <Badge variant="outline" className={stageStatusColors[status]}>
+                                  {status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Pending'}
+                                </Badge>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedStage(stage);
+                                    setShowStageModal(true);
+                                  }}
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                            
+                            {stage.descricao && (
+                              <p className="text-sm text-muted-foreground mb-3">
+                                {stage.descricao}
+                              </p>
+                            )}
+                            
+                            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="h-3 w-3" />
+                                {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
+                              </div>
+                              {stage.responsavel_email && (
+                                <div className="flex items-center gap-1">
+                                  <Users className="h-3 w-3" />
+                                  {stage.responsavel_email}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </AccordionContent>
               </AccordionItem>
 
