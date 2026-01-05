@@ -151,7 +151,7 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
   };
 
   return (
-    <div className="w-full lg:w-96 lg:min-w-[384px] xl:w-[420px] bg-background border-l border-border h-full overflow-y-auto p-4 lg:p-6">
+    <div className="w-full lg:w-96 lg:min-w-[384px] xl:w-[420px]">
       <Card className="border border-border rounded-lg bg-card overflow-hidden">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-3">
