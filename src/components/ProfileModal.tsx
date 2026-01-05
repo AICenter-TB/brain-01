@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -15,12 +16,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Upload, Clock } from "lucide-react";
+import { Loader2, Upload, Clock, LogOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 interface ProfileModalProps {
   open: boolean;
@@ -29,8 +30,15 @@ interface ProfileModalProps {
 }
 
 export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: ProfileModalProps) {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { profile } = useUserProfile();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    onOpenChange(false);
+    navigate("/auth");
+  };
   const [activeTab, setActiveTab] = useState(defaultTab);
 
   // Sync activeTab when defaultTab changes or dialog opens
@@ -422,6 +430,17 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
             </div>
           </TabsContent>
         </Tabs>
+
+        <DialogFooter className="border-t pt-4 mt-4">
+          <Button 
+            variant="outline" 
+            onClick={handleSignOut}
+            className="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            Sign Out
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

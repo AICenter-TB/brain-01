@@ -132,7 +132,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
           </h2>
         </div>
         <p className="text-muted-foreground ml-11">
-          Add members and define roles
+          Select members from the directory and define their roles
         </p>
         
         {/* Add Member Button - Below title */}
@@ -143,7 +143,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
             className="gap-2 bg-coral hover:bg-coral/90 text-coral-foreground"
           >
             <UserPlus className="w-4 h-4" />
-            Add Team Member
+            Select from Directory
           </Button>
         </div>
       </div>
