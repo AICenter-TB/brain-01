@@ -29,6 +29,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ProfileModal } from "@/components/ProfileModal";
 import brainLogoLight from "@/assets/brain-logo.png";
 import brainLogoDark from "@/assets/brain-logo-dark.png";
 
@@ -43,6 +51,7 @@ interface NavItem {
 export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut, isAdmin } = useAuth();
@@ -308,61 +317,60 @@ export function AppSidebar() {
           </Button>
         )}
 
-        {/* Profile */}
-        {collapsed ? (
-          <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-              <Link
-                to="#"
-                className="flex items-center justify-center rounded-lg h-10 text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-              >
-                <User className="h-5 w-5" />
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent side="right">Profile</TooltipContent>
-          </Tooltip>
-        ) : (
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <User className="h-5 w-5" />
-            </div>
-            <div className="flex-1 truncate">
-              <p className="text-sm font-medium text-foreground truncate">
-                {user.email?.split("@")[0]}
-              </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {user.email}
-              </p>
-            </div>
-          </div>
-        )}
+        {/* Profile with Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            {collapsed ? (
+              <Tooltip delayDuration={0}>
+                <TooltipTrigger asChild>
+                  <button
+                    className="flex items-center justify-center rounded-lg h-10 w-full text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                  >
+                    <User className="h-5 w-5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">Profile</TooltipContent>
+              </Tooltip>
+            ) : (
+              <button className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm w-full hover:bg-accent transition-colors">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <User className="h-5 w-5" />
+                </div>
+                <div className="flex-1 truncate text-left">
+                  <p className="text-sm font-medium text-foreground truncate">
+                    {user.email?.split("@")[0]}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {user.email}
+                  </p>
+                </div>
+              </button>
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="end" className="w-56">
+            <DropdownMenuItem onClick={() => setProfileModalOpen(true)}>
+              <User className="mr-2 h-4 w-4" />
+              My Profile
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/my-projects")}>
+              <FolderKanban className="mr-2 h-4 w-4" />
+              My Projects
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem 
+              onClick={() => signOut()}
+              className="text-destructive focus:text-destructive"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sign Out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-        {/* Sign Out */}
-        {collapsed ? (
-          <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                className="w-full h-10 flex items-center justify-center text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => signOut()}
-              >
-                <LogOut className="h-5 w-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">Sign Out</TooltipContent>
-          </Tooltip>
-        ) : (
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-3 px-3 py-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => signOut()}
-          >
-            <div className="flex items-center justify-center w-8">
-              <LogOut className="h-5 w-5" />
-            </div>
-            <span>Sign Out</span>
-          </Button>
-        )}
+        <ProfileModal 
+          open={profileModalOpen} 
+          onOpenChange={setProfileModalOpen} 
+        />
 
       </div>
     </aside>
