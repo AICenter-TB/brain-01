@@ -69,62 +69,61 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
     
     setIsLoading(true);
     try {
-      // Get agents associated with this stage
-      const agentNames = stage.agentes_ia || [];
-      
-      if (agentNames.length === 0) {
-        setDocuments([]);
-        setChatMessages([]);
-        setIsLoading(false);
-        return;
-      }
-
-      // Fetch agents by name
-      const { data: agents } = await supabase
-        .from('agents')
-        .select('id, name, category')
-        .in('name', agentNames);
-
-      if (!agents || agents.length === 0) {
-        setDocuments([]);
-        setChatMessages([]);
-        setIsLoading(false);
-        return;
-      }
-
-      const agentIds = agents.map(a => a.id);
-
-      // Fetch documents for these agents in this project
+      // Fetch all documents for this project (documents are linked by project_id and agent_id)
       const { data: docs } = await supabase
         .from('agent_documents')
         .select('id, title, content, status, created_at, agent_id')
         .eq('project_id', projectId)
-        .in('agent_id', agentIds)
         .order('created_at', { ascending: false });
 
-      // Map agent info to documents
-      const docsWithAgents = (docs || []).map(doc => ({
-        ...doc,
-        agent: agents.find(a => a.id === doc.agent_id) || { name: 'Unknown', category: 'Unknown' }
-      }));
+      if (docs && docs.length > 0) {
+        // Get unique agent IDs from documents
+        const agentIds = [...new Set(docs.map(d => d.agent_id))];
+        
+        // Fetch agent details
+        const { data: agents } = await supabase
+          .from('agents')
+          .select('id, name, category')
+          .in('id', agentIds);
 
-      setDocuments(docsWithAgents);
+        // Map agent info to documents
+        const docsWithAgents = docs.map(doc => ({
+          ...doc,
+          agent: agents?.find(a => a.id === doc.agent_id) || { name: 'Unknown', category: 'Unknown' }
+        }));
 
-      // Fetch chat messages for these agents in this project
+        setDocuments(docsWithAgents);
+      } else {
+        setDocuments([]);
+      }
+
+      // Fetch all chat messages for this project
       const { data: messages } = await supabase
         .from('agent_chat_messages')
         .select('id, content, role, created_at, agent_id')
         .eq('project_id', projectId)
-        .in('agent_id', agentIds)
         .order('created_at', { ascending: true });
 
-      // Map agent info to messages
-      const messagesWithAgents = (messages || []).map(msg => ({
-        ...msg,
-        agent: agents.find(a => a.id === msg.agent_id) || { name: 'Unknown' }
-      }));
+      if (messages && messages.length > 0) {
+        // Get unique agent IDs from messages
+        const msgAgentIds = [...new Set(messages.map(m => m.agent_id))];
+        
+        // Fetch agent details
+        const { data: msgAgents } = await supabase
+          .from('agents')
+          .select('id, name')
+          .in('id', msgAgentIds);
 
-      setChatMessages(messagesWithAgents);
+        // Map agent info to messages
+        const messagesWithAgents = messages.map(msg => ({
+          ...msg,
+          agent: msgAgents?.find(a => a.id === msg.agent_id) || { name: 'Unknown' }
+        }));
+
+        setChatMessages(messagesWithAgents);
+      } else {
+        setChatMessages([]);
+      }
     } catch (error) {
       console.error('Error fetching stage data:', error);
     } finally {
