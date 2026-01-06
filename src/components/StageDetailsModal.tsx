@@ -156,7 +156,7 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col">
         <DialogHeader className="flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -180,48 +180,48 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
           </div>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 min-h-0">
-          <div className="space-y-4 pr-4">
-            {/* Stage Info */}
-            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground border-b pb-4">
-              <div className="flex items-center gap-1">
-                <Calendar className="h-4 w-4" />
-                {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
-              </div>
-              {stage.responsavel_email && (
-                <div className="flex items-center gap-1">
-                  <Users className="h-4 w-4" />
-                  {stage.responsavel_email}
-                </div>
-              )}
+        <div className="space-y-4 flex-1 min-h-0 flex flex-col">
+          {/* Stage Info */}
+          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground border-b pb-4 flex-shrink-0">
+            <div className="flex items-center gap-1">
+              <Calendar className="h-4 w-4" />
+              {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
             </div>
-
-            {stage.descricao && (
-              <p className="text-sm text-muted-foreground">{stage.descricao}</p>
+            {stage.responsavel_email && (
+              <div className="flex items-center gap-1">
+                <Users className="h-4 w-4" />
+                {stage.responsavel_email}
+              </div>
             )}
+          </div>
 
-            {/* Content Tabs */}
-            <Tabs defaultValue="documents" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="documents" className="flex items-center gap-2">
-                  <FileText className="h-4 w-4" />
-                  Documents ({documents.length})
-                </TabsTrigger>
-                <TabsTrigger value="chat" className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4" />
-                  Conversations ({chatMessages.length})
-                </TabsTrigger>
-              </TabsList>
+          {stage.descricao && (
+            <p className="text-sm text-muted-foreground flex-shrink-0">{stage.descricao}</p>
+          )}
 
-              {isLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-              ) : (
-                <>
-                  <TabsContent value="documents" className="mt-4">
-                    {documents.length > 0 ? (
-                      <div className="space-y-4">
+          {/* Content Tabs */}
+          <Tabs defaultValue="documents" className="w-full flex-1 min-h-0 flex flex-col">
+            <TabsList className="grid w-full grid-cols-2 flex-shrink-0">
+              <TabsTrigger value="documents" className="flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Documents ({documents.length})
+              </TabsTrigger>
+              <TabsTrigger value="chat" className="flex items-center gap-2">
+                <MessageSquare className="h-4 w-4" />
+                Conversations ({chatMessages.length})
+              </TabsTrigger>
+            </TabsList>
+
+            {isLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : (
+              <>
+                <TabsContent value="documents" className="mt-4 flex-1 min-h-0">
+                  {documents.length > 0 ? (
+                    <ScrollArea className="h-[400px]">
+                      <div className="space-y-4 pr-4">
                         {documents.map((doc) => (
                           <div key={doc.id} className="border rounded-lg p-4 bg-background">
                             <div className="flex items-center justify-between mb-2">
@@ -250,17 +250,19 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
                           </div>
                         ))}
                       </div>
-                    ) : (
-                      <div className="text-center py-12 text-muted-foreground">
-                        <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                        <p>No documents generated for this stage yet.</p>
-                      </div>
-                    )}
-                  </TabsContent>
+                    </ScrollArea>
+                  ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>No documents generated for this stage yet.</p>
+                    </div>
+                  )}
+                </TabsContent>
 
-                  <TabsContent value="chat" className="mt-4">
-                    {chatMessages.length > 0 ? (
-                      <div className="space-y-3">
+                <TabsContent value="chat" className="mt-4 flex-1 min-h-0">
+                  {chatMessages.length > 0 ? (
+                    <ScrollArea className="h-[400px]">
+                      <div className="space-y-3 pr-4">
                         {chatMessages.map((msg) => (
                           <div 
                             key={msg.id} 
@@ -288,18 +290,18 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
                           </div>
                         ))}
                       </div>
-                    ) : (
-                      <div className="text-center py-12 text-muted-foreground">
-                        <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                        <p>No conversations recorded for this stage yet.</p>
-                      </div>
-                    )}
-                  </TabsContent>
-                </>
-              )}
-            </Tabs>
-          </div>
-        </ScrollArea>
+                    </ScrollArea>
+                  ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>No conversations recorded for this stage yet.</p>
+                    </div>
+                  )}
+                </TabsContent>
+              </>
+            )}
+          </Tabs>
+        </div>
       </DialogContent>
     </Dialog>
   );
