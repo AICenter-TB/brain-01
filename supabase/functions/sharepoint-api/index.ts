@@ -57,11 +57,17 @@ function getSiteIdFromUrl(siteUrl: string): { hostname: string; sitePath: string
   const pathParts = url.pathname.split('/').filter(Boolean);
   
   // Handle different SharePoint URL formats
-  // e.g., /sites/MySite or /teams/MyTeam
+  // /sites/MySite or /teams/MyTeam - these are actual sites
+  // /Shared Documents, /Documents, etc - these are document libraries in root site
   let sitePath = '';
-  if (pathParts.length >= 2) {
+  
+  if (pathParts.length >= 2 && (pathParts[0] === 'sites' || pathParts[0] === 'teams')) {
+    // This is a subsite like /sites/MySite or /teams/MyTeam
     sitePath = `/${pathParts[0]}/${pathParts[1]}`;
   }
+  // Otherwise, use the root site (no sitePath needed)
+  
+  console.log(`Parsed URL - hostname: ${hostname}, sitePath: ${sitePath || '(root site)'}`);
   
   return { hostname, sitePath };
 }
