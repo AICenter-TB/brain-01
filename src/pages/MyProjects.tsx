@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FolderKanban, Calendar, Users, ArrowRight, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function MyProjects() {
   const { user } = useAuth();
@@ -99,6 +100,7 @@ export default function MyProjects() {
 
   return (
     <div className="container mx-auto py-8 px-4">
+      <PageBreadcrumb items={[{ label: "My Projects" }]} />
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">My Projects</h1>
