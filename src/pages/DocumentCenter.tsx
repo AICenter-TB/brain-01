@@ -177,6 +177,19 @@ const DocumentCenter = () => {
     }
   };
 
+  const handleBreadcrumbClick = (index: number) => {
+    if (index === -1) {
+      // Root - go to drive root
+      setFolderPath([]);
+      navigateToFolder(null);
+    } else {
+      // Navigate to specific folder in path
+      const newPath = folderPath.slice(0, index + 1);
+      setFolderPath(newPath);
+      navigateToFolder(newPath[newPath.length - 1].id);
+    }
+  };
+
   const formatFileSize = (bytes: number | undefined) => {
     if (!bytes) return "—";
     if (bytes < 1024) return `${bytes} B`;
@@ -234,34 +247,85 @@ const DocumentCenter = () => {
     <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
       {/* Page Header */}
       <div className="p-4 md:p-6 border-b border-border flex-shrink-0">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
-            {(currentFolderId || folderPath.length > 0) && (
-              <Button variant="ghost" size="sm" onClick={handleNavigateBack} className="shrink-0">
-                <ArrowLeft className="w-4 h-4 mr-2" />
+        <div className="flex flex-col gap-3 mb-4">
+          {/* Page Breadcrumb */}
+          <PageBreadcrumb items={[{ label: "Central de Documentos", href: "/document-center" }]} />
+          
+          {/* Folder Navigation Bar */}
+          {currentDriveId && (
+            <div className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg border border-border">
+              {/* Back Button - Always visible when in subfolder */}
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleNavigateBack} 
+                disabled={folderPath.length === 0}
+                className="shrink-0 gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">Back</span>
               </Button>
-            )}
-            <div className="min-w-0 flex-1">
-              <PageBreadcrumb items={[
-                { label: "Central de Documentos", href: "/document-center" },
-                ...folderPath.map(f => ({ label: f.name }))
-              ]} />
+
+              {/* Folder Breadcrumbs */}
+              <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto">
+                {/* Root / Drive */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 gap-1 text-sm font-medium"
+                  onClick={() => handleBreadcrumbClick(-1)}
+                >
+                  <HardDrive className="w-4 h-4" />
+                  <span className="hidden sm:inline">{currentDrive?.name || "Root"}</span>
+                </Button>
+
+                {/* Folder path */}
+                {folderPath.map((folder, index) => (
+                  <div key={folder.id} className="flex items-center shrink-0">
+                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                    <Button
+                      variant={index === folderPath.length - 1 ? "secondary" : "ghost"}
+                      size="sm"
+                      className="shrink-0 gap-1 text-sm"
+                      onClick={() => handleBreadcrumbClick(index)}
+                    >
+                      <Folder className="w-4 h-4" />
+                      <span className="max-w-[100px] truncate">{folder.name}</span>
+                    </Button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Connection Status */}
+              <div className="shrink-0 hidden sm:flex items-center gap-2">
+                {isConnected && (
+                  <Badge variant="outline" className="text-green-600 border-green-600 whitespace-nowrap text-xs">
+                    <CheckCircle2 className="w-3 h-3 mr-1" />
+                    Connected
+                  </Badge>
+                )}
+                <Button variant="ghost" size="sm" onClick={testConnection} disabled={isLoading}>
+                  <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                </Button>
+              </div>
             </div>
-          </div>
-          
-          <div className="flex items-center gap-2 shrink-0">
-            {isConnected && (
-              <Badge variant="outline" className="text-green-600 border-green-600 whitespace-nowrap text-xs sm:text-sm">
-                <CheckCircle2 className="w-3 h-3 mr-1" />
-                <span className="hidden sm:inline">SharePoint Connected</span>
-                <span className="sm:hidden">Connected</span>
-              </Badge>
-            )}
-            <Button variant="ghost" size="sm" onClick={testConnection} disabled={isLoading}>
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            </Button>
-          </div>
+          )}
+
+          {/* Show status when no drive selected */}
+          {!currentDriveId && (
+            <div className="flex items-center justify-end gap-2">
+              {isConnected && (
+                <Badge variant="outline" className="text-green-600 border-green-600 whitespace-nowrap text-xs sm:text-sm">
+                  <CheckCircle2 className="w-3 h-3 mr-1" />
+                  <span className="hidden sm:inline">SharePoint Connected</span>
+                  <span className="sm:hidden">Connected</span>
+                </Badge>
+              )}
+              <Button variant="ghost" size="sm" onClick={testConnection} disabled={isLoading}>
+                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
+          )}
         </div>
 
         <h1 className="text-2xl md:text-3xl font-bold text-foreground">Central de Documentos</h1>
