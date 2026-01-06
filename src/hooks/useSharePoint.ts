@@ -144,14 +144,20 @@ export function useSharePoint() {
     }
   }, [currentDriveId, currentFolderId, listItems]);
 
-  const uploadFile = useCallback(async (file: File) => {
-    if (!currentDriveId) {
-      toast.error('No drive selected. Please connect to SharePoint first.');
+  const uploadFile = useCallback(async (file: File, driveIdOverride?: string) => {
+    const driveToUse = driveIdOverride || currentDriveId;
+    
+    console.log('Upload attempt - driveId:', driveToUse, 'isConnected:', isConnected, 'file:', file.name);
+    
+    if (!driveToUse) {
+      toast.error('No document library selected. Please select a library first.');
+      console.error('Upload failed: No driveId available');
       return null;
     }
 
     if (!isConnected) {
       toast.error('Not connected to SharePoint. Please retry connection.');
+      console.error('Upload failed: Not connected');
       return null;
     }
 
@@ -168,10 +174,10 @@ export function useSharePoint() {
         new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
 
-      console.log('Uploading file:', file.name, 'to drive:', currentDriveId);
+      console.log('Uploading file:', file.name, 'to drive:', driveToUse, 'folder:', currentFolderId);
 
       const result = await callSharePointApi('upload-file', { 
-        driveId: currentDriveId, 
+        driveId: driveToUse, 
         fileName: file.name,
         fileContent: base64,
         parentId: currentFolderId || undefined
@@ -180,7 +186,7 @@ export function useSharePoint() {
       toast.success('File uploaded successfully');
       
       // Refresh the list
-      await listItems(currentDriveId, currentFolderId);
+      await listItems(driveToUse, currentFolderId);
       
       return result;
     } catch (err) {
