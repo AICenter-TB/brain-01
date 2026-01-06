@@ -48,6 +48,9 @@ const Header = () => {
 
           {/* Navigation */}
           <div className="flex items-center gap-2">
+            {/* Notifications - only show when logged in */}
+            {user && <NotificationsDropdown />}
+            
             {/* Support Button - Teams */}
             <Button 
               variant="ghost" 
@@ -59,9 +62,6 @@ const Header = () => {
               <HelpCircle className="h-4 w-4" />
               <span className="sr-only">Support</span>
             </Button>
-            
-            {/* Notifications - only show when logged in */}
-            {user && <NotificationsDropdown />}
             
             {/* Theme Toggle */}
             <Button 
