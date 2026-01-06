@@ -110,8 +110,18 @@ const DocumentCenter = () => {
     const uploadedFiles = e.target.files;
     if (!uploadedFiles || uploadedFiles.length === 0) return;
 
-    if (!isConnected || !currentDriveId) {
-      toast.error('Please connect to SharePoint and select a library first.');
+    console.log('handleFileUpload - isConnected:', isConnected, 'currentDriveId:', currentDriveId);
+
+    if (!isConnected) {
+      toast.error('Please connect to SharePoint first.');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      return;
+    }
+
+    if (!currentDriveId) {
+      toast.error('Please select a document library first.');
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
@@ -121,7 +131,8 @@ const DocumentCenter = () => {
     setIsUploading(true);
     
     for (const file of Array.from(uploadedFiles)) {
-      await uploadFile(file);
+      // Pass the driveId explicitly to avoid stale closure issues
+      await uploadFile(file, currentDriveId);
     }
     
     setIsUploading(false);
