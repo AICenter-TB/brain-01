@@ -17,6 +17,7 @@ import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
 import { PDFGenerator } from "@/lib/utils/pdfGenerator";
 import { ROLE_TEMPLATES, type ProjectRole } from "@/lib/roles";
+import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 const ProjectSetup = () => {
   const { id } = useParams<{ id: string }>();
@@ -646,8 +647,23 @@ const ProjectSetup = () => {
       
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-6xl mx-auto">
+          <PageBreadcrumb 
+            items={
+              isEditing 
+                ? [
+                    { label: "Projects", href: "/projects" },
+                    { label: basicInfo?.nomeProjeto || "Project", href: `/projects/${id}` },
+                    { label: "Edit" }
+                  ]
+                : [
+                    { label: "Projects", href: "/projects" },
+                    { label: "New Project" }
+                  ]
+            }
+          />
+          
           {/* Header */}
-          <div className="mb-8">
+          <div className="mb-8 mt-4">
             <h1 className="text-3xl font-bold text-foreground mb-2">
               {isEditing ? "Edit Project" : "Create New Project"}
             </h1>
