@@ -26,13 +26,38 @@ export default function PMDashboard() {
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [quarterFilter, setQuarterFilter] = useState<string>("all");
 
-  // Fetch all projects statistics
+  // Fetch all projects statistics - filtered
   const { data: projectsStats } = useQuery({
-    queryKey: ['pm-projects-stats'],
+    queryKey: ['pm-projects-stats', memberFilter, projectFilter, quarterFilter],
     queryFn: async () => {
-      const { data: projects } = await supabase
+      let query = supabase
         .from('projects')
-        .select('id, nome, status, created_at, updated_at');
+        .select('id, nome, status, created_at, updated_at, pm_po_id');
+      
+      // Filter by specific project
+      if (projectFilter !== 'all') {
+        query = query.eq('id', projectFilter);
+      }
+      
+      // Filter by quarter
+      if (quarterFilter !== 'all') {
+        const [year, quarter] = quarterFilter.split('-Q');
+        const quarterNum = parseInt(quarter);
+        const startMonth = (quarterNum - 1) * 3;
+        const startDate = new Date(parseInt(year), startMonth, 1);
+        const endDate = new Date(parseInt(year), startMonth + 3, 0);
+        
+        query = query
+          .gte('created_at', startDate.toISOString())
+          .lte('created_at', endDate.toISOString());
+      }
+      
+      // Filter by PM/PO (member)
+      if (memberFilter !== 'all') {
+        query = query.eq('pm_po_id', memberFilter);
+      }
+
+      const { data: projects } = await query;
       
       const activeProjects = projects?.filter(p => p.status === 'active' || p.status === 'in_progress').length || 0;
       const completedProjects = projects?.filter(p => p.status === 'completed').length || 0;
@@ -72,21 +97,47 @@ export default function PMDashboard() {
     }
   });
 
-  // Fetch ongoing projects with progress
+  // Fetch ongoing projects with progress - filtered
   const { data: ongoingProjects } = useQuery({
-    queryKey: ['pm-ongoing-projects'],
+    queryKey: ['pm-ongoing-projects', memberFilter, projectFilter, quarterFilter],
     queryFn: async () => {
-      const { data } = await supabase
+      let query = supabase
         .from('projects')
         .select(`
           id,
           nome,
           status,
           created_at,
+          pm_po_id,
           project_stages(id, status)
         `)
         .in('status', ['active', 'in_progress'])
         .order('created_at', { ascending: false });
+
+      // Filter by specific project
+      if (projectFilter !== 'all') {
+        query = query.eq('id', projectFilter);
+      }
+      
+      // Filter by quarter
+      if (quarterFilter !== 'all') {
+        const [year, quarter] = quarterFilter.split('-Q');
+        const quarterNum = parseInt(quarter);
+        const startMonth = (quarterNum - 1) * 3;
+        const startDate = new Date(parseInt(year), startMonth, 1);
+        const endDate = new Date(parseInt(year), startMonth + 3, 0);
+        
+        query = query
+          .gte('created_at', startDate.toISOString())
+          .lte('created_at', endDate.toISOString());
+      }
+      
+      // Filter by PM/PO (member)
+      if (memberFilter !== 'all') {
+        query = query.eq('pm_po_id', memberFilter);
+      }
+
+      const { data } = await query;
 
       return data?.map(project => {
         const stages = project.project_stages || [];
@@ -115,7 +166,7 @@ export default function PMDashboard() {
     setProjectViewModalOpen(true);
   };
 
-  // Fetch team managers
+  // Fetch team managers (PM/PO) - for filter dropdown
   const { data: teamManagers } = useQuery({
     queryKey: ['pm-team-managers'],
     queryFn: async () => {
@@ -123,37 +174,59 @@ export default function PMDashboard() {
         .from('profiles')
         .select('id, display_name, email, foto_perfil')
         .eq('user_type', 'project_manager')
-        .limit(6);
+        .limit(20);
 
       return data || [];
     }
   });
 
-  // Fetch risks and delays (using stage completion requests as proxy)
+  // Filtered team managers for display - based on memberFilter
+  const displayedTeamManagers = useMemo(() => {
+    if (memberFilter === 'all') {
+      return teamManagers?.slice(0, 6) || [];
+    }
+    return teamManagers?.filter(m => m.id === memberFilter) || [];
+  }, [teamManagers, memberFilter]);
+
+  // Fetch risks and delays (using stage completion requests as proxy) - filtered
   const { data: risksAndDelays } = useQuery({
-    queryKey: ['pm-risks-delays'],
+    queryKey: ['pm-risks-delays', projectFilter],
     queryFn: async () => {
-      const { data } = await supabase
+      let query = supabase
         .from('stage_completion_requests')
         .select(`
           id,
           status,
           rejection_reason,
           created_at,
+          project_id,
           project_stages(nome),
-          projects(nome)
+          projects(nome, pm_po_id)
         `)
         .eq('status', 'rejected')
         .order('created_at', { ascending: false })
-        .limit(3);
+        .limit(10);
 
-      return data?.map(item => ({
+      const { data } = await query;
+
+      // Filter results based on filters
+      let filteredData = data || [];
+      
+      if (projectFilter !== 'all') {
+        filteredData = filteredData.filter(item => item.project_id === projectFilter);
+      }
+      
+      if (memberFilter !== 'all') {
+        filteredData = filteredData.filter(item => (item as any).projects?.pm_po_id === memberFilter);
+      }
+
+      return filteredData.slice(0, 3).map(item => ({
         id: item.id,
         title: (item as any).project_stages?.nome || 'Stage',
         description: item.rejection_reason || 'Needs attention',
         severity: 'medium' as const,
         project: (item as any).projects?.nome || 'Project'
-      })) || [];
+      }));
     }
   });
 
@@ -181,14 +254,25 @@ export default function PMDashboard() {
     ];
   }, []);
 
+  // Fetch all projects for filter dropdown (unfiltered)
+  const { data: allProjects } = useQuery({
+    queryKey: ['pm-all-projects-for-filter'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('projects')
+        .select('id, nome')
+        .order('nome');
+      return data || [];
+    }
+  });
+
   // Get unique project names for filter
   const projectOptions = useMemo(() => {
-    const projects = projectsStats?.projects || [];
     return [
       { value: "all", label: "All Projects" },
-      ...projects.map(p => ({ value: p.id, label: p.nome }))
+      ...(allProjects || []).map(p => ({ value: p.id, label: p.nome }))
     ];
-  }, [projectsStats?.projects]);
+  }, [allProjects]);
 
   return (
     <div className="min-h-full bg-background">
@@ -478,7 +562,7 @@ export default function PMDashboard() {
                 <CardTitle>Team Managers</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {teamManagers?.map((manager) => (
+              {displayedTeamManagers?.map((manager) => (
                   <div key={manager.id} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-8 w-8">
@@ -495,8 +579,8 @@ export default function PMDashboard() {
                     <Badge variant="secondary">Active</Badge>
                   </div>
                 ))}
-                {(!teamManagers || teamManagers.length === 0) && (
-                  <p className="text-sm text-muted-foreground">No team managers</p>
+                {(!displayedTeamManagers || displayedTeamManagers.length === 0) && (
+                  <p className="text-sm text-muted-foreground">No team managers found</p>
                 )}
               </CardContent>
             </Card>
