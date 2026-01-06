@@ -156,8 +156,8 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
-        <DialogHeader>
+      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-full border-2 flex items-center justify-center ${status === 'completed' ? 'bg-green-500 border-green-500 text-white' : status === 'in_progress' ? 'bg-blue-500 border-blue-500 text-white' : 'bg-background border-muted-foreground text-muted-foreground'}`}>
@@ -180,126 +180,126 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
           </div>
         </DialogHeader>
 
-        {/* Stage Info */}
-        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground border-b pb-4">
-          <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4" />
-            {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
+        <ScrollArea className="flex-1 min-h-0">
+          <div className="space-y-4 pr-4">
+            {/* Stage Info */}
+            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground border-b pb-4">
+              <div className="flex items-center gap-1">
+                <Calendar className="h-4 w-4" />
+                {startDate.toLocaleDateString()} - {endDate.toLocaleDateString()}
+              </div>
+              {stage.responsavel_email && (
+                <div className="flex items-center gap-1">
+                  <Users className="h-4 w-4" />
+                  {stage.responsavel_email}
+                </div>
+              )}
+            </div>
+
+            {stage.descricao && (
+              <p className="text-sm text-muted-foreground">{stage.descricao}</p>
+            )}
+
+            {/* Content Tabs */}
+            <Tabs defaultValue="documents" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="documents" className="flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Documents ({documents.length})
+                </TabsTrigger>
+                <TabsTrigger value="chat" className="flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4" />
+                  Conversations ({chatMessages.length})
+                </TabsTrigger>
+              </TabsList>
+
+              {isLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : (
+                <>
+                  <TabsContent value="documents" className="mt-4">
+                    {documents.length > 0 ? (
+                      <div className="space-y-4">
+                        {documents.map((doc) => (
+                          <div key={doc.id} className="border rounded-lg p-4 bg-background">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-primary" />
+                                <span className="font-medium">{doc.title}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-xs">
+                                  {doc.agent.name}
+                                </Badge>
+                                <Badge 
+                                  variant={doc.status === 'approved' ? 'default' : 'secondary'}
+                                  className="text-xs"
+                                >
+                                  {doc.status}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="text-xs text-muted-foreground mb-3">
+                              {format(new Date(doc.created_at), 'dd/MM/yyyy HH:mm')}
+                            </div>
+                            <div className="max-h-40 overflow-hidden text-sm">
+                              <FormattedText text={doc.content.substring(0, 500) + (doc.content.length > 500 ? '...' : '')} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12 text-muted-foreground">
+                        <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                        <p>No documents generated for this stage yet.</p>
+                      </div>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="chat" className="mt-4">
+                    {chatMessages.length > 0 ? (
+                      <div className="space-y-3">
+                        {chatMessages.map((msg) => (
+                          <div 
+                            key={msg.id} 
+                            className={`p-3 rounded-lg ${
+                              msg.role === 'user' 
+                                ? 'bg-primary text-primary-foreground ml-8' 
+                                : 'bg-muted mr-8'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-xs font-medium">
+                                {msg.role === 'user' ? 'You' : msg.agent.name}
+                              </span>
+                              <span className="text-xs opacity-70">
+                                {format(new Date(msg.created_at), 'dd/MM/yyyy HH:mm')}
+                              </span>
+                            </div>
+                            <div className="text-sm">
+                              {msg.role === 'assistant' ? (
+                                <FormattedText text={msg.content} />
+                              ) : (
+                                msg.content
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12 text-muted-foreground">
+                        <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                        <p>No conversations recorded for this stage yet.</p>
+                      </div>
+                    )}
+                  </TabsContent>
+                </>
+              )}
+            </Tabs>
           </div>
-          {stage.responsavel_email && (
-            <div className="flex items-center gap-1">
-              <Users className="h-4 w-4" />
-              {stage.responsavel_email}
-            </div>
-          )}
-        </div>
-
-        {stage.descricao && (
-          <p className="text-sm text-muted-foreground">{stage.descricao}</p>
-        )}
-
-        {/* Content Tabs */}
-        <Tabs defaultValue="documents" className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="documents" className="flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Documents ({documents.length})
-            </TabsTrigger>
-            <TabsTrigger value="chat" className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
-              Conversations ({chatMessages.length})
-            </TabsTrigger>
-          </TabsList>
-
-          {isLoading ? (
-            <div className="flex-1 flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : (
-            <>
-              <TabsContent value="documents" className="flex-1 min-h-0 mt-4">
-                <ScrollArea className="h-[400px]">
-                  {documents.length > 0 ? (
-                    <div className="space-y-4 pr-4">
-                      {documents.map((doc) => (
-                        <div key={doc.id} className="border rounded-lg p-4 bg-background">
-                          <div className="flex items-center justify-between mb-2">
-                            <div className="flex items-center gap-2">
-                              <FileText className="h-4 w-4 text-primary" />
-                              <span className="font-medium">{doc.title}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Badge variant="outline" className="text-xs">
-                                {doc.agent.name}
-                              </Badge>
-                              <Badge 
-                                variant={doc.status === 'approved' ? 'default' : 'secondary'}
-                                className="text-xs"
-                              >
-                                {doc.status}
-                              </Badge>
-                            </div>
-                          </div>
-                          <div className="text-xs text-muted-foreground mb-3">
-                            {format(new Date(doc.created_at), 'dd/MM/yyyy HH:mm')}
-                          </div>
-                          <div className="max-h-40 overflow-hidden text-sm">
-                            <FormattedText text={doc.content.substring(0, 500) + (doc.content.length > 500 ? '...' : '')} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 text-muted-foreground">
-                      <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <p>No documents generated for this stage yet.</p>
-                    </div>
-                  )}
-                </ScrollArea>
-              </TabsContent>
-
-              <TabsContent value="chat" className="flex-1 min-h-0 mt-4">
-                <ScrollArea className="h-[400px]">
-                  {chatMessages.length > 0 ? (
-                    <div className="space-y-3 pr-4">
-                      {chatMessages.map((msg) => (
-                        <div 
-                          key={msg.id} 
-                          className={`p-3 rounded-lg ${
-                            msg.role === 'user' 
-                              ? 'bg-primary text-primary-foreground ml-8' 
-                              : 'bg-muted mr-8'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-medium">
-                              {msg.role === 'user' ? 'You' : msg.agent.name}
-                            </span>
-                            <span className="text-xs opacity-70">
-                              {format(new Date(msg.created_at), 'dd/MM/yyyy HH:mm')}
-                            </span>
-                          </div>
-                          <div className="text-sm">
-                            {msg.role === 'assistant' ? (
-                              <FormattedText text={msg.content} />
-                            ) : (
-                              msg.content
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 text-muted-foreground">
-                      <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <p>No conversations recorded for this stage yet.</p>
-                    </div>
-                  )}
-                </ScrollArea>
-              </TabsContent>
-            </>
-          )}
-        </Tabs>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );
