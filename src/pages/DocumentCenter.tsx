@@ -110,6 +110,14 @@ const DocumentCenter = () => {
     const uploadedFiles = e.target.files;
     if (!uploadedFiles || uploadedFiles.length === 0) return;
 
+    if (!isConnected || !currentDriveId) {
+      toast.error('Please connect to SharePoint and select a library first.');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      return;
+    }
+
     setIsUploading(true);
     
     for (const file of Array.from(uploadedFiles)) {

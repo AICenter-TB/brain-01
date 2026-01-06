@@ -146,16 +146,29 @@ export function useSharePoint() {
 
   const uploadFile = useCallback(async (file: File) => {
     if (!currentDriveId) {
-      toast.error('No drive selected');
+      toast.error('No drive selected. Please connect to SharePoint first.');
+      return null;
+    }
+
+    if (!isConnected) {
+      toast.error('Not connected to SharePoint. Please retry connection.');
       return null;
     }
 
     try {
+      // Check file size - max 4MB for simple upload
+      if (file.size > 4 * 1024 * 1024) {
+        toast.error('File too large. Maximum size is 4MB.');
+        return null;
+      }
+
       // Convert file to base64
       const arrayBuffer = await file.arrayBuffer();
       const base64 = btoa(
         new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
+
+      console.log('Uploading file:', file.name, 'to drive:', currentDriveId);
 
       const result = await callSharePointApi('upload-file', { 
         driveId: currentDriveId, 
@@ -172,10 +185,11 @@ export function useSharePoint() {
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to upload file';
+      console.error('Upload error:', err);
       toast.error(message);
       return null;
     }
-  }, [currentDriveId, currentFolderId, listItems]);
+  }, [currentDriveId, currentFolderId, isConnected, listItems]);
 
   const deleteItem = useCallback(async (itemId: string) => {
     if (!currentDriveId) {
