@@ -113,6 +113,9 @@ verify_jwt = true
 [functions.edit-document-chat]
 verify_jwt = true
 
+[functions.sharepoint-api]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
