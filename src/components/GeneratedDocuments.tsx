@@ -330,75 +330,82 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                         {filteredDocs.map((doc) => (
                           <div
                             key={doc.id}
-                            className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
+                            className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
                             onClick={() => handleViewDocument(doc)}
                           >
-                            <div className="flex items-start gap-3 flex-1 min-w-0">
-                              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                                <FileText className="h-5 w-5 text-primary" />
+                            {/* Row 1: Icon + Title + Description */}
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
+                                <FileText className="h-4 w-4 text-primary" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <h5 className="font-medium break-words group-hover:text-primary transition-colors">
-                                  {doc.title}
-                                </h5>
-                                <p className="text-sm text-muted-foreground line-clamp-2">
-                                  {doc.content.substring(0, 100)}...
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  {formatDate(doc.created_at)}
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h5 className="font-medium truncate group-hover:text-primary transition-colors">
+                                    {doc.title}
+                                  </h5>
+                                  <Badge variant="outline" className="text-xs shrink-0">
+                                    {doc.document_type}
+                                  </Badge>
+                                </div>
+                                <p className="text-sm text-muted-foreground truncate">
+                                  {doc.content.substring(0, 80)}...
                                 </p>
                               </div>
                             </div>
                             
-                            <div className="flex items-center gap-2 sm:flex-col sm:items-end">
-                              <Badge variant="outline" className="text-xs whitespace-nowrap">
-                                {doc.document_type}
-                              </Badge>
+                            {/* Row 2: Actions */}
+                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
+                              <span className="text-xs text-muted-foreground">
+                                {formatDate(doc.created_at)}
+                              </span>
                               <div className="flex items-center gap-1">
                                 <Button
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon"
+                                  className="h-7 w-7"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleEdit(doc);
                                   }}
                                   title="Edit document"
                                 >
-                                  <Pencil className="h-4 w-4" />
+                                  <Pencil className="h-3.5 w-3.5" />
                                 </Button>
                                 <Button
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon"
+                                  className="h-7 w-7"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDownload(doc);
                                   }}
                                   title="Download PDF"
                                 >
-                                  <Download className="h-4 w-4" />
+                                  <Download className="h-3.5 w-3.5" />
                                 </Button>
                                 <Button
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon"
+                                  className="h-7 w-7"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleViewDocument(doc);
                                   }}
                                   title="Open in new tab"
                                 >
-                                  <ExternalLink className="h-4 w-4" />
+                                  <ExternalLink className="h-3.5 w-3.5" />
                                 </Button>
                                 <Button
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon"
+                                  className="h-7 w-7 text-destructive hover:text-destructive"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDeleteClick(doc);
                                   }}
                                   title="Delete document"
-                                  className="text-destructive hover:text-destructive"
                                 >
-                                  <Trash2 className="h-4 w-4" />
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                               </div>
                             </div>
