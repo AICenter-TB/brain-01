@@ -8,7 +8,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FileText, MessageSquare, Calendar, Users, CheckCircle, Clock, Loader2 } from "lucide-react";
+import { FileText, MessageSquare, Calendar, Users, CheckCircle, Clock, Loader2, Pencil, Download, ExternalLink, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormattedText } from "@/components/FormattedText";
 import { format } from "date-fns";
@@ -223,29 +223,60 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
                     <ScrollArea className="h-full">
                       <div className="space-y-4 pr-4">
                         {documents.map((doc) => (
-                          <div key={doc.id} className="border rounded-lg p-4 bg-background">
-                            <div className="flex items-center justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <FileText className="h-4 w-4 text-primary" />
-                                <span className="font-medium">{doc.title}</span>
+                          <div key={doc.id} className="border rounded-lg p-4 bg-background hover:bg-muted/50 transition-colors">
+                            {/* Header: Icon, Title, Description preview */}
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                                <FileText className="h-5 w-5 text-primary" />
                               </div>
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="text-xs">
-                                  {doc.agent.name}
-                                </Badge>
-                                <Badge 
-                                  variant={doc.status === 'approved' ? 'default' : 'secondary'}
-                                  className="text-xs"
-                                >
-                                  {doc.status}
-                                </Badge>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="font-medium text-sm truncate">{doc.title}</h4>
+                                  <Badge variant="outline" className="text-xs flex-shrink-0">
+                                    {doc.agent.name}
+                                  </Badge>
+                                  <Badge 
+                                    variant={doc.status === 'approved' ? 'default' : 'secondary'}
+                                    className="text-xs flex-shrink-0"
+                                  >
+                                    {doc.status}
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                                  {doc.content.substring(0, 150).replace(/[#*_`]/g, '')}...
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {format(new Date(doc.created_at), 'dd/MM/yyyy HH:mm')}
+                                </p>
                               </div>
                             </div>
-                            <div className="text-xs text-muted-foreground mb-3">
-                              {format(new Date(doc.created_at), 'dd/MM/yyyy HH:mm')}
-                            </div>
-                            <div className="max-h-40 overflow-hidden text-sm">
-                              <FormattedText text={doc.content.substring(0, 500) + (doc.content.length > 500 ? '...' : '')} />
+                            
+                            {/* Actions */}
+                            <div className="flex items-center gap-1 mt-3 pt-3 border-t">
+                              <button 
+                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                title="Edit"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button 
+                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                title="Download"
+                              >
+                                <Download className="h-4 w-4" />
+                              </button>
+                              <button 
+                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                title="Open in new tab"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </button>
+                              <button 
+                                className="p-2 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
                             </div>
                           </div>
                         ))}
