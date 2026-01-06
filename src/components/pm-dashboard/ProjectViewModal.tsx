@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Calendar, Users, Target, CheckCircle2, Clock, AlertCircle, FileCheck, UserCog, Pencil } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, AlertCircle, FileCheck, UserCog, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -12,10 +12,14 @@ import { ProjectChat } from "./ProjectChat";
 import { StageApprovalSection } from "./StageApprovalSection";
 import { DocumentApprovalsSection } from "./DocumentApprovalsSection";
 import { SelectPMPOModal } from "./SelectPMPOModal";
-import { ProjectEditModal } from "./ProjectEditModal";
 import { StageEditModal } from "./StageEditModal";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { BasicInfoEditor } from "./inline-edit/BasicInfoEditor";
+import { ObjectivesEditor } from "./inline-edit/ObjectivesEditor";
+import { PrioritiesEditor } from "./inline-edit/PrioritiesEditor";
+import { ScopeAreasEditor } from "./inline-edit/ScopeAreasEditor";
+import { TeamMembersEditor } from "./inline-edit/TeamMembersEditor";
 
 interface ProjectViewModalProps {
   projectId: string | null;
@@ -25,11 +29,11 @@ interface ProjectViewModalProps {
 
 export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewModalProps) {
   const [pmpoModalOpen, setPmpoModalOpen] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
   const [stageEditModalOpen, setStageEditModalOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState<any>(null);
   const queryClient = useQueryClient();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin: isAdminFn } = useAuth();
+  const isAdminUser = typeof isAdminFn === 'function' ? isAdminFn() : isAdminFn;
 
   const { data: project, isLoading } = useQuery({
     queryKey: ['project-details', projectId],
@@ -65,7 +69,6 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     enabled: !!projectId && open,
   });
 
-  // Fetch PM/PO profile if assigned
   const { data: pmpoProfile } = useQuery({
     queryKey: ['pmpo-profile', project?.pm_po_id],
     queryFn: async () => {
@@ -83,103 +86,58 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     enabled: !!project?.pm_po_id,
   });
 
-  // Invalidate queries when PM/PO modal closes
   const handlePmpoModalClose = () => {
     setPmpoModalOpen(false);
     queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
   };
+
+  const canEdit = isAdminUser || user?.id === project?.user_id || user?.id === project?.pm_po_id;
 
   if (!open || !projectId) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl max-h-[90vh]">
-        <DialogHeader className="flex flex-row items-center justify-between">
+        <DialogHeader>
           <DialogTitle className="text-2xl">{project?.nome || 'Project Details'}</DialogTitle>
-          {(isAdmin || user?.id === project?.user_id || user?.id === project?.pm_po_id) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setEditModalOpen(true)}
-              className="ml-4"
-            >
-              <Pencil className="h-4 w-4 mr-2" />
-              Edit Project
-            </Button>
-          )}
         </DialogHeader>
 
         {isLoading ? (
           <div className="space-y-4 p-6">
             <Skeleton className="h-20 w-full" />
             <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-h-[calc(90vh-120px)]">
-            {/* Project Details - 2 columns */}
             <ScrollArea className="lg:col-span-2 pr-4">
               <div className="space-y-6">
-                {/* Project Overview */}
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">Client</p>
-                      <p className="font-medium">{project?.cliente || 'Not specified'}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">Type</p>
-                      <p className="font-medium">{project?.tipo_projeto || 'Not specified'}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">Status</p>
-                      <Badge variant={
-                        project?.status === 'completed' ? 'default' :
-                        project?.status === 'active' || project?.status === 'in_progress' ? 'secondary' :
-                        'destructive'
-                      }>
-                        {project?.status || 'Unknown'}
-                      </Badge>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">Created</p>
-                      <p className="text-sm">{project?.created_at ? format(new Date(project.created_at), 'PPP') : 'N/A'}</p>
-                    </div>
-                  </div>
+                {/* Basic Info with inline edit */}
+                {project && (
+                  <BasicInfoEditor project={project} canEdit={canEdit} />
+                )}
 
-                  {/* PM/PO Assignment */}
-                  <div className="space-y-2 p-3 bg-muted/50 rounded-lg border border-border">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <UserCog className="h-4 w-4 text-muted-foreground" />
-                        <p className="text-sm font-medium">PM/PO Responsible</p>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setPmpoModalOpen(true)}
-                      >
-                        {pmpoProfile ? 'Change' : 'Assign'}
-                      </Button>
+                {/* PM/PO Assignment */}
+                <div className="space-y-2 p-3 bg-muted/50 rounded-lg border border-border">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <UserCog className="h-4 w-4 text-muted-foreground" />
+                      <p className="text-sm font-medium">PM/PO Responsible</p>
                     </div>
-                    {pmpoProfile ? (
-                      <div className="text-sm">
-                        <p className="font-medium">{pmpoProfile.display_name}</p>
-                        <p className="text-muted-foreground">{pmpoProfile.email}</p>
-                        {pmpoProfile.cargo && (
-                          <p className="text-xs text-muted-foreground">{pmpoProfile.cargo}</p>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">No PM/PO assigned</p>
-                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPmpoModalOpen(true)}
+                    >
+                      {pmpoProfile ? 'Change' : 'Assign'}
+                    </Button>
                   </div>
-
-                  {project?.descricao && (
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">Description</p>
-                      <p className="text-sm">{project.descricao}</p>
+                  {pmpoProfile ? (
+                    <div className="text-sm">
+                      <p className="font-medium">{pmpoProfile.display_name}</p>
+                      <p className="text-muted-foreground">{pmpoProfile.email}</p>
                     </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No PM/PO assigned</p>
                   )}
                 </div>
 
@@ -237,25 +195,25 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                                     }>
                                       {stage.status || 'pending'}
                                     </Badge>
+                                    {canEdit && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-6 w-6"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedStage(stage);
+                                          setStageEditModalOpen(true);
+                                        }}
+                                      >
+                                        <Pencil className="h-3 w-3" />
+                                      </Button>
+                                    )}
                                   </div>
                                 </div>
                               </AccordionTrigger>
                               <AccordionContent>
                                 <div className="space-y-3 pl-8 pt-2">
-                                  <div className="flex justify-end mb-2">
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        setSelectedStage(stage);
-                                        setStageEditModalOpen(true);
-                                      }}
-                                    >
-                                      <Pencil className="h-4 w-4 mr-2" />
-                                      Edit Stage
-                                    </Button>
-                                  </div>
-                                  
                                   {stage.descricao && (
                                     <div>
                                       <p className="text-sm text-muted-foreground">Description</p>
@@ -278,12 +236,6 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                                         <p>{stage.responsavel_email}</p>
                                       </div>
                                     )}
-                                    {stage.completed_at && (
-                                      <div className="col-span-2">
-                                        <p className="text-muted-foreground">Completed At</p>
-                                        <p className="text-green-600">{format(new Date(stage.completed_at), 'PPP')}</p>
-                                      </div>
-                                    )}
                                   </div>
                                 </div>
                               </AccordionContent>
@@ -294,79 +246,36 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
                   </div>
                 )}
 
-                {/* Project Objectives */}
-                {project?.project_objectives && project.project_objectives.length > 0 && (
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                      <Target className="h-5 w-5" />
-                      Objectives
-                    </h3>
-                    <ul className="space-y-2">
-                      {project.project_objectives.map((obj: any) => (
-                        <li key={obj.id} className="flex items-start gap-2 text-sm">
-                          <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                          <span>{obj.objetivo}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {/* Objectives with inline edit */}
+                <ObjectivesEditor 
+                  projectId={projectId} 
+                  objectives={project?.project_objectives || []} 
+                  canEdit={canEdit} 
+                />
 
-                {/* Team Members */}
-                {project?.project_team_members && project.project_team_members.length > 0 && (
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                      <Users className="h-5 w-5" />
-                      Team Members
-                    </h3>
-                    <div className="space-y-2">
-                      {project.project_team_members.map((member: any) => (
-                        <div key={member.id} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div>
-                            <p className="font-medium">{member.nome}</p>
-                            <p className="text-sm text-muted-foreground">{member.email}</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-sm font-medium">{member.cargo}</p>
-                            <p className="text-xs text-muted-foreground">{member.papel}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {/* Team Members with inline edit */}
+                <TeamMembersEditor 
+                  projectId={projectId} 
+                  teamMembers={project?.project_team_members || []} 
+                  canEdit={canEdit} 
+                />
 
-                {/* Priorities */}
-                {project?.project_priorities && project.project_priorities.length > 0 && (
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3">Priorities</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {project.project_priorities.map((priority: any) => (
-                        <Badge key={priority.id} variant="secondary">
-                          {priority.prioridade}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {/* Priorities with inline edit */}
+                <PrioritiesEditor 
+                  projectId={projectId} 
+                  priorities={project?.project_priorities || []} 
+                  canEdit={canEdit} 
+                />
 
-                {/* Scope Areas */}
-                {project?.project_scope_areas && project.project_scope_areas.length > 0 && (
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3">Scope Areas</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {project.project_scope_areas.map((area: any) => (
-                        <Badge key={area.id} variant="outline">
-                          {area.area}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {/* Scope Areas with inline edit */}
+                <ScopeAreasEditor 
+                  projectId={projectId} 
+                  scopeAreas={project?.project_scope_areas || []} 
+                  canEdit={canEdit} 
+                />
               </div>
             </ScrollArea>
 
-            {/* Project Chat - 1 column */}
             <div className="lg:col-span-1 border-l pl-6">
               <div className="h-[calc(90vh-160px)]">
                 <ProjectChat projectData={project} />
@@ -376,7 +285,6 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
         )}
       </DialogContent>
 
-      {/* PM/PO Selection Modal */}
       <SelectPMPOModal
         open={pmpoModalOpen}
         onClose={handlePmpoModalClose}
@@ -384,14 +292,6 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
         currentPMPO={project?.pm_po_id || undefined}
       />
 
-      {/* Project Edit Modal */}
-      <ProjectEditModal
-        open={editModalOpen}
-        onClose={() => setEditModalOpen(false)}
-        project={project}
-      />
-
-      {/* Stage Edit Modal */}
       <StageEditModal
         open={stageEditModalOpen}
         onClose={() => {
