@@ -156,7 +156,7 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col">
+      <DialogContent className="max-w-6xl h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader className="flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -180,7 +180,7 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
           </div>
         </DialogHeader>
 
-        <div className="space-y-4 flex-1 min-h-0 flex flex-col">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Stage Info */}
           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground border-b pb-4 flex-shrink-0">
             <div className="flex items-center gap-1">
@@ -196,11 +196,11 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
           </div>
 
           {stage.descricao && (
-            <p className="text-sm text-muted-foreground flex-shrink-0">{stage.descricao}</p>
+            <p className="text-sm text-muted-foreground flex-shrink-0 py-2">{stage.descricao}</p>
           )}
 
           {/* Content Tabs */}
-          <Tabs defaultValue="documents" className="w-full flex-1 min-h-0 flex flex-col">
+          <Tabs defaultValue="documents" className="flex-1 flex flex-col min-h-0 overflow-hidden mt-2">
             <TabsList className="grid w-full grid-cols-2 flex-shrink-0">
               <TabsTrigger value="documents" className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
@@ -218,9 +218,9 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
               </div>
             ) : (
               <>
-                <TabsContent value="documents" className="mt-4 flex-1 min-h-0">
+                <TabsContent value="documents" className="flex-1 min-h-0 overflow-hidden mt-4">
                   {documents.length > 0 ? (
-                    <ScrollArea className="h-[400px]">
+                    <ScrollArea className="h-full">
                       <div className="space-y-4 pr-4">
                         {documents.map((doc) => (
                           <div key={doc.id} className="border rounded-lg p-4 bg-background">
@@ -259,9 +259,9 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
                   )}
                 </TabsContent>
 
-                <TabsContent value="chat" className="mt-4 flex-1 min-h-0">
+                <TabsContent value="chat" className="flex-1 min-h-0 overflow-hidden mt-4">
                   {chatMessages.length > 0 ? (
-                    <ScrollArea className="h-[400px]">
+                    <ScrollArea className="h-full">
                       <div className="space-y-3 pr-4">
                         {chatMessages.map((msg) => (
                           <div 
