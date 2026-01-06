@@ -220,28 +220,31 @@ const DocumentCenter = () => {
   }
 
   return (
-    <div className="flex-1 flex flex-col">
+    <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
       {/* Page Header */}
-      <div className="p-6 border-b border-border">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-4">
+      <div className="p-4 md:p-6 border-b border-border flex-shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
             {(currentFolderId || folderPath.length > 0) && (
-              <Button variant="ghost" size="sm" onClick={handleNavigateBack}>
+              <Button variant="ghost" size="sm" onClick={handleNavigateBack} className="shrink-0">
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                Back
+                <span className="hidden sm:inline">Back</span>
               </Button>
             )}
-            <PageBreadcrumb items={[
-              { label: "Central de Documentos", href: "/document-center" },
-              ...folderPath.map(f => ({ label: f.name }))
-            ]} />
+            <div className="min-w-0 flex-1">
+              <PageBreadcrumb items={[
+                { label: "Central de Documentos", href: "/document-center" },
+                ...folderPath.map(f => ({ label: f.name }))
+              ]} />
+            </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {isConnected && (
-              <Badge variant="outline" className="text-green-600 border-green-600">
+              <Badge variant="outline" className="text-green-600 border-green-600 whitespace-nowrap text-xs sm:text-sm">
                 <CheckCircle2 className="w-3 h-3 mr-1" />
-                SharePoint Connected
+                <span className="hidden sm:inline">SharePoint Connected</span>
+                <span className="sm:hidden">Connected</span>
               </Badge>
             )}
             <Button variant="ghost" size="sm" onClick={testConnection} disabled={isLoading}>
@@ -250,23 +253,23 @@ const DocumentCenter = () => {
           </div>
         </div>
 
-        <h1 className="text-3xl font-bold text-foreground">Central de Documentos</h1>
-        <p className="text-muted-foreground mt-1">Acesse documentos do SharePoint da empresa</p>
+        <h1 className="text-2xl md:text-3xl font-bold text-foreground">Central de Documentos</h1>
+        <p className="text-muted-foreground mt-1 text-sm md:text-base">Acesse documentos do SharePoint da empresa</p>
       </div>
 
       {/* Content Area */}
-      <div className="flex-1 flex">
+      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
         {/* Drives Sidebar */}
-        <div className="w-64 border-r border-border bg-muted/30">
+        <div className="md:w-64 border-b md:border-b-0 md:border-r border-border bg-muted/30 shrink-0">
           <div className="p-4">
             <h3 className="text-sm font-semibold text-muted-foreground mb-3">DOCUMENT LIBRARIES</h3>
-            <ScrollArea className="h-[calc(100vh-280px)]">
-              <div className="space-y-1">
+            <ScrollArea className="h-auto max-h-32 md:max-h-none md:h-[calc(100vh-280px)]">
+              <div className="flex md:flex-col gap-1 md:space-y-1 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0">
                 {drives.map((drive) => (
                   <Button
                     key={drive.id}
                     variant={currentDriveId === drive.id ? "secondary" : "ghost"}
-                    className="w-full justify-start text-sm h-9"
+                    className="justify-start text-sm h-9 shrink-0 md:w-full"
                     onClick={() => {
                       changeDrive(drive.id);
                       setFolderPath([]);
@@ -282,10 +285,10 @@ const DocumentCenter = () => {
                 )}
                 
                 {isLoading && drives.length === 0 && (
-                  <div className="space-y-2">
-                    <Skeleton className="h-9 w-full" />
-                    <Skeleton className="h-9 w-full" />
-                    <Skeleton className="h-9 w-full" />
+                  <div className="flex md:flex-col gap-2 md:space-y-2">
+                    <Skeleton className="h-9 w-24 md:w-full shrink-0" />
+                    <Skeleton className="h-9 w-24 md:w-full shrink-0" />
+                    <Skeleton className="h-9 w-24 md:w-full shrink-0" />
                   </div>
                 )}
               </div>
@@ -294,36 +297,38 @@ const DocumentCenter = () => {
         </div>
 
         {/* Documents Table */}
-        <div className="flex-1 p-6">
-          <div className="bg-card rounded-lg border border-border">
+        <div className="flex-1 p-4 md:p-6 min-w-0 overflow-hidden">
+          <div className="bg-card rounded-lg border border-border h-full flex flex-col overflow-hidden">
             {/* Table Header */}
-            <div className="p-4 border-b border-border">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-lg font-semibold">
+            <div className="p-3 md:p-4 border-b border-border shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <div className="min-w-0">
+                  <h2 className="text-base md:text-lg font-semibold truncate">
                     {currentDrive?.name || "Select a Library"}
                   </h2>
                   <p className="text-sm text-muted-foreground">
                     {items.length} items
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Button 
                     variant="outline" 
                     size="sm"
                     onClick={() => setNewFolderDialogOpen(true)}
                     disabled={!currentDriveId}
+                    className="whitespace-nowrap"
                   >
-                    <FolderPlus className="w-4 h-4 mr-2" />
-                    New Folder
+                    <FolderPlus className="w-4 h-4 sm:mr-2" />
+                    <span className="hidden sm:inline">New Folder</span>
                   </Button>
                   <Button 
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={!currentDriveId || isUploading}
+                    className="whitespace-nowrap"
                   >
-                    <Upload className={`w-4 h-4 mr-2 ${isUploading ? 'animate-pulse' : ''}`} />
-                    {isUploading ? 'Uploading...' : 'Upload'}
+                    <Upload className={`w-4 h-4 sm:mr-2 ${isUploading ? 'animate-pulse' : ''}`} />
+                    <span className="hidden sm:inline">{isUploading ? 'Uploading...' : 'Upload'}</span>
                   </Button>
                   <input
                     type="file"
@@ -336,7 +341,7 @@ const DocumentCenter = () => {
               </div>
 
               {/* Search */}
-              <div className="relative max-w-md">
+              <div className="relative w-full sm:max-w-md">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input 
                   placeholder="Search documents..."
@@ -348,15 +353,15 @@ const DocumentCenter = () => {
             </div>
 
             {/* Table */}
-            <ScrollArea className="h-[calc(100vh-400px)]">
+            <div className="flex-1 overflow-auto min-h-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[40%]">Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Modified</TableHead>
-                    <TableHead>Modified By</TableHead>
-                    <TableHead>Size</TableHead>
+                    <TableHead className="min-w-[200px]">Name</TableHead>
+                    <TableHead className="hidden sm:table-cell">Type</TableHead>
+                    <TableHead className="hidden md:table-cell">Modified</TableHead>
+                    <TableHead className="hidden lg:table-cell">Modified By</TableHead>
+                    <TableHead className="hidden sm:table-cell">Size</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -392,27 +397,29 @@ const DocumentCenter = () => {
                         onClick={() => item.folder && handleFolderClick(item)}
                       >
                         <TableCell>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             {item.folder ? (
-                              <Folder className="w-5 h-5 text-blue-500" />
+                              <Folder className="w-5 h-5 text-blue-500 shrink-0" />
                             ) : (
-                              <FileText className="w-5 h-5 text-muted-foreground" />
+                              <FileText className="w-5 h-5 text-muted-foreground shrink-0" />
                             )}
-                            <span className="font-medium truncate max-w-[300px]">{item.name}</span>
+                            <span className="font-medium truncate">{item.name}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <Badge variant="secondary">
                             {item.folder ? "Folder" : getFileTypeFromName(item.name)}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden md:table-cell text-muted-foreground whitespace-nowrap">
                           {format(new Date(item.lastModifiedDateTime), "dd MMM yyyy", { locale: ptBR })}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {item.lastModifiedBy?.user?.displayName || "—"}
+                        <TableCell className="hidden lg:table-cell text-muted-foreground">
+                          <span className="truncate block max-w-[120px]">
+                            {item.lastModifiedBy?.user?.displayName || "—"}
+                          </span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden sm:table-cell text-muted-foreground whitespace-nowrap">
                           {item.folder ? `${item.folder.childCount} items` : formatFileSize(item.size)}
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
@@ -447,7 +454,7 @@ const DocumentCenter = () => {
                   )}
                 </TableBody>
               </Table>
-            </ScrollArea>
+            </div>
           </div>
         </div>
       </div>
