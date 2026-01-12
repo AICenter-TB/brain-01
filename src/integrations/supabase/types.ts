@@ -1884,6 +1884,8 @@ export type Database = {
         Args: { project_id: string; user_id: string }
         Returns: boolean
       }
+      cleanup_old_queue_items: { Args: never; Returns: undefined }
+      cleanup_old_rate_limits: { Args: never; Returns: undefined }
       get_current_user_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
