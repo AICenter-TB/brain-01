@@ -174,6 +174,81 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_rate_limit_tracker: {
+        Row: {
+          created_at: string
+          id: string
+          minute_bucket: string
+          request_count: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          minute_bucket: string
+          request_count?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          minute_bucket?: string
+          request_count?: number
+        }
+        Relationships: []
+      }
+      ai_request_queue: {
+        Row: {
+          attempts: number
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          function_name: string
+          function_type: string
+          id: string
+          max_attempts: number
+          payload: Json
+          priority: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          function_name: string
+          function_type: string
+          id?: string
+          max_attempts?: number
+          payload?: Json
+          priority?: number
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          function_name?: string
+          function_type?: string
+          id?: string
+          max_attempts?: number
+          payload?: Json
+          priority?: number
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           created_at: string
