@@ -68,16 +68,19 @@ serve(async (req) => {
       console.error('Error updating profile:', profileError)
     }
 
-    // Assign system role if admin
-    if (system_role === 'admin') {
-      const { error: roleError } = await supabaseAdmin
-        .from('user_roles')
-        .update({ role: 'admin' })
-        .eq('user_id', userData.user.id)
+    // Assign system role (always upsert to ensure role exists)
+    const roleToAssign = system_role === 'admin' ? 'admin' : 'user'
+    const { error: roleError } = await supabaseAdmin
+      .from('user_roles')
+      .upsert({ 
+        user_id: userData.user.id, 
+        role: roleToAssign 
+      }, { 
+        onConflict: 'user_id' 
+      })
 
-      if (roleError) {
-        console.error('Error assigning admin role:', roleError)
-      }
+    if (roleError) {
+      console.error('Error assigning role:', roleError)
     }
 
     // Create project role assignments
