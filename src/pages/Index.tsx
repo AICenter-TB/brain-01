@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network, TrendingUp, Search, Bot } from "lucide-react";
+import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network, TrendingUp, Bot } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,6 @@ const Index = () => {
   const handleAccessDashboard = () => navigate("/projects");
   const handleAccessBackoffice = () => navigate("/backoffice");
   const handleAccessMarketing = () => navigate("/marketing");
-  const handleAccessDocumentCenter = () => navigate("/document-center");
   const handleAccessAgentsBrain = () => navigate("/conhecimento");
 
   return (
@@ -92,28 +91,8 @@ const Index = () => {
               </div>
             </div>
 
-            {/* Featured Cards Row */}
-            <div className={`grid grid-cols-1 lg:grid-cols-2 gap-4 transition-all duration-700 delay-150 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
-              <Card 
-                className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
-                onClick={handleAccessDocumentCenter}
-              >
-                <CardContent className="p-5 sm:p-6">
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
-                      <Search className="w-6 h-6 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground text-base">Acesse a Central de Documentos</h3>
-                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">Start a view metric, reports and track for content and marketing</p>
-                    </div>
-                  </div>
-                  <Button className="bg-primary hover:bg-primary/90 w-full">
-                    Central de Documentos <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </CardContent>
-              </Card>
-
+            {/* Featured Card */}
+            <div className={`transition-all duration-700 delay-150 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
               <Card 
                 className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
                 onClick={handleAccessAgentsBrain}

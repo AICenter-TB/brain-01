@@ -28,7 +28,6 @@ import Messages from "@/pages/Messages";
 import FillingGuide from "@/pages/FillingGuide";
 import PMDashboard from "@/pages/PMDashboard";
 import MarketingDashboard from "@/pages/MarketingDashboard";
-import DocumentCenter from "@/pages/DocumentCenter";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -71,7 +70,6 @@ const App: React.FC = () => {
                 <Route path="/filling-guide" element={<ProtectedRoute><MainLayout><FillingGuide /></MainLayout></ProtectedRoute>} />
                 <Route path="/pm-dashboard" element={<ProtectedRoute><MainLayout><PMDashboard /></MainLayout></ProtectedRoute>} />
                 <Route path="/marketing" element={<ProtectedRoute><MainLayout><MarketingDashboard /></MainLayout></ProtectedRoute>} />
-                <Route path="/document-center" element={<ProtectedRoute><MainLayout><DocumentCenter /></MainLayout></ProtectedRoute>} />
                 <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
