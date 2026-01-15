@@ -21,7 +21,7 @@ interface Agent {
   estimated_duration?: string;
 }
 
-interface StageGroup {
+interface CategoryGroup {
   id: string;
   name: string;
   color: string;
@@ -34,25 +34,25 @@ interface ProjectActionsSidebarProps {
 }
 
 export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActionsSidebarProps) {
-  const [stageGroups, setStageGroups] = useState<StageGroup[]>([]);
+  const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [startingAgents, setStartingAgents] = useState<Set<string>>(new Set());
   const [chatOpen, setChatOpen] = useState(false);
   const [chatAgent, setChatAgent] = useState<Agent | null>(null);
-  const [expandedStages, setExpandedStages] = useState<string[]>([]);
+  const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
-    fetchAgentsWithStages();
+    fetchAgentsWithCategories();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   useEffect(() => {
     // keep all expanded by default (and when the list changes)
-    setExpandedStages(stageGroups.map((g) => g.id));
-  }, [stageGroups]);
+    setExpandedCategories(categoryGroups.map((g) => g.id));
+  }, [categoryGroups]);
 
-  const fetchAgentsWithStages = async () => {
+  const fetchAgentsWithCategories = async () => {
     try {
       setLoading(true);
 
@@ -88,33 +88,40 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
 
       if (stagesError) throw stagesError;
 
-      // Group agents by stage
-      const stageMap = new Map<string, StageGroup>();
+      // Group agents by stage category
+      const categoryMap = new Map<string, CategoryGroup>();
 
       stagesData?.forEach((stage: any) => {
-        if (stage.agents) {
+        if (stage.agents && stage.stage_categories) {
           const agent = stage.agents;
-          const stageKey = stage.id;
+          const category = stage.stage_categories;
+          const categoryKey = category.id;
 
-          if (!stageMap.has(stageKey)) {
-            stageMap.set(stageKey, {
-              id: stage.id,
-              name: stage.name,
-              color: stage.stage_categories?.color || "#6366f1",
+          if (!categoryMap.has(categoryKey)) {
+            categoryMap.set(categoryKey, {
+              id: category.id,
+              name: category.name,
+              color: category.color || "#6366f1",
               agents: [],
             });
           }
 
-          stageMap.get(stageKey)!.agents.push({
-            ...agent,
-            stage_id: stage.id,
-            stage_name: stage.name,
-            estimated_duration: stage.estimated_duration || "10 - 20 minutes",
-          });
+          // Check if agent already exists in this category (avoid duplicates)
+          const existingAgents = categoryMap.get(categoryKey)!.agents;
+          const agentExists = existingAgents.some(a => a.id === agent.id);
+          
+          if (!agentExists) {
+            existingAgents.push({
+              ...agent,
+              stage_id: stage.id,
+              stage_name: stage.name,
+              estimated_duration: stage.estimated_duration || "10 - 20 minutes",
+            });
+          }
         }
       });
 
-      setStageGroups(Array.from(stageMap.values()));
+      setCategoryGroups(Array.from(categoryMap.values()));
     } catch (error) {
       console.error("Error fetching agents:", error);
       toast({
@@ -133,20 +140,20 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
   };
 
   const totalAgents = useMemo(
-    () => stageGroups.reduce((acc, group) => acc + group.agents.length, 0),
-    [stageGroups]
+    () => categoryGroups.reduce((acc, group) => acc + group.agents.length, 0),
+    [categoryGroups]
   );
 
-  const allExpanded = expandedStages.length > 0 && expandedStages.length === stageGroups.length;
+  const allExpanded = expandedCategories.length > 0 && expandedCategories.length === categoryGroups.length;
 
-  const toggleAllStages = (e: React.MouseEvent) => {
+  const toggleAllCategories = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     if (allExpanded) {
-      setExpandedStages([]);
+      setExpandedCategories([]);
     } else {
-      setExpandedStages(stageGroups.map((g) => g.id));
+      setExpandedCategories(categoryGroups.map((g) => g.id));
     }
   };
 
@@ -166,9 +173,9 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={toggleAllStages}
+                onClick={toggleAllCategories}
                 className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                aria-label={allExpanded ? "Collapse all agent groups" : "Expand all agent groups"}
+                aria-label={allExpanded ? "Collapse all categories" : "Expand all categories"}
               >
                 {allExpanded ? <ChevronsDownUp className="h-4 w-4" /> : <ChevronsUpDown className="h-4 w-4" />}
               </Button>
@@ -188,11 +195,11 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
           ) : (
             <Accordion
               type="multiple"
-              value={expandedStages}
-              onValueChange={(v) => setExpandedStages(v as string[])}
+              value={expandedCategories}
+              onValueChange={(v) => setExpandedCategories(v as string[])}
               className="space-y-3"
             >
-              {stageGroups.map((group) => (
+              {categoryGroups.map((group) => (
                 <AccordionItem key={group.id} value={group.id} className="border rounded-lg bg-background overflow-hidden">
                   <AccordionTrigger className="hover:no-underline px-4 py-3 hover:bg-muted/50">
                     <div className="flex items-center gap-3">
