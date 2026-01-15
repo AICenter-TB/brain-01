@@ -159,13 +159,13 @@ export default function Admin() {
       const {
         data,
         error
-      } = await supabase.from('profiles').select('id, email, display_name, user_type, created_at').order('created_at', {
+      } = await supabase.from('profiles').select('id, email, display_name, user_role, created_at').order('created_at', {
         ascending: false
       });
       if (error) throw error;
-      return data?.map(user => ({
+      return (data || []).map(user => ({
         ...user,
-        roles: []
+        user_role: user.user_role || 'especialista'
       })) as User[];
     }
   });
@@ -402,7 +402,7 @@ export default function Admin() {
                             <TableCell>{user.email}</TableCell>
                             <TableCell>{user.display_name || '-'}</TableCell>
                             <TableCell>
-                              <Badge variant="outline">{user.user_type}</Badge>
+                              <Badge variant="outline">{user.user_role}</Badge>
                             </TableCell>
                             <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
                             <TableCell>

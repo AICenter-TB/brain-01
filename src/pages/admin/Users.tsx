@@ -192,15 +192,13 @@ export default function AdminUsers() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="default" className="capitalize">
-                        {user.user_type?.replace('_', ' ')}
+                        {user.user_role?.replace('_', ' ')}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {user.roles?.map((role, index) => (
-                        <Badge key={index} variant="secondary">
-                          {role.role}
-                        </Badge>
-                      ))}
+                      <Badge variant="secondary">
+                        {user.user_role === 'admin' ? 'Admin' : 'User'}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       {new Date(user.created_at).toLocaleDateString()}
