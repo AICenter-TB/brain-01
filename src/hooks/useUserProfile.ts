@@ -1,27 +1,31 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { UserType } from '@/lib/types/userTypes';
+import { UserRole, roleHasPermission } from '@/lib/types/permissions';
 
 interface UserProfile {
   id: string;
   display_name: string | null;
   email: string | null;
-  user_type: UserType;
-  system_role: 'admin' | 'user';
+  user_role: UserRole;
   cargo?: string | null;
   bio?: string | null;
+  foto_perfil?: string | null;
 }
 
 const fetchUserProfile = async (userId: string): Promise<UserProfile | null> => {
   const { data, error } = await supabase
-    .rpc('get_user_profile_with_type', { 
-      user_id_param: userId 
-    });
+    .from('profiles')
+    .select('id, display_name, email, user_role, cargo, bio, foto_perfil')
+    .eq('id', userId)
+    .single();
 
   if (error) throw error;
   
-  return data && data.length > 0 ? (data[0] as UserProfile) : null;
+  return data ? {
+    ...data,
+    user_role: (data.user_role as UserRole) || 'especialista'
+  } : null;
 };
 
 export function useUserProfile() {
@@ -32,46 +36,56 @@ export function useUserProfile() {
     queryKey: ['user-profile', user?.id],
     queryFn: () => fetchUserProfile(user!.id),
     enabled: !!user && !authLoading,
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
-    gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
-  const updateUserTypeMutation = useMutation({
-    mutationFn: async (newUserType: UserType) => {
+  const updateUserRoleMutation = useMutation({
+    mutationFn: async (newUserRole: UserRole) => {
       if (!user) throw new Error('No user');
 
       const { error } = await supabase
         .from('profiles')
-        .update({ user_type: newUserType as any })
+        .update({ user_role: newUserRole as any })
         .eq('id', user.id);
 
       if (error) throw error;
-      return newUserType;
+      return newUserRole;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-profile', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['user-permissions', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['user-role', user?.id] });
     },
   });
 
-  const updateUserType = async (newUserType: UserType) => {
+  const updateUserRole = async (newUserRole: UserRole) => {
     try {
-      await updateUserTypeMutation.mutateAsync(newUserType);
+      await updateUserRoleMutation.mutateAsync(newUserRole);
       return true;
     } catch (err) {
-      console.error('Error updating user type:', err);
+      console.error('Error updating user role:', err);
       return false;
     }
   };
+
+  const userRole = profile?.user_role || 'especialista';
 
   return {
     profile: profile ?? null,
     loading: authLoading || profileLoading,
     error: error ? (error instanceof Error ? error.message : 'Failed to fetch profile') : null,
-    updateUserType,
-    isAdmin: profile?.system_role === 'admin' || profile?.user_type === 'admin',
-    isProjectManager: profile?.user_type === 'project_manager',
-    canCreateProjects: profile?.user_type === 'admin' || profile?.user_type === 'project_manager',
-    canAccessPMDashboard: profile?.user_type === 'admin' || profile?.user_type === 'project_manager' || profile?.system_role === 'admin',
-    userType: profile?.user_type || 'agent_user'
+    updateUserRole,
+    // Permission checks based on new system
+    isAdmin: userRole === 'admin',
+    isCLevel: userRole === 'c_level',
+    isPMPO: userRole === 'pm_po',
+    isEspecialista: userRole === 'especialista',
+    // Convenience permission checks
+    canCreateProjects: roleHasPermission(userRole, 'CRIA_PROJETO'),
+    canAccessPMDashboard: roleHasPermission(userRole, 'ACESSA_PM_PO_DASHBOARD'),
+    canAccessBackoffice: roleHasPermission(userRole, 'ACESSA_BACKOFFICE'),
+    canAccessAdminPanel: roleHasPermission(userRole, 'ACESSA_PAINEL_ADMINISTRATIVO'),
+    userRole
   };
 }

@@ -1006,6 +1006,7 @@ export type Database = {
           foto_perfil: string | null
           id: string
           updated_at: string
+          user_role: Database["public"]["Enums"]["user_role"] | null
           user_type: Database["public"]["Enums"]["user_type"] | null
         }
         Insert: {
@@ -1017,6 +1018,7 @@ export type Database = {
           foto_perfil?: string | null
           id: string
           updated_at?: string
+          user_role?: Database["public"]["Enums"]["user_role"] | null
           user_type?: Database["public"]["Enums"]["user_type"] | null
         }
         Update: {
@@ -1028,6 +1030,7 @@ export type Database = {
           foto_perfil?: string | null
           id?: string
           updated_at?: string
+          user_role?: Database["public"]["Enums"]["user_role"] | null
           user_type?: Database["public"]["Enums"]["user_type"] | null
         }
         Relationships: []
@@ -1588,6 +1591,35 @@ export type Database = {
         }
         Relationships: []
       }
+      role_permissions: {
+        Row: {
+          created_at: string | null
+          id: string
+          permission_id: string
+          role: Database["public"]["Enums"]["user_role"]
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          permission_id: string
+          role: Database["public"]["Enums"]["user_role"]
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          permission_id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "system_permissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sectors: {
         Row: {
           created_at: string
@@ -1786,6 +1818,27 @@ export type Database = {
           },
         ]
       }
+      system_permissions: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       user_invitations: {
         Row: {
           created_at: string
@@ -1890,6 +1943,12 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      get_user_permissions: {
+        Args: { _user_id: string }
+        Returns: {
+          permission_name: string
+        }[]
+      }
       get_user_profile_with_type: {
         Args: { user_id_param: string }
         Returns: {
@@ -1899,6 +1958,7 @@ export type Database = {
           email: string
           id: string
           system_role: Database["public"]["Enums"]["app_role"]
+          user_role: Database["public"]["Enums"]["user_role"]
           user_type: Database["public"]["Enums"]["user_type"]
         }[]
       }
@@ -1909,6 +1969,10 @@ export type Database = {
       get_user_project_role_safe: {
         Args: { project_id: string; user_id: string }
         Returns: Database["public"]["Enums"]["project_role_enum"]
+      }
+      get_user_role: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["user_role"]
       }
       has_project_permission: {
         Args: { permission_name: string; project_id: string; user_id: string }
@@ -1945,10 +2009,15 @@ export type Database = {
           similarity: number
         }[]
       }
+      user_has_permission: {
+        Args: { _permission_name: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "user"
       project_role_enum: "owner" | "manager" | "member" | "viewer" | "guest"
+      user_role: "admin" | "c_level" | "pm_po" | "especialista"
       user_type: "admin" | "project_manager" | "agent_user"
     }
     CompositeTypes: {
@@ -2079,6 +2148,7 @@ export const Constants = {
     Enums: {
       app_role: ["admin", "user"],
       project_role_enum: ["owner", "manager", "member", "viewer", "guest"],
+      user_role: ["admin", "c_level", "pm_po", "especialista"],
       user_type: ["admin", "project_manager", "agent_user"],
     },
   },

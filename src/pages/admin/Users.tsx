@@ -35,15 +35,14 @@ import { UserPlus, Edit, Trash2, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
-import { UserType } from '@/lib/types/userTypes';
+import { UserRole } from '@/lib/types/permissions';
 
 interface User {
   id: string;
   email: string;
   display_name: string | null;
-  user_type: UserType;
+  user_role: UserRole;
   created_at: string;
-  roles: Array<{ role: string }>;
   foto_perfil?: string | null;
 }
 
@@ -65,7 +64,7 @@ export default function AdminUsers() {
           id,
           email,
           display_name,
-          user_type,
+          user_role,
           created_at,
           foto_perfil
         `)
@@ -73,22 +72,10 @@ export default function AdminUsers() {
 
       if (error) throw error;
       
-      // Fetch roles separately for each user
-      const usersWithRoles = await Promise.all(
-        (data || []).map(async (user) => {
-          const { data: userRoles } = await supabase
-            .from('user_roles')
-            .select('role')
-            .eq('user_id', user.id);
-
-          return {
-            ...user,
-            roles: userRoles || []
-          };
-        })
-      );
-
-      return usersWithRoles as User[];
+      return (data || []).map(user => ({
+        ...user,
+        user_role: user.user_role || 'especialista'
+      })) as User[];
     }
   });
 

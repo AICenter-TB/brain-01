@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { useUserProfile } from '@/hooks/useUserProfile';
+import { useSystemPermissions } from '@/hooks/useSystemPermissions';
 import { Navigate } from 'react-router-dom';
 
 interface AdminRouteProps {
@@ -7,9 +7,9 @@ interface AdminRouteProps {
 }
 
 function AdminRouteComponent({ children }: AdminRouteProps) {
-  const { profile, loading, isAdmin } = useUserProfile();
+  const { canAccessAdminPanel, loading, userRole } = useSystemPermissions();
 
-  // Wait for profile to load
+  // Wait for permissions to load
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -21,11 +21,11 @@ function AdminRouteComponent({ children }: AdminRouteProps) {
     );
   }
 
-  if (!profile) {
+  if (!userRole) {
     return <Navigate to="/auth" replace />;
   }
 
-  if (!isAdmin) {
+  if (!canAccessAdminPanel) {
     return <Navigate to="/" replace />;
   }
 
