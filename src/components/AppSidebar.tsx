@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import {
   Plus,
   LayoutDashboard,
@@ -54,8 +54,14 @@ export function AppSidebar() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signOut, isAdmin } = useAuth();
-  const { canAccessPMDashboard } = useUserProfile();
+  const { user, signOut } = useAuth();
+  const { 
+    canCreateProject, 
+    canAccessPMDashboard, 
+    canAccessBackoffice, 
+    canAccessAdminPanel,
+    canAccessOtherProjects
+  } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
 
   const navItems: NavItem[] = [
@@ -63,7 +69,7 @@ export function AppSidebar() {
       title: "Create Project",
       icon: Plus,
       href: "/projects/new",
-      show: true,
+      show: canCreateProject,
     },
     {
       title: "Homepage",
@@ -82,7 +88,7 @@ export function AppSidebar() {
       title: "BackOffice",
       icon: Briefcase,
       href: "/backoffice",
-      show: true,
+      show: canAccessBackoffice,
     },
     {
       title: "PM/PO Dashboard",
@@ -94,7 +100,7 @@ export function AppSidebar() {
       title: "Admin Panel",
       icon: Settings,
       href: "/admin",
-      show: isAdmin(),
+      show: canAccessAdminPanel,
     },
   ];
 

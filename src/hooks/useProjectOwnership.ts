@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 export function useProjectOwnership(projectId?: string) {
   const { user } = useAuth();
-  const { isAdmin, userType } = useUserProfile();
+  const { isAdmin, userRole } = useUserProfile();
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -42,8 +42,8 @@ export function useProjectOwnership(projectId?: string) {
   // Determina se o usuário pode editar (owner ou admin)
   const canEdit = isOwner || isAdmin;
   
-  // Determina se é read-only (PM ou Agent User vendo projeto de outro, mas não admin)
-  const isReadOnly = !canEdit && (userType === 'project_manager' || userType === 'agent_user');
+  // Determina se é read-only (PM/PO ou Especialista vendo projeto de outro, mas não admin)
+  const isReadOnly = !canEdit && (userRole === 'pm_po' || userRole === 'especialista');
 
   return {
     isOwner,

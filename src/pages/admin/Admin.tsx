@@ -33,11 +33,9 @@ interface User {
   id: string;
   email: string;
   display_name: string | null;
-  user_type: UserType;
+  user_role: 'admin' | 'c_level' | 'pm_po' | 'especialista';
   created_at: string;
-  roles: Array<{
-    role: string;
-  }>;
+  foto_perfil?: string | null;
 }
 interface DashboardStats {
   totalUsers: number;
@@ -613,10 +611,9 @@ export default function Admin() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Tipo de Usuário</Label>
+                        <Label>Papel do Usuário</Label>
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline">{profile?.user_type}</Badge>
-                          <Badge variant="secondary">{profile?.system_role}</Badge>
+                          <Badge variant="outline">{profile?.user_role || 'especialista'}</Badge>
                         </div>
                       </div>
                       <Button

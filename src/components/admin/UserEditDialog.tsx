@@ -21,23 +21,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { X, Upload, User as UserIcon } from 'lucide-react';
+import { Upload, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import UserTypeSelect from '@/components/admin/UserTypeSelect';
-import SystemRoleSelect, { SystemRole } from '@/components/admin/SystemRoleSelect';
-import { UserType } from '@/lib/types/userTypes';
-import { userRoleService } from '@/lib/services/userRoleService';
+import UserRoleSelect from '@/components/admin/UserRoleSelect';
+import { UserRole } from '@/lib/types/permissions';
 
 interface User {
   id: string;
   email: string;
   display_name: string | null;
-  user_type: UserType;
+  user_role: UserRole;
   created_at: string;
-  roles: Array<{ role: string }>;
   foto_perfil?: string | null;
 }
 
@@ -50,8 +46,7 @@ interface UserEditDialogProps {
 
 export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: UserEditDialogProps) {
   const [displayName, setDisplayName] = useState(user.display_name || '');
-  const [userType, setUserType] = useState<UserType>(user.user_type || 'agent_user');
-  const [systemRole, setSystemRole] = useState<SystemRole>('user');
+  const [userRole, setUserRole] = useState<UserRole>(user.user_role || 'especialista');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -65,16 +60,9 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   useEffect(() => {
     if (open && user) {
       setDisplayName(user.display_name || '');
-      setUserType(user.user_type || 'agent_user');
+      setUserRole(user.user_role || 'especialista');
       setPreviewUrl(user.foto_perfil || null);
       setSelectedFile(null);
-      
-      // Load current system role
-      const loadSystemRole = async () => {
-        const currentRole = user.roles?.[0]?.role as SystemRole;
-        setSystemRole(currentRole || 'user');
-      };
-      loadSystemRole();
       
       // Force refetch to ensure we have latest data
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -85,7 +73,6 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith('image/')) {
       toast({
         title: "Erro",
@@ -95,7 +82,6 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       return;
     }
 
-    // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
       toast({
         title: "Erro",
@@ -127,11 +113,10 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, displayName, userType, systemRole, photoFile }: { 
+    mutationFn: async ({ userId, displayName, userRole, photoFile }: { 
       userId: string; 
       displayName: string; 
-      userType: UserType;
-      systemRole: SystemRole;
+      userRole: UserRole;
       photoFile: File | null;
     }) => {
       let photoUrl: string | null = previewUrl;
@@ -170,25 +155,22 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         setIsUploadingImage(false);
       }
 
-      // Update profile
+      // Update profile with new user_role
       const { error } = await supabase
         .from('profiles')
         .update({ 
           display_name: displayName,
-          user_type: userType as any,
+          user_role: userRole as any,
           foto_perfil: photoUrl
         })
         .eq('id', userId);
 
       if (error) throw error;
-
-      // Update system role
-      await userRoleService.setUserSystemRole(userId, systemRole);
     },
     onSuccess: () => {
       toast({
         title: "Usuário atualizado com sucesso",
-        description: "Se você alterou o Role do Sistema, o usuário precisará fazer logout e login novamente para as permissões entrarem em vigor."
+        description: "O usuário precisará fazer logout e login novamente para as permissões entrarem em vigor."
       });
       setSelectedFile(null);
       onSuccess();
@@ -234,38 +216,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     }
   });
 
-  const removeProjectRoleMutation = useMutation({
-    mutationFn: async ({ userId, projectId }: { userId: string; projectId: string }) => {
-      const { error } = await supabase
-        .from('project_roles')
-        .delete()
-        .eq('user_id', userId)
-        .eq('project_id', projectId);
-
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast({
-        title: "Success",
-        description: "Project role removed successfully"
-      });
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to remove project role",
-        variant: "destructive"
-      });
-    }
-  });
-
   const handleSaveUser = () => {
     updateUserMutation.mutate({ 
       userId: user.id, 
       displayName,
-      userType,
-      systemRole,
+      userRole,
       photoFile: selectedFile
     });
   };
@@ -278,10 +233,6 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         role: selectedRole
       });
     }
-  };
-
-  const handleRemoveRole = (projectId: string) => {
-    removeProjectRoleMutation.mutate({ userId: user.id, projectId });
   };
 
   const handleRemovePhoto = async () => {
@@ -398,17 +349,10 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <Label>Email</Label>
               <Input value={user.email} disabled />
             </div>
-            <div className="sm:col-span-1">
-              <UserTypeSelect 
-                value={userType}
-                onValueChange={setUserType}
-                disabled={updateUserMutation.isPending}
-              />
-            </div>
-            <div className="sm:col-span-1">
-              <SystemRoleSelect 
-                value={systemRole}
-                onValueChange={setSystemRole}
+            <div className="sm:col-span-2">
+              <UserRoleSelect 
+                value={userRole}
+                onValueChange={setUserRole}
                 disabled={updateUserMutation.isPending}
               />
             </div>
