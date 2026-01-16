@@ -1,12 +1,14 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Shield, Crown, Briefcase, User } from 'lucide-react';
+import { Crown, Briefcase, User } from 'lucide-react';
 import { 
   UserRole, 
-  USER_ROLES, 
   USER_ROLE_LABELS, 
   USER_ROLE_DESCRIPTIONS 
 } from '@/lib/types/permissions';
+
+// Roles permitidos para criação (exclui Admin)
+const CREATABLE_ROLES: UserRole[] = ['c_level', 'pm_po', 'especialista'];
 
 interface UserRoleSelectProps {
   value: UserRole;
@@ -14,8 +16,9 @@ interface UserRoleSelectProps {
   disabled?: boolean;
 }
 
-const roleIcons: Record<UserRole, React.ElementType> = {
-  admin: Shield,
+type CreatableRole = 'c_level' | 'pm_po' | 'especialista';
+
+const roleIcons: Record<CreatableRole, React.ElementType> = {
   c_level: Crown,
   pm_po: Briefcase,
   especialista: User
@@ -24,19 +27,19 @@ const roleIcons: Record<UserRole, React.ElementType> = {
 export default function UserRoleSelect({ value, onValueChange, disabled }: UserRoleSelectProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="userRole">User Role</Label>
+      <Label htmlFor="userRole">Tipo de Usuário</Label>
       <Select 
         value={value} 
         onValueChange={onValueChange}
         disabled={disabled}
       >
         <SelectTrigger id="userRole">
-          <SelectValue placeholder="Select user role">
-            {value && (
+          <SelectValue placeholder="Selecione o tipo de usuário">
+            {value && CREATABLE_ROLES.includes(value) && (
               <div className="flex items-center gap-2">
                 {(() => {
-                  const Icon = roleIcons[value];
-                  return <Icon className="h-4 w-4" />;
+                  const Icon = roleIcons[value as typeof CREATABLE_ROLES[number]];
+                  return Icon ? <Icon className="h-4 w-4" /> : null;
                 })()}
                 <span>{USER_ROLE_LABELS[value]}</span>
               </div>
@@ -44,7 +47,7 @@ export default function UserRoleSelect({ value, onValueChange, disabled }: UserR
           </SelectValue>
         </SelectTrigger>
         <SelectContent className="bg-popover">
-          {USER_ROLES.map((role) => {
+          {CREATABLE_ROLES.map((role) => {
             const Icon = roleIcons[role];
             return (
               <SelectItem key={role} value={role}>

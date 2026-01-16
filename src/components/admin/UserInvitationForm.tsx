@@ -10,8 +10,8 @@ import { ProjectRole } from '@/hooks/usePermissions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, X, Upload, User } from 'lucide-react';
-import UserTypeSelect from '@/components/admin/UserTypeSelect';
-import { UserType } from '@/lib/types/userTypes';
+import UserRoleSelect from '@/components/admin/UserRoleSelect';
+import { UserRole } from '@/lib/types/permissions';
 
 const ROLE_DESCRIPTIONS = {
   owner: 'Controle total do projeto',
@@ -26,7 +26,7 @@ export default function UserInvitationForm() {
     email: '',
     display_name: '',
     password: '',
-    user_type: 'agent_user' as UserType,
+    user_role: 'especialista' as UserRole,
     expires_in_days: 7
   });
   const [projectAssignments, setProjectAssignments] = useState<ProjectAssignment[]>([]);
@@ -119,7 +119,7 @@ export default function UserInvitationForm() {
         display_name: formData.display_name,
         password: formData.password,
         system_role: 'user' as const,
-        user_type: formData.user_type as any,
+        user_role: formData.user_role,
         expires_in_days: formData.expires_in_days,
         project_assignments: projectAssignments.filter(p => p.project_id),
         foto_perfil: null
@@ -178,7 +178,7 @@ export default function UserInvitationForm() {
         email: '',
         display_name: '',
         password: '',
-        user_type: 'agent_user',
+        user_role: 'especialista',
         expires_in_days: 7
       });
       setProjectAssignments([]);
@@ -287,9 +287,9 @@ export default function UserInvitationForm() {
         </div>
 
         <div className="sm:col-span-2">
-          <UserTypeSelect 
-            value={formData.user_type}
-            onValueChange={(value) => setFormData(prev => ({ ...prev, user_type: value }))}
+          <UserRoleSelect 
+            value={formData.user_role}
+            onValueChange={(value) => setFormData(prev => ({ ...prev, user_role: value }))}
             disabled={isSubmitting}
           />
         </div>
@@ -392,7 +392,7 @@ export default function UserInvitationForm() {
               email: '',
               display_name: '',
               password: '',
-              user_type: 'agent_user',
+              user_role: 'especialista',
               expires_in_days: 7
             });
             setProjectAssignments([]);
