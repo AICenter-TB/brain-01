@@ -60,7 +60,8 @@ export function AppSidebar() {
     canAccessPMDashboard, 
     canAccessBackoffice, 
     canAccessAdminPanel,
-    canAccessOtherProjects
+    canAccessOtherProjects,
+    canExecuteFullSearch
   } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
 
@@ -95,6 +96,12 @@ export function AppSidebar() {
       icon: LayoutDashboard,
       href: "/pm-dashboard",
       show: canAccessPMDashboard,
+    },
+    {
+      title: "Marketing",
+      icon: LayoutDashboard,
+      href: "/marketing",
+      show: canExecuteFullSearch, // Marketing uses EXECUTA_BUSCAS_COMPLETAS permission
     },
     {
       title: "Admin Panel",
