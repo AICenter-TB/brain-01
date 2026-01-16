@@ -129,6 +129,37 @@ const ProjectSetup = () => {
     setCurrentStep(1);
   }, [setBasicInfo, setScopeObjectives, setEtapas, setStepValid, setCurrentStep]);
 
+  // Handle clearing AI-generated data
+  const handleAIClear = useCallback(() => {
+    // Clear basic info
+    setBasicInfo({
+      nomeProjeto: '',
+      cliente: '',
+      tipoProjeto: '',
+      setor: '',
+      descricao: '',
+      pmpoId: ''
+    });
+    setStepValid('basicInfoValid', false);
+
+    // Clear scope & objectives
+    setScopeObjectives({
+      areasFoco: [],
+      prioridades: [],
+      objetivosEspecificos: [],
+      dataInicio: '',
+      dataFimPrevista: ''
+    });
+    setStepValid('scopeValid', false);
+
+    // Clear etapas
+    setEtapas([]);
+    setStepValid('scheduleValid', false);
+
+    // Go to step 1
+    setCurrentStep(1);
+  }, [setBasicInfo, setScopeObjectives, setEtapas, setStepValid, setCurrentStep]);
+
   // Load project data when editing - prevent infinite loops with ref
   const dataLoadedRef = useRef(false);
   
@@ -710,6 +741,7 @@ const ProjectSetup = () => {
               validatedSteps={getValidatedSteps()}
               onStepClick={handleStepClick}
               onAIGenerate={!isEditing ? handleAIGenerate : undefined}
+              onAIClear={!isEditing ? handleAIClear : undefined}
             />
           </div>
 
