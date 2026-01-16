@@ -18,6 +18,7 @@ import PreferencesForm from "@/components/project-setup/PreferencesForm";
 import { PDFGenerator } from "@/lib/utils/pdfGenerator";
 import { ROLE_TEMPLATES, type ProjectRole } from "@/lib/roles";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import type { GeneratedProjectData } from "@/components/project-setup/AIAutofillDialog";
 
 const ProjectSetup = () => {
   const { id } = useParams<{ id: string }>();
@@ -95,6 +96,45 @@ const ProjectSetup = () => {
     setPreferences(data);
     setStepValid('preferencesValid', true);
   }, []);
+
+  // Handle AI-generated data
+  const handleAIGenerate = useCallback((data: GeneratedProjectData) => {
+    // Set basic info (without pmpoId - user must select)
+    setBasicInfo({
+      ...data.basicInfo,
+      pmpoId: '' // User must select PM/PO manually
+    });
+    setStepValid('basicInfoValid', false); // Not fully valid until PM/PO is selected
+
+    // Set scope & objectives
+    setScopeObjectives(data.scopeObjectives);
+    setStepValid('scopeValid', true);
+
+    // Set team config
+    setTeamConfig({
+      membros: data.teamMembers.map(member => ({
+        ...member,
+        permissoes: member.permissoes as ("View" | "Edit" | "Comment" | "Approve" | "Manage Team" | "Configure Project")[]
+      }))
+    });
+    setStepValid('teamValid', true);
+
+    // Set etapas with unique IDs
+    setEtapas(data.etapas.map((etapa, index) => ({
+      ...etapa,
+      id: crypto.randomUUID(),
+      agentesIA: [],
+      responsavelEmail: ''
+    })));
+    setStepValid('scheduleValid', true);
+
+    // Set preferences
+    setPreferences(data.preferences);
+    setStepValid('preferencesValid', true);
+
+    // Stay on step 1 so user can select PM/PO
+    setCurrentStep(1);
+  }, [setBasicInfo, setScopeObjectives, setTeamConfig, setEtapas, setPreferences, setStepValid, setCurrentStep]);
 
   // Load project data when editing - prevent infinite loops with ref
   const dataLoadedRef = useRef(false);
@@ -679,6 +719,7 @@ const ProjectSetup = () => {
               totalSteps={totalSteps}
               validatedSteps={getValidatedSteps()}
               onStepClick={handleStepClick}
+              onAIGenerate={!isEditing ? handleAIGenerate : undefined}
             />
           </div>
 
