@@ -16,7 +16,7 @@ import TeamForm from "@/components/project-setup/TeamForm";
 import ScheduleForm from "@/components/project-setup/ScheduleForm";
 import PreferencesForm from "@/components/project-setup/PreferencesForm";
 import { PDFGenerator } from "@/lib/utils/pdfGenerator";
-import { ROLE_TEMPLATES, type ProjectRole } from "@/lib/roles";
+import { DEFAULT_TEAM_PERMISSIONS } from "@/lib/roles";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import type { GeneratedProjectData } from "@/components/project-setup/AIAutofillDialog";
 
@@ -200,8 +200,8 @@ const ProjectSetup = () => {
           membros: project.team_members.map((member: any) => ({
             nome: member.nome,
             email: member.email,
-            papel: member.papel,
-            permissoes: ROLE_TEMPLATES[member.papel as ProjectRole] || []
+            papel: "Especialista",
+            permissoes: DEFAULT_TEAM_PERMISSIONS
           }))
         };
         setTeamConfig(teamData);
