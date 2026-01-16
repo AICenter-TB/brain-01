@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { ProjectRole } from '@/hooks/usePermissions';
+import { UserRole } from '@/lib/types/permissions';
 
 export interface ProjectAssignment {
   project_id: string;
@@ -13,7 +14,7 @@ export interface InvitationData {
   display_name: string;
   password?: string;
   system_role: 'admin' | 'user';
-  user_type: 'admin' | 'project_manager' | 'agent_user';
+  user_role: UserRole;
   project_assignments: ProjectAssignment[];
   expires_in_days?: number;
   foto_perfil?: string | null;
@@ -47,7 +48,7 @@ class InvitationService {
           email: data.email,
           display_name: data.display_name,
           password: data.password,
-          user_type: data.user_type,
+          user_role: data.user_role,
           system_role: data.system_role,
           project_assignments: data.project_assignments,
           foto_perfil: data.foto_perfil
