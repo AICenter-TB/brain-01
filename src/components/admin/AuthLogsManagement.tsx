@@ -1,0 +1,251 @@
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useAuthLogs, AuthLogsFilters } from '@/hooks/useAuthLogs';
+import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X } from 'lucide-react';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+
+export function AuthLogsManagement() {
+  const [filters, setFilters] = useState<AuthLogsFilters>({
+    email: '',
+    eventType: 'all',
+    startDate: undefined,
+    endDate: undefined,
+  });
+
+  const [appliedFilters, setAppliedFilters] = useState<AuthLogsFilters>({});
+  
+  const { data: logs, isLoading, refetch, isRefetching } = useAuthLogs(appliedFilters);
+
+  const handleApplyFilters = () => {
+    setAppliedFilters({
+      ...filters,
+      email: filters.email?.trim() || undefined,
+    });
+  };
+
+  const handleClearFilters = () => {
+    setFilters({
+      email: '',
+      eventType: 'all',
+      startDate: undefined,
+      endDate: undefined,
+    });
+    setAppliedFilters({});
+  };
+
+  const formatDate = (dateString: string) => {
+    return format(new Date(dateString), 'dd/MM/yyyy HH:mm:ss');
+  };
+
+  const hasActiveFilters = appliedFilters.email || 
+    (appliedFilters.eventType && appliedFilters.eventType !== 'all') || 
+    appliedFilters.startDate || 
+    appliedFilters.endDate;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Authentication Logs</h1>
+        <p className="text-muted-foreground">Track user login and logout events</p>
+      </div>
+
+      {/* Filters Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Filter className="h-5 w-5" />
+            Filters
+          </CardTitle>
+          <CardDescription>Filter logs by email, event type, or date range</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            {/* Email Filter */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Email</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Search by email..."
+                  value={filters.email || ''}
+                  onChange={(e) => setFilters({ ...filters, email: e.target.value })}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+
+            {/* Event Type Filter */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Event Type</label>
+              <Select
+                value={filters.eventType || 'all'}
+                onValueChange={(value) => setFilters({ ...filters, eventType: value as 'login' | 'logout' | 'all' })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="All events" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Events</SelectItem>
+                  <SelectItem value="login">Login Only</SelectItem>
+                  <SelectItem value="logout">Logout Only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Start Date Filter */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Start Date</label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !filters.startDate && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {filters.startDate ? format(filters.startDate, 'dd/MM/yyyy') : 'Select date'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={filters.startDate}
+                    onSelect={(date) => setFilters({ ...filters, startDate: date })}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {/* End Date Filter */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">End Date</label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !filters.endDate && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {filters.endDate ? format(filters.endDate, 'dd/MM/yyyy') : 'Select date'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={filters.endDate}
+                    onSelect={(date) => setFilters({ ...filters, endDate: date })}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {/* Filter Actions */}
+            <div className="flex items-end gap-2">
+              <Button onClick={handleApplyFilters} className="flex-1">
+                <Search className="mr-2 h-4 w-4" />
+                Apply
+              </Button>
+              {hasActiveFilters && (
+                <Button variant="outline" size="icon" onClick={handleClearFilters}>
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Logs Table */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Event Log</CardTitle>
+            <CardDescription>
+              {logs?.length || 0} records found
+              {hasActiveFilters && ' (filtered)'}
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isRefetching}
+          >
+            <RefreshCw className={cn("mr-2 h-4 w-4", isRefetching && "animate-spin")} />
+            Refresh
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Event</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Date & Time</TableHead>
+                  <TableHead className="hidden lg:table-cell">User Agent</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-8">
+                      <div className="flex items-center justify-center gap-2">
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        Loading logs...
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : logs?.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                      No authentication logs found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  logs?.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell>
+                        <Badge
+                          variant={log.event_type === 'login' ? 'default' : 'secondary'}
+                          className="flex items-center gap-1 w-fit"
+                        >
+                          {log.event_type === 'login' ? (
+                            <LogIn className="h-3 w-3" />
+                          ) : (
+                            <LogOut className="h-3 w-3" />
+                          )}
+                          {log.event_type === 'login' ? 'Login' : 'Logout'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium">{log.email}</TableCell>
+                      <TableCell>{formatDate(log.created_at)}</TableCell>
+                      <TableCell className="hidden lg:table-cell max-w-xs truncate text-muted-foreground text-sm">
+                        {log.user_agent || '-'}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
