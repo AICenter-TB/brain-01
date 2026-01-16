@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -25,6 +25,7 @@ import { StagesManagement } from '@/components/ai-center/StagesManagement';
 import { ProjectTypesManagement } from '@/components/admin/ProjectTypesManagement';
 import { ClientsManagement } from '@/components/admin/ClientsManagement';
 import { SectorsManagement } from '@/components/admin/SectorsManagement';
+import { AuthLogsManagement } from '@/components/admin/AuthLogsManagement';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -264,6 +265,10 @@ export default function Admin() {
             <Button variant={activeTab === 'data' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('data')}>
               <Database className="mr-2 h-4 w-4" />
               Data Management
+            </Button>
+            <Button variant={activeTab === 'auth-logs' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('auth-logs')}>
+              <FileText className="mr-2 h-4 w-4" />
+              Auth Logs
             </Button>
             <Button variant={activeTab === 'settings' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('settings')}>
               <Settings className="mr-2 h-4 w-4" />
@@ -551,7 +556,12 @@ export default function Admin() {
                       </CardContent>
                     </Card>
                   </TabsContent>
-                </Tabs>
+              </Tabs>
+              </TabsContent>
+
+              {/* Auth Logs Tab */}
+              <TabsContent value="auth-logs" className="space-y-6">
+                <AuthLogsManagement />
               </TabsContent>
 
               {/* Settings Tab - User Profile */}
