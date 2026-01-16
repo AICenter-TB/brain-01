@@ -11,9 +11,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PredictiveDashboard } from "@/components/PredictiveDashboard";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
+  const { canAccessAdminPanel } = useSystemPermissions();
 
   // Fetch projects
   const { data: projects, isLoading: loadingProjects } = useQuery({
@@ -379,7 +381,8 @@ export default function DashboardBackOffice() {
                 icon: Bot, 
                 iconBg: "bg-rose-100", 
                 iconColor: "text-rose-700",
-                route: "/projects/new"
+                route: "/projects/new",
+                show: true
               },
               { 
                 title: "Knowledge Management", 
@@ -387,7 +390,8 @@ export default function DashboardBackOffice() {
                 icon: Database, 
                 iconBg: "bg-violet-100", 
                 iconColor: "text-violet-700",
-                route: "/conhecimento"
+                route: "/conhecimento",
+                show: true
               },
               { 
                 title: "Admin Panel", 
@@ -395,9 +399,10 @@ export default function DashboardBackOffice() {
                 icon: Settings, 
                 iconBg: "bg-indigo-100", 
                 iconColor: "text-indigo-700",
-                route: "/admin"
+                route: "/admin",
+                show: canAccessAdminPanel // Only show for users with ACESSA_PAINEL_ADMINISTRATIVO
               },
-            ].map((item, index) => (
+            ].filter(item => item.show).map((item, index) => (
               <div 
                 key={index}
                 role="button"
