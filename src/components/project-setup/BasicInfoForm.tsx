@@ -65,14 +65,14 @@ const BasicInfoForm = ({
 
   const watchedValues = watch();
 
-  // Load PM/PO users
+  // Load PM/PO users - users with roles that can manage projects (admin, c_level, pm_po)
   useEffect(() => {
     const loadPMPOUsers = async () => {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, display_name, email, cargo')
-          .eq('user_type', 'project_manager')
+          .select('id, display_name, email, cargo, user_role')
+          .in('user_role', ['admin', 'c_level', 'pm_po'])
           .order('display_name');
 
         if (error) throw error;
