@@ -13,6 +13,7 @@ interface ProjectStepperProps {
   validatedSteps?: number[];
   onStepClick?: (step: number) => void;
   onAIGenerate?: (data: GeneratedProjectData) => void;
+  onAIClear?: () => void;
 }
 
 const STEPS: Step[] = [
@@ -48,7 +49,7 @@ const STEPS: Step[] = [
   }
 ];
 
-const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepClick, onAIGenerate }: ProjectStepperProps) => {
+const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepClick, onAIGenerate, onAIClear }: ProjectStepperProps) => {
   return (
     <div className="w-full">
       {/* Mobile stepper */}
@@ -59,7 +60,7 @@ const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepCl
               Step {currentStep} of {totalSteps}
             </span>
             {onAIGenerate && (
-              <AIAutofillDialog onDataGenerated={onAIGenerate} />
+              <AIAutofillDialog onDataGenerated={onAIGenerate} onClearData={onAIClear} />
             )}
           </div>
           <span className="text-xs text-muted-foreground">
@@ -81,7 +82,7 @@ const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepCl
             Step {currentStep} of {totalSteps}
           </span>
           {onAIGenerate && (
-            <AIAutofillDialog onDataGenerated={onAIGenerate} />
+            <AIAutofillDialog onDataGenerated={onAIGenerate} onClearData={onAIClear} />
           )}
         </div>
         <div className="flex items-start justify-between">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Sparkles, Loader2, Mic, MicOff } from "lucide-react";
 import {
   Dialog,
@@ -8,6 +8,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 interface AIAutofillDialogProps {
   onDataGenerated: (data: GeneratedProjectData) => void;
+  onClearData?: () => void;
 }
 
 export interface GeneratedProjectData {
@@ -40,13 +51,41 @@ export interface GeneratedProjectData {
   }>;
 }
 
-export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
+export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDialogProps) {
   const [open, setOpen] = useState(false);
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
+
+  const handleClick = () => {
+    if (clickTimeoutRef.current) {
+      // Double click detected - clear timeout and show clear dialog
+      clearTimeout(clickTimeoutRef.current);
+      clickTimeoutRef.current = null;
+      setClearDialogOpen(true);
+    } else {
+      // First click - set timeout
+      clickTimeoutRef.current = setTimeout(() => {
+        clickTimeoutRef.current = null;
+        setOpen(true);
+      }, 250);
+    }
+  };
+
+  const handleClearConfirm = () => {
+    if (onClearData) {
+      onClearData();
+      toast({
+        title: "Data cleared",
+        description: "All AI-generated fields have been reset.",
+      });
+    }
+    setClearDialogOpen(false);
+  };
 
   const handleGenerate = async () => {
     if (description.trim().length < 10) {
@@ -193,17 +232,17 @@ export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <>
+      <Dialog open={open} onOpenChange={setOpen}>
         <button
           type="button"
+          onClick={handleClick}
           className="inline-flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-          title="AI Auto-fill"
+          title="Click: AI Auto-fill | Double-click: Clear data"
         >
           <Sparkles className="w-4 h-4" />
         </button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
@@ -272,5 +311,23 @@ export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
         </div>
       </DialogContent>
     </Dialog>
+
+    <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Clear AI-generated data?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This will reset all fields that were filled by the AI assistant (Basic Info, Scope & Objectives, and Stages). This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleClearConfirm}>
+            Clear Data
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>
   );
 }
