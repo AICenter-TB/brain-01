@@ -55,6 +55,14 @@ const BasicInfoForm = ({
     defaultValues,
     mode: "onChange"
   });
+
+  // Reset form when defaultValues change (e.g., from AI generation)
+  useEffect(() => {
+    if (defaultValues) {
+      reset(defaultValues);
+    }
+  }, [defaultValues, reset]);
+
   const watchedValues = watch();
 
   // Load PM/PO users

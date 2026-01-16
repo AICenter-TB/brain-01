@@ -97,7 +97,7 @@ const ProjectSetup = () => {
     setStepValid('preferencesValid', true);
   }, []);
 
-  // Handle AI-generated data
+  // Handle AI-generated data - only steps 1, 2, 4
   const handleAIGenerate = useCallback((data: GeneratedProjectData) => {
     // Set basic info (without pmpoId - user must select)
     setBasicInfo({
@@ -110,17 +110,11 @@ const ProjectSetup = () => {
     setScopeObjectives(data.scopeObjectives);
     setStepValid('scopeValid', true);
 
-    // Set team config
-    setTeamConfig({
-      membros: data.teamMembers.map(member => ({
-        ...member,
-        permissoes: member.permissoes as ("View" | "Edit" | "Comment" | "Approve" | "Manage Team" | "Configure Project")[]
-      }))
-    });
-    setStepValid('teamValid', true);
+    // Don't set team - user must add manually
+    // Step 3 remains empty
 
     // Set etapas with unique IDs
-    setEtapas(data.etapas.map((etapa, index) => ({
+    setEtapas(data.etapas.map((etapa) => ({
       ...etapa,
       id: crypto.randomUUID(),
       agentesIA: [],
@@ -128,13 +122,12 @@ const ProjectSetup = () => {
     })));
     setStepValid('scheduleValid', true);
 
-    // Set preferences
-    setPreferences(data.preferences);
-    setStepValid('preferencesValid', true);
+    // Don't set preferences - user must configure manually
+    // Step 5 remains empty
 
     // Stay on step 1 so user can select PM/PO
     setCurrentStep(1);
-  }, [setBasicInfo, setScopeObjectives, setTeamConfig, setEtapas, setPreferences, setStepValid, setCurrentStep]);
+  }, [setBasicInfo, setScopeObjectives, setEtapas, setStepValid, setCurrentStep]);
 
   // Load project data when editing - prevent infinite loops with ref
   const dataLoadedRef = useRef(false);
@@ -707,9 +700,6 @@ const ProjectSetup = () => {
             <h1 className="text-3xl font-bold text-foreground mb-2">
               {isEditing ? "Edit Project" : "Create New Project"}
             </h1>
-            <p className="text-muted-foreground">
-              Step {currentStep} of {totalSteps}
-            </p>
           </div>
 
           {/* Progress Stepper */}
