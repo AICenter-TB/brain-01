@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Sparkles, Loader2, Mic, MicOff } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -32,27 +32,20 @@ export interface GeneratedProjectData {
     dataInicio: string;
     dataFimPrevista: string;
   };
-  teamMembers: Array<{
-    nome: string;
-    email: string;
-    papel: string;
-    permissoes: string[];
-  }>;
   etapas: Array<{
     nome: string;
     descricao: string;
     inicio: string;
     fimPrevisto: string;
   }>;
-  preferences: {
-    comunicacao: "formal" | "informal" | "mista";
-  };
 }
 
 export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const { toast } = useToast();
 
   const handleGenerate = async () => {
@@ -86,7 +79,7 @@ export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
 
       toast({
         title: "Project data generated!",
-        description: "All fields have been filled. Review and adjust as needed.",
+        description: "Steps 1, 2 and 4 have been filled. Complete Team (3) and Preferences (5) manually.",
       });
     } catch (error) {
       console.error("Error generating project:", error);
@@ -97,6 +90,105 @@ export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
       });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        }
+      });
+
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm'
+      });
+
+      const chunks: Blob[] = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        setIsTranscribing(true);
+        const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+        
+        // Stop all tracks
+        stream.getTracks().forEach(track => track.stop());
+
+        try {
+          // Convert blob to base64
+          const reader = new FileReader();
+          reader.onload = async () => {
+            const base64Audio = (reader.result as string).split(',')[1];
+
+            const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+              body: { audio: base64Audio }
+            });
+
+            if (error) throw error;
+
+            if (data.text && data.text.trim()) {
+              setDescription(prev => prev ? `${prev} ${data.text}` : data.text);
+            }
+
+            setIsTranscribing(false);
+          };
+
+          reader.onerror = () => {
+            throw new Error('Error processing audio');
+          };
+
+          reader.readAsDataURL(audioBlob);
+
+        } catch (error: any) {
+          console.error('Error transcribing audio:', error);
+          toast({
+            title: "Transcription error",
+            description: error.message || "Error transcribing audio",
+            variant: "destructive",
+          });
+          setIsTranscribing(false);
+        }
+      };
+
+      // Store mediaRecorder reference for stopping
+      (window as any).__mediaRecorder = mediaRecorder;
+      (window as any).__mediaStream = stream;
+
+      mediaRecorder.start(250);
+      setIsRecording(true);
+
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      toast({
+        title: "Error",
+        description: "Could not access microphone. Check permissions.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const stopRecording = () => {
+    const mediaRecorder = (window as any).__mediaRecorder as MediaRecorder;
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
     }
   };
 
@@ -118,7 +210,7 @@ export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
             AI Project Assistant
           </DialogTitle>
           <DialogDescription>
-            Describe your project idea and our AI will fill in all the fields for you. You can review and adjust everything afterwards.
+            Describe your project idea and our AI will fill in steps 1, 2 and 4 for you. You'll need to complete Team and Preferences manually.
           </DialogDescription>
         </DialogHeader>
 
@@ -127,23 +219,42 @@ export function AIAutofillDialog({ onDataGenerated }: AIAutofillDialogProps) {
             <label htmlFor="project-description" className="text-sm font-medium">
               What is your project about?
             </label>
-            <Textarea
-              id="project-description"
-              placeholder="Example: A digital transformation project for a retail company to implement e-commerce and improve customer experience through AI-powered recommendations..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={5}
-              className="resize-none"
-              disabled={isLoading}
-            />
+            <div className="relative">
+              <Textarea
+                id="project-description"
+                placeholder="Example: A digital transformation project for a retail company to implement e-commerce and improve customer experience through AI-powered recommendations..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={5}
+                className="resize-none pr-12"
+                disabled={isLoading || isTranscribing}
+              />
+              <Button
+                type="button"
+                variant={isRecording ? "destructive" : "ghost"}
+                size="icon"
+                className="absolute right-2 top-2"
+                onClick={toggleRecording}
+                disabled={isLoading || isTranscribing}
+                title={isRecording ? "Stop recording" : "Start voice input"}
+              >
+                {isTranscribing ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : isRecording ? (
+                  <MicOff className="w-4 h-4" />
+                ) : (
+                  <Mic className="w-4 h-4" />
+                )}
+              </Button>
+            </div>
             <p className="text-xs text-muted-foreground">
-              Be as detailed as possible for better results
+              Type or use voice input. Be as detailed as possible for better results.
             </p>
           </div>
 
           <Button
             onClick={handleGenerate}
-            disabled={isLoading || description.trim().length < 10}
+            disabled={isLoading || isTranscribing || description.trim().length < 10}
             className="w-full"
           >
             {isLoading ? (

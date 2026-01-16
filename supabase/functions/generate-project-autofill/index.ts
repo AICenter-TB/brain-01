@@ -34,6 +34,7 @@ serve(async (req) => {
     const systemPrompt = `You are an expert project manager and consultant. Based on the user's project description, you will generate a complete project structure with all necessary information.
 
 IMPORTANT: You must respond by calling the generate_project_data function with all the required data.
+IMPORTANT: Only generate data for Basic Info (step 1), Scope & Objectives (step 2), and Schedule/Stages (step 4). Do NOT generate team members or preferences.
 
 Today's date: ${today.toISOString().split('T')[0]}
 Suggested start date: ${startDate.toISOString().split('T')[0]}
@@ -44,8 +45,7 @@ Guidelines:
 - Focus areas should be specific and measurable
 - Objectives should follow SMART criteria
 - Priorities should be clear and impactful
-- Stages should have logical progression
-- Communication style should match the project type`;
+- Stages should have logical progression with 3-5 stages`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -108,25 +108,6 @@ Guidelines:
                     },
                     required: ["areasFoco", "prioridades", "objetivosEspecificos", "dataInicio", "dataFimPrevista"]
                   },
-                  teamMembers: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        nome: { type: "string", description: "Team member name" },
-                        email: { type: "string", description: "Team member email (use @example.com domain)" },
-                        papel: { type: "string", description: "Role in the project" },
-                        permissoes: { 
-                          type: "array", 
-                          items: { type: "string", enum: ["View", "Edit", "Comment", "Approve", "Manage Team", "Configure Project"] }
-                        }
-                      },
-                      required: ["nome", "email", "papel", "permissoes"]
-                    },
-                    description: "3-4 suggested team members with realistic roles",
-                    minItems: 3,
-                    maxItems: 4
-                  },
                   etapas: {
                     type: "array",
                     items: {
@@ -142,16 +123,9 @@ Guidelines:
                     description: "3-5 project stages with sequential dates",
                     minItems: 3,
                     maxItems: 5
-                  },
-                  preferences: {
-                    type: "object",
-                    properties: {
-                      comunicacao: { type: "string", enum: ["formal", "informal", "mista"] }
-                    },
-                    required: ["comunicacao"]
                   }
                 },
-                required: ["basicInfo", "scopeObjectives", "teamMembers", "etapas", "preferences"]
+                required: ["basicInfo", "scopeObjectives", "etapas"]
               }
             }
           }
