@@ -9,7 +9,7 @@ import {
   type TeamConfigFormData, 
   type TeamMemberFormData 
 } from "@/lib/validation/projectSchemas";
-import { ROLE_TEMPLATES, type ProjectRole } from "@/lib/roles";
+import { DEFAULT_TEAM_PERMISSIONS } from "@/lib/roles";
 import TeamList from "./TeamList";
 import TeamMemberModal from "./TeamMemberModal";
 
@@ -71,19 +71,19 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       return;
     }
 
-    // Add with default role - user will need to select role
+    // Add member as Especialista with default permissions
     const newMember: TeamMemberFormData = {
       nome: member.nome,
       email: normalizedEmail,
-      papel: "Viewer" as ProjectRole, // Default role
-      permissoes: ROLE_TEMPLATES["Viewer"]
+      papel: "Especialista",
+      permissoes: DEFAULT_TEAM_PERMISSIONS
     };
 
     setTeamMembers([...teamMembers, newMember]);
     
     toast({
       title: "Member added",
-      description: `${member.nome} was added to the team. Please select their role.`
+      description: `${member.nome} was added to the team as Especialista.`
     });
   };
 
@@ -104,20 +104,6 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     });
   };
 
-  const handleRoleChange = (index: number, newRole: ProjectRole) => {
-    const updatedMembers = [...teamMembers];
-    updatedMembers[index] = {
-      ...updatedMembers[index],
-      papel: newRole,
-      permissoes: ROLE_TEMPLATES[newRole]
-    };
-    setTeamMembers(updatedMembers);
-    
-    toast({
-      title: "Role updated",
-      description: `${updatedMembers[index].nome}'s role changed to ${newRole}.`
-    });
-  };
 
   return (
     <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
@@ -158,7 +144,6 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
         <TeamList 
           members={teamMembers}
           onRemove={handleRemoveMember}
-          onRoleChange={handleRoleChange}
         />
       </div>
 
