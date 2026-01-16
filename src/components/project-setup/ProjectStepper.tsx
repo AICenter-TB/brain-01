@@ -1,4 +1,5 @@
 import { CheckCircle } from "lucide-react";
+import { AIAutofillDialog, type GeneratedProjectData } from "./AIAutofillDialog";
 
 interface Step {
   number: number;
@@ -11,6 +12,7 @@ interface ProjectStepperProps {
   totalSteps: number;
   validatedSteps?: number[];
   onStepClick?: (step: number) => void;
+  onAIGenerate?: (data: GeneratedProjectData) => void;
 }
 
 const STEPS: Step[] = [
@@ -46,15 +48,20 @@ const STEPS: Step[] = [
   }
 ];
 
-const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepClick }: ProjectStepperProps) => {
+const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepClick, onAIGenerate }: ProjectStepperProps) => {
   return (
     <div className="w-full">
       {/* Mobile stepper */}
       <div className="block md:hidden">
         <div className="flex items-center justify-between mb-4">
-          <span className="text-sm font-medium text-foreground">
-            Step {currentStep} of {totalSteps}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-foreground">
+              Step {currentStep} of {totalSteps}
+            </span>
+            {onAIGenerate && (
+              <AIAutofillDialog onDataGenerated={onAIGenerate} />
+            )}
+          </div>
           <span className="text-xs text-muted-foreground">
             {STEPS[currentStep - 1]?.title}
           </span>
@@ -69,6 +76,14 @@ const ProjectStepper = ({ currentStep, totalSteps, validatedSteps = [], onStepCl
 
       {/* Desktop stepper */}
       <div className="hidden md:block">
+        <div className="flex items-center gap-2 mb-4">
+          <span className="text-sm text-muted-foreground">
+            Step {currentStep} of {totalSteps}
+          </span>
+          {onAIGenerate && (
+            <AIAutofillDialog onDataGenerated={onAIGenerate} />
+          )}
+        </div>
         <div className="flex items-start justify-between">
           {STEPS.map((step, index) => {
             const isActive = step.number === currentStep;
