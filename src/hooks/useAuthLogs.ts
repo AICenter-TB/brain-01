@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { entityApi } from '@/lib/secureClient';
 
 export interface AuthLog {
   id: string;
@@ -18,65 +18,69 @@ export interface AuthLogsFilters {
   endDate?: Date;
 }
 
+/**
+ * Hook para buscar logs de autenticação via Entity API (Keyless)
+ */
 export function useAuthLogs(filters: AuthLogsFilters = {}) {
   return useQuery({
     queryKey: ['auth-logs', filters],
     queryFn: async () => {
-      let query = supabase
-        .from('auth_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(500);
-
+      // Preparar filtros para a API
+      const apiFilters: Record<string, any> = {
+        limit: 500,
+      };
+      
       if (filters.email) {
-        query = query.ilike('email', `%${filters.email}%`);
+        apiFilters.email = filters.email;
       }
-
+      
       if (filters.eventType && filters.eventType !== 'all') {
-        query = query.eq('event_type', filters.eventType);
+        apiFilters.event_type = filters.eventType;
       }
-
+      
       if (filters.startDate) {
-        query = query.gte('created_at', filters.startDate.toISOString());
+        apiFilters.start_date = filters.startDate.toISOString();
       }
-
+      
       if (filters.endDate) {
         const endOfDay = new Date(filters.endDate);
         endOfDay.setHours(23, 59, 59, 999);
-        query = query.lte('created_at', endOfDay.toISOString());
+        apiFilters.end_date = endOfDay.toISOString();
       }
-
-      const { data, error } = await query;
-
-      if (error) {
-        console.error('Error fetching auth logs:', error);
-        throw error;
+      
+      const response = await entityApi.settings.listAuthLogs(apiFilters);
+      
+      if (response.error) {
+        console.error('[useAuthLogs] Error fetching auth logs:', response.error);
+        throw new Error(response.error.message);
       }
-
-      return (data || []) as AuthLog[];
+      
+      return (response.data?.auth_logs || []) as AuthLog[];
     },
     staleTime: 30 * 1000, // 30 seconds
   });
 }
 
-// Function to log auth events
+/**
+ * Função para registrar eventos de autenticação via Entity API (Keyless)
+ */
 export async function logAuthEvent(
   userId: string | null,
   email: string,
   eventType: 'login' | 'logout'
 ) {
   try {
-    const { error } = await supabase.from('auth_logs').insert({
-      user_id: userId,
+    const response = await entityApi.settings.logAuthEvent(
       email,
-      event_type: eventType,
-      user_agent: navigator.userAgent,
-    });
-
-    if (error) {
-      console.error('Error logging auth event:', error);
+      eventType,
+      userId || undefined,
+      navigator.userAgent
+    );
+    
+    if (response.error) {
+      console.error('[logAuthEvent] Error logging auth event:', response.error);
     }
   } catch (err) {
-    console.error('Error logging auth event:', err);
+    console.error('[logAuthEvent] Error logging auth event:', err);
   }
 }

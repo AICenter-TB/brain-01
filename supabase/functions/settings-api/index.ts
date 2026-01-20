@@ -26,7 +26,7 @@ import {
 
 // ============= TIPOS =============
 
-type EntityType = 'clients' | 'sectors' | 'project_types';
+type EntityType = 'clients' | 'sectors' | 'project_types' | 'auth_logs';
 
 // ============= HANDLERS CRUD =============
 
@@ -38,8 +38,39 @@ async function listarSettings(context: RequestContext): Promise<Response> {
   
   const entity: EntityType = body.entity || 'clients';
   
-  if (!['clients', 'sectors', 'project_types'].includes(entity)) {
-    return createErrorResponse('Entidade inválida. Use: clients, sectors, project_types', 400);
+  if (!['clients', 'sectors', 'project_types', 'auth_logs'].includes(entity)) {
+    return createErrorResponse('Entidade inválida. Use: clients, sectors, project_types, auth_logs', 400);
+  }
+  
+  // Para auth_logs, tratamento especial com filtros
+  if (entity === 'auth_logs') {
+    let query = supabaseUser
+      .from('auth_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(body.limit || 500);
+    
+    if (body.email) {
+      query = query.ilike('email', `%${body.email}%`);
+    }
+    if (body.event_type && body.event_type !== 'all') {
+      query = query.eq('event_type', body.event_type);
+    }
+    if (body.start_date) {
+      query = query.gte('created_at', body.start_date);
+    }
+    if (body.end_date) {
+      query = query.lte('created_at', body.end_date);
+    }
+    
+    const { data, error } = await query;
+    
+    if (error) {
+      secureLog('settings-api: Erro ao listar auth_logs', { error: error.message });
+      return createErrorResponse('Erro ao listar auth_logs', 500);
+    }
+    
+    return createSuccessResponse({ auth_logs: data });
   }
   
   const { data, error } = await supabaseUser
@@ -68,7 +99,7 @@ async function lerSetting(context: RequestContext): Promise<Response> {
   
   const entity: EntityType = body.entity || 'clients';
   
-  if (!['clients', 'sectors', 'project_types'].includes(entity)) {
+  if (!['clients', 'sectors', 'project_types', 'auth_logs'].includes(entity)) {
     return createErrorResponse('Entidade inválida', 400);
   }
   
@@ -90,14 +121,43 @@ async function lerSetting(context: RequestContext): Promise<Response> {
  * Cria uma nova entidade de configuração
  */
 async function criarSetting(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseUser, body, userId } = context;
+  
+  const entity: EntityType = body.entity;
+  
+  // Para auth_logs, tratamento especial
+  if (entity === 'auth_logs') {
+    const validation = validateRequiredFields(body, ['email', 'event_type']);
+    if (!validation.valid) {
+      return createErrorResponse(`Campos obrigatórios faltando: ${validation.missing.join(', ')}`, 400);
+    }
+    
+    const insertData = {
+      user_id: body.user_id || userId,
+      email: body.email,
+      event_type: body.event_type,
+      user_agent: body.user_agent || null,
+      ip_address: body.ip_address || null,
+    };
+    
+    const { data, error } = await supabaseUser
+      .from('auth_logs')
+      .insert(insertData)
+      .select()
+      .single();
+    
+    if (error) {
+      secureLog('settings-api: Erro ao criar auth_log', { error: error.message });
+      return createErrorResponse('Erro ao criar auth_log', 500);
+    }
+    
+    return createSuccessResponse({ item: data }, 201);
+  }
   
   const validation = validateRequiredFields(body, ['entity', 'name']);
   if (!validation.valid) {
     return createErrorResponse(`Campos obrigatórios faltando: ${validation.missing.join(', ')}`, 400);
   }
-  
-  const entity: EntityType = body.entity;
   
   if (!['clients', 'sectors', 'project_types'].includes(entity)) {
     return createErrorResponse('Entidade inválida', 400);

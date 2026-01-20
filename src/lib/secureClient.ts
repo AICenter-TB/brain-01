@@ -534,6 +534,34 @@ export const entityApi = {
       entityApi.call('messages-api', 'add_member', { block_id: blockId, user_id: userId }),
     removeMember: (blockId: string, userId: string) => 
       entityApi.call('messages-api', 'remove_member', { block_id: blockId, user_id: userId }),
+    updateMemberPosition: (blockId: string, userId: string, x: number, y: number) =>
+      entityApi.call('messages-api', 'update_member_position', { block_id: blockId, user_id: userId, position_x: x, position_y: y }),
+    // Notifications
+    createNotifications: (messageId: string, blockId: string, userIds: string[]) =>
+      entityApi.call('messages-api', 'create_notifications', { message_id: messageId, block_id: blockId, user_ids: userIds }),
+  },
+  
+  // Settings API (clients, sectors, project_types, auth_logs)
+  settings: {
+    listClients: () => entityApi.call('settings-api', 'listar', { entity: 'clients' }),
+    listSectors: () => entityApi.call('settings-api', 'listar', { entity: 'sectors' }),
+    listProjectTypes: () => entityApi.call('settings-api', 'listar', { entity: 'project_types' }),
+    listAuthLogs: (filters?: { email?: string; event_type?: string; start_date?: string; end_date?: string; limit?: number }) =>
+      entityApi.call('settings-api', 'listar', { entity: 'auth_logs', ...filters }),
+    create: (entity: string, data: Record<string, any>) => 
+      entityApi.call('settings-api', 'criar', { entity, ...data }),
+    update: (entity: string, id: string, data: Record<string, any>) => 
+      entityApi.call('settings-api', 'atualizar', { entity, id, ...data }),
+    delete: (entity: string, id: string) => 
+      entityApi.call('settings-api', 'deletar', { entity, id }),
+    logAuthEvent: (email: string, eventType: 'login' | 'logout', userId?: string, userAgent?: string) =>
+      entityApi.call('settings-api', 'criar', { 
+        entity: 'auth_logs', 
+        email, 
+        event_type: eventType,
+        user_id: userId,
+        user_agent: userAgent,
+      }),
   },
 };
 
