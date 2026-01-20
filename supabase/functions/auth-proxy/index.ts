@@ -91,10 +91,15 @@ Deno.serve(async (req) => {
       return createErrorResponse('Configuração inválida do servidor (auth-proxy)', 500)
     }
 
-    // Diagnóstico seguro: registrar apenas a claim "role" da key (sem expor a key)
+    // Diagnóstico seguro: validar claim "role" da key (sem expor a key)
+    // Se a key estiver errada (ex.: anon key), o PostgREST retornará "permission denied".
+    // Validamos aqui para falhar rápido com uma mensagem clara.
     const serviceKeyRole = safeGetJwtRole(serviceRoleKey)
-    if (serviceKeyRole && serviceKeyRole !== 'service_role') {
-      secureLog('Unexpected service role key claim', { role: serviceKeyRole })
+    if (serviceKeyRole !== 'service_role') {
+      secureLog('Invalid SUPABASE_SERVICE_ROLE_KEY role claim', {
+        role: serviceKeyRole ?? 'unreadable',
+      })
+      return createErrorResponse('Configuração inválida do servidor (service role key)', 500)
     }
     
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
