@@ -1,4 +1,11 @@
+/**
+ * clientService - Serviço para gerenciamento de clientes
+ * 
+ * Arquitetura Keyless: utiliza settings-api para operações CRUD
+ */
+
 import { supabase } from "@/integrations/supabase/client";
+import { entityApi, isSecureModeEnabled } from "@/lib/secureClient";
 
 export interface Client {
   id: string;
@@ -10,6 +17,21 @@ export interface Client {
 
 export const clientService = {
   async getClients(): Promise<Client[]> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ clients: Client[] }>('settings-api', 'listar', {
+        entity: 'clients',
+      });
+      
+      if (result.error) {
+        console.error('Error fetching clients via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao buscar clientes');
+      }
+      
+      return result.data?.clients || [];
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('clients')
       .select('*')
@@ -25,6 +47,22 @@ export const clientService = {
   },
 
   async createClient(name: string): Promise<Client> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ item: Client }>('settings-api', 'criar', {
+        entity: 'clients',
+        name: name.trim(),
+      });
+      
+      if (result.error || !result.data?.item) {
+        console.error('Error creating client via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao criar cliente');
+      }
+      
+      return result.data.item;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('clients')
       .insert({
@@ -43,6 +81,22 @@ export const clientService = {
   },
 
   async deleteClient(id: string): Promise<void> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call('settings-api', 'deletar', {
+        entity: 'clients',
+        id,
+      });
+      
+      if (result.error) {
+        console.error('Error deleting client via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao deletar cliente');
+      }
+      
+      return;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { error } = await supabase
       .from('clients')
       .delete()

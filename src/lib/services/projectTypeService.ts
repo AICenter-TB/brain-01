@@ -1,4 +1,11 @@
+/**
+ * projectTypeService - Serviço para gerenciamento de tipos de projeto
+ * 
+ * Arquitetura Keyless: utiliza settings-api para operações CRUD
+ */
+
 import { supabase } from "@/integrations/supabase/client";
+import { entityApi, isSecureModeEnabled } from "@/lib/secureClient";
 
 export interface ProjectType {
   id: string;
@@ -11,6 +18,21 @@ export interface ProjectType {
 
 export const projectTypeService = {
   async getProjectTypes(): Promise<ProjectType[]> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ project_types: ProjectType[] }>('settings-api', 'listar', {
+        entity: 'project_types',
+      });
+      
+      if (result.error) {
+        console.error('Error fetching project types via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao buscar tipos de projeto');
+      }
+      
+      return result.data?.project_types || [];
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('project_types')
       .select('*')
@@ -26,6 +48,23 @@ export const projectTypeService = {
   },
 
   async createProjectType(name: string, description?: string): Promise<ProjectType> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ item: ProjectType }>('settings-api', 'criar', {
+        entity: 'project_types',
+        name: name.trim(),
+        description: description?.trim(),
+      });
+      
+      if (result.error || !result.data?.item) {
+        console.error('Error creating project type via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao criar tipo de projeto');
+      }
+      
+      return result.data.item;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('project_types')
       .insert({
@@ -45,6 +84,24 @@ export const projectTypeService = {
   },
 
   async updateProjectType(id: string, name: string, description?: string): Promise<ProjectType> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ item: ProjectType }>('settings-api', 'atualizar', {
+        entity: 'project_types',
+        id,
+        name: name.trim(),
+        description: description?.trim(),
+      });
+      
+      if (result.error || !result.data?.item) {
+        console.error('Error updating project type via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao atualizar tipo de projeto');
+      }
+      
+      return result.data.item;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('project_types')
       .update({
@@ -65,6 +122,22 @@ export const projectTypeService = {
   },
 
   async deleteProjectType(id: string): Promise<void> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call('settings-api', 'deletar', {
+        entity: 'project_types',
+        id,
+      });
+      
+      if (result.error) {
+        console.error('Error deleting project type via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao deletar tipo de projeto');
+      }
+      
+      return;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { error } = await supabase
       .from('project_types')
       .delete()
