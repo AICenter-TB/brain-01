@@ -26,7 +26,53 @@ import {
  * 3. Proxy executa operação usando o JWT real do usuário
  * 4. RLS é aplicado normalmente pelo Supabase
  * 5. Resultado é retornado ao frontend
+ * 
+ * Rate Limiting:
+ * - 100 requisições por minuto por usuário
+ * - Progressive delay após 50 requisições
  */
+
+// Rate limiting configuration
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minuto
+const RATE_LIMIT_MAX_REQUESTS = 100;
+const RATE_LIMIT_DELAY_THRESHOLD = 50;
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(userId: string): { allowed: boolean; delay: number } {
+  const now = Date.now();
+  const userLimit = rateLimitMap.get(userId);
+  
+  // Limpar entradas expiradas periodicamente
+  if (rateLimitMap.size > 1000) {
+    for (const [key, value] of rateLimitMap.entries()) {
+      if (value.resetAt < now) {
+        rateLimitMap.delete(key);
+      }
+    }
+  }
+  
+  if (!userLimit || userLimit.resetAt < now) {
+    rateLimitMap.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, delay: 0 };
+  }
+  
+  userLimit.count++;
+  
+  if (userLimit.count > RATE_LIMIT_MAX_REQUESTS) {
+    return { allowed: false, delay: 0 };
+  }
+  
+  // Progressive delay após threshold
+  if (userLimit.count > RATE_LIMIT_DELAY_THRESHOLD) {
+    const delayMs = Math.min(
+      (userLimit.count - RATE_LIMIT_DELAY_THRESHOLD) * 100,
+      5000
+    );
+    return { allowed: true, delay: delayMs };
+  }
+  
+  return { allowed: true, delay: 0 };
+}
 
 // Operações permitidas pelo proxy
 type ProxyOperation = 
@@ -175,6 +221,19 @@ Deno.serve(async (req) => {
       }
       
       return createErrorResponse('CSRF validation failed', 403);
+    }
+
+    // Verificar rate limit
+    const rateLimit = checkRateLimit(session.user_id);
+    
+    if (!rateLimit.allowed) {
+      secureLog('Proxy: Rate limit exceeded', { userId: session.user_id });
+      return createErrorResponse('Rate limit exceeded. Try again later.', 429);
+    }
+    
+    // Aplicar delay progressivo se necessário
+    if (rateLimit.delay > 0) {
+      await new Promise(resolve => setTimeout(resolve, rateLimit.delay));
     }
 
     // Atualizar last_used_at
