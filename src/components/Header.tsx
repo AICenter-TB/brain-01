@@ -1,7 +1,7 @@
 import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useTheme } from "next-themes";
 import {
@@ -18,7 +18,7 @@ import brainLogoLight from "@/assets/brain-logo.png";
 import brainLogoDark from "@/assets/brain-logo-dark.png";
 
 const Header = () => {
-  const { user, signOut, isAdmin } = useAuth();
+  const { isAuthenticated, userProfile, signOut, isAdmin } = useSecureAuth();
   const { canAccessPMDashboard } = useUserProfile();
   const { theme, setTheme } = useTheme();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -49,7 +49,7 @@ const Header = () => {
           {/* Navigation */}
           <div className="flex items-center gap-2">
             {/* Notifications - only show when logged in */}
-            {user && <NotificationsDropdown />}
+            {isAuthenticated && <NotificationsDropdown />}
             
             {/* Support Button - Teams */}
             <Button 
@@ -79,13 +79,13 @@ const Header = () => {
             </Button>
             
             
-            {user ? (
+            {isAuthenticated ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="flex items-center gap-2 h-9 px-3">
                     <User className="h-4 w-4" />
                     <span className="hidden sm:inline-block text-sm font-medium">
-                      {user.email?.split('@')[0]}
+                      {userProfile?.displayName || userProfile?.email?.split('@')[0] || "User"}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -100,8 +100,8 @@ const Header = () => {
                         <User className="h-5 w-5 text-primary" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-sm font-medium">{user.email?.split('@')[0]}</span>
-                        <span className="text-xs text-muted-foreground">{user.email}</span>
+                        <span className="text-sm font-medium">{userProfile?.displayName || userProfile?.email?.split('@')[0] || "User"}</span>
+                        <span className="text-xs text-muted-foreground">{userProfile?.email || ""}</span>
                       </div>
                     </div>
                   </div>

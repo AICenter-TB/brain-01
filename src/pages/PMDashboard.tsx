@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search, Filter } from "lucide-react";
@@ -16,7 +16,7 @@ import { useState, useMemo } from "react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function PMDashboard() {
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectViewModalOpen, setProjectViewModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

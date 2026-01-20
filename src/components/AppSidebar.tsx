@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import {
   Plus,
@@ -54,7 +54,7 @@ export function AppSidebar() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { isAuthenticated, userProfile, signOut } = useSecureAuth();
   const { 
     canCreateProject, 
     canAccessPMDashboard, 
@@ -223,7 +223,7 @@ export function AppSidebar() {
     return linkContent;
   };
 
-  if (!user) return null;
+  if (!isAuthenticated) return null;
 
   return (
     <aside
@@ -351,10 +351,10 @@ export function AppSidebar() {
                 </div>
                 <div className="flex-1 truncate text-left">
                   <p className="text-sm font-medium text-foreground truncate">
-                    {user.email?.split("@")[0]}
+                    {userProfile?.displayName || userProfile?.email?.split("@")[0] || "User"}
                   </p>
                   <p className="text-xs text-muted-foreground truncate">
-                    {user.email}
+                    {userProfile?.email || ""}
                   </p>
                 </div>
               </button>

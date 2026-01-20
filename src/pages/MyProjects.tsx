@@ -1,4 +1,4 @@
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
@@ -12,12 +12,12 @@ import { ptBR } from "date-fns/locale";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function MyProjects() {
-  const { user } = useAuth();
+  const { userId, userProfile } = useSecureAuth();
 
   const { data: projects, isLoading } = useQuery({
-    queryKey: ['my-projects', user?.id],
+    queryKey: ['my-projects', userId],
     queryFn: async () => {
-      if (!user?.id) return [];
+      if (!userId) return [];
       
       // Get projects where user is the owner
       const { data: ownedProjects, error: ownedError } = await supabase
@@ -36,12 +36,15 @@ export default function MyProjects() {
             email
           )
         `)
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('updated_at', { ascending: false });
 
       if (ownedError) throw ownedError;
 
       // Get projects where user is a team member
+      const userEmail = userProfile?.email;
+      if (!userEmail) return ownedProjects || [];
+
       const { data: memberProjects, error: memberError } = await supabase
         .from('project_team_members')
         .select(`
@@ -61,7 +64,7 @@ export default function MyProjects() {
             )
           )
         `)
-        .eq('email', user.email);
+        .eq('email', userEmail);
 
       if (memberError) throw memberError;
 
@@ -79,7 +82,7 @@ export default function MyProjects() {
 
       return allProjects;
     },
-    enabled: !!user?.id,
+    enabled: !!userId,
   });
 
   const getStatusColor = (status: string) => {

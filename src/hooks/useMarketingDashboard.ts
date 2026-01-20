@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useMarketingPlans } from "@/hooks/useMarketingPlans";
 
 export interface MarketingNotification {
@@ -36,7 +36,7 @@ export interface DashboardStats {
 }
 
 export function useMarketingDashboard() {
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const { plans, isLoading: plansLoading } = useMarketingPlans();
   const [notifications, setNotifications] = useState<MarketingNotification[]>([]);
   const [documents, setDocuments] = useState<MarketingDocument[]>([]);
@@ -49,7 +49,7 @@ export function useMarketingDashboard() {
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchNotifications = async () => {
-    if (!user) return;
+    if (!userId) return;
 
     const { data, error } = await supabase
       .from('marketing_notifications')
@@ -63,7 +63,7 @@ export function useMarketingDashboard() {
   };
 
   const fetchDocuments = async () => {
-    if (!user) return;
+    if (!userId) return;
 
     const { data, error } = await supabase
       .from('marketing_documents')
@@ -89,7 +89,7 @@ export function useMarketingDashboard() {
   };
 
   const markNotificationAsRead = async (notificationId: string) => {
-    if (!user) return;
+    if (!userId) return;
 
     const { error } = await supabase
       .from('marketing_notifications')
@@ -104,7 +104,7 @@ export function useMarketingDashboard() {
   };
 
   const markAllNotificationsAsRead = async () => {
-    if (!user) return;
+    if (!userId) return;
 
     const unreadIds = notifications.filter(n => !n.read_at).map(n => n.id);
     if (unreadIds.length === 0) return;
@@ -122,12 +122,12 @@ export function useMarketingDashboard() {
   };
 
   const createNotification = async (title: string, description: string, type: string = 'info') => {
-    if (!user) return;
+    if (!userId) return;
 
     const { error } = await supabase
       .from('marketing_notifications')
       .insert({
-        user_id: user.id,
+        user_id: userId,
         title,
         description,
         notification_type: type
@@ -145,10 +145,10 @@ export function useMarketingDashboard() {
       setIsLoading(false);
     };
 
-    if (user) {
+    if (userId) {
       loadData();
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     calculateStats();
@@ -156,7 +156,7 @@ export function useMarketingDashboard() {
 
   // Subscribe to real-time updates
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
 
     const notificationsChannel = supabase
       .channel('marketing_notifications_changes')
@@ -166,7 +166,7 @@ export function useMarketingDashboard() {
           event: 'INSERT',
           schema: 'public',
           table: 'marketing_notifications',
-          filter: `user_id=eq.${user.id}`
+          filter: `user_id=eq.${userId}`
         },
         (payload) => {
           setNotifications(prev => [payload.new as MarketingNotification, ...prev]);
@@ -177,7 +177,7 @@ export function useMarketingDashboard() {
     return () => {
       supabase.removeChannel(notificationsChannel);
     };
-  }, [user]);
+  }, [userId]);
 
   return {
     notifications,

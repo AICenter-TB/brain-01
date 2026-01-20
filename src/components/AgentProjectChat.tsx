@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useAgentDocumentGenerator } from "@/hooks/useAgentDocumentGenerator";
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
   const [isDocumentsSidebarOpen, setIsDocumentsSidebarOpen] = useState(true);
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const { toast } = useToast();
   const { generateDocument, isGenerating: isGeneratingDoc } = useAgentDocumentGenerator();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -144,7 +144,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   const handleSendMessage = async (messageOverride?: string) => {
     const messageToSend = messageOverride || newMessage;
-    if (!messageToSend.trim() || !user) return;
+    if (!messageToSend.trim() || !userId) return;
 
     const userMessage: ChatMessage = {
       id: `temp-${Date.now()}`,
@@ -177,7 +177,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
       await entityApi.chatMessages.create({
         project_id: projectId,
         agent_id: agent.id,
-        user_id: user.id,
+        user_id: userId,
         role: 'user',
         content: userMessage.content,
         selected_documents: selectedDocuments
@@ -215,7 +215,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         await entityApi.chatMessages.create({
           project_id: projectId,
           agent_id: agent.id,
-          user_id: user.id,
+          user_id: userId,
           role: 'assistant',
           content: responseContent,
           selected_documents: selectedDocuments
