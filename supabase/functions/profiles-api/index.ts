@@ -1,0 +1,171 @@
+/**
+ * PROFILES-API: Edge Function para gerenciamento de Perfis de Usuário
+ * 
+ * Esta função gerencia todo o ciclo de vida (CRUD) da entidade Profiles.
+ * 
+ * Ações disponíveis:
+ * - ler: Busca perfil por ID ou do usuário atual
+ * - atualizar: Atualiza dados do perfil
+ * - listar: Lista perfis (para admins/seleção de membros)
+ * 
+ * NOTA: Criação e deleção de perfis são gerenciados automaticamente
+ * pelo trigger do Supabase Auth.
+ * 
+ * SEGURANÇA:
+ * - Todas as operações passam por validação de tokens opacos
+ * - RLS é aplicado via JWT real do usuário
+ * - Rate limiting por usuário
+ */
+
+import {
+  createEntityHandler,
+  createSuccessResponse,
+  createErrorResponse,
+  validateRequiredFields,
+  isValidUUID,
+  secureLog,
+  type RequestContext,
+} from '../_shared/baseHandler.ts';
+
+// ============= HANDLER: LER =============
+
+async function handleLer(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  // Se não especificou ID, retorna o próprio perfil
+  const targetId = body.id || userId;
+
+  if (!isValidUUID(targetId)) {
+    return createErrorResponse('ID de perfil inválido', 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('profiles')
+    .select('id, display_name, email, user_role, user_type, cargo, bio, foto_perfil, created_at, updated_at')
+    .eq('id', targetId)
+    .single();
+
+  if (error) {
+    secureLog('profiles-api: Erro ao ler perfil', { errorCode: error.code });
+    return createErrorResponse(error.message, error.code === 'PGRST116' ? 404 : 400);
+  }
+
+  return createSuccessResponse({ data });
+}
+
+// ============= HANDLER: ATUALIZAR =============
+
+async function handleAtualizar(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  // Usuário só pode atualizar o próprio perfil (a menos que seja admin)
+  const targetId = body.id || userId;
+
+  if (targetId !== userId) {
+    // Verificar se é admin para atualizar outros perfis
+    const { data: profile } = await supabaseUser
+      .from('profiles')
+      .select('user_role')
+      .eq('id', userId)
+      .single();
+
+    if (!profile || profile.user_role !== 'admin') {
+      return createErrorResponse('Sem permissão para atualizar este perfil', 403);
+    }
+  }
+
+  // Preparar dados para atualização (apenas campos permitidos)
+  const updateData: Record<string, any> = {};
+  
+  if (body.displayName !== undefined) updateData.display_name = body.displayName;
+  if (body.cargo !== undefined) updateData.cargo = body.cargo;
+  if (body.bio !== undefined) updateData.bio = body.bio;
+  if (body.fotoPerfil !== undefined) updateData.foto_perfil = body.fotoPerfil;
+
+  // Campos restritos a admins
+  if (body.userRole !== undefined && userId === targetId) {
+    // Não permite auto-promoção
+    secureLog('profiles-api: Tentativa de auto-alteração de role bloqueada', { userId });
+  } else if (body.userRole !== undefined) {
+    updateData.user_role = body.userRole;
+  }
+
+  if (Object.keys(updateData).length === 0) {
+    return createErrorResponse('Nenhum campo para atualizar', 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('profiles')
+    .update(updateData)
+    .eq('id', targetId)
+    .select('id, display_name, email, user_role, user_type, cargo, bio, foto_perfil')
+    .single();
+
+  if (error) {
+    secureLog('profiles-api: Erro ao atualizar perfil', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  secureLog('profiles-api: Perfil atualizado', { targetId, userId });
+  return createSuccessResponse({ data });
+}
+
+// ============= HANDLER: LISTAR =============
+
+async function handleListar(context: RequestContext): Promise<Response> {
+  const { supabaseUser, body } = context;
+  
+  // Paginação
+  const page = Math.max(1, body.page || 1);
+  const limit = Math.min(100, Math.max(1, body.limit || 20));
+  const offset = (page - 1) * limit;
+
+  let query = supabaseUser
+    .from('profiles')
+    .select('id, display_name, email, user_role, user_type, cargo, foto_perfil', { count: 'exact' });
+
+  // Filtros
+  if (body.userRole) {
+    query = query.eq('user_role', body.userRole);
+  }
+  if (body.busca) {
+    query = query.or(`display_name.ilike.%${body.busca}%,email.ilike.%${body.busca}%`);
+  }
+
+  // Ordenação
+  query = query.order('display_name', { ascending: true });
+
+  // Paginação
+  query = query.range(offset, offset + limit - 1);
+
+  const { data, error, count } = await query;
+
+  if (error) {
+    secureLog('profiles-api: Erro ao listar perfis', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  return createSuccessResponse({
+    data,
+    pagination: {
+      page,
+      limit,
+      total: count || 0,
+      totalPages: Math.ceil((count || 0) / limit),
+    },
+  });
+}
+
+// ============= CRIAR HANDLER =============
+
+const handler = createEntityHandler({
+  entityName: 'profiles-api',
+  handlers: {
+    ler: handleLer,
+    atualizar: handleAtualizar,
+    listar: handleListar,
+    // criar e deletar são gerenciados pelo trigger do auth
+  },
+});
+
+Deno.serve(handler);
