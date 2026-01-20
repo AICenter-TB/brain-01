@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
+import { entityApi, useSecureMode } from '@/lib/secureClient';
 
 export interface Project {
   id: string;
@@ -33,91 +34,136 @@ export interface ProjectWithDetails extends Project {
     ordem: number;
     inicio: string;
     fim_previsto: string;
+    status?: string;
   }>;
 }
 
+/**
+ * Hook para gerenciar projetos
+ * Usa Entity API (keyless) ou supabase direto conforme configuração
+ */
 export function useProjects() {
   const [projects, setProjects] = useState<ProjectWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user, userRoles } = useAuth();
+  const { user, isAuthenticated } = useSecureAuth();
+  const secureMode = useSecureMode();
 
-  const fetchProjects = async () => {
-    if (!user) {
-      console.log('[useProjects] No user found');
+  /**
+   * Processa dados brutos do projeto para calcular campos derivados
+   */
+  const processProjectData = useCallback((projectsData: any[]): ProjectWithDetails[] => {
+    return (projectsData || []).map(project => {
+      const stages = (project.project_stages || project.stages || []).sort((a: any, b: any) => a.ordem - b.ordem);
+      const teamMembers = project.project_team_members || project.team_members || [];
+      
+      // Calcular progresso baseado no status 'completed' das stages
+      let progress = 0;
+      const now = new Date();
+      
+      if (stages.length > 0) {
+        const completedStages = stages.filter((stage: any) => 
+          stage.status === 'completed'
+        );
+        progress = Math.round((completedStages.length / stages.length) * 100);
+      }
+
+      // Determinar stage atual
+      const currentStage = stages.find((stage: any) => {
+        const startDate = new Date(stage.inicio);
+        const endDate = new Date(stage.fim_previsto);
+        return startDate <= now && now <= endDate;
+      });
+
+      return {
+        ...project,
+        team_members: teamMembers,
+        stages: stages,
+        progress,
+        stage: currentStage?.nome || stages[0]?.nome || 'Planejamento',
+        team_count: teamMembers.length,
+        last_activity: project.updated_at
+      };
+    });
+  }, []);
+
+  /**
+   * Busca projetos via Entity API (modo seguro)
+   */
+  const fetchProjectsSecure = useCallback(async () => {
+    console.log('[useProjects] Fetching via Entity API (secure mode)');
+    
+    const response = await entityApi.projects.list();
+    
+    if (response.error) {
+      throw new Error(response.error.message || 'Erro ao carregar projetos');
+    }
+    
+    return processProjectData(response.data || []);
+  }, [processProjectData]);
+
+  /**
+   * Busca projetos via Supabase direto (modo legado - para realtime)
+   */
+  const fetchProjectsLegacy = useCallback(async () => {
+    console.log('[useProjects] Fetching via Supabase (legacy mode for realtime)');
+    
+    const { data: projectsData, error: projectsError } = await supabase
+      .from('projects')
+      .select(`
+        *,
+        project_team_members:project_team_members(*),
+        project_stages:project_stages(*)
+      `)
+      .order('updated_at', { ascending: false });
+
+    if (projectsError) {
+      throw projectsError;
+    }
+
+    return processProjectData(projectsData || []);
+  }, [processProjectData]);
+
+  /**
+   * Função principal de fetch
+   */
+  const fetchProjects = useCallback(async () => {
+    if (!isAuthenticated) {
+      console.log('[useProjects] Not authenticated');
+      setProjects([]);
+      setIsLoading(false);
       return;
     }
 
-    console.log('[useProjects] User:', user.id);
-    console.log('[useProjects] User Roles:', userRoles);
+    console.log('[useProjects] User:', user?.id);
 
     try {
       setIsLoading(true);
       setError(null);
 
-      // RLS policies handle access control - no need for manual filtering
-      const { data: projectsData, error: projectsError } = await supabase
-        .from('projects')
-        .select(`
-          *,
-          project_team_members:project_team_members(*),
-          project_stages:project_stages(*)
-        `)
-        .order('updated_at', { ascending: false });
-
-      console.log('[useProjects] Query result:', projectsData?.length || 0, 'projects');
-      if (projectsError) {
-        console.error('[useProjects] Query error:', projectsError);
-        throw projectsError;
+      // Usar Entity API no modo seguro, mas também buscar via Supabase para realtime
+      let projectsWithDetails: ProjectWithDetails[];
+      
+      if (secureMode) {
+        projectsWithDetails = await fetchProjectsSecure();
+      } else {
+        projectsWithDetails = await fetchProjectsLegacy();
       }
 
-      // Calcular dados derivados para cada projeto
-      const projectsWithDetails: ProjectWithDetails[] = (projectsData || []).map(project => {
-        const stages = (project.project_stages || []).sort((a: any, b: any) => a.ordem - b.ordem);
-        const teamMembers = project.project_team_members || [];
-        
-        // Calcular progresso baseado no status 'completed' das stages
-        let progress = 0;
-        const now = new Date();
-        
-        if (stages.length > 0) {
-          const completedStages = stages.filter((stage: any) => 
-            stage.status === 'completed'
-          );
-          progress = Math.round((completedStages.length / stages.length) * 100);
-        }
-
-        // Determinar stage atual
-        const currentStage = stages.find((stage: any) => {
-          const startDate = new Date(stage.inicio);
-          const endDate = new Date(stage.fim_previsto);
-          return startDate <= now && now <= endDate;
-        });
-
-        return {
-          ...project,
-          team_members: teamMembers,
-          stages: stages,
-          progress,
-          stage: currentStage?.nome || stages[0]?.nome || 'Planejamento',
-          team_count: teamMembers.length,
-          last_activity: project.updated_at
-        };
-      });
-
+      console.log('[useProjects] Loaded:', projectsWithDetails.length, 'projects');
       setProjects(projectsWithDetails);
     } catch (err) {
-      console.error('Error fetching projects:', err);
+      console.error('[useProjects] Error:', err);
       setError(err instanceof Error ? err.message : 'Erro ao carregar projetos');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [isAuthenticated, user?.id, secureMode, fetchProjectsSecure, fetchProjectsLegacy]);
 
   useEffect(() => {
     fetchProjects();
 
-    // Subscribe to real-time updates for projects and stages
+    // Subscribe to real-time updates (funciona em ambos os modos)
     const channel = supabase
       .channel('projects_changes')
       .on(
@@ -128,6 +174,7 @@ export function useProjects() {
           table: 'projects'
         },
         () => {
+          console.log('[useProjects] Realtime update received');
           fetchProjects();
         }
       )
@@ -139,7 +186,7 @@ export function useProjects() {
           table: 'project_stages'
         },
         () => {
-          fetchProjects(); // Refetch quando stages forem atualizadas
+          fetchProjects();
         }
       )
       .subscribe();
@@ -147,7 +194,7 @@ export function useProjects() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user]); // Removed userRoles dependency to prevent unnecessary refetches
+  }, [fetchProjects]);
 
   return {
     projects,
