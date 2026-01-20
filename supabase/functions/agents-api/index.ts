@@ -236,6 +236,87 @@ async function handleListar(context: RequestContext): Promise<Response> {
   });
 }
 
+// ============= CHAT MESSAGES HANDLERS =============
+
+async function handleListChatMessages(context: RequestContext): Promise<Response> {
+  const { supabaseUser, body } = context;
+  
+  if (!body.project_id || !isValidUUID(body.project_id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+  if (!body.agent_id || !isValidUUID(body.agent_id)) {
+    return createErrorResponse('ID de agente inválido', 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('agent_chat_messages')
+    .select('*')
+    .eq('project_id', body.project_id)
+    .eq('agent_id', body.agent_id)
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    secureLog('agents-api: Erro ao listar mensagens do chat', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  return createSuccessResponse({ data });
+}
+
+async function handleCreateChatMessage(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  const validation = validateRequiredFields(body, ['project_id', 'agent_id', 'role', 'content']);
+  if (!validation.valid) {
+    return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missing.join(', ')}`, 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('agent_chat_messages')
+    .insert({
+      project_id: body.project_id,
+      agent_id: body.agent_id,
+      user_id: userId,
+      role: body.role,
+      content: body.content,
+      selected_documents: body.selected_documents || null,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    secureLog('agents-api: Erro ao criar mensagem do chat', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  return createSuccessResponse({ data });
+}
+
+async function handleDeleteChatMessages(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.project_id || !isValidUUID(body.project_id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+  if (!body.agent_id || !isValidUUID(body.agent_id)) {
+    return createErrorResponse('ID de agente inválido', 400);
+  }
+
+  const { error } = await supabaseUser
+    .from('agent_chat_messages')
+    .delete()
+    .eq('project_id', body.project_id)
+    .eq('agent_id', body.agent_id);
+
+  if (error) {
+    secureLog('agents-api: Erro ao deletar mensagens do chat', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  secureLog('agents-api: Chat deletado', { projectId: body.project_id, agentId: body.agent_id, userId });
+  return createSuccessResponse({ message: 'Chat excluído com sucesso' });
+}
+
 // ============= CRIAR HANDLER =============
 
 const handler = createEntityHandler({
@@ -246,6 +327,10 @@ const handler = createEntityHandler({
     atualizar: handleAtualizar,
     deletar: handleDeletar,
     listar: handleListar,
+    // Chat messages
+    list_chat_messages: handleListChatMessages,
+    create_chat_message: handleCreateChatMessage,
+    delete_chat_messages: handleDeleteChatMessages,
   },
 });
 

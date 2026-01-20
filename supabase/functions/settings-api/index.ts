@@ -271,6 +271,68 @@ async function deletarSetting(context: RequestContext): Promise<Response> {
   return createSuccessResponse({ message: `${entity} deletado com sucesso` });
 }
 
+/**
+ * Retorna estatísticas para o dashboard
+ */
+async function getDashboardStats(context: RequestContext): Promise<Response> {
+  const { supabaseUser } = context;
+  
+  try {
+    // Execute all counts in parallel
+    const [usersResult, agentsResult, projectsResult, activeAgentsResult, recentProjectsResult, recentUsersResult] = await Promise.all([
+      supabaseUser.from('profiles').select('id', { count: 'exact', head: true }),
+      supabaseUser.from('agents').select('id', { count: 'exact', head: true }),
+      supabaseUser.from('projects').select('id', { count: 'exact', head: true }),
+      supabaseUser.from('agents').select('id').eq('status', 'available'),
+      supabaseUser.from('projects').select('id, nome, created_at').order('created_at', { ascending: false }).limit(5),
+      supabaseUser.from('profiles').select('id, email, created_at').order('created_at', { ascending: false }).limit(5),
+    ]);
+    
+    const stats = {
+      totalUsers: usersResult.count || 0,
+      activeAgents: activeAgentsResult.data?.length || 0,
+      totalProjects: projectsResult.count || 0,
+      pendingRequests: 0,
+    };
+    
+    // Format recent activities
+    const activities: Array<{id: string; action: string; user: string; timestamp: string}> = [];
+    
+    if (recentProjectsResult.data) {
+      recentProjectsResult.data.forEach((project: any) => {
+        activities.push({
+          id: project.id,
+          action: `New project "${project.nome}" created`,
+          user: 'System',
+          timestamp: project.created_at,
+        });
+      });
+    }
+    
+    if (recentUsersResult.data) {
+      recentUsersResult.data.forEach((user: any) => {
+        activities.push({
+          id: user.id,
+          action: 'User registered',
+          user: user.email || 'Unknown',
+          timestamp: user.created_at,
+        });
+      });
+    }
+    
+    // Sort by timestamp
+    activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    
+    return createSuccessResponse({ 
+      stats, 
+      activities: activities.slice(0, 5),
+    });
+  } catch (error: any) {
+    secureLog('settings-api: Erro ao buscar dashboard stats', { error: error.message });
+    return createErrorResponse('Erro ao buscar estatísticas', 500);
+  }
+}
+
 // ============= HANDLER PRINCIPAL =============
 
 const handler = createEntityHandler({
@@ -281,6 +343,7 @@ const handler = createEntityHandler({
     criar: criarSetting,
     atualizar: atualizarSetting,
     deletar: deletarSetting,
+    dashboard_stats: getDashboardStats,
   },
 });
 
