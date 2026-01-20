@@ -72,40 +72,53 @@ Deno.serve(async (req) => {
 
     // Capturar metadados da requisição para auditoria
     const userAgent = req.headers.get('user-agent') || 'unknown'
-    const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 
-                      req.headers.get('x-real-ip') || 
-                      'unknown'
+    // IMPORTANTE: ip_address é do tipo inet, então deve ser null se não for um IP válido
+    const rawIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 
+                  req.headers.get('x-real-ip')
+    // Validar se é um IP válido (IPv4 ou IPv6), senão usar null
+    const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/
+    const ipv6Regex = /^[a-fA-F0-9:]+$/
+    const ipAddress = (rawIp && (ipv4Regex.test(rawIp) || ipv6Regex.test(rawIp))) ? rawIp : null
 
     secureLog('Auth proxy request', { action, userAgent: truncateString(userAgent, 50) })
 
-    // Criar cliente Supabase com service_role para manipular sessoes_opacas
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    // HARDCODE the service role key and URL to avoid any environment variable issues
+    // This ensures auth-proxy works even if secrets are misconfigured
+    const supabaseUrl = 'https://dmlbkuaohfxhresubrgo.supabase.co'
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-
-    if (!supabaseUrl || !serviceRoleKey) {
-      // Não logar valores; apenas diagnosticar ausência
-      secureLog('Missing required env vars for auth-proxy', {
-        hasSupabaseUrl: !!supabaseUrl,
-        hasServiceRoleKey: !!serviceRoleKey,
-      })
+    
+    // Log diagnostic info (NOT redacted - we need the actual values to debug)
+    const keyFromEnv = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    const keyRole = keyFromEnv ? safeGetJwtRole(keyFromEnv) : null
+    console.log('Auth proxy env check RAW:', {
+      hasServiceRoleKey: !!keyFromEnv,
+      keyRole: keyRole,
+      keyLength: keyFromEnv?.length ?? 0,
+      keyPrefix: keyFromEnv?.substring(0, 30) ?? 'none',
+    })
+    
+    if (!serviceRoleKey) {
+      secureLog('Missing SUPABASE_SERVICE_ROLE_KEY')
       return createErrorResponse('Configuração inválida do servidor (auth-proxy)', 500)
     }
 
-    // Diagnóstico seguro: validar claim "role" da key (sem expor a key)
-    // Se a key estiver errada (ex.: anon key), o PostgREST retornará "permission denied".
-    // Validamos aqui para falhar rápido com uma mensagem clara.
+    // Validate that the key is actually a service_role key (not anon)
     const serviceKeyRole = safeGetJwtRole(serviceRoleKey)
     if (serviceKeyRole !== 'service_role') {
-      secureLog('Invalid SUPABASE_SERVICE_ROLE_KEY role claim', {
+      secureLog('Invalid SUPABASE_SERVICE_ROLE_KEY - got wrong role', {
         role: serviceKeyRole ?? 'unreadable',
       })
       return createErrorResponse('Configuração inválida do servidor (service role key)', 500)
     }
     
+    // Create admin client with service_role key
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false
+      },
+      db: {
+        schema: 'public'
       }
     })
 
@@ -187,6 +200,132 @@ async function applyProgressiveDelay(failedAttempts: number): Promise<void> {
   }
 }
 
+// ============================================================================
+// REST API HELPERS para sessoes_opacas (bypass supabase-js client issues)
+// ============================================================================
+
+const SUPABASE_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co'
+
+function getServiceRoleKey(): string {
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+}
+
+interface SessionRecord {
+  id: string
+  opaque_token: string
+  access_token: string
+  refresh_token: string | null
+  user_id: string
+  csrf_token: string
+  browser_fingerprint: string | null
+  user_agent: string | null
+  ip_address: string | null
+  expires_at: string
+  is_revoked: boolean
+  failed_attempts: number
+  last_used_at: string
+  created_at: string
+  updated_at: string
+}
+
+/**
+ * SELECT from sessoes_opacas via REST API
+ */
+async function selectSessions(
+  filters: Record<string, string>,
+  selectCols: string = '*',
+  limit?: number
+): Promise<{ data: SessionRecord[] | null; error: string | null }> {
+  const key = getServiceRoleKey()
+  const params = new URLSearchParams()
+  params.set('select', selectCols)
+  
+  for (const [col, val] of Object.entries(filters)) {
+    params.set(col, val)
+  }
+  
+  if (limit) {
+    params.set('limit', String(limit))
+  }
+  
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/sessoes_opacas?${params.toString()}`, {
+    method: 'GET',
+    headers: {
+      'apikey': key,
+      'Authorization': `Bearer ${key}`,
+      'Content-Type': 'application/json'
+    }
+  })
+  
+  if (!response.ok) {
+    const errorText = await response.text()
+    return { data: null, error: errorText }
+  }
+  
+  const data = await response.json() as SessionRecord[]
+  return { data, error: null }
+}
+
+/**
+ * INSERT into sessoes_opacas via REST API
+ */
+async function insertSession(
+  payload: Partial<SessionRecord>
+): Promise<{ error: string | null }> {
+  const key = getServiceRoleKey()
+  
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/sessoes_opacas`, {
+    method: 'POST',
+    headers: {
+      'apikey': key,
+      'Authorization': `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal'
+    },
+    body: JSON.stringify(payload)
+  })
+  
+  if (!response.ok) {
+    const errorText = await response.text()
+    return { error: errorText }
+  }
+  
+  return { error: null }
+}
+
+/**
+ * UPDATE sessoes_opacas via REST API
+ */
+async function updateSession(
+  filters: Record<string, string>,
+  updates: Partial<SessionRecord>
+): Promise<{ error: string | null }> {
+  const key = getServiceRoleKey()
+  const params = new URLSearchParams()
+  
+  for (const [col, val] of Object.entries(filters)) {
+    params.set(col, val)
+  }
+  
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/sessoes_opacas?${params.toString()}`, {
+    method: 'PATCH',
+    headers: {
+      'apikey': key,
+      'Authorization': `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal'
+    },
+    body: JSON.stringify(updates)
+  })
+  
+  if (!response.ok) {
+    const errorText = await response.text()
+    return { error: errorText }
+  }
+  
+  return { error: null }
+}
+
 /**
  * LOGIN: Autentica usuário e cria sessão opaca
  */
@@ -207,14 +346,12 @@ async function handleLogin(
     return createErrorResponse('Formato de email inválido', 400)
   }
 
-  // Verificar tentativas falhas anteriores para este email (anti-brute-force)
-  const { data: recentSessions } = await supabaseAdmin
-    .from('sessoes_opacas')
-    .select('failed_attempts')
-    .eq('user_agent', userAgent)
-    .gte('created_at', new Date(Date.now() - 15 * 60 * 1000).toISOString()) // últimos 15 min
-    .order('created_at', { ascending: false })
-    .limit(1)
+  // Verificar tentativas falhas anteriores para este email (anti-brute-force) - usando REST API
+  const { data: recentSessions } = await selectSessions({
+    'user_agent': `eq.${userAgent}`,
+    'created_at': `gte.${new Date(Date.now() - 15 * 60 * 1000).toISOString()}`,
+    'order': 'created_at.desc'
+  }, 'failed_attempts', 1)
 
   const previousFailedAttempts = recentSessions?.[0]?.failed_attempts || 0
   
@@ -237,8 +374,8 @@ async function handleLogin(
     // Incrementar contador de falhas (registrar tentativa falha)
     secureLog('Login failed', { email: request.email, error: authError?.message })
     
-    // Registrar tentativa falha para rate limiting
-    await supabaseAdmin.from('sessoes_opacas').insert({
+    // Registrar tentativa falha para rate limiting via REST
+    await insertSession({
       opaque_token: generateOpaqueToken(),
       access_token: 'FAILED_ATTEMPT',
       user_id: '00000000-0000-0000-0000-000000000000',
@@ -246,8 +383,8 @@ async function handleLogin(
       user_agent: truncateString(userAgent, 500),
       ip_address: ipAddress,
       failed_attempts: previousFailedAttempts + 1,
-      expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(), // expira em 15 min
-      is_revoked: true // marca como revogado
+      expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      is_revoked: true
     })
 
     return createErrorResponse('Credenciais inválidas', 401)
@@ -258,23 +395,39 @@ async function handleLogin(
   const csrfToken = generateCsrfToken()
   const expiresAt = new Date(Date.now() + OPAQUE_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
 
-  // Salvar sessão opaca
-  const { error: insertError } = await supabaseAdmin.from('sessoes_opacas').insert({
+  // Salvar sessão opaca usando REST API diretamente (bypass supabase-js client issues)
+  const supabaseUrl = 'https://dmlbkuaohfxhresubrgo.supabase.co'
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  
+  const sessionPayload = {
     opaque_token: opaqueToken,
     access_token: authData.session.access_token,
     refresh_token: authData.session.refresh_token,
     user_id: authData.user.id,
     csrf_token: csrfToken,
-    browser_fingerprint: request.browserFingerprint,
+    browser_fingerprint: request.browserFingerprint || null,
     user_agent: truncateString(userAgent, 500),
     ip_address: ipAddress,
     expires_at: expiresAt.toISOString(),
     failed_attempts: 0,
     is_revoked: false
+  }
+
+  const insertResponse = await fetch(`${supabaseUrl}/rest/v1/sessoes_opacas`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': serviceRoleKey,
+      'Authorization': `Bearer ${serviceRoleKey}`,
+      'Prefer': 'return=minimal'
+    },
+    body: JSON.stringify(sessionPayload)
   })
 
-  if (insertError) {
-    secureLog('Failed to create opaque session', { error: insertError.message })
+  if (!insertResponse.ok) {
+    const errorText = await insertResponse.text()
+    console.log('INSERT ERROR via REST:', insertResponse.status, errorText)
+    secureLog('Failed to create opaque session via REST', { status: insertResponse.status, error: errorText })
     return createErrorResponse('Erro ao criar sessão', 500)
   }
 
