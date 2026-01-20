@@ -1,5 +1,12 @@
+/**
+ * useUserProfile - Hook para perfil do usuário com arquitetura Keyless
+ * 
+ * Utiliza useSecureAuth para obter dados do usuário.
+ * Busca dados adicionais do perfil via profiles-api.
+ */
+
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from './useAuth';
+import { useSecureAuth } from './useSecureAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { UserRole, roleHasPermission } from '@/lib/types/permissions';
 
@@ -29,33 +36,44 @@ const fetchUserProfile = async (userId: string): Promise<UserProfile | null> => 
 };
 
 export function useUserProfile() {
-  const { user, loading: authLoading } = useAuth();
+  // Usar useSecureAuth (arquitetura keyless)
+  const { userId, isAuthenticated, loading: authLoading, userProfile: secureProfile } = useSecureAuth();
   const queryClient = useQueryClient();
 
   const { data: profile, isLoading: profileLoading, error } = useQuery({
-    queryKey: ['user-profile', user?.id],
-    queryFn: () => fetchUserProfile(user!.id),
-    enabled: !!user && !authLoading,
+    queryKey: ['user-profile', userId],
+    queryFn: () => fetchUserProfile(userId!),
+    enabled: !!userId && isAuthenticated && !authLoading,
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
+    // Usar dados do SecureAuth como initialData se disponível
+    initialData: secureProfile ? {
+      id: secureProfile.id,
+      display_name: secureProfile.displayName,
+      email: secureProfile.email,
+      user_role: (secureProfile.userRole as UserRole) || 'especialista',
+      cargo: secureProfile.cargo,
+      bio: null,
+      foto_perfil: secureProfile.fotoPerfil,
+    } : undefined,
   });
 
   const updateUserRoleMutation = useMutation({
     mutationFn: async (newUserRole: UserRole) => {
-      if (!user) throw new Error('No user');
+      if (!userId) throw new Error('No user');
 
       const { error } = await supabase
         .from('profiles')
         .update({ user_role: newUserRole as any })
-        .eq('id', user.id);
+        .eq('id', userId);
 
       if (error) throw error;
       return newUserRole;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user-profile', user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['user-permissions', user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['user-role', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['user-profile', userId] });
+      queryClient.invalidateQueries({ queryKey: ['user-permissions', userId] });
+      queryClient.invalidateQueries({ queryKey: ['user-role', userId] });
     },
   });
 
@@ -69,7 +87,7 @@ export function useUserProfile() {
     }
   };
 
-  const userRole = profile?.user_role || 'especialista';
+  const userRole = profile?.user_role || (secureProfile?.userRole as UserRole) || 'especialista';
 
   return {
     profile: profile ?? null,
