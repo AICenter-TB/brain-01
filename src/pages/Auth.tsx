@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network } from 'lucide-react';
+import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network, Eye, EyeOff } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
 import { InlineMessage } from '@/components/ui/inline-message';
@@ -24,6 +24,7 @@ export default function Auth() {
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   
   // Usar useSecureAuth (arquitetura keyless)
   const { signIn, isAuthenticated, loading } = useSecureAuth();
@@ -308,15 +309,28 @@ export default function Auth() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="password" className="text-sm font-medium">Password</Label>
-                      <Input 
-                        id="password" 
-                        type="password" 
-                        placeholder="••••••••" 
-                        value={password} 
-                        onChange={e => setPassword(e.target.value)} 
-                        required 
-                        className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors"
-                      />
+                      <div className="relative">
+                        <Input 
+                          id="password" 
+                          type={showPassword ? 'text' : 'password'} 
+                          placeholder="••••••••" 
+                          value={password} 
+                          onChange={e => setPassword(e.target.value)} 
+                          required 
+                          className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors pr-10"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-11 px-3 py-2 hover:bg-transparent text-muted-foreground hover:text-foreground"
+                          onClick={() => setShowPassword(!showPassword)}
+                          tabIndex={-1}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          <span className="sr-only">{showPassword ? 'Hide password' : 'Show password'}</span>
+                        </Button>
+                      </div>
                     </div>
                     <div className="space-y-3 pt-2">
                       <Button 
