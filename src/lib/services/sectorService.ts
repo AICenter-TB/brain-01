@@ -1,4 +1,11 @@
+/**
+ * sectorService - Serviço para gerenciamento de setores
+ * 
+ * Arquitetura Keyless: utiliza settings-api para operações CRUD
+ */
+
 import { supabase } from "@/integrations/supabase/client";
+import { entityApi, isSecureModeEnabled } from "@/lib/secureClient";
 
 export interface Sector {
   id: string;
@@ -11,6 +18,21 @@ export interface Sector {
 
 export const sectorService = {
   async getSectors(): Promise<Sector[]> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ sectors: Sector[] }>('settings-api', 'listar', {
+        entity: 'sectors',
+      });
+      
+      if (result.error) {
+        console.error('Error fetching sectors via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao buscar setores');
+      }
+      
+      return result.data?.sectors || [];
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('sectors')
       .select('*')
@@ -26,6 +48,23 @@ export const sectorService = {
   },
 
   async createSector(name: string, description?: string): Promise<Sector> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ item: Sector }>('settings-api', 'criar', {
+        entity: 'sectors',
+        name: name.trim(),
+        description: description?.trim(),
+      });
+      
+      if (result.error || !result.data?.item) {
+        console.error('Error creating sector via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao criar setor');
+      }
+      
+      return result.data.item;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('sectors')
       .insert({
@@ -45,6 +84,24 @@ export const sectorService = {
   },
 
   async updateSector(id: string, name: string, description?: string): Promise<Sector> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call<{ item: Sector }>('settings-api', 'atualizar', {
+        entity: 'sectors',
+        id,
+        name: name.trim(),
+        description: description?.trim(),
+      });
+      
+      if (result.error || !result.data?.item) {
+        console.error('Error updating sector via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao atualizar setor');
+      }
+      
+      return result.data.item;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { data, error } = await supabase
       .from('sectors')
       .update({
@@ -65,6 +122,22 @@ export const sectorService = {
   },
 
   async deleteSector(id: string): Promise<void> {
+    // Modo seguro: usar settings-api
+    if (isSecureModeEnabled()) {
+      const result = await entityApi.call('settings-api', 'deletar', {
+        entity: 'sectors',
+        id,
+      });
+      
+      if (result.error) {
+        console.error('Error deleting sector via API:', result.error);
+        throw new Error(result.error?.message || 'Erro ao deletar setor');
+      }
+      
+      return;
+    }
+    
+    // Fallback: acesso direto (modo legado)
     const { error } = await supabase
       .from('sectors')
       .delete()

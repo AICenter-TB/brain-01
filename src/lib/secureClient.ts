@@ -544,3 +544,11 @@ export const entityApi = {
 export const useSecureMode = (): boolean => {
   return true;
 };
+
+/**
+ * Função para verificar se o modo seguro está habilitado
+ * Pode ser usada fora de contexto React (em services)
+ */
+export const isSecureModeEnabled = (): boolean => {
+  return TokenManager.hasTokens();
+};

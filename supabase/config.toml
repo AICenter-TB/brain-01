@@ -18,6 +18,18 @@ verify_jwt = false
 [functions.messages-api]
 verify_jwt = false
 
+[functions.stages-api]
+verify_jwt = false
+
+[functions.documents-api]
+verify_jwt = false
+
+[functions.password-recovery-api]
+verify_jwt = false
+
+[functions.settings-api]
+verify_jwt = false
+
 [api]
 enabled = true
 port = 54321

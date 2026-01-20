@@ -64,8 +64,8 @@ export default function Auth() {
   };
 
   /**
-   * Recuperação de senha via Supabase nativo
-   * TODO: Migrar para Edge Function dedicada
+   * Recuperação de senha via password-recovery-api (arquitetura keyless)
+   * Não expõe chaves do Supabase no frontend
    */
   const handlePasswordRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,22 +73,33 @@ export default function Auth() {
     setFeedback(null);
     setIsLoading(true);
     
-    const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, {
-      redirectTo: `${window.location.origin}/auth?recovery=true`
-    });
-    
-    if (error) {
+    try {
+      const response = await supabase.functions.invoke('password-recovery-api', {
+        body: { 
+          action: 'request_reset',
+          email: recoveryEmail,
+        },
+      });
+      
+      if (response.error) {
+        setFeedback({
+          type: 'destructive',
+          message: getAuthErrorMessage(response.error.message || 'Recovery failed')
+        });
+      } else {
+        setFeedback({
+          type: 'success',
+          message: 'If this email is registered, you will receive recovery instructions.'
+        });
+        setRecoveryEmail('');
+      }
+    } catch (error: any) {
       setFeedback({
         type: 'destructive',
-        message: getAuthErrorMessage(error.message)
+        message: 'An error occurred. Please try again.'
       });
-    } else {
-      setFeedback({
-        type: 'success',
-        message: 'Recovery email sent. Please check your inbox for instructions.'
-      });
-      setRecoveryEmail('');
     }
+    
     setIsLoading(false);
   };
 
