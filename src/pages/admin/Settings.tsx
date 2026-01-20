@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { useState, useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,7 +13,6 @@ import {
   Settings as SettingsIcon, 
   Database, 
   Shield, 
-  Mail, 
   Globe,
   Save,
   AlertTriangle,
@@ -23,6 +21,8 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
+import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
+import { supabase } from '@/integrations/supabase/client';
 
 interface SystemSettings {
   app_name: string;
@@ -32,6 +32,12 @@ interface SystemSettings {
   email_notifications: boolean;
   max_file_size: number;
   default_user_type: string;
+}
+
+interface DbStats {
+  users: number;
+  projects: number;
+  agents: number;
 }
 
 export default function AdminSettings() {
@@ -45,27 +51,51 @@ export default function AdminSettings() {
     default_user_type: 'agent_user'
   });
   
+  const [dbStats, setDbStats] = useState<DbStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { signOut } = useAuth();
 
-  // Database statistics
-  const { data: dbStats } = useQuery({
-    queryKey: ['db-stats'],
-    queryFn: async () => {
-      const [usersResult, projectsResult, agentsResult] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('projects').select('id', { count: 'exact', head: true }),
-        supabase.from('agents').select('id', { count: 'exact', head: true })
-      ]);
+  useEffect(() => {
+    loadDbStats();
+  }, []);
 
-      return {
-        users: usersResult.count || 0,
-        projects: projectsResult.count || 0,
-        agents: agentsResult.count || 0
-      };
+  const loadDbStats = async () => {
+    try {
+      setLoading(true);
+      
+      if (isSecureModeEnabled()) {
+        const { data, error } = await entityApi.settings.getDashboardStats();
+        if (error) throw error;
+        
+        if (data?.stats) {
+          setDbStats({
+            users: data.stats.totalUsers,
+            projects: data.stats.totalProjects,
+            agents: data.stats.activeAgents
+          });
+        }
+      } else {
+        const [usersResult, projectsResult, agentsResult] = await Promise.all([
+          supabase.from('profiles').select('id', { count: 'exact', head: true }),
+          supabase.from('projects').select('id', { count: 'exact', head: true }),
+          supabase.from('agents').select('id', { count: 'exact', head: true })
+        ]);
+
+        setDbStats({
+          users: usersResult.count || 0,
+          projects: projectsResult.count || 0,
+          agents: agentsResult.count || 0
+        });
+      }
+    } catch (error) {
+      console.error('Error loading db stats:', error);
+    } finally {
+      setLoading(false);
     }
-  });
+  };
 
   const saveSettingsMutation = useMutation({
     mutationFn: async (newSettings: SystemSettings) => {
@@ -100,211 +130,211 @@ export default function AdminSettings() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground">
-            Manage system configuration and preferences
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => signOut()}>
-            <LogOut className="mr-2 h-4 w-4" />
-            Sair
-          </Button>
-          <Button onClick={handleSaveSettings} disabled={saveSettingsMutation.isPending}>
-            <Save className="mr-2 h-4 w-4" />
-            {saveSettingsMutation.isPending ? 'Saving...' : 'Save Changes'}
-          </Button>
-        </div>
-      </div>
-
-      {/* System Status */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-            <Globe className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{dbStats?.users || 0}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
-            <Database className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{dbStats?.projects || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Available Agents</CardTitle>
-            <Shield className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{dbStats?.agents || 0}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* General Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <SettingsIcon className="h-5 w-5" />
-            General Settings
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <Label htmlFor="appName">Application Name</Label>
-              <Input
-                id="appName"
-                value={settings.app_name}
-                onChange={(e) => updateSetting('app_name', e.target.value)}
-                placeholder="Enter application name"
-              />
-            </div>
-            <div>
-              <Label htmlFor="defaultUserType">Default User Type</Label>
-              <Input
-                id="defaultUserType"
-                value={settings.default_user_type}
-                onChange={(e) => updateSetting('default_user_type', e.target.value)}
-                placeholder="Default user type for new registrations"
-              />
-            </div>
-          </div>
-          
+        <div className="flex justify-between items-center">
           <div>
-            <Label htmlFor="appDescription">Application Description</Label>
-            <Textarea
-              id="appDescription"
-              value={settings.app_description}
-              onChange={(e) => updateSetting('app_description', e.target.value)}
-              placeholder="Describe your application"
-              rows={3}
-            />
+            <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+            <p className="text-muted-foreground">
+              Manage system configuration and preferences
+            </p>
           </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => signOut()}>
+              <LogOut className="mr-2 h-4 w-4" />
+              Sair
+            </Button>
+            <Button onClick={handleSaveSettings} disabled={saveSettingsMutation.isPending}>
+              <Save className="mr-2 h-4 w-4" />
+              {saveSettingsMutation.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </div>
 
-          <div>
-            <Label htmlFor="maxFileSize">Max File Size (MB)</Label>
-            <Input
-              id="maxFileSize"
-              type="number"
-              value={settings.max_file_size}
-              onChange={(e) => updateSetting('max_file_size', parseInt(e.target.value))}
-              min="1"
-              max="100"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Security & Access */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Security & Access
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>Maintenance Mode</Label>
-              <p className="text-sm text-muted-foreground">
-                Temporarily disable access for maintenance
-              </p>
-            </div>
-            <Switch
-              checked={settings.maintenance_mode}
-              onCheckedChange={(checked) => updateSetting('maintenance_mode', checked)}
-            />
-          </div>
+        {/* System Status */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+              <Globe className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? '...' : (dbStats?.users || 0)}</div>
+            </CardContent>
+          </Card>
           
-          <Separator />
-          
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>Allow New Registrations</Label>
-              <p className="text-sm text-muted-foreground">
-                Allow new users to register accounts
-              </p>
-            </div>
-            <Switch
-              checked={settings.allow_registrations}
-              onCheckedChange={(checked) => updateSetting('allow_registrations', checked)}
-            />
-          </div>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+              <Database className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? '...' : (dbStats?.projects || 0)}</div>
+            </CardContent>
+          </Card>
 
-          <Separator />
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Available Agents</CardTitle>
+              <Shield className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? '...' : (dbStats?.agents || 0)}</div>
+            </CardContent>
+          </Card>
+        </div>
 
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>Email Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Send system notifications via email
-              </p>
-            </div>
-            <Switch
-              checked={settings.email_notifications}
-              onCheckedChange={(checked) => updateSetting('email_notifications', checked)}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* System Status */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Database className="h-5 w-5" />
-            System Status
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Database Connection</span>
-              <Badge variant="default" className="bg-green-500">
-                <CheckCircle className="h-3 w-3 mr-1" />
-                Connected
-              </Badge>
+        {/* General Settings */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <SettingsIcon className="h-5 w-5" />
+              General Settings
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <Label htmlFor="appName">Application Name</Label>
+                <Input
+                  id="appName"
+                  value={settings.app_name}
+                  onChange={(e) => updateSetting('app_name', e.target.value)}
+                  placeholder="Enter application name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="defaultUserType">Default User Type</Label>
+                <Input
+                  id="defaultUserType"
+                  value={settings.default_user_type}
+                  onChange={(e) => updateSetting('default_user_type', e.target.value)}
+                  placeholder="Default user type for new registrations"
+                />
+              </div>
             </div>
             
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Storage Service</span>
-              <Badge variant="default" className="bg-green-500">
-                <CheckCircle className="h-3 w-3 mr-1" />
-                Operational
-              </Badge>
-            </div>
-            
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Email Service</span>
-              <Badge variant="secondary">
-                <AlertTriangle className="h-3 w-3 mr-1" />
-                Not Configured
-              </Badge>
+            <div>
+              <Label htmlFor="appDescription">Application Description</Label>
+              <Textarea
+                id="appDescription"
+                value={settings.app_description}
+                onChange={(e) => updateSetting('app_description', e.target.value)}
+                placeholder="Describe your application"
+                rows={3}
+              />
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">AI Services</span>
-              <Badge variant="default" className="bg-green-500">
-                <CheckCircle className="h-3 w-3 mr-1" />
-                Available
-              </Badge>
+            <div>
+              <Label htmlFor="maxFileSize">Max File Size (MB)</Label>
+              <Input
+                id="maxFileSize"
+                type="number"
+                value={settings.max_file_size}
+                onChange={(e) => updateSetting('max_file_size', parseInt(e.target.value))}
+                min="1"
+                max="100"
+              />
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+
+        {/* Security & Access */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Security & Access
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>Maintenance Mode</Label>
+                <p className="text-sm text-muted-foreground">
+                  Temporarily disable access for maintenance
+                </p>
+              </div>
+              <Switch
+                checked={settings.maintenance_mode}
+                onCheckedChange={(checked) => updateSetting('maintenance_mode', checked)}
+              />
+            </div>
+            
+            <Separator />
+            
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>Allow New Registrations</Label>
+                <p className="text-sm text-muted-foreground">
+                  Allow new users to register accounts
+                </p>
+              </div>
+              <Switch
+                checked={settings.allow_registrations}
+                onCheckedChange={(checked) => updateSetting('allow_registrations', checked)}
+              />
+            </div>
+
+            <Separator />
+
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>Email Notifications</Label>
+                <p className="text-sm text-muted-foreground">
+                  Send system notifications via email
+                </p>
+              </div>
+              <Switch
+                checked={settings.email_notifications}
+                onCheckedChange={(checked) => updateSetting('email_notifications', checked)}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* System Status */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Database className="h-5 w-5" />
+              System Status
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Database Connection</span>
+                <Badge variant="default" className="bg-green-500">
+                  <CheckCircle className="h-3 w-3 mr-1" />
+                  Connected
+                </Badge>
+              </div>
+              
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Storage Service</span>
+                <Badge variant="default" className="bg-green-500">
+                  <CheckCircle className="h-3 w-3 mr-1" />
+                  Operational
+                </Badge>
+              </div>
+              
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Email Service</span>
+                <Badge variant="secondary">
+                  <AlertTriangle className="h-3 w-3 mr-1" />
+                  Not Configured
+                </Badge>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">AI Services</span>
+                <Badge variant="default" className="bg-green-500">
+                  <CheckCircle className="h-3 w-3 mr-1" />
+                  Available
+                </Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </AdminLayout>
   );

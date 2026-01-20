@@ -4,7 +4,6 @@ import ReactFlow, { Node, Edge, addEdge, Connection, useNodesState, useEdgesStat
 import 'reactflow/dist/style.css';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Sparkles, Save, Loader2, MessageSquare, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,21 +11,18 @@ import { useToast } from '@/hooks/use-toast';
 import { useProjectOwnership } from '@/hooks/useProjectOwnership';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PageBreadcrumb } from '@/components/PageBreadcrumb';
+import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
+
 interface MindMapData {
   nodes: Node[];
   edges: Edge[];
 }
+
 export default function MindMap() {
-  const {
-    id
-  } = useParams<{
-    id: string;
-  }>();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isReadOnly } = useProjectOwnership(id);
-  const {
-    toast
-  } = useToast();
+  const { toast } = useToast();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -36,18 +32,29 @@ export default function MindMap() {
   const [customPrompt, setCustomPrompt] = useState('');
   const [savedMindMaps, setSavedMindMaps] = useState<any[]>([]);
   const [selectedMindMapId, setSelectedMindMapId] = useState<string | null>(null);
+
   useEffect(() => {
     loadProject();
     loadSavedMindMaps();
   }, [id]);
+
   const loadProject = async () => {
+    if (!id) return;
+    
     try {
-      const {
-        data,
-        error
-      } = await supabase.from('projects').select('nome, descricao').eq('id', id).single();
-      if (error) throw error;
-      setProjectName(data.nome);
+      if (isSecureModeEnabled()) {
+        const { data, error } = await entityApi.projects.get(id);
+        if (error) throw error;
+        setProjectName(data?.nome || '');
+      } else {
+        const { data, error } = await supabase
+          .from('projects')
+          .select('nome, descricao')
+          .eq('id', id)
+          .single();
+        if (error) throw error;
+        setProjectName(data.nome);
+      }
     } catch (error) {
       console.error('Error loading project:', error);
       toast({
@@ -57,69 +64,104 @@ export default function MindMap() {
       });
     }
   };
-  const loadSavedMindMaps = async () => {
-    try {
-      const {
-        data,
-        error
-      } = await supabase.from('mind_maps').select('*').eq('project_id', id).order('created_at', {
-        ascending: false
-      });
-      if (error) throw error;
-      setSavedMindMaps(data || []);
 
-      // Load the most recent map automatically
-      if (data && data.length > 0) {
-        loadMindMapById(data[0].id);
+  const loadSavedMindMaps = async () => {
+    if (!id) return;
+    
+    try {
+      if (isSecureModeEnabled()) {
+        const { data, error } = await entityApi.mindMaps.list(id);
+        if (error) throw error;
+        setSavedMindMaps(data || []);
+        
+        // Load the most recent map automatically
+        if (data && data.length > 0) {
+          loadMindMapById(data[0].id);
+        }
+      } else {
+        const { data, error } = await supabase
+          .from('mind_maps')
+          .select('*')
+          .eq('project_id', id)
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        setSavedMindMaps(data || []);
+
+        // Load the most recent map automatically
+        if (data && data.length > 0) {
+          loadMindMapById(data[0].id);
+        }
       }
     } catch (error) {
       console.error('Error loading saved mind maps:', error);
     }
   };
+
   const loadMindMapById = async (mindMapId: string) => {
     try {
-      const {
-        data,
-        error
-      } = await supabase.from('mind_maps').select('*').eq('id', mindMapId).single();
-      if (error) throw error;
-      if (data) {
-        const nodesData = typeof data.nodes === 'string' ? JSON.parse(data.nodes) : data.nodes;
-        const edgesData = typeof data.edges === 'string' ? JSON.parse(data.edges) : data.edges;
+      let mindMapData;
+      
+      if (isSecureModeEnabled()) {
+        const { data, error } = await entityApi.mindMaps.get(mindMapId);
+        if (error) throw error;
+        mindMapData = data;
+      } else {
+        const { data, error } = await supabase
+          .from('mind_maps')
+          .select('*')
+          .eq('id', mindMapId)
+          .single();
+        if (error) throw error;
+        mindMapData = data;
+      }
+      
+      if (mindMapData) {
+        const nodesData = typeof mindMapData.nodes === 'string' 
+          ? JSON.parse(mindMapData.nodes) 
+          : mindMapData.nodes;
+        const edgesData = typeof mindMapData.edges === 'string' 
+          ? JSON.parse(mindMapData.edges) 
+          : mindMapData.edges;
         setNodes(nodesData as Node[]);
         setEdges(edgesData as Edge[]);
         setSelectedMindMapId(mindMapId);
-        setCustomPrompt(data.custom_prompt || '');
+        setCustomPrompt(mindMapData.custom_prompt || '');
       }
     } catch (error) {
       console.error('Error loading mind map:', error);
     }
   };
-  const onConnect = useCallback((params: Connection) => setEdges(eds => addEdge(params, eds)), [setEdges]);
+
+  const onConnect = useCallback(
+    (params: Connection) => setEdges(eds => addEdge(params, eds)), 
+    [setEdges]
+  );
+
   const generateMindMap = async (withCustomPrompt: boolean = false) => {
     setIsGenerating(true);
     setShowCustomPrompt(false);
     try {
-      // Chamar edge function para gerar mapa mental com IA
-      const {
-        data: mindMapData,
-        error
-      } = await supabase.functions.invoke('generate-mindmap', {
+      // Call edge function to generate mind map with AI
+      const { data: mindMapData, error } = await supabase.functions.invoke('generate-mindmap', {
         body: {
           projectId: id,
           customPrompt: customPrompt || null
         }
       });
+
       if (error) {
         console.error('Error generating mind map:', error);
         throw error;
       }
+
       if (mindMapData && mindMapData.nodes && mindMapData.edges) {
         setNodes(mindMapData.nodes);
         setEdges(mindMapData.edges);
         toast({
           title: 'Mapa Mental Gerado',
-          description: customPrompt ? 'Mapa mental personalizado criado com sucesso' : 'Mapa mental geral criado com base nos dados do projeto'
+          description: customPrompt 
+            ? 'Mapa mental personalizado criado com sucesso' 
+            : 'Mapa mental geral criado com base nos dados do projeto'
         });
       } else {
         throw new Error('Invalid mind map data received');
@@ -135,30 +177,53 @@ export default function MindMap() {
       setIsGenerating(false);
     }
   };
+
   const saveMindMap = async () => {
+    if (!id) return;
+    
     setIsSaving(true);
     try {
-      const title = customPrompt ? `Mapa Mental - ${customPrompt.substring(0, 50)}...` : `Mapa Mental Geral - ${new Date().toLocaleDateString()}`;
-      const {
-        data,
-        error
-      } = await supabase.from('mind_maps').insert([{
-        project_id: id,
-        title,
-        custom_prompt: customPrompt || null,
-        nodes: nodes as any,
-        edges: edges as any
-      }]).select().single();
-      if (error) throw error;
+      const title = customPrompt 
+        ? `Mapa Mental - ${customPrompt.substring(0, 50)}...` 
+        : `Mapa Mental Geral - ${new Date().toLocaleDateString()}`;
+
+      let savedData;
+      
+      if (isSecureModeEnabled()) {
+        const { data, error } = await entityApi.mindMaps.create({
+          project_id: id,
+          title,
+          custom_prompt: customPrompt || null,
+          nodes: nodes as any,
+          edges: edges as any
+        });
+        if (error) throw error;
+        savedData = data;
+      } else {
+        const { data, error } = await supabase
+          .from('mind_maps')
+          .insert([{
+            project_id: id,
+            title,
+            custom_prompt: customPrompt || null,
+            nodes: nodes as any,
+            edges: edges as any
+          }])
+          .select()
+          .single();
+        if (error) throw error;
+        savedData = data;
+      }
+
       toast({
         title: 'Mapa Mental Salvo',
         description: 'Seu mapa mental foi salvo com sucesso'
       });
 
-      // Recarregar lista de mapas
+      // Reload saved maps list
       loadSavedMindMaps();
-      if (data) {
-        setSelectedMindMapId(data.id);
+      if (savedData) {
+        setSelectedMindMapId(savedData.id);
       }
     } catch (error) {
       console.error('Error saving mind map:', error);
@@ -171,7 +236,9 @@ export default function MindMap() {
       setIsSaving(false);
     }
   };
-  return <div className="min-h-full bg-background">
+
+  return (
+    <div className="min-h-full bg-background">
       <main className="container mx-auto px-4 py-8">
         <PageBreadcrumb
           items={[
@@ -206,45 +273,67 @@ export default function MindMap() {
               <MessageSquare className="h-4 w-4" />
             </Button>
             <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating || isReadOnly}>
-              {isGenerating ? <>
+              {isGenerating ? (
+                <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Generating...
-                </> : <>
+                </>
+              ) : (
+                <>
                   <Sparkles className="h-4 w-4 mr-2" />
                   Generate with AI
-                </>}
+                </>
+              )}
             </Button>
             <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0 || isReadOnly} variant="outline">
-              {isSaving ? <>
+              {isSaving ? (
+                <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Saving...
-                </> : <>
+                </>
+              ) : (
+                <>
                   <Save className="h-4 w-4 mr-2" />
                   Save
-                </>}
+                </>
+              )}
             </Button>
           </div>
         </div>
 
-
-        {showCustomPrompt && <Card className="mb-4">
+        {showCustomPrompt && (
+          <Card className="mb-4">
             <CardContent className="pt-6">
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Instruções personalizadas para o mapa mental
                 </label>
-                <Textarea placeholder="Ex: Foque mais nos prazos e entregas, adicione riscos do projeto..." value={customPrompt} onChange={e => setCustomPrompt(e.target.value)} rows={3} className="resize-none" />
+                <Textarea 
+                  placeholder="Ex: Foque mais nos prazos e entregas, adicione riscos do projeto..." 
+                  value={customPrompt} 
+                  onChange={e => setCustomPrompt(e.target.value)} 
+                  rows={3} 
+                  className="resize-none" 
+                />
                 <p className="text-xs text-muted-foreground">
                   Digite instruções adicionais para personalizar a geração do mapa mental
                 </p>
               </div>
             </CardContent>
-          </Card>}
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <Card className="lg:col-span-3 h-[600px]">
             <CardContent className="p-0 h-full">
-              <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} fitView>
+              <ReactFlow 
+                nodes={nodes} 
+                edges={edges} 
+                onNodesChange={onNodesChange} 
+                onEdgesChange={onEdgesChange} 
+                onConnect={onConnect} 
+                fitView
+              >
                 <Controls />
                 <MiniMap />
                 <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
@@ -258,22 +347,37 @@ export default function MindMap() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-y-auto h-[520px] px-4 pb-4">
-                {savedMindMaps.length === 0 ? <p className="text-sm text-muted-foreground text-center py-4">
+                {savedMindMaps.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
                     Nenhum mapa salvo ainda
-                  </p> : <div className="space-y-2">
-                    {savedMindMaps.map(map => <button key={map.id} onClick={() => loadMindMapById(map.id)} className={`w-full text-left p-3 rounded-lg border transition-colors ${selectedMindMapId === map.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-accent border-border'}`}>
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {savedMindMaps.map(map => (
+                      <button 
+                        key={map.id} 
+                        onClick={() => loadMindMapById(map.id)} 
+                        className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                          selectedMindMapId === map.id 
+                            ? 'bg-primary text-primary-foreground border-primary' 
+                            : 'bg-card hover:bg-accent border-border'
+                        }`}
+                      >
                         <p className="text-sm font-medium line-clamp-2">
                           {map.title}
                         </p>
-                        <p className="text-xs mt-1 text-gray-50">
+                        <p className="text-xs mt-1 opacity-70">
                           {new Date(map.created_at).toLocaleDateString('pt-BR')}
                         </p>
-                      </button>)}
-                  </div>}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
         </div>
       </main>
-    </div>;
+    </div>
+  );
 }

@@ -562,6 +562,54 @@ export const entityApi = {
         user_id: userId,
         user_agent: userAgent,
       }),
+    // Dashboard stats
+    getDashboardStats: () => entityApi.call('settings-api', 'dashboard_stats', {}),
+  },
+  
+  // Documents API (agent_documents, project_uploaded_documents)
+  documents: {
+    // Agent documents
+    listAgentDocuments: (projectId: string) => 
+      entityApi.call('documents-api', 'list', { entity: 'agent_documents', project_id: projectId }),
+    getAgentDocument: (id: string) => 
+      entityApi.call('documents-api', 'read', { entity: 'agent_documents', id }),
+    createAgentDocument: (data: Record<string, any>) => 
+      entityApi.call('documents-api', 'create', { entity: 'agent_documents', ...data }),
+    deleteAgentDocument: (id: string) => 
+      entityApi.call('documents-api', 'delete', { entity: 'agent_documents', id }),
+    // Uploaded documents  
+    listUploadedDocuments: (projectId: string) => 
+      entityApi.call('documents-api', 'list', { entity: 'project_uploaded_documents', project_id: projectId }),
+    deleteUploadedDocument: (id: string) => 
+      entityApi.call('documents-api', 'delete', { entity: 'project_uploaded_documents', id }),
+  },
+  
+  // Stages API (project_stages)
+  stages: {
+    list: (projectId: string) => entityApi.call('stages-api', 'list', { project_id: projectId }),
+    get: (id: string) => entityApi.call('stages-api', 'read', { id }),
+    create: (data: Record<string, any>) => entityApi.call('stages-api', 'create', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('stages-api', 'update', { id, ...data }),
+    delete: (id: string) => entityApi.call('stages-api', 'delete', { id }),
+  },
+  
+  // Mind Maps
+  mindMaps: {
+    list: (projectId: string) => entityApi.call('projects-api', 'list_mind_maps', { project_id: projectId }),
+    get: (id: string) => entityApi.call('projects-api', 'read_mind_map', { id }),
+    create: (data: Record<string, any>) => entityApi.call('projects-api', 'create_mind_map', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('projects-api', 'update_mind_map', { id, ...data }),
+    delete: (id: string) => entityApi.call('projects-api', 'delete_mind_map', { id }),
+  },
+  
+  // Chat Messages (agent_chat_messages)
+  chatMessages: {
+    list: (projectId: string, agentId: string) => 
+      entityApi.call('agents-api', 'list_chat_messages', { project_id: projectId, agent_id: agentId }),
+    create: (data: Record<string, any>) => 
+      entityApi.call('agents-api', 'create_chat_message', data),
+    delete: (projectId: string, agentId: string) => 
+      entityApi.call('agents-api', 'delete_chat_messages', { project_id: projectId, agent_id: agentId }),
   },
 };
 

@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { AudioRecorder } from "@/components/AudioRecorder";
+import { entityApi, isSecureModeEnabled } from "@/lib/secureClient";
 
 interface ChatMessage {
   id: string;

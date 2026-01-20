@@ -235,6 +235,133 @@ async function handleListar(context: RequestContext): Promise<Response> {
   });
 }
 
+// ============= MIND MAPS HANDLERS =============
+
+async function handleListMindMaps(context: RequestContext): Promise<Response> {
+  const { supabaseUser, body } = context;
+  
+  if (!body.project_id || !isValidUUID(body.project_id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('mind_maps')
+    .select('*')
+    .eq('project_id', body.project_id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    secureLog('projects-api: Erro ao listar mind maps', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  return createSuccessResponse({ data });
+}
+
+async function handleReadMindMap(context: RequestContext): Promise<Response> {
+  const { supabaseUser, body } = context;
+  
+  if (!body.id || !isValidUUID(body.id)) {
+    return createErrorResponse('ID de mind map inválido', 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('mind_maps')
+    .select('*')
+    .eq('id', body.id)
+    .single();
+
+  if (error) {
+    secureLog('projects-api: Erro ao ler mind map', { errorCode: error.code });
+    return createErrorResponse(error.message, error.code === 'PGRST116' ? 404 : 400);
+  }
+
+  return createSuccessResponse({ data });
+}
+
+async function handleCreateMindMap(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  const validation = validateRequiredFields(body, ['project_id', 'title']);
+  if (!validation.valid) {
+    return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missing.join(', ')}`, 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('mind_maps')
+    .insert({
+      project_id: body.project_id,
+      title: body.title,
+      custom_prompt: body.custom_prompt || null,
+      nodes: body.nodes || [],
+      edges: body.edges || [],
+    })
+    .select()
+    .single();
+
+  if (error) {
+    secureLog('projects-api: Erro ao criar mind map', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  secureLog('projects-api: Mind map criado', { mindMapId: data.id, userId });
+  return createSuccessResponse({ data });
+}
+
+async function handleUpdateMindMap(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.id || !isValidUUID(body.id)) {
+    return createErrorResponse('ID de mind map inválido', 400);
+  }
+
+  const updateData: Record<string, any> = {};
+  if (body.title !== undefined) updateData.title = body.title;
+  if (body.custom_prompt !== undefined) updateData.custom_prompt = body.custom_prompt;
+  if (body.nodes !== undefined) updateData.nodes = body.nodes;
+  if (body.edges !== undefined) updateData.edges = body.edges;
+
+  if (Object.keys(updateData).length === 0) {
+    return createErrorResponse('Nenhum campo para atualizar', 400);
+  }
+
+  const { data, error } = await supabaseUser
+    .from('mind_maps')
+    .update(updateData)
+    .eq('id', body.id)
+    .select()
+    .single();
+
+  if (error) {
+    secureLog('projects-api: Erro ao atualizar mind map', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  secureLog('projects-api: Mind map atualizado', { mindMapId: body.id, userId });
+  return createSuccessResponse({ data });
+}
+
+async function handleDeleteMindMap(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.id || !isValidUUID(body.id)) {
+    return createErrorResponse('ID de mind map inválido', 400);
+  }
+
+  const { error } = await supabaseUser
+    .from('mind_maps')
+    .delete()
+    .eq('id', body.id);
+
+  if (error) {
+    secureLog('projects-api: Erro ao deletar mind map', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  secureLog('projects-api: Mind map deletado', { mindMapId: body.id, userId });
+  return createSuccessResponse({ message: 'Mind map excluído com sucesso' });
+}
+
 // ============= CRIAR HANDLER =============
 
 const handler = createEntityHandler({
@@ -245,6 +372,12 @@ const handler = createEntityHandler({
     atualizar: handleAtualizar,
     deletar: handleDeletar,
     listar: handleListar,
+    // Mind maps
+    list_mind_maps: handleListMindMaps,
+    read_mind_map: handleReadMindMap,
+    create_mind_map: handleCreateMindMap,
+    update_mind_map: handleUpdateMindMap,
+    delete_mind_map: handleDeleteMindMap,
   },
 });
 
