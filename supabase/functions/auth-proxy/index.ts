@@ -79,8 +79,23 @@ Deno.serve(async (req) => {
     secureLog('Auth proxy request', { action, userAgent: truncateString(userAgent, 50) })
 
     // Criar cliente Supabase com service_role para manipular sessoes_opacas
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      // Não logar valores; apenas diagnosticar ausência
+      secureLog('Missing required env vars for auth-proxy', {
+        hasSupabaseUrl: !!supabaseUrl,
+        hasServiceRoleKey: !!serviceRoleKey,
+      })
+      return createErrorResponse('Configuração inválida do servidor (auth-proxy)', 500)
+    }
+
+    // Diagnóstico seguro: registrar apenas a claim "role" da key (sem expor a key)
+    const serviceKeyRole = safeGetJwtRole(serviceRoleKey)
+    if (serviceKeyRole && serviceKeyRole !== 'service_role') {
+      secureLog('Unexpected service role key claim', { role: serviceKeyRole })
+    }
     
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: {
@@ -116,6 +131,27 @@ Deno.serve(async (req) => {
     return createErrorResponse('Erro interno no servidor', 500)
   }
 })
+
+/**
+ * Extrai a claim `role` de um JWT (ex.: anon/service_role) sem expor o token.
+ * Retorna null se não conseguir decodificar.
+ */
+function safeGetJwtRole(jwt: string): string | null {
+  try {
+    const parts = jwt.split('.')
+    if (parts.length < 2) return null
+    const payload = parts[1]
+
+    // base64url -> base64
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const json = atob(padded)
+    const parsed = JSON.parse(json)
+    return typeof parsed?.role === 'string' ? parsed.role : null
+  } catch {
+    return null
+  }
+}
 
 /**
  * Gera token opaco seguro (64 caracteres hex = 32 bytes)
