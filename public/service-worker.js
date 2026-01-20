@@ -14,6 +14,15 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // Never cache or transform API / Edge Function traffic
+  // (avoid issues with streamed request bodies and CORS in some browsers)
+  if (event.request.url.includes('supabase.co/')) {
+    // For non-GET requests, always clone to avoid "body stream already used" edge cases
+    const req = event.request.method === 'GET' ? event.request : event.request.clone();
+    event.respondWith(fetch(req));
+    return;
+  }
+
   // Network-first strategy for HTML, JS, JSON, and CSS to avoid stale content
   if (
     event.request.url.includes('.html') ||
@@ -22,7 +31,8 @@ self.addEventListener('fetch', (event) => {
     event.request.url.includes('.css') ||
     event.request.method !== 'GET'
   ) {
-    event.respondWith(fetch(event.request));
+    const req = event.request.method === 'GET' ? event.request : event.request.clone();
+    event.respondWith(fetch(req));
     return;
   }
   
