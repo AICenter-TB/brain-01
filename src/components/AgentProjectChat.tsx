@@ -15,7 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { AudioRecorder } from "@/components/AudioRecorder";
-import { entityApi, isSecureModeEnabled } from "@/lib/secureClient";
+import { entityApi } from "@/lib/secureClient";
 
 interface ChatMessage {
   id: string;
@@ -89,42 +89,24 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   const loadProjectDocuments = async () => {
     try {
-      // Load generated documents
-      const { data: generatedDocs, error: generatedError } = await supabase
-        .from('agent_documents')
-        .select(`
-          id,
-          title,
-          content,
-          document_type,
-          created_at,
-          agent_id,
-          agents (
-            name
-          )
-        `)
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
+      // Load generated documents via Entity API
+      const { data: generatedDocs, error: generatedError } = await entityApi.documents.listAgentDocuments(projectId);
 
       if (generatedError) throw generatedError;
       
-      // Load uploaded documents
-      const { data: uploadedDocs, error: uploadedError } = await supabase
-        .from('project_uploaded_documents')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
+      // Load uploaded documents via Entity API
+      const { data: uploadedDocs, error: uploadedError } = await entityApi.documents.listUploadedDocuments(projectId);
 
       if (uploadedError) throw uploadedError;
 
       // Format generated documents
-      const formattedGenerated = (generatedDocs || []).map(doc => ({
+      const formattedGenerated = ((generatedDocs as any[]) || []).map(doc => ({
         ...doc,
         agents: doc.agents || null
       }));
 
       // Format uploaded documents
-      const formattedUploaded = (uploadedDocs || []).map(doc => ({
+      const formattedUploaded = ((uploadedDocs as any[]) || []).map(doc => ({
         id: doc.id,
         title: doc.title,
         content: doc.content || '',
@@ -143,16 +125,11 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   const loadChatHistory = async () => {
     try {
-      const { data, error } = await supabase
-        .from('agent_chat_messages')
-        .select('*')
-        .eq('project_id', projectId)
-        .eq('agent_id', agent.id)
-        .order('created_at', { ascending: true });
+      const { data, error } = await entityApi.chatMessages.list(projectId, agent.id);
 
       if (error) throw error;
 
-      const chatMessages: ChatMessage[] = (data || []).map(msg => ({
+      const chatMessages: ChatMessage[] = ((data as any[]) || []).map(msg => ({
         id: msg.id,
         content: msg.content,
         role: msg.role as 'user' | 'assistant',
@@ -196,8 +173,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         content: msg.content
       }));
 
-      // Save user message
-      await supabase.from('agent_chat_messages').insert({
+      // Save user message via Entity API
+      await entityApi.chatMessages.create({
         project_id: projectId,
         agent_id: agent.id,
         user_id: user.id,
@@ -234,8 +211,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         };
         setMessages(prev => [...prev, assistantMessage]);
         
-        // Save assistant message
-        await supabase.from('agent_chat_messages').insert({
+        // Save assistant message via Entity API
+        await entityApi.chatMessages.create({
           project_id: projectId,
           agent_id: agent.id,
           user_id: user.id,
@@ -271,11 +248,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
   const handleDeleteChat = async () => {
     try {
-      const { error } = await supabase
-        .from('agent_chat_messages')
-        .delete()
-        .eq('project_id', projectId)
-        .eq('agent_id', agent.id);
+      const { error } = await entityApi.chatMessages.delete(projectId, agent.id);
 
       if (error) throw error;
 
@@ -299,20 +272,12 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     if (!documentToDelete) return;
 
     try {
-      // Check document type and delete from the correct table
+      // Check document type and delete from the correct API
       if (documentToDelete.document_type === 'uploaded') {
-        const { error } = await supabase
-          .from('project_uploaded_documents')
-          .delete()
-          .eq('id', documentToDelete.id);
-
+        const { error } = await entityApi.documents.deleteUploadedDocument(documentToDelete.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from('agent_documents')
-          .delete()
-          .eq('id', documentToDelete.id);
-
+        const { error } = await entityApi.documents.deleteAgentDocument(documentToDelete.id);
         if (error) throw error;
       }
 

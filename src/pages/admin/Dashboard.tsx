@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Users, Bot, Shield, MessageSquare } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
 interface DashboardStats {
@@ -60,59 +59,24 @@ export default function AdminDashboard() {
           setRecentActivity(activities);
         }
       } else {
-        // Fallback to direct Supabase calls
-        const [usersCount, agentsCount, projectsCount] = await Promise.all([
-          supabase.from('profiles').select('id', { count: 'exact' }),
-          supabase.from('agents').select('id', { count: 'exact' }).eq('status', 'available'),
-          supabase.from('projects').select('id', { count: 'exact' })
-        ]);
-
-        setStats({
-          totalUsers: usersCount.count || 0,
-          activeAgents: agentsCount.count || 0,
-          totalProjects: projectsCount.count || 0,
-          pendingRequests: 0
-        });
-
-        // Load recent activity
-        const { data: recentProjects } = await supabase
-          .from('projects')
-          .select('id, nome, created_at')
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        const { data: recentUsers } = await supabase
-          .from('profiles')
-          .select('id, email, created_at')
-          .order('created_at', { ascending: false })
-          .limit(2);
-
-        const activities: RecentActivity[] = [];
+        // If secure mode is not enabled, still try to use Entity API
+        const { data, error } = await entityApi.settings.getDashboardStats();
         
-        if (recentProjects) {
-          recentProjects.forEach(project => {
-            activities.push({
-              id: project.id,
-              type: 'project',
-              description: `New project "${project.nome}" created`,
-              time: getTimeAgo(project.created_at)
-            });
-          });
+        if (error) throw error;
+        
+        if (data) {
+          setStats(data.stats);
+          
+          // Format activities
+          const activities: RecentActivity[] = (data.activities || []).map((activity: any) => ({
+            id: activity.id,
+            type: activity.action.includes('project') ? 'project' : 'user',
+            description: activity.action,
+            time: getTimeAgo(activity.timestamp)
+          }));
+          
+          setRecentActivity(activities);
         }
-
-        if (recentUsers) {
-          recentUsers.forEach(userProfile => {
-            activities.push({
-              id: userProfile.id,
-              type: 'user',
-              description: `${userProfile.email} joined the platform`,
-              time: getTimeAgo(userProfile.created_at)
-            });
-          });
-        }
-
-        activities.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
-        setRecentActivity(activities.slice(0, 5));
       }
     } catch (error) {
       console.error('Error loading dashboard data:', error);
