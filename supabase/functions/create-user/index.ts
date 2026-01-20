@@ -1,19 +1,37 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { 
+  getAllSecurityHeaders, 
+  createOptionsResponse, 
+  createErrorResponse,
+  validateRequiredFields,
+  isValidEmail,
+  secureLog 
+} from '../_shared/security.ts'
 
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return createOptionsResponse()
   }
 
   try {
-    const { email, display_name, password, user_role, system_role, project_assignments, foto_perfil } = await req.json()
+    const requestBody = await req.json()
+    const { email, display_name, password, user_role, system_role, project_assignments, foto_perfil } = requestBody
+
+    // Validar campos obrigatórios
+    const validation = validateRequiredFields(requestBody, ['email'])
+    if (!validation.valid) {
+      return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missingFields.join(', ')}`, 400)
+    }
+
+    // Validar formato do email
+    if (!isValidEmail(email)) {
+      return createErrorResponse('Formato de email inválido', 400)
+    }
+
+    // Log seguro - não expõe dados sensíveis
+    secureLog('Creating user', { email, display_name, user_role, system_role })
 
     // Create Supabase admin client
     const supabaseAdmin = createClient(
@@ -27,14 +45,28 @@ serve(async (req) => {
       }
     )
 
-    // Generate temporary password
+    // Generate temporary password with strong requirements
     const generatePassword = () => {
-      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*'
+      const upperChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+      const lowerChars = 'abcdefghijklmnopqrstuvwxyz'
+      const numbers = '0123456789'
+      const symbols = '!@#$%^&*'
+      const allChars = upperChars + lowerChars + numbers + symbols
+      
+      // Garantir pelo menos um de cada tipo
       let password = ''
-      for (let i = 0; i < 12; i++) {
-        password += chars.charAt(Math.floor(Math.random() * chars.length))
+      password += upperChars.charAt(Math.floor(Math.random() * upperChars.length))
+      password += lowerChars.charAt(Math.floor(Math.random() * lowerChars.length))
+      password += numbers.charAt(Math.floor(Math.random() * numbers.length))
+      password += symbols.charAt(Math.floor(Math.random() * symbols.length))
+      
+      // Completar até 12 caracteres
+      for (let i = 4; i < 12; i++) {
+        password += allChars.charAt(Math.floor(Math.random() * allChars.length))
       }
-      return password
+      
+      // Embaralhar
+      return password.split('').sort(() => Math.random() - 0.5).join('')
     }
 
     const userPassword = password || generatePassword()
@@ -51,8 +83,11 @@ serve(async (req) => {
     })
 
     if (authError || !userData.user) {
+      secureLog('Error creating user in auth', { error: authError?.message })
       throw new Error(authError?.message || 'Failed to create user')
     }
+
+    secureLog('User created successfully', { userId: userData.user.id })
 
     // Update profile with user_role and foto_perfil
     const { error: profileError } = await supabaseAdmin
@@ -65,7 +100,7 @@ serve(async (req) => {
       .eq('id', userData.user.id)
 
     if (profileError) {
-      console.error('Error updating profile:', profileError)
+      secureLog('Error updating profile', { error: profileError.message })
     }
 
     // Assign system role (always upsert to ensure role exists)
@@ -80,7 +115,7 @@ serve(async (req) => {
       })
 
     if (roleError) {
-      console.error('Error assigning role:', roleError)
+      secureLog('Error assigning role', { error: roleError.message })
     }
 
     // Create project role assignments
@@ -97,33 +132,27 @@ serve(async (req) => {
         .insert(projectRoles)
 
       if (projectRoleError) {
-        console.error('Error assigning project roles:', projectRoleError)
+        secureLog('Error assigning project roles', { error: projectRoleError.message })
       }
     }
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        user: userData.user,
+        user: { id: userData.user.id, email: userData.user.email },
         temporaryPassword: password ? undefined : userPassword // Only return generated password
       }),
       {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' },
         status: 200,
       },
     )
 
   } catch (error) {
-    console.error('Error:', error)
-    return new Response(
-      JSON.stringify({ 
-        success: false, 
-        error: error instanceof Error ? error.message : 'Unknown error occurred'
-      }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 400,
-      },
+    secureLog('Error in create-user', { error: error instanceof Error ? error.message : 'Unknown error' })
+    return createErrorResponse(
+      error instanceof Error ? error.message : 'Unknown error occurred',
+      400
     )
   }
 })

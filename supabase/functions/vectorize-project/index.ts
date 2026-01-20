@@ -1,20 +1,37 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { 
+  getAllSecurityHeaders, 
+  createOptionsResponse, 
+  createErrorResponse,
+  validateRequiredFields,
+  isValidUUID,
+  secureLog 
+} from '../_shared/security.ts'
 
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return createOptionsResponse()
   }
 
   try {
-    console.log('Vectorize project function called');
+    const requestBody = await req.json()
+    const { project_id } = requestBody
+
+    // Validar campos obrigatórios
+    const validation = validateRequiredFields(requestBody, ['project_id'])
+    if (!validation.valid) {
+      return createErrorResponse('project_id é obrigatório', 400)
+    }
+
+    // Validar formato UUID
+    if (!isValidUUID(project_id)) {
+      return createErrorResponse('Formato de project_id inválido', 400)
+    }
+
+    secureLog('Vectorize project function called', { project_id })
     
     const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -29,13 +46,6 @@ serve(async (req) => {
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
-    
-    const { project_id } = await req.json();
-    console.log('Processing project_id:', project_id);
-    
-    if (!project_id) {
-      throw new Error('project_id é obrigatório');
-    }
 
     // Buscar dados completos do projeto
     const { data: projectData, error: projectError } = await supabase
@@ -45,11 +55,11 @@ serve(async (req) => {
       .single();
 
     if (projectError) {
-      console.error('Erro ao buscar projeto:', projectError);
+      secureLog('Erro ao buscar projeto', { error: projectError.message });
       throw new Error('Projeto não encontrado');
     }
 
-    console.log('Project data retrieved:', projectData.project_name);
+    secureLog('Project data retrieved', { projectName: projectData.project_name });
 
     // Preparar conteúdo resumido para vetorização (evitar limite de tokens)
     const summarizeArray = (arr: any[], maxItems = 3) => {
@@ -78,7 +88,7 @@ serve(async (req) => {
       Preferências: ${projectData.preferences ? JSON.stringify(projectData.preferences).substring(0, 300) : 'Não especificado'}
     `;
 
-    console.log('Content prepared for embedding, length:', projectContent.length);
+    secureLog('Content prepared for embedding', { contentLength: projectContent.length });
 
     // Criar embedding usando OpenAI
     const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
@@ -96,12 +106,11 @@ serve(async (req) => {
 
     if (!embeddingResponse.ok) {
       const errorText = await embeddingResponse.text();
-      console.error('OpenAI API error:', errorText);
-      throw new Error(`Erro na API OpenAI: ${embeddingResponse.status} - ${errorText}`);
+      secureLog('OpenAI API error', { status: embeddingResponse.status });
+      throw new Error(`Erro na API OpenAI: ${embeddingResponse.status}`);
     }
 
     const embeddingData = await embeddingResponse.json();
-    console.log('Embedding created successfully');
 
     if (!embeddingData.data || !embeddingData.data[0] || !embeddingData.data[0].embedding) {
       throw new Error('Resposta inválida da API OpenAI');
@@ -129,13 +138,13 @@ serve(async (req) => {
       .maybeSingle();
 
     if (checkError) {
-      console.error('Erro ao verificar documento existente:', checkError);
+      secureLog('Erro ao verificar documento existente', { error: checkError.message });
     }
 
     let result;
     if (existingDoc) {
       // Atualizar documento existente
-      console.log('Updating existing document:', existingDoc.id);
+      secureLog('Updating existing document', { documentId: existingDoc.id });
       const { data, error } = await supabase
         .from('documents')
         .update({
@@ -148,13 +157,13 @@ serve(async (req) => {
         .select();
 
       if (error) {
-        console.error('Erro ao atualizar documento:', error);
+        secureLog('Erro ao atualizar documento', { error: error.message });
         throw error;
       }
       result = data;
     } else {
       // Inserir novo documento
-      console.log('Creating new document');
+      secureLog('Creating new document');
       const { data, error } = await supabase
         .from('documents')
         .insert({
@@ -167,30 +176,27 @@ serve(async (req) => {
         .select();
 
       if (error) {
-        console.error('Erro ao inserir documento:', error);
+        secureLog('Erro ao inserir documento', { error: error.message });
         throw error;
       }
       result = data;
     }
 
-    console.log('Document saved successfully:', result[0]?.id);
+    secureLog('Document saved successfully', { documentId: result[0]?.id });
 
     return new Response(JSON.stringify({ 
       success: true, 
       document_id: result[0]?.id,
       message: 'Projeto vetorizado com sucesso!'
     }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' },
     });
 
   } catch (error) {
-    console.error('Error in vectorize-project function:', error);
-    return new Response(JSON.stringify({ 
-      error: error instanceof Error ? error.message : 'Unknown error',
-      success: false
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    secureLog('Error in vectorize-project', { error: error instanceof Error ? error.message : 'Unknown' });
+    return createErrorResponse(
+      error instanceof Error ? error.message : 'Unknown error',
+      500
+    );
   }
 });
