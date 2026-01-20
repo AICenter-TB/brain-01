@@ -22,7 +22,6 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
-import { supabase } from '@/integrations/supabase/client';
 
 interface SystemSettings {
   app_name: string;
@@ -78,17 +77,17 @@ export default function AdminSettings() {
           });
         }
       } else {
-        const [usersResult, projectsResult, agentsResult] = await Promise.all([
-          supabase.from('profiles').select('id', { count: 'exact', head: true }),
-          supabase.from('projects').select('id', { count: 'exact', head: true }),
-          supabase.from('agents').select('id', { count: 'exact', head: true })
-        ]);
-
-        setDbStats({
-          users: usersResult.count || 0,
-          projects: projectsResult.count || 0,
-          agents: agentsResult.count || 0
-        });
+        // Always try to use Entity API
+        const { data, error } = await entityApi.settings.getDashboardStats();
+        if (error) throw error;
+        
+        if (data?.stats) {
+          setDbStats({
+            users: data.stats.totalUsers,
+            projects: data.stats.totalProjects,
+            agents: data.stats.activeAgents
+          });
+        }
       }
     } catch (error) {
       console.error('Error loading db stats:', error);

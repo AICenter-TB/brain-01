@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { secureClient } from "@/lib/secureClient";
 
 export interface VectorSearchResult {
   id: number;
@@ -88,8 +89,8 @@ export function useProjectVectorization() {
         throw embeddingError;
       }
 
-      // Usar a função match_documents para buscar projetos similares
-      const { data, error } = await supabase.rpc('match_documents', {
+      // Usar o secureClient.rpc para buscar projetos similares via proxy
+      const { data, error } = await secureClient.rpc('match_documents', {
         query_embedding: embeddingData.embedding,
         match_count: limit,
         filter: { document_type: 'project' },

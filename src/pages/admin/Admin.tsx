@@ -10,7 +10,6 @@ import { UserType } from '@/lib/types/userTypes';
 // Import the content components (without AdminLayout wrapper)
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
@@ -21,6 +20,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Pencil, Trash2, Plus } from 'lucide-react';
 import { AgentsManagement } from '@/components/ai-center/AgentsManagement';
 import { StageCategoriesManagement } from '@/components/ai-center/StageCategoriesManagement';
+import { entityApi } from '@/lib/secureClient';
 import { StagesManagement } from '@/components/ai-center/StagesManagement';
 import { ProjectTypesManagement } from '@/components/admin/ProjectTypesManagement';
 import { ClientsManagement } from '@/components/admin/ClientsManagement';
@@ -90,15 +90,12 @@ export default function Admin() {
     mutationFn: async (data: { display_name: string; email: string }) => {
       if (!profile?.id) throw new Error('No user profile');
       
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          display_name: data.display_name,
-          email: data.email
-        })
-        .eq('id', profile.id);
+      const { error } = await entityApi.profiles.update(profile.id, {
+        display_name: data.display_name,
+        email: data.email
+      });
       
-      if (error) throw error;
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       toast.success('Profile updated successfully');
@@ -109,33 +106,18 @@ export default function Admin() {
     }
   });
 
-  // Use React Query for dashboard data
+  // Use React Query for dashboard data via Entity API
   const { data: dashboardData, isLoading: loadingDashboard } = useQuery({
     queryKey: ['admin-dashboard-stats'],
     queryFn: async () => {
-      const [usersResult, agentsResult, projectsResult, activeAgentsResult, activitiesResult] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('agents').select('id', { count: 'exact', head: true }),
-        supabase.from('projects').select('id', { count: 'exact', head: true }),
-        supabase.from('agents').select('id').eq('status', 'available'),
-        supabase.from('profiles').select('id, email, created_at').order('created_at', { ascending: false }).limit(5)
-      ]);
-
-      const stats = {
-        totalUsers: usersResult.count || 0,
-        activeAgents: activeAgentsResult.data?.length || 0,
-        totalProjects: projectsResult.count || 0,
-        pendingRequests: 0
+      const { data, error } = await entityApi.settings.getDashboardStats();
+      
+      if (error) throw new Error(error.message);
+      
+      return {
+        stats: data?.stats || { totalUsers: 0, activeAgents: 0, totalProjects: 0, pendingRequests: 0 },
+        activities: data?.activities || []
       };
-
-      const activities = activitiesResult.data?.map((activity: any) => ({
-        id: activity.id,
-        action: 'User registered',
-        user: activity.email || 'Unknown',
-        timestamp: activity.created_at
-      })) || [];
-
-      return { stats, activities };
     },
     enabled: activeTab === 'dashboard',
     staleTime: 2 * 60 * 1000, // Cache for 2 minutes
@@ -149,7 +131,7 @@ export default function Admin() {
     }
   }, [dashboardData]);
 
-  // Users queries
+  // Users queries via Entity API
   const {
     data: users,
     isLoading: loadingUsers,
@@ -157,14 +139,9 @@ export default function Admin() {
   } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
-      const {
-        data,
-        error
-      } = await supabase.from('profiles').select('id, email, display_name, user_role, created_at').order('created_at', {
-        ascending: false
-      });
-      if (error) throw error;
-      return (data || []).map(user => ({
+      const { data, error } = await entityApi.profiles.list();
+      if (error) throw new Error(error.message);
+      return ((data as any[]) || []).map(user => ({
         ...user,
         user_role: user.user_role || 'especialista'
       })) as User[];
@@ -172,10 +149,16 @@ export default function Admin() {
   });
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const {
-        error
-      } = await supabase.from('profiles').delete().eq('id', userId);
-      if (error) throw error;
+      // Use entity API for delete - profiles don't have direct delete, use supabase function
+      const response = await fetch(
+        'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/delete-user',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: userId })
+        }
+      );
+      if (!response.ok) throw new Error('Failed to delete user');
     },
     onSuccess: () => {
       toast.success('User deleted successfully');
