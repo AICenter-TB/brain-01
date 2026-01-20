@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { saveProject, type SaveProjectResult } from "@/lib/services/projectService";
 import { type ProjectPayload } from "@/lib/project/buildPayload";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
@@ -7,11 +7,11 @@ import { useProjectVectorization } from "@/hooks/useProjectVectorization";
 export function useProjectSave() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const { vectorizeProject } = useProjectVectorization();
 
   const save = async (payload: ProjectPayload, pmpoId?: string): Promise<SaveProjectResult> => {
-    if (!user) {
+    if (!userId) {
       const result = { success: false, error: "User not authenticated" };
       setError(result.error!);
       return result;
@@ -21,7 +21,7 @@ export function useProjectSave() {
     setError(null);
 
     try {
-      const result = await saveProject(payload, user.id, pmpoId);
+      const result = await saveProject(payload, userId, pmpoId);
       
       if (!result.success) {
         setError(result.error || "Failed to save project");

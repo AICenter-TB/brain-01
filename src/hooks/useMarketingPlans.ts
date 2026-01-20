@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 
 export interface MarketingPlan {
   id: string;
@@ -19,10 +19,10 @@ export function useMarketingPlans() {
   const [plans, setPlans] = useState<MarketingPlan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
 
   const fetchPlans = async () => {
-    if (!user) return;
+    if (!userId) return;
 
     try {
       setIsLoading(true);
@@ -66,7 +66,7 @@ export function useMarketingPlans() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user]);
+  }, [userId]);
 
   return {
     plans,

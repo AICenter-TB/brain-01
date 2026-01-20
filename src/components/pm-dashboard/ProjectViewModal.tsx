@@ -14,7 +14,7 @@ import { DocumentApprovalsSection } from "./DocumentApprovalsSection";
 import { SelectPMPOModal } from "./SelectPMPOModal";
 import { StageEditModal } from "./StageEditModal";
 import { useState } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { BasicInfoEditor } from "./inline-edit/BasicInfoEditor";
 import { ObjectivesEditor } from "./inline-edit/ObjectivesEditor";
 import { PrioritiesEditor } from "./inline-edit/PrioritiesEditor";
@@ -32,7 +32,7 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
   const [stageEditModalOpen, setStageEditModalOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState<any>(null);
   const queryClient = useQueryClient();
-  const { user, isAdmin: isAdminFn } = useAuth();
+  const { userId, isAdmin: isAdminFn } = useSecureAuth();
   const isAdminUser = typeof isAdminFn === 'function' ? isAdminFn() : isAdminFn;
 
   const { data: project, isLoading } = useQuery({
@@ -91,7 +91,7 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
   };
 
-  const canEdit = isAdminUser || user?.id === project?.user_id || user?.id === project?.pm_po_id;
+  const canEdit = isAdminUser || userId === project?.user_id || userId === project?.pm_po_id;
 
   if (!open || !projectId) return null;
 

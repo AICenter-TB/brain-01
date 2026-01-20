@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useToast } from "@/hooks/use-toast";
 import { secureClient } from "@/lib/secureClient";
 
@@ -16,11 +16,11 @@ export interface VectorSearchResult {
 export function useProjectVectorization() {
   const [isVectorizing, setIsVectorizing] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const { toast } = useToast();
 
   const vectorizeProject = async (projectId: string) => {
-    if (!user) {
+    if (!userId) {
       toast({
         title: "Erro",
         description: "Usuário não autenticado",
@@ -71,7 +71,7 @@ export function useProjectVectorization() {
   };
 
   const searchSimilarProjects = async (query: string, limit: number = 5): Promise<VectorSearchResult[]> => {
-    if (!user) {
+    if (!userId) {
       throw new Error("Usuário não autenticado");
     }
 
@@ -94,7 +94,7 @@ export function useProjectVectorization() {
         query_embedding: embeddingData.embedding,
         match_count: limit,
         filter: { document_type: 'project' },
-        user_id_param: user.id
+        user_id_param: userId
       });
 
       if (error) {

@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { useAuth } from "@/hooks/useAuth";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ interface ProfileModalProps {
 }
 
 export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: ProfileModalProps) {
-  const { user, signOut } = useAuth();
+  const { userId, userProfile, signOut } = useSecureAuth();
   const { profile } = useUserProfile();
   const navigate = useNavigate();
 
@@ -61,9 +61,9 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
   // Fetch user projects
   const { data: projects } = useQuery({
-    queryKey: ['user-projects', user?.id],
+    queryKey: ['user-projects', userId],
     queryFn: async () => {
-      if (!user) return [];
+      if (!userId) return [];
       
       const { data, error } = await supabase
         .from('projects')
@@ -74,30 +74,30 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
           created_at,
           tipo_projeto
         `)
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
       return data || [];
     },
-    enabled: !!user && open,
+    enabled: !!userId && open,
   });
 
   // Fetch profile photo
   const { data: profilePhoto } = useQuery({
-    queryKey: ['profile-photo', user?.id],
+    queryKey: ['profile-photo', userId],
     queryFn: async () => {
-      if (!user) return null;
+      if (!userId) return null;
       
       const { data } = await supabase
         .from('profiles')
         .select('foto_perfil')
-        .eq('id', user.id)
+        .eq('id', userId)
         .single();
 
       return data?.foto_perfil || null;
     },
-    enabled: !!user && open,
+    enabled: !!userId && open,
   });
 
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,7 +123,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   };
 
   const handleSaveProfile = async () => {
-    if (!user) return;
+    if (!userId) return;
     
     setSavingProfile(true);
     try {
@@ -132,7 +132,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
       // Upload new photo if selected
       if (selectedFile) {
         const fileExt = selectedFile.name.split('.').pop();
-        const filePath = `${user.id}/profile.${fileExt}`;
+        const filePath = `${userId}/profile.${fileExt}`;
 
         // Delete old photo if exists
         if (profilePhoto) {
@@ -162,7 +162,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
           cargo: cargo,
           bio: bio,
         })
-        .eq('id', user.id);
+        .eq('id', userId);
 
       if (error) throw error;
 
@@ -220,7 +220,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
         .toUpperCase()
         .slice(0, 2);
     }
-    return user?.email?.slice(0, 2).toUpperCase() || 'U';
+    return userProfile?.email?.slice(0, 2).toUpperCase() || 'U';
   };
 
   return (
@@ -260,7 +260,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
               <div className="text-center">
                 <h3 className="font-semibold text-lg">
-                  {profile?.display_name || user?.email?.split('@')[0] || 'Full Name'}
+                  {profile?.display_name || userProfile?.email?.split('@')[0] || 'Full Name'}
                 </h3>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
                   <Clock className="h-4 w-4" />
@@ -284,7 +284,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
-                  value={user?.email || ''}
+                  value={userProfile?.email || ''}
                   disabled
                   className="bg-muted"
                 />
