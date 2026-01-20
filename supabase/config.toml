@@ -3,6 +3,21 @@ project_id = "dmlbkuaohfxhresubrgo"
 [functions.data-proxy]
 verify_jwt = false
 
+[functions.projects-api]
+verify_jwt = false
+
+[functions.profiles-api]
+verify_jwt = false
+
+[functions.agents-api]
+verify_jwt = false
+
+[functions.kanban-api]
+verify_jwt = false
+
+[functions.messages-api]
+verify_jwt = false
+
 [api]
 enabled = true
 port = 54321
