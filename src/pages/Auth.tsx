@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,37 +24,49 @@ export default function Auth() {
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
-  const { signIn, user } = useAuth();
+  
+  // Usar useSecureAuth (arquitetura keyless)
+  const { signIn, isAuthenticated, loading } = useSecureAuth();
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
 
+  // Redirecionar se já autenticado
   useEffect(() => {
-    if (user) {
+    if (!loading && isAuthenticated) {
       navigate('/', { replace: true });
     }
-  }, [user, navigate]);
+  }, [isAuthenticated, loading, navigate]);
 
   // Clear feedback when switching between login and recovery
   useEffect(() => {
     setFeedback(null);
   }, [showRecovery]);
 
+  /**
+   * Login via auth-proxy (arquitetura keyless)
+   * O frontend NUNCA recebe o JWT real, apenas tokens opacos
+   */
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
     setFeedback(null);
     setIsLoading(true);
+    
     const { error } = await signIn(email, password);
     
     if (error) {
       setFeedback({
         type: 'destructive',
-        message: getAuthErrorMessage(error.message)
+        message: getAuthErrorMessage(error.message || error)
       });
     }
     setIsLoading(false);
   };
 
+  /**
+   * Recuperação de senha via Supabase nativo
+   * TODO: Migrar para Edge Function dedicada
+   */
   const handlePasswordRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recoveryEmail) return;
@@ -80,29 +92,33 @@ export default function Auth() {
     setIsLoading(false);
   };
 
-// Helper function to translate common auth errors to user-friendly English messages
-function getAuthErrorMessage(errorMessage: string): string {
-  const errorMap: Record<string, string> = {
-    'Invalid login credentials': 'Invalid email or password. Please try again.',
-    'Email not confirmed': 'Please verify your email address before signing in.',
-    'User not found': 'No account found with this email address.',
-    'Invalid email': 'Please enter a valid email address.',
-    'Password should be at least 6 characters': 'Password must be at least 6 characters long.',
-    'Email rate limit exceeded': 'Too many attempts. Please try again later.',
-    'User already registered': 'An account with this email already exists.',
-    'Signup disabled': 'New registrations are currently disabled.',
-  };
+  // Helper function to translate common auth errors to user-friendly English messages
+  function getAuthErrorMessage(errorMessage: string): string {
+    const errorMap: Record<string, string> = {
+      'Invalid login credentials': 'Invalid email or password. Please try again.',
+      'invalid login credentials': 'Invalid email or password. Please try again.',
+      'Credenciais inválidas': 'Invalid email or password. Please try again.',
+      'Email not confirmed': 'Please verify your email address before signing in.',
+      'User not found': 'No account found with this email address.',
+      'Invalid email': 'Please enter a valid email address.',
+      'Password should be at least 6 characters': 'Password must be at least 6 characters long.',
+      'Email rate limit exceeded': 'Too many attempts. Please try again later.',
+      'Muitas tentativas': 'Too many attempts. Please wait a few minutes.',
+      'User already registered': 'An account with this email already exists.',
+      'Signup disabled': 'New registrations are currently disabled.',
+      'Login failed': 'Login failed. Please check your credentials.',
+    };
 
-  // Check if error message contains any of the known patterns
-  for (const [key, value] of Object.entries(errorMap)) {
-    if (errorMessage.toLowerCase().includes(key.toLowerCase())) {
-      return value;
+    // Check if error message contains any of the known patterns
+    for (const [key, value] of Object.entries(errorMap)) {
+      if (errorMessage.toLowerCase().includes(key.toLowerCase())) {
+        return value;
+      }
     }
-  }
 
-  // Default fallback for unknown errors
-  return 'An error occurred. Please try again.';
-}
+    // Default fallback for unknown errors
+    return 'An error occurred. Please try again.';
+  }
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">

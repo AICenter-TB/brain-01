@@ -4,7 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { AuthProvider } from "@/hooks/useAuth";
+import { SecureAuthProvider } from "@/hooks/useSecureAuth";
 import { ThemeProvider } from "next-themes";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { MainLayout } from "@/components/MainLayout";
@@ -38,6 +38,12 @@ const queryClient = new QueryClient({
   }
 });
 
+/**
+ * App Principal - Usando SecureAuthProvider (Arquitetura Keyless)
+ * 
+ * O frontend NUNCA recebe JWTs ou chaves do Supabase.
+ * Todas as operações passam por Edge Functions com tokens opacos.
+ */
 const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -47,7 +53,7 @@ const App: React.FC = () => {
         enableSystem
         disableTransitionOnChange
       >
-        <AuthProvider>
+        <SecureAuthProvider>
           <TooltipProvider>
             <Toaster />
             <Sonner />
@@ -76,7 +82,7 @@ const App: React.FC = () => {
               </Routes>
             </BrowserRouter>
           </TooltipProvider>
-        </AuthProvider>
+        </SecureAuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

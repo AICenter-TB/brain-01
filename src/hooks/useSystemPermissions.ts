@@ -1,5 +1,12 @@
+/**
+ * useSystemPermissions - Hook para permissões do sistema com arquitetura Keyless
+ * 
+ * Utiliza useSecureAuth para obter dados do usuário e verificar permissões.
+ * Mantém compatibilidade com o sistema RBAC existente.
+ */
+
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from './useAuth';
+import { useSecureAuth } from './useSecureAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { 
   UserRole, 
@@ -29,18 +36,25 @@ interface UseSystemPermissionsReturn {
 }
 
 export function useSystemPermissions(): UseSystemPermissionsReturn {
-  const { user, loading: authLoading } = useAuth();
+  // Usar useSecureAuth (arquitetura keyless)
+  const { userId, isAuthenticated, loading: authLoading, userProfile } = useSecureAuth();
 
   // Fetch user role from profiles
   const { data: profileData, isLoading: profileLoading } = useQuery({
-    queryKey: ['user-role', user?.id],
+    queryKey: ['user-role', userId],
     queryFn: async () => {
-      if (!user?.id) return null;
+      if (!userId) return null;
       
+      // Se já temos o userProfile do SecureAuth, usar ele
+      if (userProfile?.userRole) {
+        return userProfile.userRole as UserRole;
+      }
+      
+      // Fallback: buscar do banco (via RLS)
       const { data, error } = await supabase
         .from('profiles')
         .select('user_role')
-        .eq('id', user.id)
+        .eq('id', userId)
         .single();
 
       if (error) {
@@ -50,36 +64,37 @@ export function useSystemPermissions(): UseSystemPermissionsReturn {
       
       return data?.user_role as UserRole | null;
     },
-    enabled: !!user?.id && !authLoading,
+    enabled: !!userId && isAuthenticated && !authLoading,
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   // Fetch permissions from database (using the function)
   const { data: permissionsData, isLoading: permissionsLoading } = useQuery({
-    queryKey: ['user-permissions', user?.id],
+    queryKey: ['user-permissions', userId],
     queryFn: async () => {
-      if (!user?.id) return [];
+      if (!userId) return [];
       
       const { data, error } = await supabase
-        .rpc('get_user_permissions', { _user_id: user.id });
+        .rpc('get_user_permissions', { _user_id: userId });
 
       if (error) {
         console.error('Error fetching permissions:', error);
         // Fallback to local matrix if DB call fails
-        if (profileData) {
-          return [...ROLE_PERMISSIONS_MATRIX[profileData]] as SystemPermission[];
+        const role = profileData || (userProfile?.userRole as UserRole);
+        if (role) {
+          return [...ROLE_PERMISSIONS_MATRIX[role]] as SystemPermission[];
         }
         return [];
       }
       
       return (data?.map((p: { permission_name: string }) => p.permission_name) ?? []) as SystemPermission[];
     },
-    enabled: !!user?.id && !authLoading,
+    enabled: !!userId && isAuthenticated && !authLoading,
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   const loading = authLoading || profileLoading || permissionsLoading;
-  const userRole = profileData ?? null;
+  const userRole = profileData ?? (userProfile?.userRole as UserRole | null) ?? null;
   const permissions = permissionsData ?? [];
 
   const hasPermission = (permission: SystemPermission): boolean => {

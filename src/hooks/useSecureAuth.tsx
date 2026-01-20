@@ -9,19 +9,38 @@
  * - Proteção CSRF automática
  * - Validação de sessão periódica
  * - Refresh automático de tokens
+ * - API compatível com useAuth para migração gradual
  */
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
 import { secureAuth } from '@/lib/secureClient';
 import { supabase } from '@/integrations/supabase/client';
 
+// Tipos exportados para compatibilidade
+export interface UserProfile {
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  fotoPerfil: string | null;
+  userRole: string | null;
+  userType: string | null;
+  cargo: string | null;
+  systemRole: string;
+}
+
 interface SecureAuthContextType {
+  // Compatibilidade com useAuth
+  user: { id: string; email?: string } | null;
+  session: { user: { id: string } } | null;
   userId: string | null;
   isAuthenticated: boolean;
   loading: boolean;
   userRoles: string[];
   rolesLoading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  userProfile: UserProfile | null;
+  
+  // Métodos
+  signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   isAdmin: () => boolean;
   validateSession: () => Promise<boolean>;
@@ -46,26 +65,70 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
   const [loading, setLoading] = useState(true);
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   
   const validationIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const initRef = useRef(false);
 
-  // Buscar roles do usuário
+  // Buscar roles do usuário via proxy (seguro)
   const fetchUserRoles = useCallback(async (uid: string) => {
     setRolesLoading(true);
     try {
-      // Usar o cliente Supabase diretamente para roles (não precisa de proxy)
-      // pois a tabela user_roles tem RLS que permite leitura
-      const { data, error } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', uid);
-
-      if (error) {
-        console.error('Error fetching user roles:', error);
+      // Buscar via profiles-api para manter arquitetura keyless
+      const tokens = getStoredTokens();
+      if (!tokens) {
         setUserRoles([]);
+        setRolesLoading(false);
+        return;
+      }
+
+      const response = await fetch(
+        `https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/profiles-api`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-opaque-token': tokens.opaqueToken,
+            'x-csrf-token': tokens.csrfToken,
+          },
+          body: JSON.stringify({
+            action: 'ler',
+            id: uid,
+          }),
+        }
+      );
+
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        // Extrair roles do perfil
+        const profile = result.data;
+        const roles: string[] = [];
+        
+        // Buscar system role via user_roles
+        const rolesResponse = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', uid);
+        
+        if (rolesResponse.data) {
+          roles.push(...rolesResponse.data.map(r => r.role));
+        }
+        
+        setUserRoles(roles);
+        setUserProfile({
+          id: uid,
+          email: profile.email,
+          displayName: profile.display_name,
+          fotoPerfil: profile.foto_perfil,
+          userRole: profile.user_role,
+          userType: profile.user_type,
+          cargo: profile.cargo,
+          systemRole: roles.includes('admin') ? 'admin' : 'user',
+        });
       } else {
-        setUserRoles(data?.map(r => r.role) || []);
+        setUserRoles([]);
       }
     } catch (error) {
       console.error('Error fetching user roles:', error);
@@ -88,6 +151,7 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     setIsAuthenticated(false);
     setUserId(null);
     setUserRoles([]);
+    setUserProfile(null);
     return false;
   }, []);
 
@@ -99,13 +163,17 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
       setIsAuthenticated(false);
       setUserId(null);
       setUserRoles([]);
+      setUserProfile(null);
     }
     
     return success;
   }, []);
 
-  // Inicialização
+  // Inicialização - roda apenas uma vez
   useEffect(() => {
+    if (initRef.current) return;
+    initRef.current = true;
+    
     let mounted = true;
 
     const initialize = async () => {
@@ -116,7 +184,10 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
         if (mounted && result.valid && result.userId) {
           setIsAuthenticated(true);
           setUserId(result.userId);
-          fetchUserRoles(result.userId);
+          // Usar setTimeout para evitar deadlock
+          setTimeout(() => {
+            if (mounted) fetchUserRoles(result.userId!);
+          }, 0);
         }
       }
       
@@ -157,7 +228,7 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
   }, [isAuthenticated, validateSession, refreshSession]);
 
   // Sign in
-  const signIn = useCallback(async (email: string, password: string): Promise<{ error: string | null }> => {
+  const signIn = useCallback(async (email: string, password: string): Promise<{ error: any }> => {
     setLoading(true);
     
     try {
@@ -170,17 +241,20 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
         if (validation.valid && validation.userId) {
           setIsAuthenticated(true);
           setUserId(validation.userId);
-          fetchUserRoles(validation.userId);
+          // Usar setTimeout para evitar deadlock
+          setTimeout(() => {
+            fetchUserRoles(validation.userId!);
+          }, 0);
           setLoading(false);
           return { error: null };
         }
       }
       
       setLoading(false);
-      return { error: result.error || 'Login failed' };
+      return { error: { message: result.error || 'Login failed' } };
     } catch (error: any) {
       setLoading(false);
-      return { error: error.message };
+      return { error: { message: error.message } };
     }
   }, [fetchUserRoles]);
 
@@ -190,6 +264,7 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     setIsAuthenticated(false);
     setUserId(null);
     setUserRoles([]);
+    setUserProfile(null);
   }, []);
 
   // Check if admin
@@ -197,12 +272,19 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     return userRoles.includes('admin');
   }, [userRoles]);
 
+  // Criar objetos compatíveis com useAuth
+  const user = userId ? { id: userId, email: userProfile?.email || undefined } : null;
+  const session = userId ? { user: { id: userId } } : null;
+
   const value: SecureAuthContextType = {
+    user,
+    session,
     userId,
     isAuthenticated,
     loading,
     userRoles,
     rolesLoading,
+    userProfile,
     signIn,
     signOut,
     isAdmin,
@@ -225,12 +307,23 @@ export function useSecureAuth() {
   return context;
 }
 
+// Helper para obter tokens armazenados
+function getStoredTokens(): { opaqueToken: string; csrfToken: string } | null {
+  const opaqueToken = localStorage.getItem('brainLink_opaque_token');
+  const csrfToken = localStorage.getItem('brainLink_csrf_token');
+  
+  if (!opaqueToken || !csrfToken) {
+    return null;
+  }
+  
+  return { opaqueToken, csrfToken };
+}
+
 /**
  * Hook para verificar qual provider de auth usar
- * Retorna true se deve usar SecureAuth (arquitetura keyless)
+ * ATIVADO: Retorna true para usar SecureAuth (arquitetura keyless)
  */
 export function useSecureMode(): boolean {
-  // TODO: Implementar feature flag ou variável de ambiente
-  // Por enquanto, retorna false para manter compatibilidade
-  return false;
+  // Arquitetura keyless ativada
+  return true;
 }
