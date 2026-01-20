@@ -1,31 +1,38 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { 
+  getAllSecurityHeaders, 
+  createOptionsResponse, 
+  createErrorResponse,
+  validateRequiredFields,
+  isValidUUID,
+  secureLog 
+} from '../_shared/security.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return createOptionsResponse()
   }
 
   try {
-    const { userId } = await req.json()
+    const requestBody = await req.json()
+    const { userId } = requestBody
 
-    if (!userId) {
-      throw new Error('userId is required')
+    // Validar campo obrigatório
+    const validation = validateRequiredFields(requestBody, ['userId'])
+    if (!validation.valid) {
+      return createErrorResponse('userId é obrigatório', 400)
     }
 
-    console.log('=== DELETE USER REQUEST ===')
-    console.log('User ID to delete:', userId)
+    // Validar formato UUID
+    if (!isValidUUID(userId)) {
+      return createErrorResponse('Formato de userId inválido', 400)
+    }
+
+    secureLog('Delete user request', { userId })
 
     // Get Supabase credentials from environment
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-    
-    console.log('Supabase URL:', supabaseUrl)
-    console.log('Service Role Key exists:', !!serviceRoleKey)
 
     if (!supabaseUrl || !serviceRoleKey) {
       throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables')
@@ -43,20 +50,16 @@ Deno.serve(async (req) => {
       }
     )
 
-    console.log('Admin client created successfully')
-
     // Delete user from auth.users using admin API
     // This bypasses RLS and will CASCADE to profiles table
-    console.log('Calling auth.admin.deleteUser...')
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (deleteError) {
-      console.error('ERROR deleting user:', deleteError)
+      secureLog('Error deleting user', { error: deleteError.message })
       throw new Error(`Failed to delete user from auth: ${deleteError.message}`)
     }
 
-    console.log('✓ User successfully deleted from auth.users')
-    console.log('✓ CASCADE deleted related records from profiles table')
+    secureLog('User deleted successfully', { userId })
 
     return new Response(
       JSON.stringify({ 
@@ -64,18 +67,15 @@ Deno.serve(async (req) => {
         message: 'User permanently deleted from auth.users and all related tables'
       }),
       { 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' },
         status: 200,
       },
     )
   } catch (error) {
-    console.error('Error deleting user:', error)
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 400,
-      },
+    secureLog('Error in delete-user', { error: error instanceof Error ? error.message : 'Unknown' })
+    return createErrorResponse(
+      error instanceof Error ? error.message : 'Unknown error',
+      400
     )
   }
 })

@@ -1,10 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.56.0";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { 
+  getAllSecurityHeaders, 
+  createOptionsResponse, 
+  createErrorResponse,
+  secureLog 
+} from '../_shared/security.ts'
 
 // Rate limit config - OpenAI allows ~60 requests/min for most tiers
 const MAX_REQUESTS_PER_MINUTE = 50; // Conservative to leave buffer
@@ -12,7 +13,7 @@ const BATCH_SIZE = 5; // Process up to 5 items per worker call
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return createOptionsResponse()
   }
 
   try {
@@ -36,14 +37,14 @@ serve(async (req) => {
     const availableSlots = MAX_REQUESTS_PER_MINUTE - currentCount;
 
     if (availableSlots <= 0) {
-      console.log('Rate limit reached, waiting for next minute');
+      secureLog('Rate limit reached, waiting for next minute');
       return new Response(
         JSON.stringify({ 
           success: true, 
           message: 'Rate limit reached, will retry next minute',
           processed: 0 
         }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' } }
       );
     }
 
@@ -65,11 +66,11 @@ serve(async (req) => {
     if (!pendingItems || pendingItems.length === 0) {
       return new Response(
         JSON.stringify({ success: true, message: 'No pending items', processed: 0 }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log(`Processing ${pendingItems.length} queue items`);
+    secureLog('Processing queue items', { count: pendingItems.length });
 
     let processedCount = 0;
     const results = [];
@@ -139,7 +140,10 @@ serve(async (req) => {
           });
         }
       } catch (itemError) {
-        console.error(`Error processing item ${item.id}:`, itemError);
+        secureLog('Error processing queue item', { 
+          itemId: item.id, 
+          error: itemError instanceof Error ? itemError.message : 'Unknown' 
+        });
         
         const shouldRetry = item.attempts < item.max_attempts;
         
@@ -147,14 +151,14 @@ serve(async (req) => {
           .from('ai_request_queue')
           .update({
             status: shouldRetry ? 'pending' : 'failed',
-            error: itemError.message,
+            error: itemError instanceof Error ? itemError.message : 'Unknown error',
           })
           .eq('id', item.id);
 
         results.push({ 
           id: item.id, 
           status: shouldRetry ? 'will_retry' : 'failed',
-          error: itemError.message
+          error: itemError instanceof Error ? itemError.message : 'Unknown'
         });
       }
     }
@@ -176,14 +180,14 @@ serve(async (req) => {
         total: pendingItems.length,
         results 
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' } }
     );
 
   } catch (error) {
-    console.error('Worker error:', error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    secureLog('Worker error', { error: error instanceof Error ? error.message : 'Unknown' });
+    return createErrorResponse(
+      error instanceof Error ? error.message : 'Unknown error',
+      500
     );
   }
 });

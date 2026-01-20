@@ -1,20 +1,35 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { 
+  getAllSecurityHeaders, 
+  createOptionsResponse, 
+  createErrorResponse,
+  validateRequiredFields,
+  isValidUUID,
+  secureLog 
+} from '../_shared/security.ts'
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return createOptionsResponse()
   }
 
   try {
-    const { projectId, query, blocks, messages } = await req.json();
+    const requestBody = await req.json()
+    const { projectId, query, blocks, messages } = requestBody
     
+    // Validar campos obrigatórios
+    const validation = validateRequiredFields(requestBody, ['projectId', 'query'])
+    if (!validation.valid) {
+      return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missingFields.join(', ')}`, 400)
+    }
+
+    // Validar formato UUID
+    if (!isValidUUID(projectId)) {
+      return createErrorResponse('Formato de projectId inválido', 400)
+    }
+
     const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -23,22 +38,24 @@ serve(async (req) => {
       throw new Error('Missing required environment variables');
     }
 
+    secureLog('Intelligent chat request', { projectId, blocksCount: blocks?.length })
+
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Buscar embeddings das mensagens
     const { data: messageEmbeddings } = await supabase
       .from('message_embeddings')
       .select('message_id, embedding')
-      .in('message_id', messages.map((m: any) => m.id));
+      .in('message_id', messages?.map((m: any) => m.id) || []);
 
     // Contexto das mensagens
     const messagesContext = messages
-      .map((m: any) => `[${m.profiles?.display_name || 'Usuário'}]: ${m.content}`)
-      .join('\n');
+      ?.map((m: any) => `[${m.profiles?.display_name || 'Usuário'}]: ${m.content}`)
+      .join('\n') || '';
 
     const blocksContext = blocks
-      .map((b: any) => `Bloco: ${b.name} - ${b.description || 'Sem descrição'}`)
-      .join('\n');
+      ?.map((b: any) => `Bloco: ${b.name} - ${b.description || 'Sem descrição'}`)
+      .join('\n') || '';
 
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -72,7 +89,7 @@ Responda perguntas sobre as conversas de forma clara e objetiva.`
     });
 
     if (!response.ok) {
-      console.error('AI API error occurred');
+      secureLog('AI API error', { status: response.status });
       throw new Error('Failed to generate response');
     }
 
@@ -81,16 +98,10 @@ Responda perguntas sobre as conversas de forma clara e objetiva.`
 
     return new Response(
       JSON.stringify({ response: aiResponse }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' } }
     );
   } catch (error) {
-    console.error('Error in intelligent-chat function');
-    return new Response(
-      JSON.stringify({ error: 'An error occurred while processing your request' }),
-      { 
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      }
-    );
+    secureLog('Error in intelligent-chat', { error: error instanceof Error ? error.message : 'Unknown' });
+    return createErrorResponse('An error occurred while processing your request', 500);
   }
 });
