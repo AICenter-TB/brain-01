@@ -119,6 +119,33 @@ verify_jwt = false
 [functions.ai-queue-worker]
 verify_jwt = false
 
+[functions.auth-proxy]
+verify_jwt = false
+
+[functions.session-cleanup]
+verify_jwt = false
+
+[functions.semantic-search]
+verify_jwt = true
+
+[functions.create-user]
+verify_jwt = true
+
+[functions.generate-kanban]
+verify_jwt = true
+
+[functions.generate-project-autofill]
+verify_jwt = true
+
+[functions.generate-prototype-visual]
+verify_jwt = true
+
+[functions.vectorize-uploaded-document]
+verify_jwt = true
+
+[functions.generate-agent-icon]
+verify_jwt = true
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083

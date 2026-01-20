@@ -1677,6 +1677,60 @@ export type Database = {
         }
         Relationships: []
       }
+      sessoes_opacas: {
+        Row: {
+          access_token: string
+          browser_fingerprint: string | null
+          created_at: string
+          csrf_token: string
+          expires_at: string
+          failed_attempts: number
+          id: string
+          ip_address: unknown
+          is_revoked: boolean
+          last_used_at: string
+          opaque_token: string
+          refresh_token: string | null
+          updated_at: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          access_token: string
+          browser_fingerprint?: string | null
+          created_at?: string
+          csrf_token: string
+          expires_at: string
+          failed_attempts?: number
+          id?: string
+          ip_address?: unknown
+          is_revoked?: boolean
+          last_used_at?: string
+          opaque_token: string
+          refresh_token?: string | null
+          updated_at?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          access_token?: string
+          browser_fingerprint?: string | null
+          created_at?: string
+          csrf_token?: string
+          expires_at?: string
+          failed_attempts?: number
+          id?: string
+          ip_address?: unknown
+          is_revoked?: boolean
+          last_used_at?: string
+          opaque_token?: string
+          refresh_token?: string | null
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       stage_categories: {
         Row: {
           color: string | null
@@ -1969,6 +2023,8 @@ export type Database = {
       }
       cleanup_old_queue_items: { Args: never; Returns: undefined }
       cleanup_old_rate_limits: { Args: never; Returns: undefined }
+      generate_csrf_token: { Args: never; Returns: string }
+      generate_opaque_token: { Args: never; Returns: string }
       get_current_user_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
