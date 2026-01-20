@@ -1,5 +1,8 @@
 project_id = "dmlbkuaohfxhresubrgo"
 
+[functions.data-proxy]
+verify_jwt = false
+
 [api]
 enabled = true
 port = 54321
