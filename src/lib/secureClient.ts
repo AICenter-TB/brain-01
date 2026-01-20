@@ -12,6 +12,9 @@
 
 import { supabase } from '@/integrations/supabase/client';
 
+// URL base das Edge Functions
+const SUPABASE_FUNCTIONS_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1';
+
 // Tipos
 type ProxyOperation = 'select' | 'insert' | 'update' | 'delete' | 'rpc';
 
@@ -52,7 +55,7 @@ const CSRF_TOKEN_KEY = 'brainLink_csrf_token';
 /**
  * Gerenciador de tokens de autenticação
  */
-class TokenManager {
+export class TokenManager {
   static getTokens(): AuthTokens | null {
     const opaqueToken = localStorage.getItem(OPAQUE_TOKEN_KEY);
     const csrfToken = localStorage.getItem(CSRF_TOKEN_KEY);
@@ -334,7 +337,7 @@ class SecureQueryBuilder {
     
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/data-proxy`,
+        `${SUPABASE_FUNCTIONS_URL}/data-proxy`,
         {
           method: 'POST',
           headers: {
@@ -387,7 +390,7 @@ export const secureClient = {
     
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/data-proxy`,
+        `${SUPABASE_FUNCTIONS_URL}/data-proxy`,
         {
           method: 'POST',
           headers: {
@@ -418,12 +421,126 @@ export const secureClient = {
 };
 
 /**
+ * Cliente para Entity APIs específicas
+ * Segue o padrão de uma função por entidade
+ */
+export const entityApi = {
+  /**
+   * Chamada genérica para Entity APIs
+   */
+  async call<T = any>(
+    endpoint: string,
+    action: string,
+    data?: Record<string, any>
+  ): Promise<{ data: T | null; error: any }> {
+    const tokens = TokenManager.getTokens();
+    
+    if (!tokens) {
+      return { data: null, error: { message: 'Not authenticated' } };
+    }
+    
+    try {
+      const response = await fetch(
+        `${SUPABASE_FUNCTIONS_URL}/${endpoint}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-opaque-token': tokens.opaqueToken,
+            'x-csrf-token': tokens.csrfToken,
+          },
+          body: JSON.stringify({ action, ...data }),
+        }
+      );
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        return { data: result.data, error: null };
+      }
+      
+      return { data: null, error: { message: result.error } };
+    } catch (error: any) {
+      return { data: null, error: { message: error.message } };
+    }
+  },
+  
+  // Projects API
+  projects: {
+    list: () => entityApi.call('projects-api', 'list'),
+    get: (id: string) => entityApi.call('projects-api', 'read', { id }),
+    create: (data: Record<string, any>) => entityApi.call('projects-api', 'create', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('projects-api', 'update', { id, ...data }),
+    delete: (id: string) => entityApi.call('projects-api', 'delete', { id }),
+  },
+  
+  // Profiles API
+  profiles: {
+    list: () => entityApi.call('profiles-api', 'list'),
+    get: (id: string) => entityApi.call('profiles-api', 'read', { id }),
+    update: (id: string, data: Record<string, any>) => entityApi.call('profiles-api', 'update', { id, ...data }),
+  },
+  
+  // Agents API
+  agents: {
+    list: () => entityApi.call('agents-api', 'list'),
+    get: (id: string) => entityApi.call('agents-api', 'read', { id }),
+    create: (data: Record<string, any>) => entityApi.call('agents-api', 'create', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('agents-api', 'update', { id, ...data }),
+    delete: (id: string) => entityApi.call('agents-api', 'delete', { id }),
+  },
+  
+  // Kanban API
+  kanban: {
+    list: (projectId: string) => entityApi.call('kanban-api', 'list', { project_id: projectId }),
+    get: (id: string) => entityApi.call('kanban-api', 'read', { id }),
+    create: (data: Record<string, any>) => entityApi.call('kanban-api', 'create', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('kanban-api', 'update', { id, ...data }),
+    delete: (id: string) => entityApi.call('kanban-api', 'delete', { id }),
+    // Columns
+    createColumn: (kanbanId: string, data: Record<string, any>) => 
+      entityApi.call('kanban-api', 'create_column', { kanban_id: kanbanId, ...data }),
+    updateColumn: (id: string, data: Record<string, any>) => 
+      entityApi.call('kanban-api', 'update_column', { id, ...data }),
+    deleteColumn: (id: string) => 
+      entityApi.call('kanban-api', 'delete_column', { id }),
+    // Tasks
+    createTask: (columnId: string, data: Record<string, any>) => 
+      entityApi.call('kanban-api', 'create_task', { column_id: columnId, ...data }),
+    updateTask: (id: string, data: Record<string, any>) => 
+      entityApi.call('kanban-api', 'update_task', { id, ...data }),
+    deleteTask: (id: string) => 
+      entityApi.call('kanban-api', 'delete_task', { id }),
+  },
+  
+  // Messages API
+  messages: {
+    listBlocks: (projectId: string) => entityApi.call('messages-api', 'list_blocks', { project_id: projectId }),
+    getBlock: (id: string) => entityApi.call('messages-api', 'read_block', { id }),
+    createBlock: (data: Record<string, any>) => entityApi.call('messages-api', 'create_block', data),
+    updateBlock: (id: string, data: Record<string, any>) => entityApi.call('messages-api', 'update_block', { id, ...data }),
+    deleteBlock: (id: string) => entityApi.call('messages-api', 'delete_block', { id }),
+    // Messages
+    listMessages: (blockId: string, limit?: number) => 
+      entityApi.call('messages-api', 'list_messages', { block_id: blockId, limit }),
+    createMessage: (blockId: string, content: string) => 
+      entityApi.call('messages-api', 'create_message', { block_id: blockId, content }),
+    deleteMessage: (id: string) => 
+      entityApi.call('messages-api', 'delete_message', { id }),
+    // Members
+    listMembers: (blockId: string) => 
+      entityApi.call('messages-api', 'list_members', { block_id: blockId }),
+    addMember: (blockId: string, userId: string) => 
+      entityApi.call('messages-api', 'add_member', { block_id: blockId, user_id: userId }),
+    removeMember: (blockId: string, userId: string) => 
+      entityApi.call('messages-api', 'remove_member', { block_id: blockId, user_id: userId }),
+  },
+};
+
+/**
  * Hook para verificar se deve usar o cliente seguro
- * Por enquanto, retorna false para manter compatibilidade
- * Mude para true quando quiser ativar a arquitetura keyless
+ * Ativado para arquitetura keyless
  */
 export const useSecureMode = (): boolean => {
-  // TODO: Implementar lógica para ativar/desativar modo seguro
-  // Por exemplo, baseado em variável de ambiente ou feature flag
-  return false;
+  return true;
 };
