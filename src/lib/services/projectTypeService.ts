@@ -19,15 +19,27 @@ export interface ProjectType {
 
 export const projectTypeService = {
   async getProjectTypes(): Promise<ProjectType[]> {
-    // Tentar modo seguro primeiro
+    // Tentar modo seguro primeiro (via settings-api)
     if (isSecureModeEnabled()) {
       try {
-        const result = await entityApi.call<{ project_types: ProjectType[] }>('settings-api', 'listar', {
-          entity: 'project_types',
-        });
+        // A API retorna { success: true, project_types: [...] } diretamente
+        const response = await fetch(
+          'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/settings-api',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-opaque-token': localStorage.getItem('brainLink_opaque_token') || '',
+              'x-csrf-token': localStorage.getItem('brainLink_csrf_token') || '',
+            },
+            body: JSON.stringify({ action: 'listar', entity: 'project_types' }),
+          }
+        );
         
-        if (result.data?.project_types) {
-          return result.data.project_types;
+        const result = await response.json();
+        
+        if (result.success && result.project_types) {
+          return result.project_types;
         }
       } catch (error) {
         console.warn('settings-api failed, falling back to direct access:', error);

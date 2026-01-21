@@ -18,15 +18,27 @@ export interface Client {
 
 export const clientService = {
   async getClients(): Promise<Client[]> {
-    // Tentar modo seguro primeiro
+    // Tentar modo seguro primeiro (via settings-api)
     if (isSecureModeEnabled()) {
       try {
-        const result = await entityApi.call<{ clients: Client[] }>('settings-api', 'listar', {
-          entity: 'clients',
-        });
+        // A API retorna { success: true, clients: [...] } diretamente
+        const response = await fetch(
+          'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/settings-api',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-opaque-token': localStorage.getItem('brainLink_opaque_token') || '',
+              'x-csrf-token': localStorage.getItem('brainLink_csrf_token') || '',
+            },
+            body: JSON.stringify({ action: 'listar', entity: 'clients' }),
+          }
+        );
         
-        if (result.data?.clients) {
-          return result.data.clients;
+        const result = await response.json();
+        
+        if (result.success && result.clients) {
+          return result.clients;
         }
       } catch (error) {
         console.warn('settings-api failed, falling back to direct access:', error);
