@@ -50,23 +50,24 @@ export const sectorService = {
   },
 
   async createSector(name: string, description?: string): Promise<Sector> {
-    // Modo seguro: usar settings-api
+    // Tentar modo seguro primeiro (via settings-api)
     if (isSecureModeEnabled()) {
-      const result = await entityApi.call<{ item: Sector }>('settings-api', 'criar', {
-        entity: 'sectors',
-        name: name.trim(),
-        description: description?.trim(),
-      });
-      
-      if (result.error || !result.data?.item) {
-        console.error('Error creating sector via API:', result.error);
-        throw new Error(result.error?.message || 'Erro ao criar setor');
+      try {
+        const result = await entityApi.call<{ item: Sector }>('settings-api', 'criar', {
+          entity: 'sectors',
+          name: name.trim(),
+          description: description?.trim(),
+        });
+        
+        if (result.data?.item) {
+          return result.data.item;
+        }
+      } catch (error) {
+        console.warn('settings-api create failed, falling back to direct access:', error);
       }
-      
-      return result.data.item;
     }
     
-    // Fallback: acesso direto (modo legado)
+    // Fallback: acesso direto (funciona com sessão nativa + RLS)
     const { data, error } = await supabase
       .from('sectors')
       .insert({

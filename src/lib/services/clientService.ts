@@ -49,22 +49,23 @@ export const clientService = {
   },
 
   async createClient(name: string): Promise<Client> {
-    // Modo seguro: usar settings-api
+    // Tentar modo seguro primeiro (via settings-api)
     if (isSecureModeEnabled()) {
-      const result = await entityApi.call<{ item: Client }>('settings-api', 'criar', {
-        entity: 'clients',
-        name: name.trim(),
-      });
-      
-      if (result.error || !result.data?.item) {
-        console.error('Error creating client via API:', result.error);
-        throw new Error(result.error?.message || 'Erro ao criar cliente');
+      try {
+        const result = await entityApi.call<{ item: Client }>('settings-api', 'criar', {
+          entity: 'clients',
+          name: name.trim(),
+        });
+        
+        if (result.data?.item) {
+          return result.data.item;
+        }
+      } catch (error) {
+        console.warn('settings-api create failed, falling back to direct access:', error);
       }
-      
-      return result.data.item;
     }
     
-    // Fallback: acesso direto (modo legado)
+    // Fallback: acesso direto (funciona com sessão nativa + RLS)
     const { data, error } = await supabase
       .from('clients')
       .insert({
