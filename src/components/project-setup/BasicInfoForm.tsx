@@ -65,20 +65,22 @@ const BasicInfoForm = ({
   }, [userId, watchedValues.pmpoId, setValue]);
 
   // Communicate validation state and form data to parent
+  // Use primitive values to avoid infinite re-render loop
+  const nomeProjeto = watchedValues.nomeProjeto;
+  const tipoProjeto = watchedValues.tipoProjeto;
+  const cliente = watchedValues.cliente;
+  const setor = watchedValues.setor;
+  const pmpoId = watchedValues.pmpoId;
+  const descricao = watchedValues.descricao;
+
   useEffect(() => {
     if (onValidationChange) {
-      const hasAllRequiredFields = !!(
-        watchedValues.nomeProjeto && 
-        watchedValues.tipoProjeto && 
-        watchedValues.cliente && 
-        watchedValues.setor && 
-        watchedValues.pmpoId && 
-        watchedValues.descricao
-      );
+      const hasAllRequiredFields = !!(nomeProjeto && tipoProjeto && cliente && setor && pmpoId && descricao);
       const formIsValid = isValid && hasAllRequiredFields;
-      onValidationChange(formIsValid, formIsValid ? watchedValues : null);
+      const currentData = formIsValid ? { nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao } : null;
+      onValidationChange(formIsValid, currentData);
     }
-  }, [onValidationChange, isValid, watchedValues]);
+  }, [onValidationChange, isValid, nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
