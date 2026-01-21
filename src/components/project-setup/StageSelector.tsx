@@ -67,7 +67,6 @@ export function StageSelector({ onStagesChange, selectedStages = [] }: StageSele
           )
         `)
         .eq('status', 'active')
-        .not('agent_id', 'is', null)
         .order('order_index');
 
       if (selectedCategoryId) {

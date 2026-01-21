@@ -19,15 +19,27 @@ export interface Sector {
 
 export const sectorService = {
   async getSectors(): Promise<Sector[]> {
-    // Tentar modo seguro primeiro
+    // Tentar modo seguro primeiro (via settings-api)
     if (isSecureModeEnabled()) {
       try {
-        const result = await entityApi.call<{ sectors: Sector[] }>('settings-api', 'listar', {
-          entity: 'sectors',
-        });
+        // A API retorna { success: true, sectors: [...] } diretamente
+        const response = await fetch(
+          'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/settings-api',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-opaque-token': localStorage.getItem('brainLink_opaque_token') || '',
+              'x-csrf-token': localStorage.getItem('brainLink_csrf_token') || '',
+            },
+            body: JSON.stringify({ action: 'listar', entity: 'sectors' }),
+          }
+        );
         
-        if (result.data?.sectors) {
-          return result.data.sectors;
+        const result = await response.json();
+        
+        if (result.success && result.sectors) {
+          return result.sectors;
         }
       } catch (error) {
         console.warn('settings-api failed, falling back to direct access:', error);
