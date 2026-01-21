@@ -34,7 +34,7 @@ type EntityType = 'clients' | 'sectors' | 'project_types' | 'auth_logs';
  * Lista entidades de configuração
  */
 async function listarSettings(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   const entity: EntityType = body.entity || 'clients';
   
@@ -44,7 +44,7 @@ async function listarSettings(context: RequestContext): Promise<Response> {
   
   // Para auth_logs, tratamento especial com filtros
   if (entity === 'auth_logs') {
-    let query = supabaseUser
+    let query = supabaseAdmin
       .from('auth_logs')
       .select('*')
       .order('created_at', { ascending: false })
@@ -73,7 +73,9 @@ async function listarSettings(context: RequestContext): Promise<Response> {
     return createSuccessResponse({ auth_logs: data });
   }
   
-  const { data, error } = await supabaseUser
+  // Use supabaseAdmin for global entities (clients, sectors, project_types)
+  // These don't require user-specific RLS, they are system-wide configuration
+  const { data, error } = await supabaseAdmin
     .from(entity)
     .select('*')
     .order('is_default', { ascending: false })
@@ -91,7 +93,7 @@ async function listarSettings(context: RequestContext): Promise<Response> {
  * Lê uma entidade específica
  */
 async function lerSetting(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   if (!body.id || !isValidUUID(body.id)) {
     return createErrorResponse('ID inválido', 400);
@@ -103,7 +105,8 @@ async function lerSetting(context: RequestContext): Promise<Response> {
     return createErrorResponse('Entidade inválida', 400);
   }
   
-  const { data, error } = await supabaseUser
+  // Use supabaseAdmin for global entities
+  const { data, error } = await supabaseAdmin
     .from(entity)
     .select('*')
     .eq('id', body.id)
@@ -121,7 +124,7 @@ async function lerSetting(context: RequestContext): Promise<Response> {
  * Cria uma nova entidade de configuração
  */
 async function criarSetting(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body, userId } = context;
+  const { supabaseAdmin, body, userId } = context;
   
   const entity: EntityType = body.entity;
   
@@ -140,7 +143,7 @@ async function criarSetting(context: RequestContext): Promise<Response> {
       ip_address: body.ip_address || null,
     };
     
-    const { data, error } = await supabaseUser
+    const { data, error } = await supabaseAdmin
       .from('auth_logs')
       .insert(insertData)
       .select()
@@ -173,7 +176,8 @@ async function criarSetting(context: RequestContext): Promise<Response> {
     insertData.description = body.description.trim();
   }
   
-  const { data, error } = await supabaseUser
+  // Use supabaseAdmin for global entities
+  const { data, error } = await supabaseAdmin
     .from(entity)
     .insert(insertData)
     .select()
@@ -192,7 +196,7 @@ async function criarSetting(context: RequestContext): Promise<Response> {
  * Atualiza uma entidade existente
  */
 async function atualizarSetting(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   if (!body.id || !isValidUUID(body.id)) {
     return createErrorResponse('ID inválido', 400);
@@ -215,7 +219,8 @@ async function atualizarSetting(context: RequestContext): Promise<Response> {
     updateData.description = body.description?.trim() || null;
   }
   
-  const { data, error } = await supabaseUser
+  // Use supabaseAdmin for global entities
+  const { data, error } = await supabaseAdmin
     .from(entity)
     .update(updateData)
     .eq('id', body.id)
@@ -234,7 +239,7 @@ async function atualizarSetting(context: RequestContext): Promise<Response> {
  * Deleta uma entidade
  */
 async function deletarSetting(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   if (!body.id || !isValidUUID(body.id)) {
     return createErrorResponse('ID inválido', 400);
@@ -246,8 +251,8 @@ async function deletarSetting(context: RequestContext): Promise<Response> {
     return createErrorResponse('Entidade inválida', 400);
   }
   
-  // Verificar se é um item default
-  const { data: existingItem } = await supabaseUser
+  // Verificar se é um item default - use supabaseAdmin
+  const { data: existingItem } = await supabaseAdmin
     .from(entity)
     .select('is_default')
     .eq('id', body.id)
@@ -257,7 +262,8 @@ async function deletarSetting(context: RequestContext): Promise<Response> {
     return createErrorResponse('Não é possível deletar itens padrão do sistema', 403);
   }
   
-  const { error } = await supabaseUser
+  // Use supabaseAdmin for global entities
+  const { error } = await supabaseAdmin
     .from(entity)
     .delete()
     .eq('id', body.id);
@@ -275,17 +281,17 @@ async function deletarSetting(context: RequestContext): Promise<Response> {
  * Retorna estatísticas para o dashboard
  */
 async function getDashboardStats(context: RequestContext): Promise<Response> {
-  const { supabaseUser } = context;
+  const { supabaseAdmin } = context;
   
   try {
-    // Execute all counts in parallel
+    // Execute all counts in parallel using supabaseAdmin for global stats
     const [usersResult, agentsResult, projectsResult, activeAgentsResult, recentProjectsResult, recentUsersResult] = await Promise.all([
-      supabaseUser.from('profiles').select('id', { count: 'exact', head: true }),
-      supabaseUser.from('agents').select('id', { count: 'exact', head: true }),
-      supabaseUser.from('projects').select('id', { count: 'exact', head: true }),
-      supabaseUser.from('agents').select('id').eq('status', 'available'),
-      supabaseUser.from('projects').select('id, nome, created_at').order('created_at', { ascending: false }).limit(5),
-      supabaseUser.from('profiles').select('id, email, created_at').order('created_at', { ascending: false }).limit(5),
+      supabaseAdmin.from('profiles').select('id', { count: 'exact', head: true }),
+      supabaseAdmin.from('agents').select('id', { count: 'exact', head: true }),
+      supabaseAdmin.from('projects').select('id', { count: 'exact', head: true }),
+      supabaseAdmin.from('agents').select('id').eq('status', 'available'),
+      supabaseAdmin.from('projects').select('id, nome, created_at').order('created_at', { ascending: false }).limit(5),
+      supabaseAdmin.from('profiles').select('id, email, created_at').order('created_at', { ascending: false }).limit(5),
     ]);
     
     const stats = {
