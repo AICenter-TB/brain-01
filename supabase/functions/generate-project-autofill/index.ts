@@ -31,10 +31,10 @@ serve(async (req) => {
     const endDate = new Date(startDate);
     endDate.setMonth(endDate.getMonth() + 3); // 3 months project
 
-    const systemPrompt = `You are an expert project manager and consultant. Based on the user's project description, you will generate a complete project structure with all necessary information.
+    const systemPrompt = `You are an expert project manager and consultant. Based on the user's project description, you will generate project structure with basic information and scope/objectives.
 
 IMPORTANT: You must respond by calling the generate_project_data function with all the required data.
-IMPORTANT: Only generate data for Basic Info (step 1), Scope & Objectives (step 2), and Schedule/Stages (step 4). Do NOT generate team members or preferences.
+IMPORTANT: Only generate data for Basic Info (step 1) and Scope & Objectives (step 2). Do NOT generate team members, stages/schedule, or preferences.
 
 Today's date: ${today.toISOString().split('T')[0]}
 Suggested start date: ${startDate.toISOString().split('T')[0]}
@@ -44,8 +44,7 @@ Guidelines:
 - Create realistic, actionable content
 - Focus areas should be specific and measurable
 - Objectives should follow SMART criteria
-- Priorities should be clear and impactful
-- Stages should have logical progression with 3-5 stages`;
+- Priorities should be clear and impactful`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -57,14 +56,14 @@ Guidelines:
         model: "google/gemini-3-flash-preview",
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: `Generate a complete project structure for: ${projectDescription}` }
+          { role: "user", content: `Generate project basic info and scope/objectives for: ${projectDescription}` }
         ],
         tools: [
           {
             type: "function",
             function: {
               name: "generate_project_data",
-              description: "Generate complete project data based on the description",
+              description: "Generate project basic info and scope/objectives based on the description",
               parameters: {
                 type: "object",
                 properties: {
@@ -107,25 +106,9 @@ Guidelines:
                       dataFimPrevista: { type: "string", description: "End date in YYYY-MM-DD format" }
                     },
                     required: ["areasFoco", "prioridades", "objetivosEspecificos", "dataInicio", "dataFimPrevista"]
-                  },
-                  etapas: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        nome: { type: "string", description: "Stage name" },
-                        descricao: { type: "string", description: "Stage description" },
-                        inicio: { type: "string", description: "Stage start date YYYY-MM-DD" },
-                        fimPrevisto: { type: "string", description: "Stage end date YYYY-MM-DD" }
-                      },
-                      required: ["nome", "descricao", "inicio", "fimPrevisto"]
-                    },
-                    description: "3-5 project stages with sequential dates",
-                    minItems: 3,
-                    maxItems: 5
                   }
                 },
-                required: ["basicInfo", "scopeObjectives", "etapas"]
+                required: ["basicInfo", "scopeObjectives"]
               }
             }
           }

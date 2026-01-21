@@ -1,6 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
 import { type ProjectPayload } from "@/lib/project/buildPayload";
-import { type Database } from "@/integrations/supabase/types";
+import { entityApi } from "@/lib/secureClient";
 
 export interface SaveProjectResult {
   success: boolean;
@@ -15,56 +14,58 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       return { success: false, error: 'A PM/PO must be assigned to the project' };
     }
 
-    // Start a transaction by wrapping everything in a single operation
-    const { data: project, error: projectError } = await supabase
-      .from('projects')
-      .insert({
-        user_id: userId,
+    // Create the project via secure projects-api Edge Function
+    const { data: projectResult, error: projectError } = await entityApi.call<{ id: string }>(
+      'projects-api',
+      'criar',
+      {
         nome: payload.basic.nome,
-        tipo_projeto: payload.basic.tipo,
+        tipoProjeto: payload.basic.tipo,
         cliente: payload.basic.cliente,
         descricao: payload.basic.descricao,
         status: payload.status,
-        pm_po_id: pmpoId
-      })
-      .select('id')
-      .single();
+        pmPoId: pmpoId
+      }
+    );
 
-    if (projectError) {
+    if (projectError || !projectResult?.id) {
       console.error('Error creating project:', projectError);
-      return { success: false, error: 'Failed to create project' };
+      return { success: false, error: projectError || 'Failed to create project' };
     }
 
-    const projectId = project.id;
+    const projectId = projectResult.id;
 
-    // Insert scope areas
+    // Insert scope areas via data-proxy
     if (payload.scope.areasFoco.length > 0) {
       const scopeAreas = payload.scope.areasFoco.map(area => ({
         project_id: projectId,
         area
       }));
 
-      const { error: scopeError } = await supabase
-        .from('project_scope_areas')
-        .insert(scopeAreas);
+      const { error: scopeError } = await entityApi.call(
+        'data-proxy',
+        'insert',
+        { table: 'project_scope_areas', data: scopeAreas }
+      );
 
       if (scopeError) {
         console.error('Error inserting scope areas:', scopeError);
-        // Note: In a real implementation, we should rollback the project creation
         return { success: false, error: 'Failed to save scope areas' };
       }
     }
 
-    // Insert priorities
+    // Insert priorities via data-proxy
     if (payload.scope.prioridades.length > 0) {
       const priorities = payload.scope.prioridades.map(prioridade => ({
         project_id: projectId,
         prioridade
       }));
 
-      const { error: prioritiesError } = await supabase
-        .from('project_priorities')
-        .insert(priorities);
+      const { error: prioritiesError } = await entityApi.call(
+        'data-proxy',
+        'insert',
+        { table: 'project_priorities', data: priorities }
+      );
 
       if (prioritiesError) {
         console.error('Error inserting priorities:', prioritiesError);
@@ -72,16 +73,18 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert objectives
+    // Insert objectives via data-proxy
     if (payload.scope.objetivosEspecificos.length > 0) {
       const objectives = payload.scope.objetivosEspecificos.map(objetivo => ({
         project_id: projectId,
         objetivo
       }));
 
-      const { error: objectivesError } = await supabase
-        .from('project_objectives')
-        .insert(objectives);
+      const { error: objectivesError } = await entityApi.call(
+        'data-proxy',
+        'insert',
+        { table: 'project_objectives', data: objectives }
+      );
 
       if (objectivesError) {
         console.error('Error inserting objectives:', objectivesError);
@@ -89,7 +92,7 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert team members
+    // Insert team members via data-proxy
     if (payload.team.membros.length > 0) {
       const teamMembers = payload.team.membros.map(membro => ({
         project_id: projectId,
@@ -99,9 +102,11 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
         cargo: membro.papel // Using papel as cargo for now
       }));
 
-      const { error: teamError } = await supabase
-        .from('project_team_members')
-        .insert(teamMembers);
+      const { error: teamError } = await entityApi.call(
+        'data-proxy',
+        'insert',
+        { table: 'project_team_members', data: teamMembers }
+      );
 
       if (teamError) {
         console.error('Error inserting team members:', teamError);
@@ -109,7 +114,7 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert project stages
+    // Insert project stages via data-proxy
     if (payload.schedule.etapas.length > 0) {
       const stages = payload.schedule.etapas.map((etapa, index) => ({
         project_id: projectId,
@@ -122,9 +127,11 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
         ordem: index + 1
       }));
 
-      const { error: stagesError } = await supabase
-        .from('project_stages')
-        .insert(stages);
+      const { error: stagesError } = await entityApi.call(
+        'data-proxy',
+        'insert',
+        { table: 'project_stages', data: stages }
+      );
 
       if (stagesError) {
         console.error('Error inserting project stages:', stagesError);
@@ -132,42 +139,39 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert preferences
-    const { error: preferencesError } = await supabase
-      .from('project_preferences')
-      .insert({
-        project_id: projectId,
-        estilo_comunicacao: payload.preferences.comunicacao
-      });
+    // Insert preferences via data-proxy
+    const { error: preferencesError } = await entityApi.call(
+      'data-proxy',
+      'insert',
+      {
+        table: 'project_preferences',
+        data: {
+          project_id: projectId,
+          estilo_comunicacao: payload.preferences.comunicacao
+        }
+      }
+    );
 
     if (preferencesError) {
       console.error('Error inserting preferences:', preferencesError);
       return { success: false, error: 'Failed to save preferences' };
     }
 
-    // Insert project role for the project owner
-    const { error: roleError } = await supabase
-      .from('project_roles')
-      .insert({
-        user_id: userId,
-        project_id: projectId,
-        role: 'owner'
-      });
-
-    if (roleError) {
-      console.error('Error inserting project role:', roleError);
-      return { success: false, error: 'Failed to assign project owner role' };
-    }
-
     // Insert project role for the PM/PO as manager (if different from owner)
+    // Note: Owner role is created automatically by projects-api
     if (pmpoId && pmpoId !== userId) {
-      const { error: pmpoRoleError } = await supabase
-        .from('project_roles')
-        .insert({
-          user_id: pmpoId,
-          project_id: projectId,
-          role: 'manager'
-        });
+      const { error: pmpoRoleError } = await entityApi.call(
+        'data-proxy',
+        'insert',
+        {
+          table: 'project_roles',
+          data: {
+            user_id: pmpoId,
+            project_id: projectId,
+            role: 'manager'
+          }
+        }
+      );
 
       if (pmpoRoleError) {
         console.error('Error inserting PM/PO project role:', pmpoRoleError);

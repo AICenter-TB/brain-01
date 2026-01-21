@@ -97,7 +97,7 @@ const ProjectSetup = () => {
     setStepValid('preferencesValid', true);
   }, []);
 
-  // Handle AI-generated data - only steps 1, 2, 4
+  // Handle AI-generated data - only steps 1 and 2
   const handleAIGenerate = useCallback((data: GeneratedProjectData) => {
     // Set basic info (without pmpoId - user must select)
     setBasicInfo({
@@ -110,26 +110,15 @@ const ProjectSetup = () => {
     setScopeObjectives(data.scopeObjectives);
     setStepValid('scopeValid', true);
 
-    // Don't set team - user must add manually
-    // Step 3 remains empty
-
-    // Set etapas with unique IDs
-    setEtapas(data.etapas.map((etapa) => ({
-      ...etapa,
-      id: crypto.randomUUID(),
-      agentesIA: [],
-      responsavelEmail: ''
-    })));
-    setStepValid('scheduleValid', true);
-
-    // Don't set preferences - user must configure manually
-    // Step 5 remains empty
+    // Don't set team - user must add manually (Step 3)
+    // Don't set schedule - user must configure manually (Step 4)
+    // Don't set preferences - user must configure manually (Step 5)
 
     // Stay on step 1 so user can select PM/PO
     setCurrentStep(1);
-  }, [setBasicInfo, setScopeObjectives, setEtapas, setStepValid, setCurrentStep]);
+  }, [setBasicInfo, setScopeObjectives, setStepValid, setCurrentStep]);
 
-  // Handle clearing AI-generated data
+  // Handle clearing AI-generated data (only clears Steps 1 and 2)
   const handleAIClear = useCallback(() => {
     // Clear basic info
     setBasicInfo({
@@ -152,13 +141,9 @@ const ProjectSetup = () => {
     });
     setStepValid('scopeValid', false);
 
-    // Clear etapas
-    setEtapas([]);
-    setStepValid('scheduleValid', false);
-
     // Go to step 1
     setCurrentStep(1);
-  }, [setBasicInfo, setScopeObjectives, setEtapas, setStepValid, setCurrentStep]);
+  }, [setBasicInfo, setScopeObjectives, setStepValid, setCurrentStep]);
 
   // Load project data when editing - prevent infinite loops with ref
   const dataLoadedRef = useRef(false);
