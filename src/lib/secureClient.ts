@@ -89,9 +89,14 @@ export const secureAuth = {
   /**
    * Login com email e senha
    * Retorna tokens opacos (não o JWT real)
+   * 
+   * ARQUITETURA HÍBRIDA: Além do token opaco, também mantemos uma sessão
+   * Supabase nativa para permitir queries diretas com RLS em tabelas públicas
+   * (como profiles search). O token opaco é usado para operações sensíveis via proxy.
    */
   async signIn(email: string, password: string): Promise<{ success: boolean; error?: string }> {
     try {
+      // 1. Login via proxy para obter tokens opacos (arquitetura keyless)
       const response = await supabase.functions.invoke('auth-proxy', {
         body: { action: 'login', email, password },
       });
@@ -103,8 +108,18 @@ export const secureAuth = {
         };
       }
       
-      // Armazenar tokens opacos
+      // 2. Armazenar tokens opacos
       TokenManager.setTokens(response.data.opaqueToken, response.data.csrfToken);
+      
+      // 3. HÍBRIDO: Também fazer login nativo para permitir queries diretas com RLS
+      // Isso é necessário para componentes que ainda usam supabase client diretamente
+      // (ex: TeamMemberModal, BasicInfoForm para buscar profiles)
+      try {
+        await supabase.auth.signInWithPassword({ email, password });
+      } catch (nativeLoginError) {
+        // Se falhar, não é crítico - as operações via proxy ainda funcionam
+        console.warn('Native Supabase login failed (non-critical):', nativeLoginError);
+      }
       
       return { success: true };
     } catch (error: any) {

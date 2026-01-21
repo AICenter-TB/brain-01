@@ -71,52 +71,33 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const initRef = useRef(false);
 
-  // Buscar roles do usuário via proxy (seguro)
+  // Buscar roles do usuário - usa sessão nativa do Supabase (arquitetura híbrida)
   const fetchUserRoles = useCallback(async (uid: string) => {
     setRolesLoading(true);
     try {
-      // Buscar via profiles-api para manter arquitetura keyless
-      const tokens = getStoredTokens();
-      if (!tokens) {
-        setUserRoles([]);
-        setRolesLoading(false);
-        return;
-      }
-
-      const response = await fetch(
-        `https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/profiles-api`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-opaque-token': tokens.opaqueToken,
-            'x-csrf-token': tokens.csrfToken,
-          },
-          body: JSON.stringify({
-            action: 'ler',
-            id: uid,
-          }),
-        }
-      );
-
-      const result = await response.json();
-      
-      if (result.success && result.data) {
-        // Extrair roles do perfil
-        const profile = result.data;
-        const roles: string[] = [];
-        
-        // Buscar system role via user_roles
-        const rolesResponse = await supabase
+      // Buscar profile e roles diretamente via Supabase (sessão nativa)
+      const [profileResult, rolesResult] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('email, display_name, foto_perfil, user_role, user_type, cargo')
+          .eq('id', uid)
+          .single(),
+        supabase
           .from('user_roles')
           .select('role')
-          .eq('user_id', uid);
-        
-        if (rolesResponse.data) {
-          roles.push(...rolesResponse.data.map(r => r.role));
-        }
-        
-        setUserRoles(roles);
+          .eq('user_id', uid)
+      ]);
+
+      const roles: string[] = [];
+      
+      if (rolesResult.data) {
+        roles.push(...rolesResult.data.map(r => r.role));
+      }
+      
+      setUserRoles(roles);
+
+      if (profileResult.data) {
+        const profile = profileResult.data;
         setUserProfile({
           id: uid,
           email: profile.email,
@@ -128,7 +109,17 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
           systemRole: roles.includes('admin') ? 'admin' : 'user',
         });
       } else {
-        setUserRoles([]);
+        // Se não conseguir carregar o perfil, criar um básico
+        setUserProfile({
+          id: uid,
+          email: null,
+          displayName: null,
+          fotoPerfil: null,
+          userRole: null,
+          userType: null,
+          cargo: null,
+          systemRole: roles.includes('admin') ? 'admin' : 'user',
+        });
       }
     } catch (error) {
       console.error('Error fetching user roles:', error);
