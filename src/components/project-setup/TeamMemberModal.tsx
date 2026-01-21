@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Search, Check } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 
 interface Profile {
   id: string;
@@ -32,38 +32,76 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const debounceRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (open) {
-      fetchProfiles();
+      // Carrega lista inicial ao abrir
+      void fetchProfiles("");
     }
   }, [open]);
 
-  const fetchProfiles = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, display_name, email, cargo, foto_perfil")
-        .order("display_name");
+  useEffect(() => {
+    if (!open) return;
 
-      if (error) throw error;
+    // Debounce para não chamar a Edge Function a cada tecla
+    if (debounceRef.current) {
+      window.clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = window.setTimeout(() => {
+      void fetchProfiles(searchTerm);
+    }, 250);
+
+    return () => {
+      if (debounceRef.current) {
+        window.clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+    };
+  }, [open, searchTerm]);
+
+  const fetchProfiles = async (busca: string) => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      // IMPORTANT: Não usamos supabase-js direto aqui, para evitar depender de sessão nativa.
+      // A listagem vem via Edge Function (profiles-api), que aplica RLS com o JWT real.
+      const { data, error } = await entityApi.call<Profile[]>("profiles-api", "listar", {
+        page: 1,
+        limit: 200,
+        busca: busca?.trim() ? busca.trim() : undefined,
+      });
+
+      if (error) {
+        setProfiles([]);
+        setErrorMessage(error.message || "Erro ao buscar membros.");
+        return;
+      }
+
       setProfiles(data || []);
     } catch (error) {
-      console.error("Error fetching profiles:", error);
+      setProfiles([]);
+      setErrorMessage("Erro ao buscar membros.");
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredProfiles = profiles.filter(profile => {
-    const searchLower = searchTerm.toLowerCase();
-    return (
-      profile.display_name?.toLowerCase().includes(searchLower) ||
-      profile.email?.toLowerCase().includes(searchLower) ||
-      profile.cargo?.toLowerCase().includes(searchLower)
-    );
-  });
+  const filteredProfiles = useMemo(() => {
+    // Quando buscamos via API com `busca`, o backend já filtra.
+    // Mantemos um fallback local (caso `busca` venha vazio).
+    const searchLower = searchTerm.trim().toLowerCase();
+    if (!searchLower) return profiles;
+    return profiles.filter((profile) => {
+      return (
+        profile.display_name?.toLowerCase().includes(searchLower) ||
+        profile.email?.toLowerCase().includes(searchLower) ||
+        profile.cargo?.toLowerCase().includes(searchLower)
+      );
+    });
+  }, [profiles, searchTerm]);
 
   // Group profiles by cargo
   const groupedProfiles = filteredProfiles.reduce((acc, profile) => {
@@ -119,6 +157,10 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
           {loading ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-coral"></div>
+            </div>
+          ) : errorMessage ? (
+            <div className="text-center py-8 text-muted-foreground">
+              {errorMessage}
             </div>
           ) : Object.keys(groupedProfiles).length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
