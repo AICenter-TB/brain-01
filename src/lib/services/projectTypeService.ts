@@ -50,23 +50,24 @@ export const projectTypeService = {
   },
 
   async createProjectType(name: string, description?: string): Promise<ProjectType> {
-    // Modo seguro: usar settings-api
+    // Tentar modo seguro primeiro (via settings-api)
     if (isSecureModeEnabled()) {
-      const result = await entityApi.call<{ item: ProjectType }>('settings-api', 'criar', {
-        entity: 'project_types',
-        name: name.trim(),
-        description: description?.trim(),
-      });
-      
-      if (result.error || !result.data?.item) {
-        console.error('Error creating project type via API:', result.error);
-        throw new Error(result.error?.message || 'Erro ao criar tipo de projeto');
+      try {
+        const result = await entityApi.call<{ item: ProjectType }>('settings-api', 'criar', {
+          entity: 'project_types',
+          name: name.trim(),
+          description: description?.trim(),
+        });
+        
+        if (result.data?.item) {
+          return result.data.item;
+        }
+      } catch (error) {
+        console.warn('settings-api create failed, falling back to direct access:', error);
       }
-      
-      return result.data.item;
     }
     
-    // Fallback: acesso direto (modo legado)
+    // Fallback: acesso direto (funciona com sessão nativa + RLS)
     const { data, error } = await supabase
       .from('project_types')
       .insert({

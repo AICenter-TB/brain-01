@@ -13,6 +13,7 @@ import { basicInfoSchema, type BasicInfoFormData } from "@/lib/validation/projec
 import { useClients } from "@/hooks/useClients";
 import { useProjectTypes } from "@/hooks/useProjectTypes";
 import { useSectors } from "@/hooks/useSectors";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { supabase } from "@/integrations/supabase/client";
 
 interface BasicInfoFormProps {
@@ -28,6 +29,7 @@ const BasicInfoForm = ({
   const {
     toast
   } = useToast();
+  const { userId, userProfile } = useSecureAuth();
   const { clients, isLoading: clientsLoading, createClient } = useClients();
   const { projectTypes, isLoading: projectTypesLoading, createProjectType } = useProjectTypes();
   const { sectors, isLoading: sectorsLoading, createSector } = useSectors();
@@ -66,6 +68,7 @@ const BasicInfoForm = ({
   const watchedValues = watch();
 
   // Load PM/PO users - users with roles that can manage projects (admin, c_level, pm_po)
+  // Auto-select current user if they are in the list
   useEffect(() => {
     const loadPMPOUsers = async () => {
       try {
@@ -77,6 +80,14 @@ const BasicInfoForm = ({
 
         if (error) throw error;
         setPmpoUsers(data || []);
+        
+        // Auto-select current user as PM/PO if they are in the list and no value is set
+        if (!watchedValues.pmpoId && userId && data) {
+          const currentUserInList = data.find(u => u.id === userId);
+          if (currentUserInList) {
+            setValue('pmpoId', userId);
+          }
+        }
       } catch (error) {
         console.error('Error loading PM/PO users:', error);
         toast({
@@ -90,7 +101,7 @@ const BasicInfoForm = ({
     };
 
     loadPMPOUsers();
-  }, []);
+  }, [userId]);
 
   // Communicate validation state and form data to parent
   useEffect(() => {
