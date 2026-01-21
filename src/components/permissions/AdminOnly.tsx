@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 interface AdminOnlyProps {
   children: ReactNode;
@@ -7,7 +7,7 @@ interface AdminOnlyProps {
 }
 
 export default function AdminOnly({ children, fallback = null }: AdminOnlyProps) {
-  const { isAdmin } = useAuth();
+  const { isAdmin } = useSecureAuth();
 
   if (!isAdmin()) {
     return <>{fallback}</>;

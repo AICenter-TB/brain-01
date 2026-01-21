@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from './useAuth';
+import { useSecureAuth } from './useSecureAuth';
 import { toast } from 'sonner';
 
 interface DocumentNotification {
@@ -28,13 +28,13 @@ interface DocumentNotification {
 }
 
 export function useDocumentNotifications() {
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const [notifications, setNotifications] = useState<DocumentNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadNotifications = async () => {
-    if (!user) return;
+    if (!userId) return;
 
     try {
       const { data, error } = await supabase
@@ -45,7 +45,7 @@ export function useDocumentNotifications() {
           projects!inner(nome),
           sender_profile:profiles!document_notifications_sender_id_fkey(display_name, email)
         `)
-        .eq('recipient_id', user.id)
+        .eq('recipient_id', userId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -71,7 +71,7 @@ export function useDocumentNotifications() {
           event: '*',
           schema: 'public',
           table: 'document_notifications',
-          filter: `recipient_id=eq.${user?.id}`
+          filter: `recipient_id=eq.${userId}`
         },
         () => {
           loadNotifications();
@@ -82,7 +82,7 @@ export function useDocumentNotifications() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [userId]);
 
   const markAsRead = async (notificationId: string) => {
     try {
@@ -101,13 +101,13 @@ export function useDocumentNotifications() {
   };
 
   const markAllAsRead = async () => {
-    if (!user) return;
+    if (!userId) return;
 
     try {
       const { error } = await supabase
         .from('document_notifications')
         .update({ read_at: new Date().toISOString() })
-        .eq('recipient_id', user.id)
+        .eq('recipient_id', userId)
         .is('read_at', null);
 
       if (error) throw error;
@@ -125,7 +125,7 @@ export function useDocumentNotifications() {
     documentId: string,
     pmpoId: string
   ) => {
-    if (!user) return;
+    if (!userId) return;
 
     try {
       const { error } = await supabase
@@ -133,7 +133,7 @@ export function useDocumentNotifications() {
         .insert({
           project_id: projectId,
           document_id: documentId,
-          sender_id: user.id,
+          sender_id: userId,
           recipient_id: pmpoId,
           notification_type: 'approval_request',
           status: 'pending'
@@ -153,7 +153,7 @@ export function useDocumentNotifications() {
     status: 'approved' | 'rejected',
     rejectionReason?: string
   ) => {
-    if (!user) return;
+    if (!userId) return;
 
     try {
       const { error } = await supabase
@@ -161,7 +161,7 @@ export function useDocumentNotifications() {
         .insert({
           project_id: projectId,
           document_id: documentId,
-          sender_id: user.id,
+          sender_id: userId,
           recipient_id: senderId,
           notification_type: 'approval_response',
           status,

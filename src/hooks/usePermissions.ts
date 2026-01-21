@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from './useAuth';
+import { useSecureAuth } from './useSecureAuth';
 import { supabase } from '@/integrations/supabase/client';
 
 export type ProjectRole = 'owner' | 'manager' | 'member' | 'viewer' | 'guest';
@@ -17,12 +17,12 @@ interface ProjectRoleData {
 }
 
 export function usePermissions(projectId?: string) {
-  const { user, isAdmin, userRoles } = useAuth();
+  const { userId, userRoles, isAdmin } = useSecureAuth();
   const [userProjectRole, setUserProjectRole] = useState<ProjectRoleData | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!user || !projectId) {
+    if (!userId || !projectId) {
       setUserProjectRole(null);
       return;
     }
@@ -33,7 +33,7 @@ export function usePermissions(projectId?: string) {
         const { data, error } = await supabase
           .from('project_roles')
           .select('role, custom_permissions')
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .eq('project_id', projectId)
           .single();
 
@@ -51,13 +51,13 @@ export function usePermissions(projectId?: string) {
     };
 
     fetchUserProjectRole();
-  }, [user?.id, projectId]); // Use user.id instead of user object to avoid unnecessary re-renders
+  }, [userId, projectId]);
 
   const hasPermission = (permission: Permission): boolean => {
-    if (!user) return false;
+    if (!userId) return false;
     
-    // Check if user is admin using userRoles directly to avoid infinite loops
-    const isUserAdmin = userRoles?.includes('admin') || false;
+    // Check if user is admin
+    const isUserAdmin = isAdmin();
     
     // Admin has full access to everything, including creating stages/agents
     if (isUserAdmin) {
@@ -114,13 +114,13 @@ export function usePermissions(projectId?: string) {
   };
 
   const isProjectOwner = (): boolean => {
-    const isUserAdmin = userRoles?.includes('admin') || false;
+    const isUserAdmin = isAdmin();
     // Admins always have owner-level access to all projects
     return isUserAdmin || userProjectRole?.role === 'owner';
   };
 
   const isProjectManager = (): boolean => {
-    const isUserAdmin = userRoles?.includes('admin') || false;
+    const isUserAdmin = isAdmin();
     // Admins always have manager-level access to all projects
     return isUserAdmin || ['owner', 'manager'].includes(userProjectRole?.role || '');
   };

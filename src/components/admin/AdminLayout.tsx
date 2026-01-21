@@ -9,7 +9,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -24,7 +24,7 @@ interface AdminLayoutProps {
 
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const location = useLocation();
-  const { signOut } = useAuth();
+  const { signOut } = useSecureAuth();
 
   return (
     <div className="min-h-screen bg-background">

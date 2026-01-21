@@ -9,7 +9,7 @@ import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
 import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 const Messages = () => {
   const { id: projectId } = useParams<{ id: string }>();
@@ -18,7 +18,7 @@ const Messages = () => {
   const [isProjectOwner, setIsProjectOwner] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [projectName, setProjectName] = useState<string>('');
-  const { isAdmin } = useAuth();
+  const { isAdmin, userId } = useSecureAuth();
   
   const {
     blocks,
@@ -40,10 +40,7 @@ const Messages = () => {
   // Verificar se usuário é dono do projeto e buscar nome
   useEffect(() => {
     const checkProjectOwner = async () => {
-      if (!projectId) return;
-      
-      const { data: user } = await supabase.auth.getUser();
-      if (!user.user) return;
+      if (!projectId || !userId) return;
 
       const { data: project } = await supabase
         .from('projects')
@@ -51,12 +48,12 @@ const Messages = () => {
         .eq('id', projectId)
         .single();
 
-      setIsProjectOwner(project?.user_id === user.user.id);
+      setIsProjectOwner(project?.user_id === userId);
       if (project?.nome) setProjectName(project.nome);
     };
 
     checkProjectOwner();
-  }, [projectId]);
+  }, [projectId, userId]);
 
   // Criar bloco geral apenas se for admin ou dono do projeto
   useEffect(() => {

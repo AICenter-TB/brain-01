@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { FileText, Upload, Loader2, Trash2 } from 'lucide-react';
@@ -32,7 +32,7 @@ interface UploadedDocument {
 
 export function DocumentUpload({ projectId }: DocumentUploadProps) {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -70,7 +70,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!projectId || !user) {
+    if (!projectId || !userId) {
       toast({
         title: "Erro",
         description: "Projeto ou usuário não identificado",
@@ -101,7 +101,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
         .from('project_uploaded_documents')
         .insert({
           project_id: projectId,
-          user_id: user.id,
+          user_id: userId,
           title: file.name,
           file_path: filePath,
           file_type: file.type || 'text/plain',

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 export function useProjectActionsGenerator() {
   const [isGenerating, setIsGenerating] = useState(false);
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
 
   const generateActionsForProject = async (projectId: string) => {
-    if (!user || !projectId) return;
+    if (!userId || !projectId) return;
 
     try {
       setIsGenerating(true);

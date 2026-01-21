@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 export interface Agent {
   id: string;
@@ -99,10 +99,10 @@ export interface ProjectDetails {
 }
 
 export function useProjectDetails(projectId: string) {
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
 
   const fetchProjectDetails = async (): Promise<ProjectDetails> => {
-    if (!user || !projectId) {
+    if (!userId || !projectId) {
       throw new Error('User or project ID not available');
     }
 
@@ -111,7 +111,7 @@ export function useProjectDetails(projectId: string) {
       .from('project_roles')
       .select('id')
       .eq('project_id', projectId)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .maybeSingle();
 
     // Fetch project with all related data
@@ -241,9 +241,9 @@ export function useProjectDetails(projectId: string) {
   };
 
   const { data: project, isLoading, error, refetch } = useQuery({
-    queryKey: ['project-details', projectId, user?.id],
+    queryKey: ['project-details', projectId, userId],
     queryFn: fetchProjectDetails,
-    enabled: !!user && !!projectId,
+    enabled: !!userId && !!projectId,
     staleTime: 5 * 60 * 1000, // Cache por 5 minutos
     gcTime: 10 * 60 * 1000, // Garbage collection após 10 minutos
     retry: 1,

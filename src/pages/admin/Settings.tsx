@@ -20,7 +20,7 @@ import {
   LogOut
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
 
 interface SystemSettings {
@@ -55,7 +55,7 @@ export default function AdminSettings() {
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { signOut } = useAuth();
+  const { signOut } = useSecureAuth();
 
   useEffect(() => {
     loadDbStats();
