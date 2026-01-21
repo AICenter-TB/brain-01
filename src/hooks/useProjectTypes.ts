@@ -19,45 +19,6 @@ export function useProjectTypes() {
     }
   };
 
-  const createProjectType = async (name: string, description?: string): Promise<ProjectType | null> => {
-    try {
-      const newProjectType = await projectTypeService.createProjectType(name, description);
-      toast.success('Project type created successfully');
-      await loadProjectTypes();
-      return newProjectType;
-    } catch (error) {
-      console.error('Error creating project type:', error);
-      toast.error('Failed to create project type');
-      return null;
-    }
-  };
-
-  const updateProjectType = async (id: string, name: string, description?: string): Promise<boolean> => {
-    try {
-      await projectTypeService.updateProjectType(id, name, description);
-      toast.success('Project type updated successfully');
-      await loadProjectTypes();
-      return true;
-    } catch (error) {
-      console.error('Error updating project type:', error);
-      toast.error('Failed to update project type');
-      return false;
-    }
-  };
-
-  const deleteProjectType = async (id: string): Promise<boolean> => {
-    try {
-      await projectTypeService.deleteProjectType(id);
-      toast.success('Project type deleted successfully');
-      await loadProjectTypes();
-      return true;
-    } catch (error) {
-      console.error('Error deleting project type:', error);
-      toast.error('Failed to delete project type');
-      return false;
-    }
-  };
-
   useEffect(() => {
     loadProjectTypes();
   }, []);
@@ -65,9 +26,6 @@ export function useProjectTypes() {
   return {
     projectTypes,
     isLoading,
-    createProjectType,
-    updateProjectType,
-    deleteProjectType,
     refreshProjectTypes: loadProjectTypes
   };
 }
