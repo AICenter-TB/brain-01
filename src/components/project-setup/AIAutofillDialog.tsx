@@ -43,12 +43,6 @@ export interface GeneratedProjectData {
     dataInicio: string;
     dataFimPrevista: string;
   };
-  etapas: Array<{
-    nome: string;
-    descricao: string;
-    inicio: string;
-    fimPrevisto: string;
-  }>;
 }
 
 export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDialogProps) {
@@ -118,7 +112,7 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
 
       toast({
         title: "Project data generated!",
-        description: "Steps 1, 2 and 4 have been filled. Complete Team (3) and Preferences (5) manually.",
+        description: "Steps 1 and 2 have been filled. Complete the remaining steps manually.",
       });
     } catch (error) {
       console.error("Error generating project:", error);
@@ -249,7 +243,7 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
             AI Project Assistant
           </DialogTitle>
           <DialogDescription>
-            Describe your project idea and our AI will fill in steps 1, 2 and 4 for you. You'll need to complete Team and Preferences manually.
+            Describe your project idea and our AI will fill in Steps 1 (Basic Info) and 2 (Scope & Objectives) for you. Complete the remaining steps manually.
           </DialogDescription>
         </DialogHeader>
 
@@ -317,7 +311,7 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
         <AlertDialogHeader>
           <AlertDialogTitle>Clear AI-generated data?</AlertDialogTitle>
           <AlertDialogDescription>
-            This will reset all fields that were filled by the AI assistant (Basic Info, Scope & Objectives, and Stages). This action cannot be undone.
+            This will reset all fields that were filled by the AI assistant (Basic Info and Scope & Objectives). This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
