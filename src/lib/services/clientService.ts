@@ -1,7 +1,8 @@
 /**
  * clientService - Serviço para gerenciamento de clientes
  * 
- * Arquitetura Keyless: utiliza settings-api para operações CRUD
+ * ARQUITETURA HÍBRIDA: Tenta usar settings-api primeiro,
+ * com fallback para acesso direto via Supabase client.
  */
 
 import { supabase } from "@/integrations/supabase/client";
@@ -17,21 +18,22 @@ export interface Client {
 
 export const clientService = {
   async getClients(): Promise<Client[]> {
-    // Modo seguro: usar settings-api
+    // Tentar modo seguro primeiro
     if (isSecureModeEnabled()) {
-      const result = await entityApi.call<{ clients: Client[] }>('settings-api', 'listar', {
-        entity: 'clients',
-      });
-      
-      if (result.error) {
-        console.error('Error fetching clients via API:', result.error);
-        throw new Error(result.error?.message || 'Erro ao buscar clientes');
+      try {
+        const result = await entityApi.call<{ clients: Client[] }>('settings-api', 'listar', {
+          entity: 'clients',
+        });
+        
+        if (result.data?.clients) {
+          return result.data.clients;
+        }
+      } catch (error) {
+        console.warn('settings-api failed, falling back to direct access:', error);
       }
-      
-      return result.data?.clients || [];
     }
     
-    // Fallback: acesso direto (modo legado)
+    // Fallback: acesso direto (funciona com sessão nativa)
     const { data, error } = await supabase
       .from('clients')
       .select('*')

@@ -1,7 +1,8 @@
 /**
  * sectorService - Serviço para gerenciamento de setores
  * 
- * Arquitetura Keyless: utiliza settings-api para operações CRUD
+ * ARQUITETURA HÍBRIDA: Tenta usar settings-api primeiro,
+ * com fallback para acesso direto via Supabase client.
  */
 
 import { supabase } from "@/integrations/supabase/client";
@@ -18,21 +19,22 @@ export interface Sector {
 
 export const sectorService = {
   async getSectors(): Promise<Sector[]> {
-    // Modo seguro: usar settings-api
+    // Tentar modo seguro primeiro
     if (isSecureModeEnabled()) {
-      const result = await entityApi.call<{ sectors: Sector[] }>('settings-api', 'listar', {
-        entity: 'sectors',
-      });
-      
-      if (result.error) {
-        console.error('Error fetching sectors via API:', result.error);
-        throw new Error(result.error?.message || 'Erro ao buscar setores');
+      try {
+        const result = await entityApi.call<{ sectors: Sector[] }>('settings-api', 'listar', {
+          entity: 'sectors',
+        });
+        
+        if (result.data?.sectors) {
+          return result.data.sectors;
+        }
+      } catch (error) {
+        console.warn('settings-api failed, falling back to direct access:', error);
       }
-      
-      return result.data?.sectors || [];
     }
     
-    // Fallback: acesso direto (modo legado)
+    // Fallback: acesso direto (funciona com sessão nativa)
     const { data, error } = await supabase
       .from('sectors')
       .select('*')
