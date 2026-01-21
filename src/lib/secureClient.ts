@@ -162,8 +162,22 @@ export const secureAuth = {
   
   /**
    * Validar sessão atual
+   * Retorna dados completos do usuário do auth-proxy
    */
-  async validateSession(): Promise<{ valid: boolean; userId?: string }> {
+  async validateSession(): Promise<{ 
+    valid: boolean; 
+    userId?: string;
+    user?: {
+      id: string;
+      email?: string;
+      displayName?: string;
+      fotoPerfil?: string | null;
+      userRole?: string;
+      userType?: string;
+      cargo?: string | null;
+      systemRole?: string;
+    };
+  }> {
     const tokens = TokenManager.getTokens();
     
     if (!tokens) {
@@ -184,7 +198,11 @@ export const secureAuth = {
         if (response.data.csrfToken) {
           TokenManager.setTokens(tokens.opaqueToken, response.data.csrfToken);
         }
-        return { valid: true, userId: response.data.userId };
+        return { 
+          valid: true, 
+          userId: response.data.userId,
+          user: response.data.user,
+        };
       }
       
       // Sessão inválida, limpar tokens
