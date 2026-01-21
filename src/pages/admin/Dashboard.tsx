@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Users, Bot, Shield, MessageSquare } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
 import { toast } from 'sonner';
 
@@ -21,7 +21,7 @@ interface RecentActivity {
 }
 
 export default function AdminDashboard() {
-  const { user } = useAuth();
+  const { userProfile } = useSecureAuth();
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
     activeAgents: 0,
@@ -130,7 +130,7 @@ export default function AdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
           <p className="text-muted-foreground">
-            Welcome back, {user?.email}. Here's what's happening in your system.
+            Welcome back, {userProfile?.email || 'Admin'}. Here's what's happening in your system.
           </p>
         </div>
 

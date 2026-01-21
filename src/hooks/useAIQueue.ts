@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from './useAuth';
+import { useSecureAuth } from './useSecureAuth';
 
 interface QueueItem {
   id: string;
@@ -17,7 +17,7 @@ interface UseAIQueueOptions {
 }
 
 export function useAIQueue(options: UseAIQueueOptions = {}) {
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [currentItemId, setCurrentItemId] = useState<string | null>(null);
   const [progress, setProgress] = useState<'waiting' | 'processing' | 'done' | 'error' | null>(null);
@@ -126,7 +126,7 @@ export function useAIQueue(options: UseAIQueueOptions = {}) {
     functionType: string,
     payload: Record<string, any>
   ): Promise<string | null> => {
-    if (!user?.id) {
+    if (!userId) {
       setError('User not authenticated');
       return null;
     }
@@ -140,7 +140,7 @@ export function useAIQueue(options: UseAIQueueOptions = {}) {
       const { data, error: insertError } = await supabase
         .from('ai_request_queue')
         .insert({
-          user_id: user.id,
+          user_id: userId,
           function_name: functionName,
           function_type: functionType,
           payload,
@@ -169,7 +169,7 @@ export function useAIQueue(options: UseAIQueueOptions = {}) {
       onError?.(errorMessage);
       return null;
     }
-  }, [user?.id, priority, maxRetries, startWorkerPolling, onError]);
+  }, [userId, priority, maxRetries, startWorkerPolling, onError]);
 
   // Get user-friendly status message
   const getStatusMessage = useCallback(() => {

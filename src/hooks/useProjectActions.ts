@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 export interface ProjectAction {
   id: string;
@@ -25,7 +25,7 @@ export function useProjectActions(projectId: string) {
   const [actions, setActions] = useState<ProjectAction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
 
   const updateActionStatus = async (actionId: string, status: string) => {
     try {
@@ -48,7 +48,7 @@ export function useProjectActions(projectId: string) {
   };
 
   const fetchProjectActions = async () => {
-    if (!user || !projectId) return;
+    if (!userId || !projectId) return;
 
     try {
       setIsLoading(true);
@@ -111,7 +111,7 @@ export function useProjectActions(projectId: string) {
 
   useEffect(() => {
     fetchProjectActions();
-  }, [user, projectId]);
+  }, [userId, projectId]);
 
   return {
     actions,

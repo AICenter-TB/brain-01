@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from './useAuth';
+import { useSecureAuth } from './useSecureAuth';
 import { useUserProfile } from './useUserProfile';
 import { supabase } from '@/integrations/supabase/client';
 
 export function useProjectOwnership(projectId?: string) {
-  const { user } = useAuth();
+  const { userId } = useSecureAuth();
   const { isAdmin, userRole } = useUserProfile();
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user || !projectId) {
+    if (!userId || !projectId) {
       setIsOwner(false);
       setLoading(false);
       return;
@@ -27,7 +27,7 @@ export function useProjectOwnership(projectId?: string) {
 
         if (error) throw error;
 
-        setIsOwner(data.user_id === user.id);
+        setIsOwner(data.user_id === userId);
       } catch (error) {
         console.error('Error checking project ownership:', error);
         setIsOwner(false);
@@ -37,7 +37,7 @@ export function useProjectOwnership(projectId?: string) {
     };
 
     checkOwnership();
-  }, [user?.id, projectId]);
+  }, [userId, projectId]);
 
   // Determina se o usuário pode editar (owner ou admin)
   const canEdit = isOwner || isAdmin;
