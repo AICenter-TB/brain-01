@@ -7,11 +7,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { useSectors } from '@/hooks/useSectors';
+import { useSectorsAdmin } from '@/hooks/admin/useSectorsAdmin';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 export function SectorsManagement() {
-  const { sectors, isLoading, createSector, updateSector, deleteSector } = useSectors();
+  const { sectors, isLoading, createSector, updateSector, deleteSector } = useSectorsAdmin();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingSector, setEditingSector] = useState<any>(null);
   const [formData, setFormData] = useState({ name: '', description: '' });

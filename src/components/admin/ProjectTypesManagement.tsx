@@ -7,11 +7,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { useProjectTypes } from '@/hooks/useProjectTypes';
+import { useProjectTypesAdmin } from '@/hooks/admin/useProjectTypesAdmin';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 export function ProjectTypesManagement() {
-  const { projectTypes, isLoading, createProjectType, updateProjectType, deleteProjectType } = useProjectTypes();
+  const { projectTypes, isLoading, createProjectType, updateProjectType, deleteProjectType } = useProjectTypesAdmin();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingType, setEditingType] = useState<any>(null);
   const [formData, setFormData] = useState({ name: '', description: '' });
