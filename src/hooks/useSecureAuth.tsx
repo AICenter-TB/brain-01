@@ -14,7 +14,6 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
 import { secureAuth } from '@/lib/secureClient';
-import { supabase } from '@/integrations/supabase/client';
 
 // Tipos exportados para compatibilidade
 export interface UserProfile {
@@ -71,62 +70,54 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const initRef = useRef(false);
 
-  // Buscar roles do usuário - usa sessão nativa do Supabase (arquitetura híbrida)
-  const fetchUserRoles = useCallback(async (uid: string) => {
-    setRolesLoading(true);
-    try {
-      // Buscar profile e roles diretamente via Supabase (sessão nativa)
-      const [profileResult, rolesResult] = await Promise.all([
-        supabase
-          .from('profiles')
-          .select('email, display_name, foto_perfil, user_role, user_type, cargo')
-          .eq('id', uid)
-          .single(),
-        supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', uid)
-      ]);
-
-      const roles: string[] = [];
-      
-      if (rolesResult.data) {
-        roles.push(...rolesResult.data.map(r => r.role));
-      }
+  // Buscar roles do usuário usando dados do auth-proxy (arquitetura keyless)
+  // Não fazemos chamadas diretas ao Supabase para evitar erros de RLS
+  const setUserFromValidation = useCallback((validationData: {
+    userId: string;
+    user?: {
+      id: string;
+      email?: string;
+      displayName?: string;
+      fotoPerfil?: string | null;
+      userRole?: string;
+      userType?: string;
+      cargo?: string | null;
+      systemRole?: string;
+    };
+  }) => {
+    const user = validationData.user;
+    
+    if (user) {
+      const systemRole = user.systemRole || 'user';
+      const roles: string[] = systemRole === 'admin' ? ['admin'] : ['user'];
       
       setUserRoles(roles);
-
-      if (profileResult.data) {
-        const profile = profileResult.data;
-        setUserProfile({
-          id: uid,
-          email: profile.email,
-          displayName: profile.display_name,
-          fotoPerfil: profile.foto_perfil,
-          userRole: profile.user_role,
-          userType: profile.user_type,
-          cargo: profile.cargo,
-          systemRole: roles.includes('admin') ? 'admin' : 'user',
-        });
-      } else {
-        // Se não conseguir carregar o perfil, criar um básico
-        setUserProfile({
-          id: uid,
-          email: null,
-          displayName: null,
-          fotoPerfil: null,
-          userRole: null,
-          userType: null,
-          cargo: null,
-          systemRole: roles.includes('admin') ? 'admin' : 'user',
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching user roles:', error);
-      setUserRoles([]);
-    } finally {
-      setRolesLoading(false);
+      setUserProfile({
+        id: validationData.userId,
+        email: user.email || null,
+        displayName: user.displayName || null,
+        fotoPerfil: user.fotoPerfil || null,
+        userRole: user.userRole || null,
+        userType: user.userType || null,
+        cargo: user.cargo || null,
+        systemRole: systemRole,
+      });
+    } else {
+      // Fallback mínimo
+      setUserRoles(['user']);
+      setUserProfile({
+        id: validationData.userId,
+        email: null,
+        displayName: null,
+        fotoPerfil: null,
+        userRole: null,
+        userType: null,
+        cargo: null,
+        systemRole: 'user',
+      });
     }
+    
+    setRolesLoading(false);
   }, []);
 
   // Validar sessão
@@ -170,15 +161,14 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     const initialize = async () => {
       // Verificar se há tokens armazenados
       if (secureAuth.isAuthenticated()) {
+        setRolesLoading(true);
         const result = await secureAuth.validateSession();
         
         if (mounted && result.valid && result.userId) {
           setIsAuthenticated(true);
           setUserId(result.userId);
-          // Usar setTimeout para evitar deadlock
-          setTimeout(() => {
-            if (mounted) fetchUserRoles(result.userId!);
-          }, 0);
+          // Usar dados do auth-proxy diretamente
+          setUserFromValidation({ userId: result.userId, user: result.user });
         }
       }
       
@@ -192,7 +182,7 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     return () => {
       mounted = false;
     };
-  }, [fetchUserRoles]);
+  }, [setUserFromValidation]);
 
   // Setup de validação e refresh periódicos
   useEffect(() => {
@@ -221,33 +211,34 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
   // Sign in
   const signIn = useCallback(async (email: string, password: string): Promise<{ error: any }> => {
     setLoading(true);
+    setRolesLoading(true);
     
     try {
       const result = await secureAuth.signIn(email, password);
       
       if (result.success) {
-        // Validar a sessão recém-criada para obter o userId
+        // Validar a sessão recém-criada para obter o userId e dados do usuário
         const validation = await secureAuth.validateSession();
         
         if (validation.valid && validation.userId) {
           setIsAuthenticated(true);
           setUserId(validation.userId);
-          // Usar setTimeout para evitar deadlock
-          setTimeout(() => {
-            fetchUserRoles(validation.userId!);
-          }, 0);
+          // Usar dados do auth-proxy diretamente
+          setUserFromValidation({ userId: validation.userId, user: validation.user });
           setLoading(false);
           return { error: null };
         }
       }
       
+      setRolesLoading(false);
       setLoading(false);
       return { error: { message: result.error || 'Login failed' } };
     } catch (error: any) {
+      setRolesLoading(false);
       setLoading(false);
       return { error: { message: error.message } };
     }
-  }, [fetchUserRoles]);
+  }, [setUserFromValidation]);
 
   // Sign out
   const signOut = useCallback(async () => {

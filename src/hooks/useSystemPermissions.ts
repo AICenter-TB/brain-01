@@ -39,34 +39,10 @@ export function useSystemPermissions(): UseSystemPermissionsReturn {
   // Usar useSecureAuth (arquitetura keyless)
   const { userId, isAuthenticated, loading: authLoading, userProfile } = useSecureAuth();
 
-  // Fetch user role from profiles
-  const { data: profileData, isLoading: profileLoading } = useQuery({
-    queryKey: ['user-role', userId],
-    queryFn: async () => {
-      if (!userId) return null;
-      
-      // Se já temos o userProfile do SecureAuth, usar ele
-      if (userProfile?.userRole) {
-        return userProfile.userRole as UserRole;
-      }
-      
-      // Fallback: buscar do banco (via RLS)
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('user_role')
-        .eq('id', userId)
-        .single();
-
-      if (error) {
-        console.error('Error fetching user role:', error);
-        return null;
-      }
-      
-      return data?.user_role as UserRole | null;
-    },
-    enabled: !!userId && isAuthenticated && !authLoading,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+  // User role vem diretamente do SecureAuth (arquitetura keyless)
+  // Não fazemos chamadas diretas ao Supabase para evitar erros de RLS
+  const profileData = userProfile?.userRole as UserRole | null;
+  const profileLoading = false;
 
   // Fetch permissions from database (using the function)
   const { data: permissionsData, isLoading: permissionsLoading } = useQuery({

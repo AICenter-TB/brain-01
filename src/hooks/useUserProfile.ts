@@ -2,13 +2,13 @@
  * useUserProfile - Hook para perfil do usuário com arquitetura Keyless
  * 
  * Utiliza useSecureAuth para obter dados do usuário.
- * Busca dados adicionais do perfil via profiles-api.
+ * Não faz chamadas diretas ao Supabase para evitar erros de RLS.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSecureAuth } from './useSecureAuth';
-import { supabase } from '@/integrations/supabase/client';
 import { UserRole, roleHasPermission } from '@/lib/types/permissions';
+import { entityApi } from '@/lib/secureClient';
 
 interface UserProfile {
   id: string;
@@ -20,54 +20,33 @@ interface UserProfile {
   foto_perfil?: string | null;
 }
 
-const fetchUserProfile = async (userId: string): Promise<UserProfile | null> => {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, display_name, email, user_role, cargo, bio, foto_perfil')
-    .eq('id', userId)
-    .single();
-
-  if (error) throw error;
-  
-  return data ? {
-    ...data,
-    user_role: (data.user_role as UserRole) || 'especialista'
-  } : null;
-};
-
 export function useUserProfile() {
   // Usar useSecureAuth (arquitetura keyless)
-  const { userId, isAuthenticated, loading: authLoading, userProfile: secureProfile } = useSecureAuth();
+  const { userId, isAuthenticated, loading: authLoading, userProfile: secureProfile, rolesLoading } = useSecureAuth();
   const queryClient = useQueryClient();
 
-  const { data: profile, isLoading: profileLoading, error } = useQuery({
-    queryKey: ['user-profile', userId],
-    queryFn: () => fetchUserProfile(userId!),
-    enabled: !!userId && isAuthenticated && !authLoading,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    // Usar dados do SecureAuth como initialData se disponível
-    initialData: secureProfile ? {
-      id: secureProfile.id,
-      display_name: secureProfile.displayName,
-      email: secureProfile.email,
-      user_role: (secureProfile.userRole as UserRole) || 'especialista',
-      cargo: secureProfile.cargo,
-      bio: null,
-      foto_perfil: secureProfile.fotoPerfil,
-    } : undefined,
-  });
+  // Construir profile a partir dos dados do SecureAuth (evita chamadas diretas ao Supabase)
+  const profile: UserProfile | null = secureProfile ? {
+    id: secureProfile.id,
+    display_name: secureProfile.displayName,
+    email: secureProfile.email,
+    user_role: (secureProfile.userRole as UserRole) || 'especialista',
+    cargo: secureProfile.cargo,
+    bio: null,
+    foto_perfil: secureProfile.fotoPerfil,
+  } : null;
 
   const updateUserRoleMutation = useMutation({
     mutationFn: async (newUserRole: UserRole) => {
       if (!userId) throw new Error('No user');
 
-      const { error } = await supabase
-        .from('profiles')
-        .update({ user_role: newUserRole as any })
-        .eq('id', userId);
+      // Usar profiles-api para atualizar (arquitetura keyless)
+      const { error } = await entityApi.call('profiles-api', 'atualizar', {
+        id: userId,
+        userRole: newUserRole,
+      });
 
-      if (error) throw error;
+      if (error) throw new Error(error.message || 'Erro ao atualizar role');
       return newUserRole;
     },
     onSuccess: () => {
@@ -91,8 +70,8 @@ export function useUserProfile() {
 
   return {
     profile: profile ?? null,
-    loading: authLoading || profileLoading,
-    error: error ? (error instanceof Error ? error.message : 'Failed to fetch profile') : null,
+    loading: authLoading || rolesLoading,
+    error: null,
     updateUserRole,
     // Permission checks based on new system
     isAdmin: userRole === 'admin',
