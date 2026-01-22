@@ -512,13 +512,14 @@ export const entityApi = {
     }
   },
   
-  // Projects API
+  // Projects API (ações em português: criar, ler, atualizar, deletar, listar)
   projects: {
-    list: () => entityApi.call('projects-api', 'list'),
-    get: (id: string) => entityApi.call('projects-api', 'read', { id }),
-    create: (data: Record<string, any>) => entityApi.call('projects-api', 'create', data),
-    update: (id: string, data: Record<string, any>) => entityApi.call('projects-api', 'update', { id, ...data }),
-    delete: (id: string) => entityApi.call('projects-api', 'delete', { id }),
+    list: (params?: { page?: number; limit?: number; status?: string; cliente?: string; busca?: string }) => 
+      entityApi.call('projects-api', 'listar', params || {}),
+    get: (id: string) => entityApi.call('projects-api', 'ler', { id }),
+    create: (data: Record<string, any>) => entityApi.call('projects-api', 'criar', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('projects-api', 'atualizar', { id, ...data }),
+    delete: (id: string) => entityApi.call('projects-api', 'deletar', { id }),
   },
   
   // Profiles API (ações em português: ler, atualizar, listar)
