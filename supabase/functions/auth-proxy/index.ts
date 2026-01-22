@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
         return await handleLogin(supabaseAdmin, body as LoginRequest, userAgent, ipAddress)
       
       case 'logout':
-        return await handleLogout(supabaseAdmin, body as LogoutRequest)
+        return await handleLogout(supabaseAdmin, body as LogoutRequest, userAgent, ipAddress)
       
       case 'refresh':
         return await handleRefresh(supabaseAdmin, body as RefreshRequest, userAgent, ipAddress)
@@ -432,14 +432,29 @@ async function handleLogin(
   }
 
   // Registrar login bem-sucedido no auth_logs
-  await supabaseAdmin.from('auth_logs').insert({
-    user_id: authData.user.id,
-    email: request.email,
-    // IMPORTANTE: manter compatível com o Admin (filtro espera 'login'/'logout')
-    event_type: 'login',
-    user_agent: truncateString(userAgent, 500),
-    ip_address: ipAddress
-  })
+  // IMPORTANT: nunca falhar o login por erro de auditoria, mas sempre logar o erro.
+  try {
+    const { error: authLogError } = await supabaseAdmin.from('auth_logs').insert({
+      user_id: authData.user.id,
+      email: request.email,
+      // IMPORTANTE: manter compatível com o Admin (filtro espera 'login'/'logout')
+      event_type: 'login',
+      user_agent: truncateString(userAgent, 500),
+      ip_address: ipAddress,
+    })
+
+    if (authLogError) {
+      secureLog('Login audit log insert failed', {
+        userId: authData.user.id,
+        error: authLogError.message,
+      })
+    }
+  } catch (e) {
+    secureLog('Login audit log exception', {
+      userId: authData.user.id,
+      error: (e as any)?.message || 'unknown',
+    })
+  }
 
   secureLog('Login successful', { userId: authData.user.id })
 
@@ -461,7 +476,9 @@ async function handleLogin(
  */
 async function handleLogout(
   supabaseAdmin: ReturnType<typeof createClient>,
-  request: LogoutRequest
+  request: LogoutRequest,
+  userAgent: string,
+  ipAddress: string | null
 ): Promise<Response> {
   const validation = validateRequiredFields(request, ['opaqueToken'])
   if (!validation.valid) {
@@ -495,16 +512,26 @@ async function handleLogout(
       .eq('id', session.user_id)
       .maybeSingle()
 
-    await supabaseAdmin.from('auth_logs').insert({
+    const { error: authLogError } = await supabaseAdmin.from('auth_logs').insert({
       user_id: session.user_id,
       email: profile?.email || 'unknown',
       event_type: 'logout',
-      user_agent: null,
-      ip_address: null,
+      user_agent: truncateString(userAgent, 500),
+      ip_address: ipAddress,
     })
+
+    if (authLogError) {
+      secureLog('Logout audit log insert failed', {
+        userId: session.user_id,
+        error: authLogError.message,
+      })
+    }
   } catch (e) {
     // Não falhar logout por erro de auditoria
-    secureLog('Logout audit log failed', { error: (e as any)?.message || 'unknown' })
+    secureLog('Logout audit log exception', {
+      userId: session.user_id,
+      error: (e as any)?.message || 'unknown',
+    })
   }
 
   // Fazer logout no Supabase Auth também
