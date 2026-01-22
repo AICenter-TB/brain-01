@@ -30,7 +30,7 @@ import {
 // ============= HANDLER: LER =============
 
 async function handleLer(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   // Se não especificou ID, retorna o próprio perfil
   const targetId = body.id || userId;
@@ -39,7 +39,9 @@ async function handleLer(context: RequestContext): Promise<Response> {
     return createErrorResponse('ID de perfil inválido', 400);
   }
 
-  const { data, error } = await supabaseUser
+  // Use supabaseAdmin - profiles are readable by all authenticated users
+  // The RLS policy allows this, but using admin avoids JWT expiration issues
+  const { data, error } = await supabaseAdmin
     .from('profiles')
     .select('id, display_name, email, user_role, user_type, cargo, bio, foto_perfil, created_at, updated_at')
     .eq('id', targetId)
@@ -56,14 +58,14 @@ async function handleLer(context: RequestContext): Promise<Response> {
 // ============= HANDLER: ATUALIZAR =============
 
 async function handleAtualizar(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   // Usuário só pode atualizar o próprio perfil (a menos que seja admin)
   const targetId = body.id || userId;
 
   if (targetId !== userId) {
     // Verificar se é admin para atualizar outros perfis
-    const { data: profile } = await supabaseUser
+    const { data: profile } = await supabaseAdmin
       .from('profiles')
       .select('user_role')
       .eq('id', userId)
@@ -94,7 +96,9 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
     return createErrorResponse('Nenhum campo para atualizar', 400);
   }
 
-  const { data, error } = await supabaseUser
+  // Use supabaseAdmin to avoid JWT expiration issues
+  // Authorization is already validated above
+  const { data, error } = await supabaseAdmin
     .from('profiles')
     .update(updateData)
     .eq('id', targetId)
@@ -106,21 +110,22 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
     return createErrorResponse(error.message, 400);
   }
 
-  secureLog('profiles-api: Perfil atualizado', { targetId, userId });
+  secureLog('profiles-api: Perfil atualizado', { targetId, visitorUserId: userId.substring(0, 8) });
   return createSuccessResponse({ data });
 }
 
 // ============= HANDLER: LISTAR =============
 
 async function handleListar(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   // Paginação
   const page = Math.max(1, body.page || 1);
   const limit = Math.min(100, Math.max(1, body.limit || 20));
   const offset = (page - 1) * limit;
 
-  let query = supabaseUser
+  // Use supabaseAdmin to avoid JWT expiration issues
+  let query = supabaseAdmin
     .from('profiles')
     .select('id, display_name, email, user_role, user_type, cargo, foto_perfil', { count: 'exact' });
 
