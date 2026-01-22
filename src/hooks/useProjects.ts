@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
-import { entityApi, useSecureMode } from '@/lib/secureClient';
+import { entityApi, useSecureMode, secureClient } from '@/lib/secureClient';
 
 export interface Project {
   id: string;
@@ -103,19 +103,21 @@ export function useProjects() {
   }, [processProjectData]);
 
   /**
-   * Busca projetos via Supabase direto (modo legado - para realtime)
+   * Busca projetos via secureClient (modo legado - para realtime)
+   * Usa o proxy para garantir que RLS funcione com tokens opacos
    */
   const fetchProjectsLegacy = useCallback(async () => {
-    console.log('[useProjects] Fetching via Supabase (legacy mode for realtime)');
+    console.log('[useProjects] Fetching via secureClient (proxy mode)');
     
-    const { data: projectsData, error: projectsError } = await supabase
+    const { data: projectsData, error: projectsError } = await secureClient
       .from('projects')
       .select(`
         *,
         project_team_members:project_team_members(*),
         project_stages:project_stages(*)
       `)
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .execute();
 
     if (projectsError) {
       throw projectsError;
