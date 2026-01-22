@@ -1,6 +1,6 @@
 import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { secureClient } from "@/lib/secureClient";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,8 +19,9 @@ export default function MyProjects() {
     queryFn: async () => {
       if (!userId) return [];
       
-      // Get projects where user is the owner
-      const { data: ownedProjects, error: ownedError } = await supabase
+      // Usar secureClient (proxy) para respeitar RLS com token opaco
+      // Buscar projetos onde o usuário é owner, pm_po ou membro
+      const { data: ownedProjects, error: ownedError } = await secureClient
         .from('projects')
         .select(`
           id,
@@ -36,51 +37,16 @@ export default function MyProjects() {
             email
           )
         `)
-        .eq('user_id', userId)
-        .order('updated_at', { ascending: false });
+        .order('updated_at', { ascending: false })
+        .execute();
 
-      if (ownedError) throw ownedError;
+      if (ownedError) {
+        console.error('[MyProjects] Error fetching projects:', ownedError);
+        throw ownedError;
+      }
 
-      // Get projects where user is a team member
-      const userEmail = userProfile?.email;
-      if (!userEmail) return ownedProjects || [];
-
-      const { data: memberProjects, error: memberError } = await supabase
-        .from('project_team_members')
-        .select(`
-          project_id,
-          projects (
-            id,
-            nome,
-            descricao,
-            status,
-            cliente,
-            created_at,
-            updated_at,
-            project_team_members (
-              id,
-              nome,
-              email
-            )
-          )
-        `)
-        .eq('email', userEmail);
-
-      if (memberError) throw memberError;
-
-      // Combine and deduplicate projects
-      const memberProjectsFlat = memberProjects
-        ?.map(m => m.projects)
-        .filter(Boolean) || [];
-      
-      const allProjects = [...(ownedProjects || [])];
-      memberProjectsFlat.forEach(project => {
-        if (project && !allProjects.find(p => p.id === project.id)) {
-          allProjects.push(project);
-        }
-      });
-
-      return allProjects;
+      console.log('[MyProjects] Found projects:', ownedProjects?.length || 0);
+      return ownedProjects || [];
     },
     enabled: !!userId,
   });
