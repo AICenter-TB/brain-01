@@ -1,5 +1,5 @@
 import { type ProjectPayload } from "@/lib/project/buildPayload";
-import { entityApi } from "@/lib/secureClient";
+import { entityApi, secureClient } from "@/lib/secureClient";
 
 export interface SaveProjectResult {
   success: boolean;
@@ -30,23 +30,21 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
 
     if (projectError || !projectResult?.id) {
       console.error('Error creating project:', projectError);
-      return { success: false, error: projectError || 'Failed to create project' };
+      return { success: false, error: projectError?.message || projectError || 'Failed to create project' };
     }
 
     const projectId = projectResult.id;
 
-    // Insert scope areas via data-proxy
+    // Insert scope areas via secureClient (uses data-proxy correctly)
     if (payload.scope.areasFoco.length > 0) {
       const scopeAreas = payload.scope.areasFoco.map(area => ({
         project_id: projectId,
         area
       }));
 
-      const { error: scopeError } = await entityApi.call(
-        'data-proxy',
-        'insert',
-        { table: 'project_scope_areas', data: scopeAreas }
-      );
+      const { error: scopeError } = await secureClient
+        .from('project_scope_areas')
+        .insert(scopeAreas);
 
       if (scopeError) {
         console.error('Error inserting scope areas:', scopeError);
@@ -54,18 +52,16 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert priorities via data-proxy
+    // Insert priorities via secureClient
     if (payload.scope.prioridades.length > 0) {
       const priorities = payload.scope.prioridades.map(prioridade => ({
         project_id: projectId,
         prioridade
       }));
 
-      const { error: prioritiesError } = await entityApi.call(
-        'data-proxy',
-        'insert',
-        { table: 'project_priorities', data: priorities }
-      );
+      const { error: prioritiesError } = await secureClient
+        .from('project_priorities')
+        .insert(priorities);
 
       if (prioritiesError) {
         console.error('Error inserting priorities:', prioritiesError);
@@ -73,18 +69,16 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert objectives via data-proxy
+    // Insert objectives via secureClient
     if (payload.scope.objetivosEspecificos.length > 0) {
       const objectives = payload.scope.objetivosEspecificos.map(objetivo => ({
         project_id: projectId,
         objetivo
       }));
 
-      const { error: objectivesError } = await entityApi.call(
-        'data-proxy',
-        'insert',
-        { table: 'project_objectives', data: objectives }
-      );
+      const { error: objectivesError } = await secureClient
+        .from('project_objectives')
+        .insert(objectives);
 
       if (objectivesError) {
         console.error('Error inserting objectives:', objectivesError);
@@ -92,7 +86,7 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert team members via data-proxy
+    // Insert team members via secureClient
     if (payload.team.membros.length > 0) {
       const teamMembers = payload.team.membros.map(membro => ({
         project_id: projectId,
@@ -102,11 +96,9 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
         cargo: membro.papel // Using papel as cargo for now
       }));
 
-      const { error: teamError } = await entityApi.call(
-        'data-proxy',
-        'insert',
-        { table: 'project_team_members', data: teamMembers }
-      );
+      const { error: teamError } = await secureClient
+        .from('project_team_members')
+        .insert(teamMembers);
 
       if (teamError) {
         console.error('Error inserting team members:', teamError);
@@ -114,7 +106,7 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert project stages via data-proxy
+    // Insert project stages via secureClient
     if (payload.schedule.etapas.length > 0) {
       const stages = payload.schedule.etapas.map((etapa, index) => ({
         project_id: projectId,
@@ -127,11 +119,9 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
         ordem: index + 1
       }));
 
-      const { error: stagesError } = await entityApi.call(
-        'data-proxy',
-        'insert',
-        { table: 'project_stages', data: stages }
-      );
+      const { error: stagesError } = await secureClient
+        .from('project_stages')
+        .insert(stages);
 
       if (stagesError) {
         console.error('Error inserting project stages:', stagesError);
@@ -139,18 +129,13 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
       }
     }
 
-    // Insert preferences via data-proxy
-    const { error: preferencesError } = await entityApi.call(
-      'data-proxy',
-      'insert',
-      {
-        table: 'project_preferences',
-        data: {
-          project_id: projectId,
-          estilo_comunicacao: payload.preferences.comunicacao
-        }
-      }
-    );
+    // Insert preferences via secureClient
+    const { error: preferencesError } = await secureClient
+      .from('project_preferences')
+      .insert({
+        project_id: projectId,
+        estilo_comunicacao: payload.preferences.comunicacao
+      });
 
     if (preferencesError) {
       console.error('Error inserting preferences:', preferencesError);
@@ -160,18 +145,13 @@ export async function saveProject(payload: ProjectPayload, userId: string, pmpoI
     // Insert project role for the PM/PO as manager (if different from owner)
     // Note: Owner role is created automatically by projects-api
     if (pmpoId && pmpoId !== userId) {
-      const { error: pmpoRoleError } = await entityApi.call(
-        'data-proxy',
-        'insert',
-        {
-          table: 'project_roles',
-          data: {
-            user_id: pmpoId,
-            project_id: projectId,
-            role: 'manager'
-          }
-        }
-      );
+      const { error: pmpoRoleError } = await secureClient
+        .from('project_roles')
+        .insert({
+          user_id: pmpoId,
+          project_id: projectId,
+          role: 'manager'
+        });
 
       if (pmpoRoleError) {
         console.error('Error inserting PM/PO project role:', pmpoRoleError);

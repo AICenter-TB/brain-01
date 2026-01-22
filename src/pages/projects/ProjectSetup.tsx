@@ -51,51 +51,51 @@ const ProjectSetup = () => {
 
   const isEditing = Boolean(id);
 
-  // Stable callback references to prevent infinite loops
+  // Stable callback references - use refs to avoid stale closures
   const handleBasicInfoValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('basicInfoValid', isValid);
     if (isValid && data) setBasicInfo(data);
-  }, []); // Empty dependency array - these functions don't need to change
+  }, [setStepValid, setBasicInfo]);
 
   const handleScopeValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('scopeValid', isValid);
     if (isValid && data) setScopeObjectives(data);
-  }, []);
+  }, [setStepValid, setScopeObjectives]);
 
   const handleScheduleValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('scheduleValid', isValid);
     if (isValid && data) setEtapas(data);
-  }, []);
+  }, [setStepValid, setEtapas]);
 
   const handlePreferencesValidation = useCallback((isValid: boolean, data?: any) => {
     setStepValid('preferencesValid', isValid);
     if (isValid && data) setPreferences(data);
-  }, []);
+  }, [setStepValid, setPreferences]);
 
   const handleBasicInfoSubmit = useCallback((data: any) => {
     setBasicInfo(data);
     setStepValid('basicInfoValid', true);
-  }, []);
+  }, [setBasicInfo, setStepValid]);
 
   const handleScopeSubmit = useCallback((data: any) => {
     setScopeObjectives(data);
     setStepValid('scopeValid', true);
-  }, []);
+  }, [setScopeObjectives, setStepValid]);
 
   const handleTeamSubmit = useCallback((data: any) => {
     setTeamConfig(data);
     setStepValid('teamValid', true);
-  }, []);
+  }, [setTeamConfig, setStepValid]);
 
   const handleScheduleSubmit = useCallback((data: any) => {
     setEtapas(data);
     setStepValid('scheduleValid', true);
-  }, []);
+  }, [setEtapas, setStepValid]);
 
   const handlePreferencesSubmit = useCallback((data: any) => {
     setPreferences(data);
     setStepValid('preferencesValid', true);
-  }, []);
+  }, [setPreferences, setStepValid]);
 
   // Handle AI-generated data - only steps 1 and 2
   const handleAIGenerate = useCallback((data: GeneratedProjectData) => {
