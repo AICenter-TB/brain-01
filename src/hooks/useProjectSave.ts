@@ -17,11 +17,14 @@ export function useProjectSave() {
       return result;
     }
 
+    // PM/PO is always the creator when not explicitly provided
+    const pmpoIdToUse = pmpoId || userId;
+
     setIsLoading(true);
     setError(null);
 
     try {
-      const result = await saveProject(payload, userId, pmpoId);
+      const result = await saveProject(payload, userId, pmpoIdToUse);
       
       if (!result.success) {
         setError(result.error || "Failed to save project");
