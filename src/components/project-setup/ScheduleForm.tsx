@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { etapaSchema, type EtapaFormData } from "@/lib/validation/projectSchemas";
 import { useProjectSetupStore, type EtapaProjeto } from "@/lib/stores/projectSetupStore";
 import EtapasList from "./EtapasList";
@@ -55,13 +55,23 @@ const ScheduleForm = ({
   const [fimPrevisto, setFimPrevisto] = useState("");
   const [responsavelEmail, setResponsavelEmail] = useState("");
 
-  // Form validation is handled per etapa, not at the collection level
-  // Since we're managing etapas individually in the form
+  // Use refs to store callbacks to prevent infinite loops
+  const onSubmitRef = useRef(onSubmit);
+  const onValidationChangeRef = useRef(onValidationChange);
+  
+  // Keep refs updated
+  useEffect(() => {
+    onSubmitRef.current = onSubmit;
+  }, [onSubmit]);
+  
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  }, [onValidationChange]);
 
   // Sync with parent component when etapas change
   useEffect(() => {
-    onSubmit(etapas);
-  }, [etapas, onSubmit]);
+    onSubmitRef.current(etapas);
+  }, [etapas]);
 
   // Convert selected stages to etapas when stages change
   useEffect(() => {
@@ -85,11 +95,12 @@ const ScheduleForm = ({
 
   // Communicate validation state to parent
   useEffect(() => {
-    if (onValidationChange) {
+    const callback = onValidationChangeRef.current;
+    if (callback) {
       const hasValidEtapas = (etapas.length > 0 || selectedStages.length > 0) && etapas.every(etapa => etapa.nome && etapa.inicio && etapa.fimPrevisto && new Date(etapa.inicio) <= new Date(etapa.fimPrevisto));
-      onValidationChange(hasValidEtapas, hasValidEtapas ? etapas : null);
+      callback(hasValidEtapas, hasValidEtapas ? etapas : null);
     }
-  }, [etapas, selectedStages, onValidationChange]);
+  }, [etapas, selectedStages]);
   const resetEtapaForm = () => {
     setNome("");
     setDescricao("");
