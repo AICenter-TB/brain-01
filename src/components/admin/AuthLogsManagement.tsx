@@ -22,7 +22,7 @@ export function AuthLogsManagement() {
 
   const [appliedFilters, setAppliedFilters] = useState<AuthLogsFilters>({});
   
-  const { data: logs, isLoading, refetch, isRefetching } = useAuthLogs(appliedFilters);
+  const { data: logs, isLoading, error, refetch, isRefetching } = useAuthLogs(appliedFilters);
 
   const handleApplyFilters = () => {
     setAppliedFilters({
@@ -191,6 +191,11 @@ export function AuthLogsManagement() {
           </Button>
         </CardHeader>
         <CardContent>
+          {error && (
+            <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {(error as any)?.message || 'Failed to load authentication logs.'}
+            </div>
+          )}
           <div className="rounded-md border">
             <Table>
               <TableHeader>
