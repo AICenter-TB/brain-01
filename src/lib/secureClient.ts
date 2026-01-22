@@ -521,11 +521,13 @@ export const entityApi = {
     delete: (id: string) => entityApi.call('projects-api', 'delete', { id }),
   },
   
-  // Profiles API
+  // Profiles API (ações em português: ler, atualizar, listar)
   profiles: {
-    list: () => entityApi.call('profiles-api', 'list'),
-    get: (id: string) => entityApi.call('profiles-api', 'read', { id }),
-    update: (id: string, data: Record<string, any>) => entityApi.call('profiles-api', 'update', { id, ...data }),
+    list: (params?: { page?: number; limit?: number; userRole?: string; busca?: string }) => 
+      entityApi.call('profiles-api', 'listar', params || {}),
+    get: (id?: string) => entityApi.call('profiles-api', 'ler', id ? { id } : {}),
+    update: (id: string, data: Record<string, any>) => 
+      entityApi.call('profiles-api', 'atualizar', { id, ...data }),
   },
   
   // Agents API
