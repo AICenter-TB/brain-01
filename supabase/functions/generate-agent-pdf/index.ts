@@ -46,40 +46,83 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
 
   secureLog('generate-agent-pdf: gerando PDF', { userId, projectId, agentId });
 
-  // PDFKit compatível com Deno
-  const PDFDocument = (await import('https://esm.sh/pdfkit@0.13.0')).default;
-  const doc = new PDFDocument();
-  const chunks: Uint8Array[] = [];
+  // pdf-lib compatível com Deno (não usa fs do Node)
+  const { PDFDocument, StandardFonts, rgb } = await import('https://esm.sh/pdf-lib@1.17.1');
 
-  doc.on('data', (chunk: Uint8Array) => chunks.push(chunk));
-  const pdfPromise = new Promise<Uint8Array>((resolve) => {
-    doc.on('end', () => {
-      const total = chunks.reduce((acc, chunk) => acc + chunk.length, 0);
-      const buffer = new Uint8Array(total);
-      let offset = 0;
-      for (const chunk of chunks) {
-        buffer.set(chunk, offset);
-        offset += chunk.length;
+  const pdfDoc = await PDFDocument.create();
+  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  const pageWidth = 595.28; // A4
+  const pageHeight = 841.89;
+  const margin = 50;
+  const lineHeight = 14;
+  const maxWidth = pageWidth - margin * 2;
+
+  // Função para quebrar texto em linhas
+  function wrapText(text: string, font: typeof helvetica, fontSize: number, maxW: number): string[] {
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let currentLine = '';
+
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const testWidth = font.widthOfTextAtSize(testLine, fontSize);
+      if (testWidth > maxW && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
       }
-      resolve(buffer);
-    });
-  });
-
-  const title = `${agentName} Analysis Report`;
-  doc.fontSize(20).text(title, { align: 'center' });
-  doc.moveDown();
-  doc.fontSize(12).text(`Generated on: ${new Date().toLocaleDateString('pt-BR')}`);
-  if (projectName || clientName) {
-    doc.moveDown();
-    doc.fontSize(11);
-    if (projectName) doc.text(`Project: ${projectName}`);
-    if (clientName) doc.text(`Client: ${clientName}`);
+    }
+    if (currentLine) lines.push(currentLine);
+    return lines;
   }
-  doc.moveDown(2);
-  doc.fontSize(11).text(content, { align: 'left' });
-  doc.end();
 
-  const pdfBuffer = await pdfPromise;
+  // Divide o conteúdo em parágrafos
+  const paragraphs = content.split('\n');
+  let page = pdfDoc.addPage([pageWidth, pageHeight]);
+  let y = pageHeight - margin;
+
+  // Título
+  const title = `${agentName} Analysis Report`;
+  page.drawText(title, { x: margin, y, size: 18, font: helveticaBold, color: rgb(0, 0, 0) });
+  y -= 30;
+
+  // Data
+  page.drawText(`Generated on: ${new Date().toLocaleDateString('pt-BR')}`, { x: margin, y, size: 10, font: helvetica });
+  y -= 16;
+
+  // Projeto/Cliente
+  if (projectName) {
+    page.drawText(`Project: ${projectName}`, { x: margin, y, size: 10, font: helvetica });
+    y -= 14;
+  }
+  if (clientName) {
+    page.drawText(`Client: ${clientName}`, { x: margin, y, size: 10, font: helvetica });
+    y -= 14;
+  }
+  y -= 20;
+
+  // Conteúdo
+  for (const para of paragraphs) {
+    if (!para.trim()) {
+      y -= lineHeight;
+      continue;
+    }
+    const lines = wrapText(para, helvetica, 10, maxWidth);
+    for (const line of lines) {
+      if (y < margin + lineHeight) {
+        page = pdfDoc.addPage([pageWidth, pageHeight]);
+        y = pageHeight - margin;
+      }
+      page.drawText(line, { x: margin, y, size: 10, font: helvetica, color: rgb(0, 0, 0) });
+      y -= lineHeight;
+    }
+    y -= 4; // espaço entre parágrafos
+  }
+
+  const pdfBuffer = await pdfDoc.save();
 
   const datePart = new Date().toISOString().split('T')[0];
   const safeAgent = slugifyFilename(agentName) || 'agent';
