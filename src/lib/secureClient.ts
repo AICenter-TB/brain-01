@@ -530,11 +530,11 @@ export const entityApi = {
   
   // Agents API
   agents: {
-    list: () => entityApi.call('agents-api', 'list'),
-    get: (id: string) => entityApi.call('agents-api', 'read', { id }),
-    create: (data: Record<string, any>) => entityApi.call('agents-api', 'create', data),
-    update: (id: string, data: Record<string, any>) => entityApi.call('agents-api', 'update', { id, ...data }),
-    delete: (id: string) => entityApi.call('agents-api', 'delete', { id }),
+    list: () => entityApi.call('agents-api', 'listar'),
+    get: (id: string) => entityApi.call('agents-api', 'ler', { id }),
+    create: (data: Record<string, any>) => entityApi.call('agents-api', 'criar', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('agents-api', 'atualizar', { id, ...data }),
+    delete: (id: string) => entityApi.call('agents-api', 'deletar', { id }),
   },
   
   // Kanban API
@@ -617,18 +617,18 @@ export const entityApi = {
   documents: {
     // Agent documents
     listAgentDocuments: (projectId: string) => 
-      entityApi.call('documents-api', 'list', { entity: 'agent_documents', project_id: projectId }),
+      entityApi.call('documents-api', 'listar', { document_type: 'agent', project_id: projectId }),
     getAgentDocument: (id: string) => 
-      entityApi.call('documents-api', 'read', { entity: 'agent_documents', id }),
+      entityApi.call('documents-api', 'ler', { document_type: 'agent', id }),
     createAgentDocument: (data: Record<string, any>) => 
-      entityApi.call('documents-api', 'create', { entity: 'agent_documents', ...data }),
+      entityApi.call('documents-api', 'criar', { document_type: 'agent', ...data }),
     deleteAgentDocument: (id: string) => 
-      entityApi.call('documents-api', 'delete', { entity: 'agent_documents', id }),
+      entityApi.call('documents-api', 'deletar', { document_type: 'agent', id }),
     // Uploaded documents  
     listUploadedDocuments: (projectId: string) => 
-      entityApi.call('documents-api', 'list', { entity: 'project_uploaded_documents', project_id: projectId }),
+      entityApi.call('documents-api', 'listar', { document_type: 'uploaded', project_id: projectId }),
     deleteUploadedDocument: (id: string) => 
-      entityApi.call('documents-api', 'delete', { entity: 'project_uploaded_documents', id }),
+      entityApi.call('documents-api', 'deletar', { document_type: 'uploaded', id }),
   },
   
   // Stages API (project_stages)
