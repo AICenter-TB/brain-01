@@ -246,116 +246,213 @@ Deno.serve(async (req) => {
 
     // Criar cliente autenticado com o JWT do usuário
     // Isso garante que o RLS seja aplicado corretamente
-    const supabaseUser = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
-      global: {
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
-      },
-    });
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
-    // Executar operação
-    let result;
-    
-    switch (body.operation) {
-      case 'select': {
-        let query = supabaseUser.from(body.table).select(body.select || '*');
-        
-        // Aplicar filtros
-        if (body.filters && Array.isArray(body.filters)) {
-          for (const filter of body.filters) {
-            const { column, operator, value } = filter;
-            switch (operator) {
-              case 'eq': query = query.eq(column, value); break;
-              case 'neq': query = query.neq(column, value); break;
-              case 'gt': query = query.gt(column, value); break;
-              case 'gte': query = query.gte(column, value); break;
-              case 'lt': query = query.lt(column, value); break;
-              case 'lte': query = query.lte(column, value); break;
-              case 'like': query = query.like(column, value); break;
-              case 'ilike': query = query.ilike(column, value); break;
-              case 'in': query = query.in(column, value); break;
-              case 'is': query = query.is(column, value); break;
-              case 'not_is': query = query.not(column, 'is', value); break;
-              case 'not_eq': query = query.not(column, 'eq', value); break;
+    const createUserClient = (accessToken: string) =>
+      createClient(supabaseUrl, anonKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+        global: {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+      });
+
+    let currentAccessToken: string = session.access_token;
+    let didRefresh = false;
+
+    /**
+     * Refresh do JWT quando expirar.
+     * - Usa refresh_token armazenado em sessoes_opacas
+     * - Atualiza a sessão no banco
+     * - Retorna novo access token
+     */
+    const refreshJwtIfPossible = async (): Promise<string | null> => {
+      if (!session.refresh_token) {
+        return null;
+      }
+
+      try {
+        const refreshClient = createClient(supabaseUrl, anonKey, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+          },
+        });
+
+        const { data: refreshData, error: refreshError } = await refreshClient.auth.refreshSession({
+          refresh_token: session.refresh_token,
+        });
+
+        if (refreshError || !refreshData.session) {
+          secureLog('Proxy: JWT refresh failed', {
+            userId: session.user_id,
+            error: refreshError?.message || 'unknown',
+          });
+          return null;
+        }
+
+        const newAccessToken = refreshData.session.access_token;
+        const newRefreshToken = refreshData.session.refresh_token;
+
+        // Atualizar sessão opaca com tokens novos
+        const { error: updateError } = await supabaseAdmin
+          .from('sessoes_opacas')
+          .update({
+            access_token: newAccessToken,
+            refresh_token: newRefreshToken,
+            last_used_at: new Date().toISOString(),
+          })
+          .eq('id', session.id);
+
+        if (updateError) {
+          secureLog('Proxy: Failed to persist refreshed JWT', {
+            userId: session.user_id,
+            error: updateError.message,
+          });
+          // Mesmo se falhar persistência, ainda tentamos usar o token novo nessa request.
+        }
+
+        didRefresh = true;
+        return newAccessToken;
+      } catch (e: any) {
+        secureLog('Proxy: JWT refresh exception', {
+          userId: session.user_id,
+          error: e?.message || 'unknown',
+        });
+        return null;
+      }
+    };
+
+    const executeOperation = async (supabaseUser: ReturnType<typeof createClient>) => {
+      let result;
+
+      switch (body.operation) {
+        case 'select': {
+          let query = supabaseUser.from(body.table).select(body.select || '*');
+
+          // Aplicar filtros
+          if (body.filters && Array.isArray(body.filters)) {
+            for (const filter of body.filters) {
+              const { column, operator, value } = filter;
+              switch (operator) {
+                case 'eq': query = query.eq(column, value); break;
+                case 'neq': query = query.neq(column, value); break;
+                case 'gt': query = query.gt(column, value); break;
+                case 'gte': query = query.gte(column, value); break;
+                case 'lt': query = query.lt(column, value); break;
+                case 'lte': query = query.lte(column, value); break;
+                case 'like': query = query.like(column, value); break;
+                case 'ilike': query = query.ilike(column, value); break;
+                case 'in': query = query.in(column, value); break;
+                case 'is': query = query.is(column, value); break;
+                case 'not_is': query = query.not(column, 'is', value); break;
+                case 'not_eq': query = query.not(column, 'eq', value); break;
+              }
             }
           }
-        }
-        
-        // Ordenação
-        if (body.order) {
-          query = query.order(body.order.column, { ascending: body.order.ascending ?? true });
-        }
-        
-        // Paginação
-        if (body.limit) {
-          query = query.limit(body.limit);
-        }
-        if (body.offset) {
-          query = query.range(body.offset, body.offset + (body.limit || 10) - 1);
-        }
-        
-        // Single or maybeSingle
-        if (body.single) {
-          result = await query.single();
-        } else if (body.maybeSingle) {
-          result = await query.maybeSingle();
-        } else {
-          result = await query;
-        }
-        break;
-      }
-      
-      case 'insert': {
-        if (!body.data) {
-          return createErrorResponse('Data required for insert', 400);
-        }
-        result = await supabaseUser.from(body.table).insert(body.data).select();
-        break;
-      }
-      
-      case 'update': {
-        if (!body.data || !body.filters || body.filters.length === 0) {
-          return createErrorResponse('Data and filters required for update', 400);
-        }
-        
-        let query = supabaseUser.from(body.table).update(body.data);
-        
-        // Aplicar filtros (obrigatório para update)
-        for (const filter of body.filters) {
-          const { column, operator, value } = filter;
-          if (operator === 'eq') {
-            query = query.eq(column, value);
+
+          // Ordenação
+          if (body.order) {
+            query = query.order(body.order.column, { ascending: body.order.ascending ?? true });
           }
-        }
-        
-        result = await query.select();
-        break;
-      }
-      
-      case 'delete': {
-        if (!body.filters || body.filters.length === 0) {
-          return createErrorResponse('Filters required for delete', 400);
-        }
-        
-        let query = supabaseUser.from(body.table).delete();
-        
-        // Aplicar filtros (obrigatório para delete)
-        for (const filter of body.filters) {
-          const { column, operator, value } = filter;
-          if (operator === 'eq') {
-            query = query.eq(column, value);
+
+          // Paginação
+          if (body.limit) {
+            query = query.limit(body.limit);
           }
+          if (body.offset) {
+            query = query.range(body.offset, body.offset + (body.limit || 10) - 1);
+          }
+
+          // Single or maybeSingle
+          if (body.single) {
+            result = await query.single();
+          } else if (body.maybeSingle) {
+            result = await query.maybeSingle();
+          } else {
+            result = await query;
+          }
+          break;
         }
-        
-        result = await query.select();
-        break;
+
+        case 'insert': {
+          if (!body.data) {
+            return { error: { message: 'Data required for insert' }, data: null };
+          }
+          result = await supabaseUser.from(body.table).insert(body.data).select();
+          break;
+        }
+
+        case 'update': {
+          if (!body.data || !body.filters || body.filters.length === 0) {
+            return { error: { message: 'Data and filters required for update' }, data: null };
+          }
+
+          let query = supabaseUser.from(body.table).update(body.data);
+
+          // Aplicar filtros (obrigatório para update)
+          for (const filter of body.filters) {
+            const { column, operator, value } = filter;
+            if (operator === 'eq') {
+              query = query.eq(column, value);
+            }
+          }
+
+          result = await query.select();
+          break;
+        }
+
+        case 'delete': {
+          if (!body.filters || body.filters.length === 0) {
+            return { error: { message: 'Filters required for delete' }, data: null };
+          }
+
+          let query = supabaseUser.from(body.table).delete();
+
+          // Aplicar filtros (obrigatório para delete)
+          for (const filter of body.filters) {
+            const { column, operator, value } = filter;
+            if (operator === 'eq') {
+              query = query.eq(column, value);
+            }
+          }
+
+          result = await query.select();
+          break;
+        }
+
+        case 'rpc': {
+          result = await supabaseUser.rpc(body.functionName!, body.functionParams || {});
+          break;
+        }
       }
-      
-      case 'rpc': {
-        result = await supabaseUser.rpc(body.functionName!, body.functionParams || {});
-        break;
+
+      return result;
+    };
+
+    // Executar operação com retry único em caso de JWT expirado
+    let supabaseUser = createUserClient(currentAccessToken);
+    let result = await executeOperation(supabaseUser);
+
+    const isJwtExpired =
+      !!result?.error &&
+      (result.error.message === 'JWT expired' || result.error.code === 'PGRST303');
+
+    if (isJwtExpired && !didRefresh) {
+      const refreshedToken = await refreshJwtIfPossible();
+      if (!refreshedToken) {
+        // Revogar sessão opaca se não conseguimos renovar
+        await supabaseAdmin.from('sessoes_opacas').update({ is_revoked: true }).eq('id', session.id);
+        return createErrorResponse('Session expired. Please sign in again.', 401);
       }
+
+      currentAccessToken = refreshedToken;
+      supabaseUser = createUserClient(currentAccessToken);
+      result = await executeOperation(supabaseUser);
     }
 
     if (result.error) {
@@ -363,6 +460,7 @@ Deno.serve(async (req) => {
         operation: body.operation,
         table: body.table || body.functionName,
         errorCode: result.error.code,
+        refreshed: didRefresh,
       });
       return createErrorResponse(result.error.message, 400);
     }
