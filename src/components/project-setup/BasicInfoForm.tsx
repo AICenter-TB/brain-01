@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { basicInfoSchema, type BasicInfoFormData } from "@/lib/validation/projectSchemas";
 
 import { useClients } from "@/hooks/useClients";
@@ -73,14 +73,19 @@ const BasicInfoForm = ({
   const pmpoId = watchedValues.pmpoId;
   const descricao = watchedValues.descricao;
 
+  // Use ref to prevent infinite loops with callback
+  const validationCallbackRef = useRef(onValidationChange);
+  validationCallbackRef.current = onValidationChange;
+
   useEffect(() => {
-    if (onValidationChange) {
+    const callback = validationCallbackRef.current;
+    if (callback) {
       const hasAllRequiredFields = !!(nomeProjeto && tipoProjeto && cliente && setor && pmpoId && descricao);
       const formIsValid = isValid && hasAllRequiredFields;
       const currentData = formIsValid ? { nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao } : null;
-      onValidationChange(formIsValid, currentData);
+      callback(formIsValid, currentData);
     }
-  }, [onValidationChange, isValid, nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao]);
+  }, [isValid, nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
