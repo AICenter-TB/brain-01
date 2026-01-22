@@ -55,7 +55,10 @@ export function useAuthLogs(filters: AuthLogsFilters = {}) {
         throw new Error(response.error.message);
       }
       
-      return (response.data?.auth_logs || []) as AuthLog[];
+      // A API retorna { auth_logs: [...] }
+      const logs = response.data?.auth_logs || [];
+      console.log('[useAuthLogs] Logs fetched:', logs.length);
+      return logs as AuthLog[];
     },
     staleTime: 30 * 1000, // 30 seconds
   });

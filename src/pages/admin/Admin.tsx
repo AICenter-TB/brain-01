@@ -96,12 +96,18 @@ export default function Admin() {
   });
 
   // Use React Query for dashboard data via Entity API - directly use query data, no local state duplication
-  const { data: dashboardData, isLoading: loadingDashboard } = useQuery({
+  const { data: dashboardData, isLoading: loadingDashboard, error: dashboardError } = useQuery({
     queryKey: ['admin-dashboard-stats'],
     queryFn: async () => {
+      console.log('[Admin] Fetching dashboard stats...');
       const { data, error } = await entityApi.settings.getDashboardStats();
       
-      if (error) throw new Error(error.message);
+      if (error) {
+        console.error('[Admin] Dashboard stats error:', error);
+        throw new Error(error.message);
+      }
+      
+      console.log('[Admin] Dashboard stats received:', data);
       
       return {
         stats: data?.stats || { totalUsers: 0, activeAgents: 0, totalProjects: 0, pendingRequests: 0 },
@@ -125,13 +131,21 @@ export default function Admin() {
   const {
     data: users,
     isLoading: loadingUsers,
-    refetch: refetchUsers
+    refetch: refetchUsers,
+    error: usersError
   } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
+      console.log('[Admin] Fetching users...');
       const { data, error } = await entityApi.profiles.list();
-      if (error) throw new Error(error.message);
-      return ((data as any[]) || []).map(user => ({
+      if (error) {
+        console.error('[Admin] Users error:', error);
+        throw new Error(error.message);
+      }
+      console.log('[Admin] Users data received:', data);
+      // A API retorna { data: [...], pagination: {...} }
+      const usersList = (data as any)?.data || data || [];
+      return (usersList as any[]).map(user => ({
         ...user,
         user_role: user.user_role || 'especialista'
       })) as User[];
@@ -273,7 +287,11 @@ export default function Admin() {
                   <p className="text-muted-foreground">Welcome to the admin dashboard</p>
                 </div>
 
-                {loadingDashboard ? <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {dashboardError ? (
+                  <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                    Error loading dashboard: {(dashboardError as any)?.message || 'Unknown error'}
+                  </div>
+                ) : loadingDashboard ? <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                     {[1, 2, 3, 4].map(i => <Card key={i}>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                           <div className="h-4 w-20 bg-muted animate-pulse rounded" />
