@@ -435,7 +435,8 @@ async function handleLogin(
   await supabaseAdmin.from('auth_logs').insert({
     user_id: authData.user.id,
     email: request.email,
-    event_type: 'login_success',
+    // IMPORTANTE: manter compatível com o Admin (filtro espera 'login'/'logout')
+    event_type: 'login',
     user_agent: truncateString(userAgent, 500),
     ip_address: ipAddress
   })
@@ -484,6 +485,27 @@ async function handleLogout(
     .from('sessoes_opacas')
     .update({ is_revoked: true })
     .eq('id', session.id)
+
+  // Registrar logout no auth_logs (antes de tentar revogar sessão do Supabase Auth)
+  // Não logar tokens/JWT.
+  try {
+    const { data: profile } = await supabaseAdmin
+      .from('profiles')
+      .select('email')
+      .eq('id', session.user_id)
+      .maybeSingle()
+
+    await supabaseAdmin.from('auth_logs').insert({
+      user_id: session.user_id,
+      email: profile?.email || 'unknown',
+      event_type: 'logout',
+      user_agent: null,
+      ip_address: null,
+    })
+  } catch (e) {
+    // Não falhar logout por erro de auditoria
+    secureLog('Logout audit log failed', { error: (e as any)?.message || 'unknown' })
+  }
 
   // Fazer logout no Supabase Auth também
   try {
