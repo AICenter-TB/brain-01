@@ -92,6 +92,7 @@ interface ProxyRequest {
   limit?: number;
   offset?: number;
   single?: boolean;
+  maybeSingle?: boolean;
   // Para insert/update
   data?: Record<string, any> | Array<Record<string, any>>;
   // Para RPC
@@ -129,6 +130,7 @@ const ALLOWED_TABLES = [
   'document_notifications',
   'project_uploaded_documents',
   'stage_completion_requests',
+  'documents',
 ];
 
 // RPCs permitidas
@@ -291,9 +293,11 @@ Deno.serve(async (req) => {
           query = query.range(body.offset, body.offset + (body.limit || 10) - 1);
         }
         
-        // Single
+        // Single or maybeSingle
         if (body.single) {
           result = await query.single();
+        } else if (body.maybeSingle) {
+          result = await query.maybeSingle();
         } else {
           result = await query;
         }
