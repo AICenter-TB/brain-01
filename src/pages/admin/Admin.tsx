@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
 
@@ -60,9 +60,7 @@ interface SystemSettings {
   defaultUserType: string;
 }
 export default function Admin() {
-  const {
-    signOut
-  } = useAuth();
+  const { signOut } = useSecureAuth();
   const navigate = useNavigate();
   const { profile, loading: profileLoading } = useUserProfile();
   const [activeTab, setActiveTab] = useState('dashboard');
