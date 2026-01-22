@@ -19,15 +19,20 @@ export function useProjectOwnership(projectId?: string) {
     const checkOwnership = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase
+      const { data, error } = await supabase
           .from('projects')
           .select('user_id')
           .eq('id', projectId)
-          .single();
+          .maybeSingle();
 
-        if (error) throw error;
+        if (error) {
+          console.error('Error checking project ownership:', error);
+          setIsOwner(false);
+          return;
+        }
 
-        setIsOwner(data.user_id === userId);
+        // Se não encontrou o projeto, assume que não é owner
+        setIsOwner(data?.user_id === userId);
       } catch (error) {
         console.error('Error checking project ownership:', error);
         setIsOwner(false);
