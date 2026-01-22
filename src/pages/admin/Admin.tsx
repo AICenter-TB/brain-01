@@ -69,15 +69,6 @@ export default function Admin() {
     email: ''
   });
 
-  // Dashboard state
-  const [stats, setStats] = useState<DashboardStats>({
-    totalUsers: 0,
-    activeAgents: 0,
-    totalProjects: 0,
-    pendingRequests: 0
-  });
-  const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
-
   // Users state
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -104,7 +95,7 @@ export default function Admin() {
     }
   });
 
-  // Use React Query for dashboard data via Entity API
+  // Use React Query for dashboard data via Entity API - directly use query data, no local state duplication
   const { data: dashboardData, isLoading: loadingDashboard } = useQuery({
     queryKey: ['admin-dashboard-stats'],
     queryFn: async () => {
@@ -121,13 +112,14 @@ export default function Admin() {
     staleTime: 2 * 60 * 1000, // Cache for 2 minutes
   });
 
-  // Update local state when query data changes
-  useEffect(() => {
-    if (dashboardData) {
-      setStats(dashboardData.stats);
-      setRecentActivity(dashboardData.activities);
-    }
-  }, [dashboardData]);
+  // Derive stats and activity directly from query data (no useEffect needed)
+  const stats: DashboardStats = dashboardData?.stats || {
+    totalUsers: 0,
+    activeAgents: 0,
+    totalProjects: 0,
+    pendingRequests: 0
+  };
+  const recentActivity: RecentActivity[] = dashboardData?.activities || [];
 
   // Users queries via Entity API
   const {

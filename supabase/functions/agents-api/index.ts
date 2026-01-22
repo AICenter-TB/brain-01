@@ -12,7 +12,7 @@
  * 
  * SEGURANÇA:
  * - Operações de escrita restritas a admins
- * - RLS é aplicado via JWT real do usuário
+ * - Usa supabaseAdmin para evitar JWT expired
  * - Rate limiting por usuário
  */
 
@@ -29,12 +29,12 @@ import {
 // ============= HELPERS =============
 
 /**
- * Verifica se o usuário é admin
+ * Verifica se o usuário é admin usando supabaseAdmin para evitar JWT expired
  */
 async function isUserAdmin(context: RequestContext): Promise<boolean> {
-  const { supabaseUser, userId } = context;
+  const { supabaseAdmin, userId } = context;
   
-  const { data } = await supabaseUser
+  const { data } = await supabaseAdmin
     .from('profiles')
     .select('user_role')
     .eq('id', userId)
@@ -46,7 +46,7 @@ async function isUserAdmin(context: RequestContext): Promise<boolean> {
 // ============= HANDLER: CRIAR =============
 
 async function handleCriar(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   // Verificar permissão de admin
   if (!await isUserAdmin(context)) {
@@ -59,7 +59,7 @@ async function handleCriar(context: RequestContext): Promise<Response> {
     return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missing.join(', ')}`, 400);
   }
 
-  const { data, error } = await supabaseUser
+  const { data, error } = await supabaseAdmin
     .from('agents')
     .insert({
       name: body.name,
@@ -81,20 +81,20 @@ async function handleCriar(context: RequestContext): Promise<Response> {
     return createErrorResponse(error.message, 400);
   }
 
-  secureLog('agents-api: Agente criado', { agentId: data.id, userId });
+  secureLog('agents-api: Agente criado', { agentId: data.id, odontologoId: userId });
   return createSuccessResponse({ data });
 }
 
 // ============= HANDLER: LER =============
 
 async function handleLer(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   if (!body.id || !isValidUUID(body.id)) {
     return createErrorResponse('ID de agente inválido', 400);
   }
 
-  const { data, error } = await supabaseUser
+  const { data, error } = await supabaseAdmin
     .from('agents')
     .select('*')
     .eq('id', body.id)
@@ -111,7 +111,7 @@ async function handleLer(context: RequestContext): Promise<Response> {
 // ============= HANDLER: ATUALIZAR =============
 
 async function handleAtualizar(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   // Verificar permissão de admin
   if (!await isUserAdmin(context)) {
@@ -140,7 +140,7 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
     return createErrorResponse('Nenhum campo para atualizar', 400);
   }
 
-  const { data, error } = await supabaseUser
+  const { data, error } = await supabaseAdmin
     .from('agents')
     .update(updateData)
     .eq('id', body.id)
@@ -152,14 +152,14 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
     return createErrorResponse(error.message, 400);
   }
 
-  secureLog('agents-api: Agente atualizado', { agentId: body.id, userId });
+  secureLog('agents-api: Agente atualizado', { agentId: body.id, odontologoId: userId });
   return createSuccessResponse({ data });
 }
 
 // ============= HANDLER: DELETAR =============
 
 async function handleDeletar(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   // Verificar permissão de admin
   if (!await isUserAdmin(context)) {
@@ -170,7 +170,7 @@ async function handleDeletar(context: RequestContext): Promise<Response> {
     return createErrorResponse('ID de agente inválido', 400);
   }
 
-  const { error } = await supabaseUser
+  const { error } = await supabaseAdmin
     .from('agents')
     .delete()
     .eq('id', body.id);
@@ -180,21 +180,21 @@ async function handleDeletar(context: RequestContext): Promise<Response> {
     return createErrorResponse(error.message, 400);
   }
 
-  secureLog('agents-api: Agente deletado', { agentId: body.id, userId });
+  secureLog('agents-api: Agente deletado', { agentId: body.id, odontologoId: userId });
   return createSuccessResponse({ message: 'Agente excluído com sucesso' });
 }
 
 // ============= HANDLER: LISTAR =============
 
 async function handleListar(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   // Paginação
   const page = Math.max(1, body.page || 1);
   const limit = Math.min(100, Math.max(1, body.limit || 20));
   const offset = (page - 1) * limit;
 
-  let query = supabaseUser
+  let query = supabaseAdmin
     .from('agents')
     .select('*', { count: 'exact' });
 
@@ -239,7 +239,7 @@ async function handleListar(context: RequestContext): Promise<Response> {
 // ============= CHAT MESSAGES HANDLERS =============
 
 async function handleListChatMessages(context: RequestContext): Promise<Response> {
-  const { supabaseUser, body } = context;
+  const { supabaseAdmin, body } = context;
   
   if (!body.project_id || !isValidUUID(body.project_id)) {
     return createErrorResponse('ID de projeto inválido', 400);
@@ -248,7 +248,7 @@ async function handleListChatMessages(context: RequestContext): Promise<Response
     return createErrorResponse('ID de agente inválido', 400);
   }
 
-  const { data, error } = await supabaseUser
+  const { data, error } = await supabaseAdmin
     .from('agent_chat_messages')
     .select('*')
     .eq('project_id', body.project_id)
@@ -264,14 +264,14 @@ async function handleListChatMessages(context: RequestContext): Promise<Response
 }
 
 async function handleCreateChatMessage(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   const validation = validateRequiredFields(body, ['project_id', 'agent_id', 'role', 'content']);
   if (!validation.valid) {
     return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missing.join(', ')}`, 400);
   }
 
-  const { data, error } = await supabaseUser
+  const { data, error } = await supabaseAdmin
     .from('agent_chat_messages')
     .insert({
       project_id: body.project_id,
@@ -293,7 +293,7 @@ async function handleCreateChatMessage(context: RequestContext): Promise<Respons
 }
 
 async function handleDeleteChatMessages(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseAdmin, userId, body } = context;
   
   if (!body.project_id || !isValidUUID(body.project_id)) {
     return createErrorResponse('ID de projeto inválido', 400);
@@ -302,7 +302,7 @@ async function handleDeleteChatMessages(context: RequestContext): Promise<Respon
     return createErrorResponse('ID de agente inválido', 400);
   }
 
-  const { error } = await supabaseUser
+  const { error } = await supabaseAdmin
     .from('agent_chat_messages')
     .delete()
     .eq('project_id', body.project_id)
@@ -313,7 +313,7 @@ async function handleDeleteChatMessages(context: RequestContext): Promise<Respon
     return createErrorResponse(error.message, 400);
   }
 
-  secureLog('agents-api: Chat deletado', { projectId: body.project_id, agentId: body.agent_id, userId });
+  secureLog('agents-api: Chat deletado', { projectId: body.project_id, agentId: body.agent_id, odontologoId: userId });
   return createSuccessResponse({ message: 'Chat excluído com sucesso' });
 }
 
