@@ -95,7 +95,7 @@ verify_jwt = true
 [functions.planning-agent]
 verify_jwt = true
 
-[functions.social-media-agent]  
+[functions.social-media-agent]
 verify_jwt = true
 
 [functions.newsletter-agent]
@@ -117,7 +117,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.generate-agent-pdf]
-verify_jwt = true
+verify_jwt = false
 
 [functions.transcribe-audio]
 verify_jwt = true

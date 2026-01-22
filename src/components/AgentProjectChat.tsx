@@ -99,14 +99,23 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
       if (uploadedError) throw uploadedError;
 
+      // documents-api retorna { documents: [...] }
+      const generatedArray: any[] = Array.isArray(generatedDocs)
+        ? (generatedDocs as any[])
+        : (((generatedDocs as any)?.documents as any[]) || []);
+
+      const uploadedArray: any[] = Array.isArray(uploadedDocs)
+        ? (uploadedDocs as any[])
+        : (((uploadedDocs as any)?.documents as any[]) || []);
+
       // Format generated documents
-      const formattedGenerated = ((generatedDocs as any[]) || []).map(doc => ({
+      const formattedGenerated = (generatedArray || []).map(doc => ({
         ...doc,
         agents: doc.agents || null
       }));
 
       // Format uploaded documents
-      const formattedUploaded = ((uploadedDocs as any[]) || []).map(doc => ({
+      const formattedUploaded = (uploadedArray || []).map(doc => ({
         id: doc.id,
         title: doc.title,
         content: doc.content || '',

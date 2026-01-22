@@ -1,151 +1,164 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+/**
+ * GENERATE-AGENT-PDF - Geração de PDF no backend
+ *
+ * Motivo:
+ * - Em modo keyless, o frontend pode não ter sessão Supabase nativa válida,
+ *   causando erros de RLS no Storage ao tentar upload direto.
+ * - Aqui validamos sessão opaca (x-opaque-token + x-csrf-token) e usamos
+ *   supabaseUser (JWT real) para que o RLS seja aplicado corretamente.
+ */
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+import {
+  createEntityHandler,
+  validateRequiredFields,
+  type RequestContext,
+} from '../_shared/baseHandler.ts';
+import {
+  createErrorResponse,
+  createSuccessResponse,
+  secureLog,
+  truncateString,
+} from '../_shared/security.ts';
+
+function slugifyFilename(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9\-]/g, '');
 }
 
-serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+async function gerarPdf(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+
+  const validation = validateRequiredFields(body, ['project_id', 'agent_id', 'agent_name', 'content', 'message_id']);
+  if (!validation.valid) {
+    return createErrorResponse(`Campos obrigatórios faltando: ${validation.missing.join(', ')}`, 400);
   }
 
-  try {
-    console.log('Generate agent PDF function called');
-    
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
+  const projectId = body.project_id as string;
+  const agentId = body.agent_id as string;
+  const agentName = truncateString(body.agent_name as string, 120);
+  const content = truncateString(body.content as string, 200000);
+  const messageId = body.message_id as string;
+  const projectName = body.project_name ? truncateString(body.project_name as string, 200) : undefined;
+  const clientName = body.client_name ? truncateString(body.client_name as string, 200) : undefined;
 
-    const { response_id, content, agent_name, project_id } = await req.json();
-    
-    console.log('Processing PDF generation for response:', response_id);
+  secureLog('generate-agent-pdf: gerando PDF', { userId, projectId, agentId });
 
-    // Generate PDF using PDFKit compatible with Deno
-    const PDFDocument = (await import('https://esm.sh/pdfkit@0.13.0')).default;
-    
-    // Create new PDF document
-    const doc = new PDFDocument();
-    
-    // Buffer to collect PDF data
-    const chunks: Uint8Array[] = [];
-    
-    // Collect data
-    doc.on('data', (chunk: Uint8Array) => {
-      chunks.push(chunk);
+  // PDFKit compatível com Deno
+  const PDFDocument = (await import('https://esm.sh/pdfkit@0.13.0')).default;
+  const doc = new PDFDocument();
+  const chunks: Uint8Array[] = [];
+
+  doc.on('data', (chunk: Uint8Array) => chunks.push(chunk));
+  const pdfPromise = new Promise<Uint8Array>((resolve) => {
+    doc.on('end', () => {
+      const total = chunks.reduce((acc, chunk) => acc + chunk.length, 0);
+      const buffer = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        buffer.set(chunk, offset);
+        offset += chunk.length;
+      }
+      resolve(buffer);
     });
-    
-    // Wait for PDF generation to complete
-    const pdfPromise = new Promise<Uint8Array>((resolve) => {
-      doc.on('end', () => {
-        const buffer = new Uint8Array(chunks.reduce((acc, chunk) => acc + chunk.length, 0));
-        let offset = 0;
-        for (const chunk of chunks) {
-          buffer.set(chunk, offset);
-          offset += chunk.length;
-        }
-        resolve(buffer);
-      });
-    });
+  });
 
-    // Add content to PDF
-    doc.fontSize(20).text(`${agent_name} Analysis Report`, { align: 'center' });
+  const title = `${agentName} Analysis Report`;
+  doc.fontSize(20).text(title, { align: 'center' });
+  doc.moveDown();
+  doc.fontSize(12).text(`Generated on: ${new Date().toLocaleDateString('pt-BR')}`);
+  if (projectName || clientName) {
     doc.moveDown();
-    doc.fontSize(12).text(`Generated on: ${new Date().toLocaleDateString()}`);
-    doc.moveDown(2);
-    doc.fontSize(11).text(content, { align: 'left' });
-    
-    // Finalize the PDF
-    doc.end();
-    
-    // Wait for PDF to be generated
-    const pdfBuffer = await pdfPromise;
-    
-    // Generate filename
-    const timestamp = new Date().toISOString().split('T')[0];
-    const filename = `${agent_name.toLowerCase().replace(/\s+/g, '-')}-analysis-${timestamp}.pdf`;
-    
-    console.log('PDF generated, uploading to storage:', filename);
-    
-    // Upload to storage
-    const { data: uploadData, error: uploadError } = await supabase.storage
-      .from('agent-documents')
-      .upload(filename, pdfBuffer, {
-        contentType: 'application/pdf',
-        upsert: true
+    doc.fontSize(11);
+    if (projectName) doc.text(`Project: ${projectName}`);
+    if (clientName) doc.text(`Client: ${clientName}`);
+  }
+  doc.moveDown(2);
+  doc.fontSize(11).text(content, { align: 'left' });
+  doc.end();
+
+  const pdfBuffer = await pdfPromise;
+
+  const datePart = new Date().toISOString().split('T')[0];
+  const safeAgent = slugifyFilename(agentName) || 'agent';
+  const filename = `${safeAgent}-analysis-${datePart}-${Date.now()}.pdf`;
+
+  const { error: uploadError } = await supabaseUser.storage
+    .from('agent-documents')
+    .upload(filename, pdfBuffer, { contentType: 'application/pdf', upsert: false });
+
+  if (uploadError) {
+    secureLog('generate-agent-pdf: erro upload storage', { error: uploadError.message });
+    return createErrorResponse(uploadError.message, 400);
+  }
+
+  const { data: publicUrlData } = supabaseUser.storage.from('agent-documents').getPublicUrl(filename);
+  const publicUrl = publicUrlData.publicUrl;
+
+  const { data: docRow, error: docError } = await supabaseUser
+    .from('agent_documents')
+    .insert({
+      project_id: projectId,
+      agent_id: agentId,
+      title: `${agentName} - ${new Date().toLocaleDateString('pt-BR')}`,
+      content,
+      document_type: 'pdf',
+      status: 'generated',
+      metadata: {
+        agent_name: agentName,
+        generated_at: new Date().toISOString(),
+        message_id: messageId,
+        file_url: publicUrl,
+        file_path: filename,
+        content_preview: content.substring(0, 500),
+      },
+    })
+    .select()
+    .single();
+
+  if (docError || !docRow) {
+    secureLog('generate-agent-pdf: erro insert agent_documents', { error: docError?.message || 'unknown' });
+    return createErrorResponse('Erro ao salvar documento', 500);
+  }
+
+  // Notificação para PM/PO (se existir)
+  let approvalRequested = false;
+  const { data: projectData } = await supabaseUser
+    .from('projects')
+    .select('pm_po_id, user_id')
+    .eq('id', projectId)
+    .single();
+
+  if (projectData?.pm_po_id) {
+    const { error: notifError } = await supabaseUser
+      .from('document_notifications')
+      .insert({
+        project_id: projectId,
+        document_id: docRow.id,
+        sender_id: projectData.user_id,
+        recipient_id: projectData.pm_po_id,
+        notification_type: 'approval_request',
+        status: 'pending',
       });
 
-    if (uploadError) {
-      console.error('Upload error:', uploadError);
-      throw uploadError;
-    }
-    
-    console.log('PDF uploaded successfully:', filename);
-    
-    // Get public URL
-    const { data: { publicUrl } } = supabase.storage
-      .from('agent-documents')
-      .getPublicUrl(filename);
-    
-    console.log('Public URL generated:', publicUrl);
-    
-    // Save document record
-    const { data: docData, error: docError } = await supabase
-      .from('agent_documents')
-      .insert({
-        project_id,
-        agent_response_id: response_id,
-        document_type: 'pdf',
-        document_name: filename,
-        file_path: filename,
-        file_url: publicUrl,
-        metadata: {
-          agent_name,
-          generated_at: new Date().toISOString(),
-          content_preview: content.substring(0, 500)
-        }
-      })
-      .select()
-      .single();
-      
-    if (docError) {
-      console.error('Database error:', docError);
-      throw docError;
-    }
-    
-    console.log('Document record saved:', docData.id);
-
-    return new Response(
-      JSON.stringify({ 
-        success: true, 
-        document_id: docData.id,
-        file_url: publicUrl,
-        filename 
-      }),
-      { 
-        headers: { 
-          ...corsHeaders, 
-          'Content-Type': 'application/json' 
-        } 
-      }
-    );
-
-  } catch (error: any) {
-    console.error('Error generating PDF:', error);
-    return new Response(
-      JSON.stringify({ 
-        success: false, 
-        error: error.message 
-      }),
-      { 
-        status: 500,
-        headers: { 
-          ...corsHeaders, 
-          'Content-Type': 'application/json' 
-        } 
-      }
-    );
+    if (!notifError) approvalRequested = true;
   }
+
+  return createSuccessResponse({
+    document_id: docRow.id,
+    file_url: publicUrl,
+    filename,
+    approval_requested: approvalRequested,
+  });
+}
+
+const handler = createEntityHandler({
+  entityName: 'generate-agent-pdf',
+  handlers: {
+    gerar: gerarPdf,
+  },
 });
+
+Deno.serve(handler);
