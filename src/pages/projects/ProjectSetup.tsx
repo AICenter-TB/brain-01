@@ -9,6 +9,7 @@ import { useProjectSave } from "@/hooks/useProjectSave";
 import { buildProjectPayload } from "@/lib/project/buildPayload";
 import { useProjectSetup } from "@/hooks/useProjectSetup";
 import { useProjectDetails } from "@/hooks/useProjectDetails";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import ProjectStepper from "@/components/project-setup/ProjectStepper";
 import BasicInfoForm from "@/components/project-setup/BasicInfoForm";
 import ScopeObjectivesForm from "@/components/project-setup/ScopeObjectivesForm";
@@ -25,6 +26,7 @@ const ProjectSetup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { saveActive, isLoading } = useProjectSave();
+  const { userId } = useSecureAuth();
   
   // Load existing project data if editing
   const { project, isLoading: projectLoading, error: projectError } = useProjectDetails(id || '');
@@ -99,12 +101,13 @@ const ProjectSetup = () => {
 
   // Handle AI-generated data - only steps 1 and 2
   const handleAIGenerate = useCallback((data: GeneratedProjectData) => {
-    // Set basic info (without pmpoId - user must select)
+    // Set basic info (PM/PO is always the creator)
     setBasicInfo({
       ...data.basicInfo,
-      pmpoId: '' // User must select PM/PO manually
+      pmpoId: userId || ''
     });
-    setStepValid('basicInfoValid', false); // Not fully valid until PM/PO is selected
+    // Let the form validation effect confirm validity once required fields are present
+    setStepValid('basicInfoValid', false);
 
     // Set scope & objectives
     setScopeObjectives(data.scopeObjectives);
@@ -116,7 +119,7 @@ const ProjectSetup = () => {
 
     // Stay on step 1 so user can select PM/PO
     setCurrentStep(1);
-  }, [setBasicInfo, setScopeObjectives, setStepValid, setCurrentStep]);
+  }, [setBasicInfo, setScopeObjectives, setStepValid, setCurrentStep, userId]);
 
   // Handle clearing AI-generated data (only clears Steps 1 and 2)
   const handleAIClear = useCallback(() => {
@@ -127,7 +130,7 @@ const ProjectSetup = () => {
       tipoProjeto: '',
       setor: '',
       descricao: '',
-      pmpoId: ''
+      pmpoId: userId || ''
     });
     setStepValid('basicInfoValid', false);
 
@@ -143,7 +146,7 @@ const ProjectSetup = () => {
 
     // Go to step 1
     setCurrentStep(1);
-  }, [setBasicInfo, setScopeObjectives, setStepValid, setCurrentStep]);
+  }, [setBasicInfo, setScopeObjectives, setStepValid, setCurrentStep, userId]);
 
   // Load project data when editing - prevent infinite loops with ref
   const dataLoadedRef = useRef(false);
@@ -291,14 +294,7 @@ const ProjectSetup = () => {
       return;
     }
 
-    if (!basicInfo?.pmpoId) {
-      toast({
-        variant: "destructive",
-        title: "PM/PO Required",
-        description: "Please select a Project Manager/Product Owner."
-      });
-      return;
-    }
+    const pmpoIdToUse = basicInfo?.pmpoId || userId || "";
 
     try {
       const store = {
@@ -311,7 +307,7 @@ const ProjectSetup = () => {
       };
       const payload = buildProjectPayload(store, "active");
       
-      const result = await saveActive(payload, basicInfo.pmpoId);
+      const result = await saveActive(payload, pmpoIdToUse);
       
       if (result.success) {
         toast({

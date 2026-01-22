@@ -60,7 +60,8 @@ const BasicInfoForm = ({
   // Auto-set current user as PM/PO (hidden field - creator is always the PM/PO)
   useEffect(() => {
     if (userId && !watchedValues.pmpoId) {
-      setValue('pmpoId', userId);
+      // Ensure form validity updates immediately (prevents intermittent "can't proceed" issues)
+      setValue('pmpoId', userId, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
     }
   }, [userId, watchedValues.pmpoId, setValue]);
 

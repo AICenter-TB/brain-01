@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload, Info, Download, FileText } from "lucide-react";
@@ -55,20 +55,32 @@ const PreferencesForm = ({
   // Watch specific field for validation
   const comunicacao = watch("comunicacao");
 
-  // Enhanced validation check with proper timing
-  const handleValidationCheck = () => {
-    if (onValidationChange) {
-      // Use timeout to ensure the value has been properly set
-      setTimeout(() => {
-        const currentValue = watch("comunicacao");
-        const hasValue = !!currentValue;
-        const formData = hasValue ? {
-          comunicacao: currentValue
-        } : null;
-        onValidationChange(hasValue, formData);
-      }, 10);
+  // Keep callbacks stable (avoid edge cases with re-renders)
+  const onValidationChangeRef = useRef(onValidationChange);
+  const onSubmitRef = useRef(onSubmit);
+
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  }, [onValidationChange]);
+
+  useEffect(() => {
+    onSubmitRef.current = onSubmit;
+  }, [onSubmit]);
+
+  // Always inform parent when the selected value changes
+  useEffect(() => {
+    const callback = onValidationChangeRef.current;
+    if (!callback) return;
+
+    const hasValue = !!comunicacao;
+    const formData = hasValue ? ({ comunicacao, agentesIA: [] } satisfies Step5FormData) : null;
+    callback(hasValue, formData);
+
+    // Keep store in sync even without an explicit submit button on this step
+    if (hasValue) {
+      onSubmitRef.current({ comunicacao, agentesIA: [] });
     }
-  };
+  }, [comunicacao]);
   const handleFormSubmit = (data: Step5FormData) => {
     const finalData = {
       ...data,
@@ -164,8 +176,6 @@ const PreferencesForm = ({
                   <FormControl>
                     <RadioGroup onValueChange={value => {
                 field.onChange(value);
-                // Trigger validation after value change
-                requestAnimationFrame(handleValidationCheck);
               }} value={field.value} className="grid gap-3 mt-2">
                       {COMMUNICATION_STYLES.map(style => <div key={style.value} className="flex items-center space-x-3">
                           <RadioGroupItem value={style.value} id={style.value} />
