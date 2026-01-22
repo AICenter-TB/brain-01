@@ -67,6 +67,7 @@ function checkRateLimit(userId: string): { allowed: boolean; delay: number } {
 
 // ============= TIPOS =============
 
+// Ações CRUD padrão em português
 export type CrudAction = 'criar' | 'ler' | 'atualizar' | 'deletar' | 'listar';
 
 export interface RequestContext {
@@ -75,11 +76,12 @@ export interface RequestContext {
   supabaseUser: SupabaseClient;
   supabaseAdmin: SupabaseClient;
   body: any;
-  action: CrudAction;
+  action: string; // Permite ações customizadas além do CRUD padrão
 }
 
 export type ActionHandler = (context: RequestContext) => Promise<Response>;
 
+// Permite handlers CRUD padrão + qualquer ação customizada (ex: list_chat_messages)
 export interface EntityHandlerConfig {
   entityName: string;
   handlers: {
@@ -88,6 +90,8 @@ export interface EntityHandlerConfig {
     atualizar?: ActionHandler;
     deletar?: ActionHandler;
     listar?: ActionHandler;
+    // Permite ações customizadas via index signature
+    [key: string]: ActionHandler | undefined;
   };
 }
 
@@ -256,16 +260,17 @@ export function createEntityHandler(config: EntityHandlerConfig) {
       // Parse do body
       const body = await req.json();
       
-      // Validar ação
-      const action = body.action as CrudAction;
-      if (!action || !['criar', 'ler', 'atualizar', 'deletar', 'listar'].includes(action)) {
-        return createErrorResponse('Ação inválida. Use: criar, ler, atualizar, deletar ou listar', 400);
+      // Validar ação - permite ações padrão CRUD E ações customizadas registradas no handler
+      const action = body.action as string;
+      if (!action) {
+        return createErrorResponse('Ação não especificada', 400);
       }
 
-      // Verificar se handler existe para a ação
-      const handler = config.handlers[action];
+      // Verificar se handler existe para a ação (inclui ações padrão E customizadas)
+      const handler = config.handlers[action as keyof typeof config.handlers];
       if (!handler) {
-        return createErrorResponse(`Ação '${action}' não implementada para ${config.entityName}`, 501);
+        const availableActions = Object.keys(config.handlers).join(', ');
+        return createErrorResponse(`Ação '${action}' não disponível. Ações disponíveis: ${availableActions}`, 400);
       }
 
       // Construir contexto completo
