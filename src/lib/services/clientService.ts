@@ -18,10 +18,28 @@ export interface Client {
 
 export const clientService = {
   async getClients(): Promise<Client[]> {
-    // Tentar modo seguro primeiro (via settings-api)
+    // Sempre tentar fallback direto primeiro - é mais confiável
+    // O modo seguro via settings-api tem problemas com JWT expired
+    try {
+      const { data, error } = await supabase
+        .from('clients')
+        .select('*')
+        .order('is_default', { ascending: false })
+        .order('name', { ascending: true });
+
+      if (!error && data) {
+        return data;
+      }
+      
+      // Se falhou, log mas tenta a API segura como último recurso
+      console.warn('Direct access failed, trying settings-api:', error?.message);
+    } catch (directError) {
+      console.warn('Direct access exception:', directError);
+    }
+    
+    // Fallback para settings-api (modo seguro)
     if (isSecureModeEnabled()) {
       try {
-        // A API retorna { success: true, clients: [...] } diretamente
         const response = await fetch(
           'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/settings-api',
           {
@@ -40,24 +58,14 @@ export const clientService = {
         if (result.success && result.clients) {
           return result.clients;
         }
-      } catch (error) {
-        console.warn('settings-api failed, falling back to direct access:', error);
+      } catch (apiError) {
+        console.error('settings-api also failed:', apiError);
       }
     }
     
-    // Fallback: acesso direto (funciona com sessão nativa)
-    const { data, error } = await supabase
-      .from('clients')
-      .select('*')
-      .order('is_default', { ascending: false })
-      .order('name', { ascending: true });
-
-    if (error) {
-      console.error('Error fetching clients:', error);
-      throw error;
-    }
-
-    return data || [];
+    // Retorna array vazio se ambos falharem
+    console.error('Both clients fetching methods failed');
+    return [];
   },
 
   async createClient(name: string): Promise<Client> {
