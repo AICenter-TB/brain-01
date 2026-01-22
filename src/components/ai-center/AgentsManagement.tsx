@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +8,7 @@ import { Plus, Search, Pencil, Trash2, MessageCircle } from "lucide-react";
 import { AgentFormDialog } from "./AgentFormDialog";
 import { AgentTestChat } from "./AgentTestChat";
 import { useToast } from "@/hooks/use-toast";
+import { entityApi } from "@/lib/secureClient";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,27 +46,19 @@ export function AgentsManagement() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: agents, isLoading } = useQuery({
+  const { data: agents, isLoading, error } = useQuery({
     queryKey: ['ai-center-agents'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('agents')
-        .select('*')
-        .order('name');
-      
-      if (error) throw error;
-      return data as Agent[];
+      const { data, error } = await entityApi.agents.list();
+      if (error) throw new Error(error.message || 'Failed to load agents');
+      return (data as any[]) as Agent[];
     }
   });
 
   const toggleStatusMutation = useMutation({
     mutationFn: async ({ id, newStatus }: { id: string; newStatus: string }) => {
-      const { error } = await supabase
-        .from('agents')
-        .update({ status: newStatus })
-        .eq('id', id);
-      
-      if (error) throw error;
+      const { error } = await entityApi.agents.update(id, { status: newStatus });
+      if (error) throw new Error(error.message || 'Failed to update status');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
@@ -75,10 +67,10 @@ export function AgentsManagement() {
         description: "Agent status has been changed successfully",
       });
     },
-    onError: () => {
+    onError: (err: any) => {
       toast({
         title: "Error",
-        description: "Error changing agent status",
+        description: err?.message || "Error changing agent status",
         variant: "destructive",
       });
     }
@@ -86,12 +78,8 @@ export function AgentsManagement() {
 
   const deleteAgentMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('agents')
-        .delete()
-        .eq('id', id);
-      
-      if (error) throw error;
+      const { error } = await entityApi.agents.delete(id);
+      if (error) throw new Error(error.message || 'Failed to delete agent');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
@@ -103,7 +91,6 @@ export function AgentsManagement() {
       });
     },
     onError: (error: any) => {
-      console.error('Error deleting agent:', error);
       setDeleteDialogOpen(false);
       setAgentToDelete(null);
       toast({
@@ -114,10 +101,15 @@ export function AgentsManagement() {
     }
   });
 
-  const filteredAgents = agents?.filter(agent =>
-    agent.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    agent.category.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  const filteredAgents = useMemo(() => {
+    const list = agents || [];
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((agent) =>
+      agent.name.toLowerCase().includes(q) ||
+      agent.category.toLowerCase().includes(q)
+    );
+  }, [agents, searchTerm]);
 
   const handleToggleStatus = (agent: Agent) => {
     const newStatus = agent.status === 'available' ? 'disabled' : 'available';
@@ -160,12 +152,22 @@ export function AgentsManagement() {
     setChatAgent(null);
   };
 
-  const getStatusColor = (status: string) => {
-    return status === 'available' ? 'bg-green-500' : 'bg-red-500';
-  };
-
   if (isLoading) {
     return <div>Loading agents...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-3">
+        <div className="text-sm text-destructive">Failed to load agents.</div>
+        <Button
+          variant="outline"
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] })}
+        >
+          Try again
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -191,24 +193,16 @@ export function AgentsManagement() {
           <div key={agent.id} className="border rounded-lg p-4 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div 
-                  className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden"
-                  style={{ backgroundColor: agent.color || '#6366f1' }}
-                >
+                <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden bg-primary text-primary-foreground">
                   {agent.icone_url ? (
-                    <img 
-                      src={agent.icone_url} 
+                    <img
+                      src={agent.icone_url}
                       alt={agent.name}
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.style.display = 'none';
-                        const parent = target.parentElement!;
-                        parent.innerHTML = `<span class="text-white font-medium">${agent.name.charAt(0).toUpperCase()}</span>`;
-                      }}
+                      loading="lazy"
                     />
                   ) : (
-                    <span className="text-white font-medium">
+                    <span className="font-medium">
                       {agent.name.charAt(0).toUpperCase()}
                     </span>
                   )}
@@ -219,10 +213,7 @@ export function AgentsManagement() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Badge 
-                  variant="secondary" 
-                  className={`text-white ${getStatusColor(agent.status)}`}
-                >
+                <Badge variant={agent.status === 'available' ? 'default' : 'secondary'}>
                   {agent.status === 'available' ? 'Active' : 'Inactive'}
                 </Badge>
                 <Switch
@@ -264,10 +255,9 @@ export function AgentsManagement() {
                 Edit
               </Button>
               <Button
-                variant="outline"
+                variant="destructive"
                 size="sm"
                 onClick={() => handleDelete(agent)}
-                className="text-red-600 hover:text-red-700"
               >
                 <Trash2 className="w-3 h-3 mr-1" />
                 Delete
