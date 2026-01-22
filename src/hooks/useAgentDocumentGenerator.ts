@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
 import { toast } from 'sonner';
+import { TokenManager } from '@/lib/secureClient';
 
 export function useAgentDocumentGenerator() {
   const [isGenerating, setIsGenerating] = useState(false);
@@ -17,93 +18,41 @@ export function useAgentDocumentGenerator() {
   ) => {
     setIsGenerating(true);
     try {
-      // Generate PDF using jsPDF
-      const pdfGenerator = new PDFGenerator();
-      const pdf = pdfGenerator.generate({
-        title: `${agentName} Analysis Report`,
-        agentName: agentName,
-        date: new Date().toLocaleDateString('pt-BR'),
-        content: content,
-        projectName: projectName,
-        clientName: clientName
-      });
+      // Importante: não fazemos upload direto via Storage no browser,
+      // pois em modo keyless a sessão nativa pode não existir/expirar e gerar RLS.
+      // A Edge Function valida sessão opaca + aplica RLS com o JWT real.
+      const tokens = TokenManager.getTokens();
+      if (!tokens) {
+        throw new Error('Not authenticated');
+      }
 
-      // Convert PDF to blob
-      const pdfBlob = pdf.output('blob');
-      
-      // Generate filename
-      const timestamp = new Date().toISOString().split('T')[0];
-      const filename = `${agentName.toLowerCase().replace(/\s+/g, '-')}-analysis-${timestamp}-${Date.now()}.pdf`;
-      
-      // Upload to storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('agent-documents')
-        .upload(filename, pdfBlob, {
-          contentType: 'application/pdf',
-          upsert: false
-        });
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const { data: { publicUrl } } = supabase.storage
-        .from('agent-documents')
-        .getPublicUrl(filename);
-
-      // Save document record
-      const { data: docData, error: docError } = await supabase
-        .from('agent_documents')
-        .insert({
+      const { data, error } = await supabase.functions.invoke('generate-agent-pdf', {
+        headers: {
+          'x-opaque-token': tokens.opaqueToken,
+          'x-csrf-token': tokens.csrfToken,
+        },
+        body: {
+          action: 'gerar',
           project_id: projectId,
           agent_id: agentId,
-          title: `${agentName} - ${new Date().toLocaleDateString('pt-BR')}`,
-          content: content,
-          document_type: 'pdf',
-          status: 'generated',
-          metadata: {
-            agent_name: agentName,
-            generated_at: new Date().toISOString(),
-            message_id: messageId,
-            file_url: publicUrl,
-            file_path: filename,
-            content_preview: content.substring(0, 500)
-          }
-        })
-        .select()
-        .single();
+          agent_name: agentName,
+          content,
+          message_id: messageId,
+          project_name: projectName,
+          client_name: clientName,
+        },
+      });
 
-      if (docError) throw docError;
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Failed to generate document');
 
-      // Get project PM/PO for approval notification
-      const { data: projectData } = await supabase
-        .from('projects')
-        .select('pm_po_id, user_id')
-        .eq('id', projectId)
-        .single();
+      toast.success(data.approval_requested ? 'Documento gerado e enviado para aprovação!' : 'Documento PDF gerado com sucesso!');
 
-      // Create approval notification for PM/PO if exists
-      if (projectData?.pm_po_id) {
-        await supabase
-          .from('document_notifications')
-          .insert({
-            project_id: projectId,
-            document_id: docData.id,
-            sender_id: projectData.user_id,
-            recipient_id: projectData.pm_po_id,
-            notification_type: 'approval_request',
-            status: 'pending'
-          });
-        
-        toast.success('Documento gerado e enviado para aprovação!');
-      } else {
-        toast.success('Documento PDF gerado com sucesso!');
-      }
-      
       return {
         success: true,
-        document_id: docData.id,
-        file_url: publicUrl,
-        filename
+        document_id: data.document_id,
+        file_url: data.file_url,
+        filename: data.filename,
       };
     } catch (error) {
       console.error('Error generating document:', error);
