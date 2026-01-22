@@ -81,12 +81,22 @@ const BasicInfoForm = ({
   useEffect(() => {
     const callback = validationCallbackRef.current;
     if (callback) {
-      const hasAllRequiredFields = !!(nomeProjeto && tipoProjeto && cliente && setor && pmpoId && descricao);
-      const formIsValid = isValid && hasAllRequiredFields;
+      // Check if all required fields have values - don't depend solely on isValid which can lag
+      const hasAllRequiredFields = !!(
+        nomeProjeto?.trim() && 
+        tipoProjeto?.trim() && 
+        cliente?.trim() && 
+        setor?.trim() && 
+        pmpoId?.trim() && 
+        descricao?.trim()
+      );
+      
+      // If all fields are filled, consider the form valid (Zod will catch actual errors on submit)
+      const formIsValid = hasAllRequiredFields;
       const currentData = formIsValid ? { nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao } : null;
       callback(formIsValid, currentData);
     }
-  }, [isValid, nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao]);
+  }, [nomeProjeto, tipoProjeto, cliente, setor, pmpoId, descricao]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -161,8 +171,8 @@ const BasicInfoForm = ({
               Project Type *
             </Label>
             <Select 
-              onValueChange={(value) => setValue("tipoProjeto", value)} 
-              value={watchedValues.tipoProjeto || ""} 
+              onValueChange={(value) => setValue("tipoProjeto", value, { shouldValidate: true })} 
+              value={watchedValues.tipoProjeto || ""}
               disabled={projectTypesLoading}
             >
               <SelectTrigger className={errors.tipoProjeto ? "border-destructive" : ""}>
@@ -188,8 +198,8 @@ const BasicInfoForm = ({
               Client *
             </Label>
             <Select 
-              onValueChange={(value) => setValue("cliente", value)} 
-              value={watchedValues.cliente || ""} 
+              onValueChange={(value) => setValue("cliente", value, { shouldValidate: true })} 
+              value={watchedValues.cliente || ""}
               disabled={clientsLoading}
             >
               <SelectTrigger className={errors.cliente ? "border-destructive" : ""}>
@@ -212,8 +222,8 @@ const BasicInfoForm = ({
               Sector/Industry *
             </Label>
             <Select 
-              onValueChange={(value) => setValue("setor", value)} 
-              value={watchedValues.setor || ""} 
+              onValueChange={(value) => setValue("setor", value, { shouldValidate: true })} 
+              value={watchedValues.setor || ""}
               disabled={sectorsLoading}
             >
               <SelectTrigger className={errors.setor ? "border-destructive" : ""}>
