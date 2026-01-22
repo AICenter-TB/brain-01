@@ -101,6 +101,7 @@ interface SessionData {
   id: string;
   user_id: string;
   access_token: string;
+  refresh_token: string | null;
   csrf_token: string;
   failed_attempts: number;
 }
@@ -132,10 +133,10 @@ async function validateSession(
     };
   }
 
-  // Buscar sessão pelo opaque token
+  // Buscar sessão pelo opaque token (incluindo refresh_token para renovação)
   const { data: session, error: sessionError } = await supabaseAdmin
     .from('sessoes_opacas')
-    .select('id, user_id, access_token, csrf_token, failed_attempts')
+    .select('id, user_id, access_token, refresh_token, csrf_token, failed_attempts')
     .eq('opaque_token', opaqueToken)
     .eq('is_revoked', false)
     .gt('expires_at', new Date().toISOString())
@@ -197,13 +198,85 @@ async function validateSession(
     .update({ last_used_at: new Date().toISOString() })
     .eq('id', typedSession.id);
 
-  // Criar cliente autenticado com o JWT real do usuário
-  // Isso garante que o RLS seja aplicado corretamente
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const supabaseUser = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+  
+  // Função auxiliar para tentar renovar o token JWT
+  async function tryRefreshToken(): Promise<string | null> {
+    if (!typedSession.refresh_token) {
+      secureLog('BaseHandler: Sem refresh_token para renovar sessão');
+      return null;
+    }
+    
+    try {
+      // Criar cliente temporário para renovar sessão
+      const tempClient = createClient(supabaseUrl, anonKey);
+      const { data: refreshData, error: refreshError } = await tempClient.auth.refreshSession({
+        refresh_token: typedSession.refresh_token,
+      });
+      
+      if (refreshError || !refreshData.session) {
+        secureLog('BaseHandler: Falha ao renovar token', { error: refreshError?.message });
+        return null;
+      }
+      
+      // Atualizar tokens na tabela sessoes_opacas
+      await supabaseAdmin
+        .from('sessoes_opacas')
+        .update({
+          access_token: refreshData.session.access_token,
+          refresh_token: refreshData.session.refresh_token,
+        })
+        .eq('id', typedSession.id);
+      
+      secureLog('BaseHandler: Token renovado com sucesso', { userId: typedSession.user_id });
+      return refreshData.session.access_token;
+    } catch (err: any) {
+      secureLog('BaseHandler: Erro ao renovar token', { error: err.message });
+      return null;
+    }
+  }
+
+  // Verificar se o JWT está expirado decodificando-o
+  let accessToken = typedSession.access_token;
+  try {
+    const payloadBase64 = accessToken.split('.')[1];
+    const payload = JSON.parse(atob(payloadBase64));
+    const exp = payload.exp * 1000; // JWT exp é em segundos
+    
+    // Se expirou ou vai expirar em menos de 60 segundos, renovar
+    if (Date.now() > exp - 60000) {
+      secureLog('BaseHandler: JWT expirado ou prestes a expirar, tentando renovar');
+      const newToken = await tryRefreshToken();
+      if (newToken) {
+        accessToken = newToken;
+      } else {
+        // Se não conseguiu renovar, revogar sessão
+        await supabaseAdmin
+          .from('sessoes_opacas')
+          .update({ is_revoked: true })
+          .eq('id', typedSession.id);
+        
+        return {
+          success: false,
+          response: createErrorResponse('Sessão expirada. Faça login novamente.', 401),
+        };
+      }
+    }
+  } catch (decodeError) {
+    secureLog('BaseHandler: Erro ao decodificar JWT, tentando renovar');
+    const newToken = await tryRefreshToken();
+    if (newToken) {
+      accessToken = newToken;
+    }
+  }
+
+  // Criar cliente autenticado com o JWT (renovado se necessário)
+  // Isso garante que o RLS seja aplicado corretamente
+  const supabaseUser = createClient(supabaseUrl, anonKey, {
     global: {
       headers: {
-        Authorization: `Bearer ${typedSession.access_token}`,
+        Authorization: `Bearer ${accessToken}`,
       },
     },
   });
