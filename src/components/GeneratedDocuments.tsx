@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { secureClient } from '@/lib/secureClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,11 +50,12 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const { data: projectData } = useQuery({
     queryKey: ['project-info', projectId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await secureClient
         .from('projects')
         .select('nome, cliente')
         .eq('id', projectId)
-        .single();
+        .single()
+        .execute();
       
       if (error) throw error;
       return data;
@@ -63,19 +65,21 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const { data: documents = [], isLoading: loading } = useQuery({
     queryKey: ['agent-documents', projectId],
     queryFn: async () => {
-      const { data: documentsData, error: docsError } = await supabase
+      const { data: documentsData, error: docsError } = await secureClient
         .from('agent_documents')
         .select('*')
         .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .execute();
 
       if (docsError) throw docsError;
 
-      const { data: uploadedDocsData, error: uploadedError } = await supabase
+      const { data: uploadedDocsData, error: uploadedError } = await secureClient
         .from('project_uploaded_documents')
         .select('*')
         .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .execute();
 
       if (uploadedError) throw uploadedError;
 
@@ -83,10 +87,11 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
       
       let agentsData: any[] = [];
       if (agentIds.length > 0) {
-        const { data: fetchedAgents } = await supabase
+        const { data: fetchedAgents } = await secureClient
           .from('agents')
           .select('id, name, category, color')
-          .in('id', agentIds);
+          .in('id', agentIds)
+          .execute();
         agentsData = fetchedAgents || [];
       }
 
@@ -306,7 +311,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
             </p>
           ) : (
             <div className="space-y-6">
-              {Object.entries(groupedDocuments)
+              {(Object.entries(groupedDocuments) as [string, AgentDocument[]][])
                 .filter(([_, docs]) => docs.some(d => d.document_type !== 'uploaded'))
                 .map(([agentId, agentDocs]) => {
                   const agent = agentDocs[0]?.agents;

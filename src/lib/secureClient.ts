@@ -38,6 +38,7 @@ interface ProxyRequest {
   limit?: number;
   offset?: number;
   single?: boolean;
+  maybeSingle?: boolean;
   data?: Record<string, any> | Array<Record<string, any>>;
   functionName?: string;
   functionParams?: Record<string, any>;
@@ -341,6 +342,11 @@ class SecureQueryBuilder {
   
   single(): SecureQueryBuilder {
     this.request.single = true;
+    return this;
+  }
+  
+  maybeSingle(): SecureQueryBuilder {
+    this.request.maybeSingle = true;
     return this;
   }
   

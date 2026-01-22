@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { secureClient } from '@/lib/secureClient';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 export interface Agent {
@@ -107,15 +107,16 @@ export function useProjectDetails(projectId: string) {
     }
 
     // Verificar se o usuário tem acesso ao projeto (owner ou via project_roles)
-    const { data: roleData } = await supabase
+    const { data: roleData } = await secureClient
       .from('project_roles')
       .select('id')
       .eq('project_id', projectId)
       .eq('user_id', userId)
-      .maybeSingle();
+      .maybeSingle()
+      .execute();
 
     // Fetch project with all related data
-    const { data: projectData, error: projectError } = await supabase
+    const { data: projectData, error: projectError } = await secureClient
       .from('projects')
       .select(`
         *,
@@ -139,7 +140,8 @@ export function useProjectDetails(projectId: string) {
         documents(*)
       `)
       .eq('id', projectId)
-      .maybeSingle();
+      .maybeSingle()
+      .execute();
 
     if (projectError) throw projectError;
     
@@ -149,7 +151,7 @@ export function useProjectDetails(projectId: string) {
     }
 
     // Fetch agents that have documents for this project (for "Agents Utilized")
-    const { data: agentDocsData, error: agentDocsError } = await supabase
+    const { data: agentDocsData, error: agentDocsError } = await secureClient
       .from('agent_documents')
       .select(`
         agent_id,
@@ -157,7 +159,8 @@ export function useProjectDetails(projectId: string) {
         created_at
       `)
       .eq('project_id', projectId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .execute();
 
     if (agentDocsError) {
       console.error('Error fetching agent documents:', agentDocsError);
@@ -172,13 +175,14 @@ export function useProjectDetails(projectId: string) {
     // Fetch only agents that have generated documents
     let projectAgentsData: any[] = [];
     let projectAgentsError = null;
-    
+
     if (docAgentIds.size > 0) {
-      const result = await supabase
+      const result = await secureClient
         .from('agents')
         .select('*')
         .in('id', Array.from(docAgentIds))
-        .eq('status', 'available');
+        .eq('status', 'available')
+        .execute();
       
       projectAgentsData = result.data || [];
       projectAgentsError = result.error;

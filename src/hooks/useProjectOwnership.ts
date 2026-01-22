@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSecureAuth } from './useSecureAuth';
 import { useUserProfile } from './useUserProfile';
-import { supabase } from '@/integrations/supabase/client';
+import { secureClient } from '@/lib/secureClient';
 
 export function useProjectOwnership(projectId?: string) {
   const { userId } = useSecureAuth();
@@ -19,11 +19,12 @@ export function useProjectOwnership(projectId?: string) {
     const checkOwnership = async () => {
       setLoading(true);
       try {
-      const { data, error } = await supabase
+        const { data, error } = await secureClient
           .from('projects')
           .select('user_id')
           .eq('id', projectId)
-          .maybeSingle();
+          .maybeSingle()
+          .execute();
 
         if (error) {
           console.error('Error checking project ownership:', error);
