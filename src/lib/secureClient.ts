@@ -503,10 +503,21 @@ export const entityApi = {
       const result = await response.json();
       
       if (result.success) {
-        return { data: result.data, error: null };
+        // Compatibilidade: algumas Edge Functions retornam payload no topo
+        // (ex.: { success: true, stats: {...} }) ao invés de { success: true, data: {...} }.
+        const payload =
+          result.data !== undefined
+            ? result.data
+            : Object.fromEntries(Object.entries(result).filter(([key]) => key !== 'success'));
+
+        return { data: payload as T, error: null };
       }
       
-      return { data: null, error: { message: result.error } };
+      const errorMessage =
+        typeof result.error === 'string'
+          ? result.error
+          : result.error?.message || 'Request failed';
+      return { data: null, error: { message: errorMessage } };
     } catch (error: any) {
       return { data: null, error: { message: error.message } };
     }
