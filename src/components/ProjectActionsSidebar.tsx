@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Play, Clock, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { secureClient } from "@/lib/secureClient";
 import { useToast } from "@/hooks/use-toast";
 import { AgentProjectChat } from "./AgentProjectChat";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -56,45 +56,53 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
     try {
       setLoading(true);
 
-      // Get all stages that have agents assigned, including category info
-      const { data: stagesData, error: stagesError } = await supabase
+      // Fetch stages with category and agent info via secureClient
+      const { data: stagesData, error: stagesError } = await secureClient
         .from("stages")
-        .select(
-          `
-          id,
-          name,
-          estimated_duration,
-          agent_id,
-          category_id,
-          stage_categories (
-            id,
-            name,
-            color
-          ),
-          agents (
-            id,
-            name,
-            description,
-            category,
-            icon,
-            color,
-            icone_url
-          )
-        `
-        )
+        .select("id, name, estimated_duration, agent_id, category_id, status, order_index")
         .eq("status", "active")
-        .not("agent_id", "is", null)
-        .order("order_index", { ascending: true });
+        .order("order_index", { ascending: true })
+        .execute();
 
       if (stagesError) throw stagesError;
+
+      // Filter stages that have agents assigned
+      const stagesWithAgents = (stagesData || []).filter((s: any) => s.agent_id);
+
+      if (stagesWithAgents.length === 0) {
+        setCategoryGroups([]);
+        return;
+      }
+
+      // Get unique category and agent IDs
+      const categoryIds = [...new Set(stagesWithAgents.map((s: any) => s.category_id).filter(Boolean))];
+      const agentIds = [...new Set(stagesWithAgents.map((s: any) => s.agent_id).filter(Boolean))];
+
+      // Fetch categories
+      const { data: categoriesData } = categoryIds.length > 0 
+        ? await secureClient.from("stage_categories").select("id, name, color").in("id", categoryIds).execute()
+        : { data: [] };
+
+      // Fetch agents
+      const { data: agentsData } = agentIds.length > 0 
+        ? await secureClient.from("agents").select("id, name, description, category, icon, color, icone_url").in("id", agentIds).execute()
+        : { data: [] };
+
+      const categoriesMap = new Map<string, { id: string; name: string; color: string }>(
+        (categoriesData || []).map((c: { id: string; name: string; color: string }) => [c.id, c])
+      );
+      const agentsMap = new Map<string, Agent>(
+        (agentsData || []).map((a: Agent) => [a.id, a])
+      );
 
       // Group agents by stage category
       const categoryMap = new Map<string, CategoryGroup>();
 
-      stagesData?.forEach((stage: any) => {
-        if (stage.agents && stage.stage_categories) {
-          const agent = stage.agents;
-          const category = stage.stage_categories;
+      stagesWithAgents.forEach((stage: { id: string; name: string; estimated_duration: string; agent_id: string; category_id: string }) => {
+        const agent = agentsMap.get(stage.agent_id);
+        const category = categoriesMap.get(stage.category_id);
+        
+        if (agent && category) {
           const categoryKey = category.id;
 
           if (!categoryMap.has(categoryKey)) {

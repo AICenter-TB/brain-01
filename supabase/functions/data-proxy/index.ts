@@ -276,6 +276,8 @@ Deno.serve(async (req) => {
               case 'ilike': query = query.ilike(column, value); break;
               case 'in': query = query.in(column, value); break;
               case 'is': query = query.is(column, value); break;
+              case 'not_is': query = query.not(column, 'is', value); break;
+              case 'not_eq': query = query.not(column, 'eq', value); break;
             }
           }
         }

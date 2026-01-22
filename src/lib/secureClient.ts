@@ -17,10 +17,11 @@ const SUPABASE_FUNCTIONS_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functio
 
 // Tipos
 type ProxyOperation = 'select' | 'insert' | 'update' | 'delete' | 'rpc';
+type FilterOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'like' | 'ilike' | 'in' | 'is' | 'not_is' | 'not_eq';
 
 interface ProxyFilter {
   column: string;
-  operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'like' | 'ilike' | 'in' | 'is';
+  operator: FilterOperator;
   value: any;
 }
 
@@ -315,6 +316,13 @@ class SecureQueryBuilder {
   in(column: string, values: any[]): SecureQueryBuilder {
     this.request.filters = this.request.filters || [];
     this.request.filters.push({ column, operator: 'in', value: values });
+    return this;
+  }
+  
+  not(column: string, operator: 'is' | 'eq', value: any): SecureQueryBuilder {
+    this.request.filters = this.request.filters || [];
+    const notOperator: FilterOperator = operator === 'is' ? 'not_is' : 'not_eq';
+    this.request.filters.push({ column, operator: notOperator, value });
     return this;
   }
   
