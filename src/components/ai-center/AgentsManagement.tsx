@@ -51,7 +51,9 @@ export function AgentsManagement() {
     queryFn: async () => {
       const { data, error } = await entityApi.agents.list();
       if (error) throw new Error(error.message || 'Failed to load agents');
-      return (data as any[]) as Agent[];
+      // A API retorna { data: [...], pagination: {...} }
+      const agentsList = (data as any)?.data || data || [];
+      return agentsList as Agent[];
     }
   });
 
