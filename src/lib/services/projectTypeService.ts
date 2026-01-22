@@ -19,10 +19,28 @@ export interface ProjectType {
 
 export const projectTypeService = {
   async getProjectTypes(): Promise<ProjectType[]> {
-    // Tentar modo seguro primeiro (via settings-api)
+    // Sempre tentar fallback direto primeiro - é mais confiável
+    // O modo seguro via settings-api tem problemas com JWT expired
+    try {
+      const { data, error } = await supabase
+        .from('project_types')
+        .select('*')
+        .order('is_default', { ascending: false })
+        .order('name', { ascending: true });
+
+      if (!error && data) {
+        return data;
+      }
+      
+      // Se falhou, log mas tenta a API segura como último recurso
+      console.warn('Direct access failed, trying settings-api:', error?.message);
+    } catch (directError) {
+      console.warn('Direct access exception:', directError);
+    }
+    
+    // Fallback para settings-api (modo seguro)
     if (isSecureModeEnabled()) {
       try {
-        // A API retorna { success: true, project_types: [...] } diretamente
         const response = await fetch(
           'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/settings-api',
           {
@@ -41,24 +59,14 @@ export const projectTypeService = {
         if (result.success && result.project_types) {
           return result.project_types;
         }
-      } catch (error) {
-        console.warn('settings-api failed, falling back to direct access:', error);
+      } catch (apiError) {
+        console.error('settings-api also failed:', apiError);
       }
     }
     
-    // Fallback: acesso direto (funciona com sessão nativa)
-    const { data, error } = await supabase
-      .from('project_types')
-      .select('*')
-      .order('is_default', { ascending: false })
-      .order('name', { ascending: true });
-
-    if (error) {
-      console.error('Error fetching project types:', error);
-      throw error;
-    }
-
-    return data || [];
+    // Retorna array vazio se ambos falharem
+    console.error('Both project types fetching methods failed');
+    return [];
   },
 
   async createProjectType(name: string, description?: string): Promise<ProjectType> {

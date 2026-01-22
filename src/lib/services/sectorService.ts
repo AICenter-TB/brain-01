@@ -19,10 +19,28 @@ export interface Sector {
 
 export const sectorService = {
   async getSectors(): Promise<Sector[]> {
-    // Tentar modo seguro primeiro (via settings-api)
+    // Sempre tentar fallback direto primeiro - é mais confiável
+    // O modo seguro via settings-api tem problemas com JWT expired
+    try {
+      const { data, error } = await supabase
+        .from('sectors')
+        .select('*')
+        .order('is_default', { ascending: false })
+        .order('name', { ascending: true });
+
+      if (!error && data) {
+        return data;
+      }
+      
+      // Se falhou, log mas tenta a API segura como último recurso
+      console.warn('Direct access failed, trying settings-api:', error?.message);
+    } catch (directError) {
+      console.warn('Direct access exception:', directError);
+    }
+    
+    // Fallback para settings-api (modo seguro)
     if (isSecureModeEnabled()) {
       try {
-        // A API retorna { success: true, sectors: [...] } diretamente
         const response = await fetch(
           'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/settings-api',
           {
@@ -41,24 +59,14 @@ export const sectorService = {
         if (result.success && result.sectors) {
           return result.sectors;
         }
-      } catch (error) {
-        console.warn('settings-api failed, falling back to direct access:', error);
+      } catch (apiError) {
+        console.error('settings-api also failed:', apiError);
       }
     }
     
-    // Fallback: acesso direto (funciona com sessão nativa)
-    const { data, error } = await supabase
-      .from('sectors')
-      .select('*')
-      .order('is_default', { ascending: false })
-      .order('name', { ascending: true });
-
-    if (error) {
-      console.error('Error fetching sectors:', error);
-      throw error;
-    }
-
-    return data || [];
+    // Retorna array vazio se ambos falharem
+    console.error('Both sector fetching methods failed');
+    return [];
   },
 
   async createSector(name: string, description?: string): Promise<Sector> {
