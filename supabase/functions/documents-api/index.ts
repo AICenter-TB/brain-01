@@ -57,9 +57,15 @@ async function listarDocuments(context: RequestContext): Promise<Response> {
     const { data, error } = await query;
     
     if (error) {
-      secureLog('documents-api: Erro ao listar agent_documents', { error: error.message });
+      secureLog('documents-api: Erro ao listar agent_documents', { error: error.message, errorCode: (error as any).code });
       return createErrorResponse('Erro ao listar documentos', 500);
     }
+    
+    secureLog('documents-api: Listagem de agent_documents', { 
+      projectId: body.project_id, 
+      count: data?.length ?? 0,
+      hasData: !!data
+    });
     
     return createSuccessResponse({ documents: data });
     
