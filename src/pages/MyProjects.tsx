@@ -12,7 +12,7 @@ import { ptBR } from "date-fns/locale";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 
 export default function MyProjects() {
-  const { userId, userProfile } = useSecureAuth();
+  const { userId } = useSecureAuth();
 
   const { data: projects, isLoading } = useQuery({
     queryKey: ['my-projects', userId],
