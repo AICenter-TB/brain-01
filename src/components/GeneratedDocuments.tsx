@@ -339,28 +339,28 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                             onClick={() => handleViewDocument(doc)}
                           >
                             {/* Row 1: Icon + Title + Description */}
-                            <div className="flex items-center gap-3 w-full min-w-0 overflow-hidden">
+                             <div className="flex items-center gap-3 w-full min-w-0 overflow-hidden">
                               <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
                                 <FileText className="h-4 w-4 text-primary" />
                               </div>
                               <div className="flex-1 min-w-0 overflow-hidden">
-                                <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-                                  <h5 className="font-medium truncate max-w-full min-w-0 group-hover:text-primary transition-colors">
+                                 <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                                   <h5 className="flex-1 font-medium truncate min-w-0 group-hover:text-primary transition-colors">
                                     {doc.title}
                                   </h5>
                                   <Badge variant="outline" className="text-xs shrink-0">
                                     {doc.document_type}
                                   </Badge>
                                 </div>
-                                <p className="text-sm text-muted-foreground truncate max-w-full">
+                                 <p className="text-sm text-muted-foreground truncate min-w-0 overflow-hidden">
                                   {doc.content.substring(0, 80)}...
                                 </p>
                               </div>
                             </div>
                             
                             {/* Row 2: Actions */}
-                            <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-border/50 w-full min-w-0 overflow-hidden">
-                              <span className="text-xs text-muted-foreground truncate min-w-0">
+                             <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-border/50 w-full min-w-0 overflow-hidden">
+                               <span className="flex-1 text-xs text-muted-foreground truncate min-w-0 overflow-hidden">
                                 {formatDate(doc.created_at)}
                               </span>
                               <div className="flex items-center gap-1 shrink-0">
