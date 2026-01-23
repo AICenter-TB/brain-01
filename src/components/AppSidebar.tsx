@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
@@ -64,6 +64,13 @@ export function AppSidebar() {
     canExecuteFullSearch
   } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
+
+  // Guarantee sidebar collapses when entering the Admin area (route-based, not click-based).
+  useEffect(() => {
+    if (location.pathname.startsWith("/admin")) {
+      setCollapsed(true);
+    }
+  }, [location.pathname]);
 
   const navItems: NavItem[] = [
     {
