@@ -232,7 +232,7 @@ export default function ProjectDetails() {
     const now = new Date();
     return startDate <= now && now <= endDate;
   }) || project.stages[0];
-  return <div className="min-h-full bg-muted/30 overflow-x-hidden">
+  return <div className="min-h-full bg-muted/30 overflow-hidden w-full max-w-full">
       
       <SelectPMPOModal 
         open={showPMPOModal}
@@ -244,7 +244,7 @@ export default function ProjectDetails() {
         currentPMPO={project?.pm_po_id}
       />
       
-      <main className="container mx-auto px-4 py-8 space-y-8 max-w-full overflow-hidden">
+      <main className="w-full max-w-7xl mx-auto px-4 py-8 space-y-8 overflow-hidden box-border">
         <PageBreadcrumb
           items={[
             { label: "Projects", href: "/projects" },
@@ -308,8 +308,8 @@ export default function ProjectDetails() {
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 overflow-hidden">
-          <div className="flex-1 min-w-0 overflow-hidden">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 w-full overflow-hidden">
+          <div className="flex-1 min-w-0 w-full overflow-hidden">
             <Accordion type="multiple" defaultValue={["stages", "agents", "documents", "upload"]} className="space-y-4">
               {/* Project Stages */}
               <AccordionItem value="stages" className="border rounded-lg bg-card">
@@ -472,7 +472,7 @@ export default function ProjectDetails() {
           </div>
 
           {/* Right Sidebar - Project Actions */}
-          <div className="lg:sticky lg:top-4 lg:self-start">
+          <div className="w-full lg:w-auto lg:flex-shrink-0 lg:sticky lg:top-4 lg:self-start overflow-hidden">
             <ProjectActionsSidebar projectId={id!} onActionStart={() => {
             console.log('Agent completed');
           }} />
