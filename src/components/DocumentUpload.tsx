@@ -6,7 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { FileText, Upload, Loader2, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { TokenManager } from '@/lib/secureClient';
+import { TokenManager, entityApi } from '@/lib/secureClient';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,22 +39,25 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<UploadedDocument | null>(null);
 
-  const { data: uploadedDocuments = [], isLoading } = useQuery({
+  const { data: uploadedDocuments = [], isLoading, refetch: refetchDocuments } = useQuery({
     queryKey: ['uploaded-documents', projectId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('project_uploaded_documents')
-        .select('id, title, file_path, file_type, file_size, created_at')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
+      // Usar entityApi para buscar documentos (compatível com keyless)
+      const { data, error } = await entityApi.documents.listUploadedDocuments(projectId);
 
       if (error) {
         console.error('Error fetching uploaded documents:', error);
         throw error;
       }
 
-      return data as UploadedDocument[];
+      // documents-api pode retornar { documents: [...] } ou array diretamente
+      const docsArray = Array.isArray(data) 
+        ? data 
+        : ((data as any)?.documents || []);
+
+      return docsArray as UploadedDocument[];
     },
+    enabled: !!projectId,
   });
 
   const formatDate = (dateString: string) => {
@@ -139,10 +142,12 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
       }
 
       toast({
-        title: "Sucesso",
-        description: "Arquivo enviado com sucesso!",
+        title: "Success",
+        description: "File uploaded successfully!",
       });
 
+      // Forçar refetch imediato da lista de documentos
+      await refetchDocuments();
       queryClient.invalidateQueries({ queryKey: ['uploaded-documents', projectId] });
       queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
     } catch (error: any) {
@@ -167,37 +172,26 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
     if (!documentToDelete) return;
 
     try {
-      // Delete from storage
-      const { error: storageError } = await supabase.storage
-        .from('agent-documents')
-        .remove([documentToDelete.file_path]);
+      // Deletar via Entity API (compatível com keyless)
+      const { error } = await entityApi.documents.deleteUploadedDocument(documentToDelete.id);
 
-      if (storageError) {
-        console.error('Error deleting file from storage:', storageError);
-      }
-
-      // Delete from database
-      const { error: dbError } = await supabase
-        .from('project_uploaded_documents')
-        .delete()
-        .eq('id', documentToDelete.id);
-
-      if (dbError) {
-        throw dbError;
+      if (error) {
+        throw error;
       }
 
       toast({
-        title: "Sucesso",
-        description: "Documento excluído com sucesso!",
+        title: "Success",
+        description: "Document deleted successfully!",
       });
 
+      await refetchDocuments();
       queryClient.invalidateQueries({ queryKey: ['uploaded-documents', projectId] });
       queryClient.invalidateQueries({ queryKey: ['agent-documents', projectId] });
     } catch (error: any) {
       console.error('Error deleting document:', error);
       toast({
-        title: "Erro",
-        description: error.message || "Erro ao excluir documento",
+        title: "Error",
+        description: error.message || "Failed to delete document",
         variant: "destructive",
       });
     } finally {

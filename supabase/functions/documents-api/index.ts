@@ -87,6 +87,11 @@ async function listarDocuments(context: RequestContext): Promise<Response> {
       return createErrorResponse('Erro ao listar documentos', 500);
     }
     
+    secureLog('documents-api: Listagem de uploaded documents', { 
+      projectId: body.project_id, 
+      count: data?.length ?? 0 
+    });
+    
     return createSuccessResponse({ documents: data });
   }
 }
