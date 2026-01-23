@@ -3,34 +3,20 @@ import {
   getAllSecurityHeaders, 
   createOptionsResponse, 
   createErrorResponse,
+  createSuccessResponse,
   validateRequiredFields,
   isValidUUID,
   secureLog 
 } from '../_shared/security.ts'
 
 Deno.serve(async (req) => {
+  // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return createOptionsResponse()
   }
 
   try {
-    const requestBody = await req.json()
-    const { userId } = requestBody
-
-    // Validar campo obrigatório
-    const validation = validateRequiredFields(requestBody, ['userId'])
-    if (!validation.valid) {
-      return createErrorResponse('userId é obrigatório', 400)
-    }
-
-    // Validar formato UUID
-    if (!isValidUUID(userId)) {
-      return createErrorResponse('Formato de userId inválido', 400)
-    }
-
-    secureLog('Delete user request', { userId })
-
-    // Get Supabase credentials from environment
+    // Get Supabase credentials
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
@@ -38,44 +24,109 @@ Deno.serve(async (req) => {
       throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables')
     }
 
-    // Create admin client with service role key
-    const supabaseAdmin = createClient(
-      supabaseUrl,
-      serviceRoleKey,
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false
-        }
-      }
-    )
+    // Create admin client
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false }
+    })
 
-    // Delete user from auth.users using admin API
-    // This bypasses RLS and will CASCADE to profiles table
+    // ===== KEYLESS AUTHENTICATION =====
+    const opaqueToken = req.headers.get('x-opaque-token')
+    const csrfToken = req.headers.get('x-csrf-token')
+
+    if (!opaqueToken || !csrfToken) {
+      secureLog('Missing auth tokens')
+      return createErrorResponse('Missing authorization tokens', 401)
+    }
+
+    // Validate session from sessoes_opacas table
+    const { data: session, error: sessionError } = await supabaseAdmin
+      .from('sessoes_opacas')
+      .select('id, user_id, csrf_token, expires_at, is_revoked, access_token')
+      .eq('opaque_token', opaqueToken)
+      .single()
+
+    if (sessionError || !session) {
+      secureLog('Invalid opaque token', { error: sessionError?.message })
+      return createErrorResponse('Invalid session', 401)
+    }
+
+    // Validate session state
+    if (session.is_revoked) {
+      secureLog('Session revoked', { userId: session.user_id })
+      return createErrorResponse('Session revoked', 401)
+    }
+
+    if (new Date(session.expires_at) < new Date()) {
+      secureLog('Session expired', { userId: session.user_id })
+      return createErrorResponse('Session expired', 401)
+    }
+
+    // Validate CSRF token
+    if (session.csrf_token !== csrfToken) {
+      secureLog('CSRF token mismatch', { userId: session.user_id })
+      return createErrorResponse('Invalid CSRF token', 403)
+    }
+
+    // Check if user is admin
+    const { data: userRole } = await supabaseAdmin
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', session.user_id)
+      .single()
+
+    if (userRole?.role !== 'admin') {
+      secureLog('Non-admin user attempted delete', { userId: session.user_id })
+      return createErrorResponse('Admin access required', 403)
+    }
+
+    // ===== PROCESS REQUEST =====
+    const requestBody = await req.json()
+    const { userId } = requestBody
+
+    // Validate required field
+    const validation = validateRequiredFields(requestBody, ['userId'])
+    if (!validation.valid) {
+      return createErrorResponse('userId is required', 400)
+    }
+
+    // Validate UUID format
+    if (!isValidUUID(userId)) {
+      return createErrorResponse('Invalid userId format', 400)
+    }
+
+    // Prevent self-deletion
+    if (userId === session.user_id) {
+      return createErrorResponse('Cannot delete yourself', 400)
+    }
+
+    secureLog('Delete user request', { targetUserId: userId, adminUserId: session.user_id })
+
+    // Delete user from auth.users (cascades to profiles)
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (deleteError) {
       secureLog('Error deleting user', { error: deleteError.message })
-      throw new Error(`Failed to delete user from auth: ${deleteError.message}`)
+      throw new Error(`Failed to delete user: ${deleteError.message}`)
     }
 
-    secureLog('User deleted successfully', { userId })
+    // Also clean up any opaque sessions for deleted user
+    await supabaseAdmin
+      .from('sessoes_opacas')
+      .delete()
+      .eq('user_id', userId)
 
-    return new Response(
-      JSON.stringify({ 
-        success: true, 
-        message: 'User permanently deleted from auth.users and all related tables'
-      }),
-      { 
-        headers: { ...getAllSecurityHeaders(), 'Content-Type': 'application/json' },
-        status: 200,
-      },
-    )
+    secureLog('User deleted successfully', { targetUserId: userId })
+
+    return createSuccessResponse({ 
+      success: true, 
+      message: 'User permanently deleted'
+    })
+
   } catch (error) {
     secureLog('Error in delete-user', { error: error instanceof Error ? error.message : 'Unknown' })
     return createErrorResponse(
       error instanceof Error ? error.message : 'Unknown error',
-      400
+      500
     )
   }
 })
