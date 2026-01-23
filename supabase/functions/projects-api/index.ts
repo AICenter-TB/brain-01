@@ -235,6 +235,155 @@ async function handleListar(context: RequestContext): Promise<Response> {
   });
 }
 
+// ============= HANDLERS: ATUALIZAR DADOS RELACIONADOS =============
+
+async function handleAtualizarObjetivos(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.projectId || !isValidUUID(body.projectId)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  const objectives = body.objectives || [];
+
+  try {
+    // Deletar objetivos existentes
+    await supabaseUser
+      .from('project_objectives')
+      .delete()
+      .eq('project_id', body.projectId);
+
+    // Inserir novos objetivos
+    if (objectives.length > 0) {
+      const { error } = await supabaseUser
+        .from('project_objectives')
+        .insert(objectives.map((objetivo: string) => ({
+          project_id: body.projectId,
+          objetivo,
+        })));
+
+      if (error) throw error;
+    }
+
+    secureLog('projects-api: Objetivos atualizados', { projectId: body.projectId, userId });
+    return createSuccessResponse({ message: 'Objetivos atualizados com sucesso' });
+  } catch (error: any) {
+    secureLog('projects-api: Erro ao atualizar objetivos', { error: error.message });
+    return createErrorResponse(error.message, 400);
+  }
+}
+
+async function handleAtualizarPrioridades(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.projectId || !isValidUUID(body.projectId)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  const priorities = body.priorities || [];
+
+  try {
+    // Deletar prioridades existentes
+    await supabaseUser
+      .from('project_priorities')
+      .delete()
+      .eq('project_id', body.projectId);
+
+    // Inserir novas prioridades
+    if (priorities.length > 0) {
+      const { error } = await supabaseUser
+        .from('project_priorities')
+        .insert(priorities.map((prioridade: string) => ({
+          project_id: body.projectId,
+          prioridade,
+        })));
+
+      if (error) throw error;
+    }
+
+    secureLog('projects-api: Prioridades atualizadas', { projectId: body.projectId, userId });
+    return createSuccessResponse({ message: 'Prioridades atualizadas com sucesso' });
+  } catch (error: any) {
+    secureLog('projects-api: Erro ao atualizar prioridades', { error: error.message });
+    return createErrorResponse(error.message, 400);
+  }
+}
+
+async function handleAtualizarEscopo(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.projectId || !isValidUUID(body.projectId)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  const scopeAreas = body.scopeAreas || [];
+
+  try {
+    // Deletar áreas de escopo existentes
+    await supabaseUser
+      .from('project_scope_areas')
+      .delete()
+      .eq('project_id', body.projectId);
+
+    // Inserir novas áreas de escopo
+    if (scopeAreas.length > 0) {
+      const { error } = await supabaseUser
+        .from('project_scope_areas')
+        .insert(scopeAreas.map((area: string) => ({
+          project_id: body.projectId,
+          area,
+        })));
+
+      if (error) throw error;
+    }
+
+    secureLog('projects-api: Escopo atualizado', { projectId: body.projectId, userId });
+    return createSuccessResponse({ message: 'Áreas de escopo atualizadas com sucesso' });
+  } catch (error: any) {
+    secureLog('projects-api: Erro ao atualizar escopo', { error: error.message });
+    return createErrorResponse(error.message, 400);
+  }
+}
+
+async function handleAtualizarEquipe(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+  
+  if (!body.projectId || !isValidUUID(body.projectId)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  const teamMembers = body.teamMembers || [];
+
+  try {
+    // Deletar membros existentes
+    await supabaseUser
+      .from('project_team_members')
+      .delete()
+      .eq('project_id', body.projectId);
+
+    // Inserir novos membros
+    if (teamMembers.length > 0) {
+      const { error } = await supabaseUser
+        .from('project_team_members')
+        .insert(teamMembers.map((member: any) => ({
+          project_id: body.projectId,
+          nome: member.nome,
+          email: member.email,
+          cargo: member.cargo || null,
+          papel: member.papel || null,
+        })));
+
+      if (error) throw error;
+    }
+
+    secureLog('projects-api: Equipe atualizada', { projectId: body.projectId, userId });
+    return createSuccessResponse({ message: 'Membros da equipe atualizados com sucesso' });
+  } catch (error: any) {
+    secureLog('projects-api: Erro ao atualizar equipe', { error: error.message });
+    return createErrorResponse(error.message, 400);
+  }
+}
+
 // ============= MIND MAPS HANDLERS =============
 
 async function handleListMindMaps(context: RequestContext): Promise<Response> {
@@ -372,6 +521,11 @@ const handler = createEntityHandler({
     atualizar: handleAtualizar,
     deletar: handleDeletar,
     listar: handleListar,
+    // Atualizar dados relacionados
+    atualizar_objetivos: handleAtualizarObjetivos,
+    atualizar_prioridades: handleAtualizarPrioridades,
+    atualizar_escopo: handleAtualizarEscopo,
+    atualizar_equipe: handleAtualizarEquipe,
     // Mind maps
     list_mind_maps: handleListMindMaps,
     read_mind_map: handleReadMindMap,

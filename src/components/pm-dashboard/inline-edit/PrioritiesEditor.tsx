@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Check, X, Plus, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { Pencil, Check, X, Plus } from "lucide-react";
+import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -42,23 +42,13 @@ export function PrioritiesEditor({ projectId, priorities, canEdit }: PrioritiesE
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      // Delete existing priorities
-      await supabase
-        .from('project_priorities')
-        .delete()
-        .eq('project_id', projectId);
+      // Use entityApi to update project priorities
+      const response = await entityApi.call('projects-api', 'atualizar_prioridades', {
+        projectId,
+        priorities: editedPriorities.map(p => p.prioridade)
+      });
 
-      // Insert new priorities
-      if (editedPriorities.length > 0) {
-        const { error } = await supabase
-          .from('project_priorities')
-          .insert(editedPriorities.map(p => ({
-            project_id: projectId,
-            prioridade: p.prioridade
-          })));
-
-        if (error) throw error;
-      }
+      if (response.error) throw new Error(response.error.message);
 
       toast.success('Priorities updated successfully');
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });

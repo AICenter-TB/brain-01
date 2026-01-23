@@ -7,14 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search, Filter } from "lucide-react";
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, subMonths, startOfMonth } from "date-fns";
 import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
 import { useState, useMemo } from "react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
-
 export default function PMDashboard() {
   const { userId } = useSecureAuth();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -30,13 +29,27 @@ export default function PMDashboard() {
   const { data: projectsStats } = useQuery({
     queryKey: ['pm-projects-stats', memberFilter, projectFilter, quarterFilter],
     queryFn: async () => {
-      let query = supabase
-        .from('projects')
-        .select('id, nome, status, created_at, updated_at, pm_po_id');
+      // Use entityApi to fetch projects
+      const response = await entityApi.projects.list();
       
-      // Filter by specific project
+      if (response.error) {
+        console.error('[PMDashboard] Error fetching projects:', response.error);
+        return {
+          activeProjects: 0,
+          completedProjects: 0,
+          canceledProjects: 0,
+          completionRate: 0,
+          totalProjects: 0,
+          projects: [],
+          monthlyData: []
+        };
+      }
+      
+      let projects = response.data || [];
+      
+      // Apply filters on client side
       if (projectFilter !== 'all') {
-        query = query.eq('id', projectFilter);
+        projects = projects.filter((p: any) => p.id === projectFilter);
       }
       
       // Filter by quarter
@@ -47,22 +60,21 @@ export default function PMDashboard() {
         const startDate = new Date(parseInt(year), startMonth, 1);
         const endDate = new Date(parseInt(year), startMonth + 3, 0);
         
-        query = query
-          .gte('created_at', startDate.toISOString())
-          .lte('created_at', endDate.toISOString());
+        projects = projects.filter((p: any) => {
+          const createdAt = new Date(p.created_at);
+          return createdAt >= startDate && createdAt <= endDate;
+        });
       }
       
       // Filter by PM/PO (member)
       if (memberFilter !== 'all') {
-        query = query.eq('pm_po_id', memberFilter);
+        projects = projects.filter((p: any) => p.pm_po_id === memberFilter);
       }
-
-      const { data: projects } = await query;
       
-      const activeProjects = projects?.filter(p => p.status === 'active' || p.status === 'in_progress').length || 0;
-      const completedProjects = projects?.filter(p => p.status === 'completed').length || 0;
-      const canceledProjects = projects?.filter(p => p.status === 'canceled').length || 0;
-      const totalProjects = projects?.length || 0;
+      const activeProjects = projects.filter((p: any) => p.status === 'active' || p.status === 'in_progress').length;
+      const completedProjects = projects.filter((p: any) => p.status === 'completed').length;
+      const canceledProjects = projects.filter((p: any) => p.status === 'canceled').length;
+      const totalProjects = projects.length;
       const completionRate = totalProjects > 0 ? Math.round((completedProjects / totalProjects) * 100) : 0;
 
       // Generate monthly progress data for last 6 months
@@ -70,11 +82,11 @@ export default function PMDashboard() {
       for (let i = 5; i >= 0; i--) {
         const date = subMonths(new Date(), i);
         const monthStart = startOfMonth(date);
-        const monthProjects = projects?.filter(p => 
+        const monthProjects = projects.filter((p: any) => 
           new Date(p.created_at) <= date
-        ) || [];
+        );
         
-        const completed = monthProjects.filter(p => 
+        const completed = monthProjects.filter((p: any) => 
           p.status === 'completed' && new Date(p.updated_at) <= date
         ).length;
         
@@ -91,7 +103,7 @@ export default function PMDashboard() {
         canceledProjects,
         completionRate,
         totalProjects,
-        projects: projects || [],
+        projects,
         monthlyData
       };
     }
@@ -101,25 +113,23 @@ export default function PMDashboard() {
   const { data: ongoingProjects } = useQuery({
     queryKey: ['pm-ongoing-projects', memberFilter, projectFilter, quarterFilter],
     queryFn: async () => {
-      let query = supabase
-        .from('projects')
-        .select(`
-          id,
-          nome,
-          status,
-          created_at,
-          pm_po_id,
-          project_stages(id, status)
-        `)
-        .in('status', ['active', 'in_progress'])
-        .order('created_at', { ascending: false });
-
-      // Filter by specific project
-      if (projectFilter !== 'all') {
-        query = query.eq('id', projectFilter);
+      // Use entityApi to fetch projects
+      const response = await entityApi.projects.list();
+      
+      if (response.error) {
+        console.error('[PMDashboard] Error fetching ongoing projects:', response.error);
+        return [];
       }
       
-      // Filter by quarter
+      let projects = (response.data || []).filter((p: any) => 
+        p.status === 'active' || p.status === 'in_progress'
+      );
+      
+      // Apply filters
+      if (projectFilter !== 'all') {
+        projects = projects.filter((p: any) => p.id === projectFilter);
+      }
+      
       if (quarterFilter !== 'all') {
         const [year, quarter] = quarterFilter.split('-Q');
         const quarterNum = parseInt(quarter);
@@ -127,32 +137,33 @@ export default function PMDashboard() {
         const startDate = new Date(parseInt(year), startMonth, 1);
         const endDate = new Date(parseInt(year), startMonth + 3, 0);
         
-        query = query
-          .gte('created_at', startDate.toISOString())
-          .lte('created_at', endDate.toISOString());
+        projects = projects.filter((p: any) => {
+          const createdAt = new Date(p.created_at);
+          return createdAt >= startDate && createdAt <= endDate;
+        });
       }
       
-      // Filter by PM/PO (member)
       if (memberFilter !== 'all') {
-        query = query.eq('pm_po_id', memberFilter);
+        projects = projects.filter((p: any) => p.pm_po_id === memberFilter);
       }
+      
+      // Sort by created_at descending
+      projects.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      const { data } = await query;
-
-      return data?.map(project => {
-        const stages = project.project_stages || [];
+      return projects.map((project: any) => {
+        const stages = project.project_stages || project.stages || [];
         const completedStages = stages.filter((s: any) => s.status === 'completed').length;
         const progress = stages.length > 0 ? Math.round((completedStages / stages.length) * 100) : 0;
         
         return {
           id: project.id,
-          name: project.nome || 'Project',
+          name: project.nome || project.name || 'Project',
           progress,
           totalStages: stages.length,
           completedStages,
           status: progress < 30 ? 'danger' : progress < 70 ? 'warning' : 'success'
         };
-      }) || [];
+      });
     }
   });
 
@@ -170,13 +181,20 @@ export default function PMDashboard() {
   const { data: teamManagers } = useQuery({
     queryKey: ['pm-team-managers'],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('profiles')
-        .select('id, display_name, email, foto_perfil')
-        .eq('user_type', 'project_manager')
-        .limit(20);
-
-      return data || [];
+      // Call profiles-api with user_type filter
+      const response = await entityApi.call('profiles-api', 'listar', { 
+        limit: 20,
+        user_type: 'project_manager'
+      });
+      
+      if (response.error) {
+        console.error('[PMDashboard] Error fetching team managers:', response.error);
+        return [];
+      }
+      
+      // Handle both array and paginated response formats
+      const profiles = Array.isArray(response.data) ? response.data : (response.data as any)?.data || [];
+      return profiles;
     }
   });
 
@@ -190,42 +208,36 @@ export default function PMDashboard() {
 
   // Fetch risks and delays (using stage completion requests as proxy) - filtered
   const { data: risksAndDelays } = useQuery({
-    queryKey: ['pm-risks-delays', projectFilter],
+    queryKey: ['pm-risks-delays', projectFilter, memberFilter],
     queryFn: async () => {
-      let query = supabase
-        .from('stage_completion_requests')
-        .select(`
-          id,
-          status,
-          rejection_reason,
-          created_at,
-          project_id,
-          project_stages(nome),
-          projects(nome, pm_po_id)
-        `)
-        .eq('status', 'rejected')
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      const { data } = await query;
-
-      // Filter results based on filters
-      let filteredData = data || [];
+      // Use entityApi for stage completion requests
+      const response = await entityApi.call('stages-api', 'listar_solicitacoes', { 
+        status: 'rejected',
+        limit: 10 
+      });
       
+      if (response.error) {
+        console.error('[PMDashboard] Error fetching risks:', response.error);
+        return [];
+      }
+      
+      let filteredData = response.data || [];
+      
+      // Apply filters
       if (projectFilter !== 'all') {
-        filteredData = filteredData.filter(item => item.project_id === projectFilter);
+        filteredData = filteredData.filter((item: any) => item.project_id === projectFilter);
       }
       
       if (memberFilter !== 'all') {
-        filteredData = filteredData.filter(item => (item as any).projects?.pm_po_id === memberFilter);
+        filteredData = filteredData.filter((item: any) => item.projects?.pm_po_id === memberFilter);
       }
 
-      return filteredData.slice(0, 3).map(item => ({
+      return filteredData.slice(0, 3).map((item: any) => ({
         id: item.id,
-        title: (item as any).project_stages?.nome || 'Stage',
+        title: item.project_stages?.nome || item.stage_name || 'Stage',
         description: item.rejection_reason || 'Needs attention',
         severity: 'medium' as const,
-        project: (item as any).projects?.nome || 'Project'
+        project: item.projects?.nome || item.project_name || 'Project'
       }));
     }
   });
@@ -258,11 +270,14 @@ export default function PMDashboard() {
   const { data: allProjects } = useQuery({
     queryKey: ['pm-all-projects-for-filter'],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('projects')
-        .select('id, nome')
-        .order('nome');
-      return data || [];
+      const response = await entityApi.projects.list();
+      if (response.error) {
+        console.error('[PMDashboard] Error fetching all projects:', response.error);
+        return [];
+      }
+      const projects = response.data || [];
+      // Sort by name
+      return projects.sort((a: any, b: any) => (a.nome || '').localeCompare(b.nome || ''));
     }
   });
 
