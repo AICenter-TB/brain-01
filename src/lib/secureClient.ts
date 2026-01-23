@@ -544,7 +544,8 @@ export const entityApi = {
   
   // Agents API
   agents: {
-    list: () => entityApi.call('agents-api', 'listar'),
+    list: (filters?: { category?: string; status?: string; agent_type?: string; buscar?: string }) => 
+      entityApi.call('agents-api', 'listar', filters || {}),
     get: (id: string) => entityApi.call('agents-api', 'ler', { id }),
     create: (data: Record<string, any>) => entityApi.call('agents-api', 'criar', data),
     update: (id: string, data: Record<string, any>) => entityApi.call('agents-api', 'atualizar', { id, ...data }),
