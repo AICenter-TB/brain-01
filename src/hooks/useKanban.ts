@@ -175,7 +175,7 @@ export function useKanban(projectId: string) {
 
     try {
       await entityApi.kanban.updateTask(taskId, {
-        column_id: newColumnId,
+        columnId: newColumnId,
         position: newPosition,
       });
       
