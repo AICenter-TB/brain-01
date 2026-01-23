@@ -1,4 +1,12 @@
+/**
+ * FormattedText - Componente para renderização segura de Markdown/HTML
+ * 
+ * SEGURANÇA: Utiliza DOMPurify para sanitização XSS conforme System Prompt.
+ * Toda renderização de HTML dinâmico passa por sanitizeInlineHtml().
+ */
+
 import React from 'react';
+import { sanitizeInlineHtml } from '@/lib/utils/sanitize';
 
 interface FormattedTextProps {
   text: string;
@@ -191,7 +199,10 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
     // Handle links [text](url)
     text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" class="text-primary hover:underline" target="_blank" rel="noopener noreferrer">$1</a>');
     
-    return <span dangerouslySetInnerHTML={{ __html: text }} />;
+    // SEGURANÇA: Sanitiza o HTML gerado antes de renderizar para prevenir XSS
+    const sanitizedHtml = sanitizeInlineHtml(text);
+    
+    return <span dangerouslySetInnerHTML={{ __html: sanitizedHtml }} />;
   };
 
   return (
