@@ -13,7 +13,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 // URL base das Edge Functions
-const SUPABASE_FUNCTIONS_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1';
+export const SUPABASE_FUNCTIONS_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1';
 
 // Tipos
 type ProxyOperation = 'select' | 'insert' | 'update' | 'delete' | 'rpc';
