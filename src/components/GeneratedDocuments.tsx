@@ -297,7 +297,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
   return (
     <div className="space-y-4 w-full min-w-0 overflow-hidden">
-      <Card>
+      <Card className="w-full max-w-full overflow-hidden">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
@@ -326,7 +326,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                           className="w-3 h-3 rounded-full"
                           style={{ backgroundColor: agent.color || '#6366f1' }}
                         />
-                        <h4 className="font-medium break-words max-w-full min-w-0">{agent.name}</h4>
+                        <h4 className="font-medium truncate max-w-full min-w-0">{agent.name}</h4>
                         <Badge variant="secondary" className="shrink-0">{agent.category}</Badge>
                         <Badge variant="outline" className="shrink-0">{filteredDocs.length} docs</Badge>
                       </div>

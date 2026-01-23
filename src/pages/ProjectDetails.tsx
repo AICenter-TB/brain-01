@@ -449,7 +449,7 @@ export default function ProjectDetails() {
                     <div className="font-semibold text-left">Generated Documents</div>
                   </div>
                 </AccordionTrigger>
-                <AccordionContent className="px-6 pb-4">
+                <AccordionContent className="px-6 pb-4 min-w-0 max-w-full overflow-hidden">
                   <GeneratedDocuments projectId={id!} />
                 </AccordionContent>
               </AccordionItem>
