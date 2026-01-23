@@ -65,9 +65,9 @@ export function AppSidebar() {
   } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
 
-  // Guarantee sidebar collapses when entering the Admin area (route-based, not click-based).
+  // Guarantee sidebar collapses when entering Admin or Knowledge Management (route-based).
   useEffect(() => {
-    if (location.pathname.startsWith("/admin")) {
+    if (location.pathname.startsWith("/admin") || location.pathname.startsWith("/conhecimento")) {
       setCollapsed(true);
     }
   }, [location.pathname]);
