@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { AppSidebar } from "./AppSidebar";
 import { NotificationsDropdown } from "./NotificationsDropdown";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
+import { usePageAccessTracker } from "@/hooks/usePageAccessTracker";
 import { Button } from "./ui/button";
 import { HelpCircle } from "lucide-react";
 
@@ -11,7 +12,14 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ children, showHeader = true }: MainLayoutProps) {
-  const { isAuthenticated } = useSecureAuth();
+  const { isAuthenticated, user, userProfile } = useSecureAuth();
+
+  // Rastrear acesso às páginas
+  usePageAccessTracker(
+    user?.id || null,
+    userProfile?.email || user?.email || null,
+    isAuthenticated
+  );
 
   return (
     <div className="flex min-h-screen w-full bg-background">

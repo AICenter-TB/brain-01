@@ -8,10 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAuthLogs, AuthLogsFilters } from '@/hooks/useAuthLogs';
-import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X, FileText } from 'lucide-react';
+import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X, FileText, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-
 export function AuthLogsManagement() {
   const [filters, setFilters] = useState<AuthLogsFilters>({
     email: '',
@@ -73,6 +72,13 @@ export function AuthLogsManagement() {
             Document
           </Badge>
         );
+      case 'page_access':
+        return (
+          <Badge variant="outline" className="flex items-center gap-1 w-fit border-accent text-accent-foreground">
+            <Eye className="h-3 w-3" />
+            Access
+          </Badge>
+        );
       default:
         return (
           <Badge variant="outline" className="flex items-center gap-1 w-fit">
@@ -128,6 +134,7 @@ export function AuthLogsManagement() {
                   <SelectItem value="all">All Events</SelectItem>
                   <SelectItem value="login">Login Only</SelectItem>
                   <SelectItem value="logout">Logout Only</SelectItem>
+                  <SelectItem value="page_access">Page Access Only</SelectItem>
                   <SelectItem value="document_generated">Documents Only</SelectItem>
                 </SelectContent>
               </Select>
