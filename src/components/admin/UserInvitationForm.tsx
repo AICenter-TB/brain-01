@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Plus, X, Upload, User } from 'lucide-react';
 import UserRoleSelect from '@/components/admin/UserRoleSelect';
 import { UserRole } from '@/lib/types/permissions';
+import { entityApi } from '@/lib/secureClient';
 
 const ROLE_DESCRIPTIONS = {
   owner: 'Controle total do projeto',
@@ -71,13 +72,13 @@ export default function UserInvitationForm() {
   const { data: projects = [] } = useQuery({
     queryKey: ['admin-projects'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('projects')
-        .select('id, nome, cliente')
-        .order('nome');
-      
+      const { data, error } = await entityApi.call<{ data: any[] } | any[]>('projects-api', 'listar_admin', {
+        limit: 500,
+      });
+
       if (error) throw error;
-      return data;
+      const rows = Array.isArray(data) ? data : (data as any)?.data;
+      return (rows || []) as Array<{ id: string; nome: string; cliente: string | null }>;
     }
   });
 

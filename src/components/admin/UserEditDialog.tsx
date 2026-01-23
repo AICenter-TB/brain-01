@@ -27,6 +27,7 @@ import { Upload, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserRoleSelect from '@/components/admin/UserRoleSelect';
 import { UserRole } from '@/lib/types/permissions';
+import { entityApi } from '@/lib/secureClient';
 
 interface User {
   id: string;
@@ -102,13 +103,12 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const { data: projects } = useQuery({
     queryKey: ['projects-for-assignment'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('projects')
-        .select('id, nome')
-        .order('nome');
-
+      const { data, error } = await entityApi.call<{ data: any[] } | any[]>('projects-api', 'listar_admin', {
+        limit: 500,
+      });
       if (error) throw error;
-      return data;
+      const rows = Array.isArray(data) ? data : (data as any)?.data;
+      return (rows || []) as Array<{ id: string; nome: string }>;
     }
   });
 

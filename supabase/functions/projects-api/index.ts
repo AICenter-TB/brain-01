@@ -235,6 +235,43 @@ async function handleListar(context: RequestContext): Promise<Response> {
   });
 }
 
+// ============= HANDLER: LISTAR_ADMIN =============
+
+async function handleListarAdmin(context: RequestContext): Promise<Response> {
+  const { supabaseAdmin, userId, body } = context;
+
+  // Verificar se usuário é admin (roles ficam em tabela separada)
+  const { data: roles, error: rolesError } = await supabaseAdmin
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId);
+
+  if (rolesError) {
+    secureLog('projects-api: Erro ao verificar role admin', { errorCode: rolesError.code });
+    return createErrorResponse('Erro ao verificar permissões', 400);
+  }
+
+  const isAdmin = (roles || []).some((r: any) => r.role === 'admin');
+  if (!isAdmin) {
+    return createErrorResponse('Acesso negado', 403);
+  }
+
+  const limit = Math.min(1000, Math.max(1, body.limit || 500));
+
+  const { data, error } = await supabaseAdmin
+    .from('projects')
+    .select('id, nome, cliente')
+    .order('nome', { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    secureLog('projects-api: Erro ao listar projetos (admin)', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  return createSuccessResponse({ data });
+}
+
 // ============= HANDLERS: ATUALIZAR DADOS RELACIONADOS =============
 
 async function handleAtualizarObjetivos(context: RequestContext): Promise<Response> {
@@ -521,6 +558,7 @@ const handler = createEntityHandler({
     atualizar: handleAtualizar,
     deletar: handleDeletar,
     listar: handleListar,
+    listar_admin: handleListarAdmin,
     // Atualizar dados relacionados
     atualizar_objetivos: handleAtualizarObjetivos,
     atualizar_prioridades: handleAtualizarPrioridades,

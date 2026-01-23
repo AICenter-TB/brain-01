@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
 import { UserRole } from '@/lib/types/permissions';
+import { SUPABASE_FUNCTIONS_URL, TokenManager } from '@/lib/secureClient';
 
 interface User {
   id: string;
@@ -81,11 +82,24 @@ export default function AdminUsers() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const { data, error } = await supabase.functions.invoke('delete-user', {
-        body: { userId }
+      const tokens = TokenManager.getTokens();
+      if (!tokens) throw new Error('Not authenticated');
+
+      const response = await fetch(`${SUPABASE_FUNCTIONS_URL}/delete-user`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-opaque-token': tokens.opaqueToken,
+          'x-csrf-token': tokens.csrfToken,
+        },
+        body: JSON.stringify({ userId }),
       });
-      if (error) throw error;
-      return data;
+
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || `Request failed (${response.status})`);
+      }
+      return result;
     },
     onSuccess: () => {
       toast({
@@ -201,7 +215,10 @@ export default function AdminUsers() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {new Date(user.created_at).toLocaleDateString()}
+                      {(() => {
+                        const d = user.created_at ? new Date(user.created_at) : null;
+                        return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString() : '-';
+                      })()}
                     </TableCell>
                     <TableCell>
                       <div className="flex space-x-2">
