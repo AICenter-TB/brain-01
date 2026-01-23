@@ -5,7 +5,7 @@
  * Não expõe chaves do Supabase no frontend.
  */
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,11 +19,15 @@ import {
   FileText, 
   Send, 
   Mic, 
+  MicOff,
   Download,
   Bot,
   FolderOpen,
-  FileOutput
+  FileOutput,
+  Loader2,
+  Paperclip
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
@@ -63,6 +67,16 @@ export default function KnowledgeManagement() {
   const [isSending, setIsSending] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [agentsOpen, setAgentsOpen] = useState(true);
+  
+  // Audio recording states
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const audioChunksRef = React.useRef<Blob[]>([]);
+  
+  // File upload state
+  const [uploadedFile, setUploadedFile] = useState<{name: string; content: string} | null>(null);
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
 
   // Fetch agents via entityApi (arquitetura segura)
   const { data: agents, isLoading: loadingAgents } = useQuery({
@@ -151,6 +165,204 @@ export default function KnowledgeManagement() {
       toast({
         title: "Error",
         description: "Failed to get response from agent",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Audio Recording Functions
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        }
+      });
+
+      const recorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm'
+      });
+
+      audioChunksRef.current = [];
+      setMediaRecorder(recorder);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        await transcribeAudio(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      recorder.start(250);
+      setIsRecording(true);
+      
+      toast({
+        title: "Gravando",
+        description: "Clique novamente para parar a gravação",
+      });
+
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível acessar o microfone. Verifique as permissões.",
+        variant: "destructive",
+      });
+    }
+  }, [toast]);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop();
+      setIsRecording(false);
+      setIsTranscribing(true);
+    }
+  }, [mediaRecorder, isRecording]);
+
+  const transcribeAudio = async (audioBlob: Blob) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64Audio = (reader.result as string).split(',')[1];
+
+        const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+          body: { audio: base64Audio }
+        });
+
+        if (error) throw error;
+
+        if (data.text && data.text.trim()) {
+          setChatMessage(prev => prev ? `${prev} ${data.text}` : data.text);
+          toast({
+            title: "Transcrição completa",
+            description: "Texto adicionado ao campo de mensagem",
+          });
+        }
+
+        setIsTranscribing(false);
+      };
+
+      reader.onerror = () => {
+        throw new Error('Erro ao processar áudio');
+      };
+
+      reader.readAsDataURL(audioBlob);
+
+    } catch (error: any) {
+      console.error('Error transcribing audio:', error);
+      toast({
+        title: "Erro na transcrição",
+        description: error.message || "Erro ao transcrever áudio",
+        variant: "destructive",
+      });
+      setIsTranscribing(false);
+    }
+  };
+
+  const handleToggleRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  // File Upload Handler
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsProcessingFile(true);
+    
+    try {
+      // Read text-based files directly
+      if (file.type.includes('text') || file.name.endsWith('.txt') || file.name.endsWith('.md')) {
+        const text = await file.text();
+        setUploadedFile({ name: file.name, content: text });
+        toast({
+          title: "Arquivo carregado",
+          description: `${file.name} pronto para ser usado no chat`,
+        });
+      } else if (file.type === 'application/json') {
+        const text = await file.text();
+        setUploadedFile({ name: file.name, content: text });
+        toast({
+          title: "Arquivo carregado",
+          description: `${file.name} pronto para ser usado no chat`,
+        });
+      } else {
+        // For other files (PDF, DOCX, etc.), notify user
+        toast({
+          title: "Arquivo selecionado",
+          description: `${file.name} - Suporte completo para este tipo de arquivo em breve. Por enquanto, use arquivos .txt ou .md.`,
+        });
+      }
+    } catch (error) {
+      console.error('Error reading file:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao ler o arquivo",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessingFile(false);
+      event.target.value = '';
+    }
+  };
+
+  // Updated send message to include file content
+  const handleSendWithContext = async () => {
+    if (!chatMessage.trim() && !uploadedFile) return;
+    if (!selectedAgent) return;
+
+    let messageToSend = chatMessage.trim();
+    
+    // If there's a file, prepend its content as context
+    if (uploadedFile) {
+      messageToSend = `[Contexto do arquivo "${uploadedFile.name}":\n${uploadedFile.content.substring(0, 5000)}${uploadedFile.content.length > 5000 ? '...(truncado)' : ''}]\n\n${messageToSend || 'Analise o documento acima.'}`;
+      setUploadedFile(null);
+    }
+
+    setChatMessage("");
+    setChatHistory(prev => [...prev, { role: 'user', content: chatMessage.trim() || 'Analise o documento' }]);
+    setIsSending(true);
+
+    try {
+      const response = await entityApi.call('generate-agent-chat-response', 'gerar', {
+        agent_id: selectedAgent.id,
+        project_id: '00000000-0000-0000-0000-000000000000',
+        user_message: messageToSend,
+        chat_history: chatHistory.slice(-10),
+        include_project_vectorization: false,
+        use_agent_prompt: true,
+        use_chat_context: true
+      });
+
+      if (response.error) throw new Error(response.error);
+
+      setChatHistory(prev => [...prev, { 
+        role: 'assistant', 
+        content: response.data?.response_content || 'Não foi possível gerar uma resposta. Tente novamente.'
+      }]);
+    } catch (error) {
+      console.error('Chat error:', error);
+      setChatHistory(prev => [...prev, { 
+        role: 'assistant', 
+        content: 'Ocorreu um erro ao processar sua solicitação. Tente novamente.'
+      }]);
+      toast({
+        title: "Erro",
+        description: "Falha ao obter resposta do agente",
         variant: "destructive",
       });
     } finally {
@@ -387,16 +599,32 @@ export default function KnowledgeManagement() {
                 )}
               </ScrollArea>
 
+              {/* Uploaded File Indicator */}
+              {uploadedFile && (
+                <div className="flex items-center gap-2 p-2 bg-primary/10 rounded-lg border border-primary/20">
+                  <Paperclip className="h-4 w-4 text-primary" />
+                  <span className="text-sm text-foreground flex-1 truncate">{uploadedFile.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setUploadedFile(null)}
+                  >
+                    Remover
+                  </Button>
+                </div>
+              )}
+
               {/* Input Area */}
               <div className="flex gap-2 items-end">
                 <Textarea
-                  placeholder="Conversar com Agent"
+                  placeholder={uploadedFile ? "Adicione uma pergunta sobre o documento..." : "Conversar com Agent"}
                   value={chatMessage}
                   onChange={(e) => setChatMessage(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
-                      handleSendMessage();
+                      handleSendWithContext();
                     }
                   }}
                   className="flex-1 resize-none min-h-[44px] max-h-[120px]"
@@ -406,45 +634,43 @@ export default function KnowledgeManagement() {
                   type="file"
                   id="file-upload"
                   className="hidden"
-                  accept=".pdf,.doc,.docx,.txt,.md"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      toast({
-                        title: "File selected",
-                        description: `${file.name} - File upload to chat coming soon.`,
-                      });
-                    }
-                    e.target.value = '';
-                  }}
+                  accept=".txt,.md,.json,.csv"
+                  onChange={handleFileUpload}
                 />
                 <Button 
                   variant="outline" 
                   size="icon" 
                   className="text-primary border-primary/30 hover:bg-primary/10"
                   onClick={() => document.getElementById('file-upload')?.click()}
+                  disabled={isProcessingFile}
                   title="Upload Document"
                 >
-                  <FileOutput className="h-5 w-5" />
+                  {isProcessingFile ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <FileOutput className="h-5 w-5" />
+                  )}
                 </Button>
                 <Button 
-                  variant="ghost" 
+                  variant={isRecording ? "destructive" : "ghost"}
                   size="icon" 
-                  className="text-muted-foreground hover:text-primary"
-                  onClick={() => {
-                    toast({
-                      title: "Audio Recording",
-                      description: "Voice input feature coming soon.",
-                    });
-                  }}
-                  title="Voice Input"
+                  className={isRecording ? "" : "text-muted-foreground hover:text-primary"}
+                  onClick={handleToggleRecording}
+                  disabled={isTranscribing}
+                  title={isRecording ? "Parar Gravação" : "Gravar Áudio"}
                 >
-                  <Mic className="h-5 w-5" />
+                  {isTranscribing ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : isRecording ? (
+                    <MicOff className="h-5 w-5" />
+                  ) : (
+                    <Mic className="h-5 w-5" />
+                  )}
                 </Button>
                 <Button 
                   size="icon" 
-                  onClick={handleSendMessage}
-                  disabled={!chatMessage.trim() || isSending}
+                  onClick={handleSendWithContext}
+                  disabled={(!chatMessage.trim() && !uploadedFile) || isSending}
                   className="bg-primary hover:bg-primary/90"
                 >
                   <Send className="h-5 w-5" />
