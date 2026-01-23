@@ -7,6 +7,7 @@ import { ArrowLeft, Plus, Loader2, MessageSquare, Sparkles, AlertCircle } from '
 import { useKanban, KanbanColumn, KanbanTask } from '@/hooks/useKanban';
 import { useProjectOwnership } from '@/hooks/useProjectOwnership';
 import { supabase } from '@/integrations/supabase/client';
+import { entityApi } from '@/lib/secureClient';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -196,38 +197,30 @@ export default function Kanban() {
         }
       }
 
-      // Create new columns and tasks based on AI response
+      // Create new columns and tasks based on AI response using secure API
       for (let i = 0; i < data.columns.length; i++) {
         const columnData = data.columns[i];
         
-        const { data: newColumn, error: columnError } = await supabase
-          .from('kanban_columns')
-          .insert({
-            kanban_id: kanban?.id,
-            title: columnData.title,
-            color: columnData.color,
-            position: i,
-          })
-          .select()
-          .single();
+        const columnResponse = await entityApi.kanban.createColumn(kanban?.id || '', {
+          title: columnData.title,
+          color: columnData.color,
+          position: i,
+        });
 
-        if (columnError) throw columnError;
+        if (columnResponse.error) throw columnResponse.error;
 
         // Create tasks for this column
-        if (columnData.tasks && newColumn) {
+        if (columnData.tasks && columnResponse.data) {
           for (let j = 0; j < columnData.tasks.length; j++) {
             const taskData = columnData.tasks[j];
-            await supabase
-              .from('kanban_tasks')
-              .insert({
-                column_id: newColumn.id,
-                title: taskData.title,
-                description: taskData.description,
-                status: 'open',
-                priority: taskData.priority,
-                color: taskData.color,
-                position: j,
-              });
+            await entityApi.kanban.createTask(columnResponse.data.id, {
+              title: taskData.title,
+              description: taskData.description,
+              status: 'open',
+              priority: taskData.priority,
+              color: taskData.color,
+              position: j,
+            });
           }
         }
       }
