@@ -108,10 +108,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         ? (uploadedDocs as any[])
         : (((uploadedDocs as any)?.documents as any[]) || []);
 
-      // Format generated documents
+      // Format generated documents (API returns "agent" singular, frontend expects "agents")
       const formattedGenerated = (generatedArray || []).map(doc => ({
         ...doc,
-        agents: doc.agents || null
+        agents: doc.agent || doc.agents || null
       }));
 
       // Format uploaded documents
