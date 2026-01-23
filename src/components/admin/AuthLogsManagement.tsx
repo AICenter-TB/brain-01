@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAuthLogs, AuthLogsFilters } from '@/hooks/useAuthLogs';
-import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X } from 'lucide-react';
+import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -50,11 +50,43 @@ export function AuthLogsManagement() {
     appliedFilters.startDate || 
     appliedFilters.endDate;
 
+  const getEventBadge = (eventType: string) => {
+    switch (eventType) {
+      case 'login':
+        return (
+          <Badge variant="default" className="flex items-center gap-1 w-fit">
+            <LogIn className="h-3 w-3" />
+            Login
+          </Badge>
+        );
+      case 'logout':
+        return (
+          <Badge variant="secondary" className="flex items-center gap-1 w-fit">
+            <LogOut className="h-3 w-3" />
+            Logout
+          </Badge>
+        );
+      case 'document_generated':
+        return (
+          <Badge variant="outline" className="flex items-center gap-1 w-fit border-primary/50 text-primary">
+            <FileText className="h-3 w-3" />
+            Document
+          </Badge>
+        );
+      default:
+        return (
+          <Badge variant="outline" className="flex items-center gap-1 w-fit">
+            {eventType}
+          </Badge>
+        );
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Authentication Logs</h1>
-        <p className="text-muted-foreground">Track user login and logout events</p>
+        <h1 className="text-3xl font-bold">Activity Logs</h1>
+        <p className="text-muted-foreground">Track login, logout, and document generation events</p>
       </div>
 
       {/* Filters Card */}
@@ -87,7 +119,7 @@ export function AuthLogsManagement() {
               <label className="text-sm font-medium">Event Type</label>
               <Select
                 value={filters.eventType || 'all'}
-                onValueChange={(value) => setFilters({ ...filters, eventType: value as 'login' | 'logout' | 'all' })}
+                onValueChange={(value) => setFilters({ ...filters, eventType: value as AuthLogsFilters['eventType'] })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="All events" />
@@ -96,6 +128,7 @@ export function AuthLogsManagement() {
                   <SelectItem value="all">All Events</SelectItem>
                   <SelectItem value="login">Login Only</SelectItem>
                   <SelectItem value="logout">Logout Only</SelectItem>
+                  <SelectItem value="document_generated">Documents Only</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -225,19 +258,7 @@ export function AuthLogsManagement() {
                 ) : (
                   logs?.map((log) => (
                     <TableRow key={log.id}>
-                      <TableCell>
-                        <Badge
-                          variant={log.event_type === 'login' ? 'default' : 'secondary'}
-                          className="flex items-center gap-1 w-fit"
-                        >
-                          {log.event_type === 'login' ? (
-                            <LogIn className="h-3 w-3" />
-                          ) : (
-                            <LogOut className="h-3 w-3" />
-                          )}
-                          {log.event_type === 'login' ? 'Login' : 'Logout'}
-                        </Badge>
-                      </TableCell>
+                      <TableCell>{getEventBadge(log.event_type)}</TableCell>
                       <TableCell className="font-medium">{log.email}</TableCell>
                       <TableCell>{formatDate(log.created_at)}</TableCell>
                       <TableCell className="hidden lg:table-cell max-w-xs truncate text-muted-foreground text-sm">

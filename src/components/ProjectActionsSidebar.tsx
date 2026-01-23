@@ -47,10 +47,7 @@ export function ProjectActionsSidebar({ projectId, onActionStart }: ProjectActio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  useEffect(() => {
-    // keep all expanded by default (and when the list changes)
-    setExpandedCategories(categoryGroups.map((g) => g.id));
-  }, [categoryGroups]);
+  // Accordion starts collapsed by default - no auto-expand
 
   const fetchAgentsWithCategories = async () => {
     try {
