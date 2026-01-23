@@ -210,11 +210,16 @@ export default function PMDashboard() {
   const { data: risksAndDelays } = useQuery({
     queryKey: ['pm-risks-delays', projectFilter, memberFilter],
     queryFn: async () => {
-      // Use entityApi for stage completion requests
-      const response = await entityApi.call('stages-api', 'listar_solicitacoes', { 
-        status: 'rejected',
-        limit: 10 
-      });
+      // Use secureClient to fetch stage completion requests via data-proxy
+      const { secureClient } = await import('@/lib/secureClient');
+      
+      let query = secureClient
+        .from('stage_completion_requests')
+        .select('*, project_stages(nome), projects(nome, pm_po_id)')
+        .eq('status', 'rejected')
+        .limit(10);
+      
+      const response = await query.execute();
       
       if (response.error) {
         console.error('[PMDashboard] Error fetching risks:', response.error);
