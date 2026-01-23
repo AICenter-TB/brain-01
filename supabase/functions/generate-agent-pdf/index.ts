@@ -189,6 +189,25 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
     if (!notifError) approvalRequested = true;
   }
 
+  // Registrar log de geração de documento
+  try {
+    const { data: profileData } = await supabaseUser
+      .from('profiles')
+      .select('email')
+      .eq('id', userId)
+      .single();
+
+    await supabaseUser.from('auth_logs').insert({
+      user_id: userId,
+      email: profileData?.email || 'unknown',
+      event_type: 'document_generated',
+      user_agent: `Agent: ${agentName}`,
+      ip_address: null,
+    });
+  } catch (logErr) {
+    secureLog('generate-agent-pdf: erro ao registrar log', { error: (logErr as Error)?.message });
+  }
+
   return createSuccessResponse({
     document_id: docRow.id,
     file_url: publicUrl,

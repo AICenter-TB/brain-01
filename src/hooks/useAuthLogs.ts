@@ -13,7 +13,7 @@ export interface AuthLog {
 
 export interface AuthLogsFilters {
   email?: string;
-  eventType?: 'login' | 'logout' | 'all';
+  eventType?: 'login' | 'logout' | 'document_generated' | 'all';
   startDate?: Date;
   endDate?: Date;
 }
