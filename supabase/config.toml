@@ -176,6 +176,9 @@ verify_jwt = true
 [functions.generate-agent-icon]
 verify_jwt = true
 
+[functions.upload-document]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083

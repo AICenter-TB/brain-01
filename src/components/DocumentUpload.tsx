@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { FileText, Upload, Loader2, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { TokenManager } from '@/lib/secureClient';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,58 +80,67 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
       return;
     }
 
+    // Verificar tamanho máximo (10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      toast({
+        title: "Erro",
+        description: "Arquivo muito grande. Máximo: 10MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsUploading(true);
 
     try {
-      // Upload file to storage
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const filePath = `${projectId}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('agent-documents')
-        .upload(filePath, file);
-
-      if (uploadError) {
-        console.error('Error uploading file:', uploadError);
-        throw uploadError;
+      const tokens = TokenManager.getTokens();
+      if (!tokens) {
+        throw new Error('Não autenticado');
       }
 
-      // Create document record
-      const { data: documentData, error: documentError } = await supabase
-        .from('project_uploaded_documents')
-        .insert({
+      // Converter arquivo para base64
+      const arrayBuffer = await file.arrayBuffer();
+      const base64 = btoa(
+        new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
+      );
+
+      // Usar Edge Function para upload (compatível com keyless)
+      const { data, error } = await supabase.functions.invoke('upload-document', {
+        headers: {
+          'x-opaque-token': tokens.opaqueToken,
+          'x-csrf-token': tokens.csrfToken,
+        },
+        body: {
+          action: 'upload',
           project_id: projectId,
-          user_id: userId,
-          title: file.name,
-          file_path: filePath,
+          file_name: file.name,
+          file_data: base64,
           file_type: file.type || 'text/plain',
           file_size: file.size,
-          content: '',
-          metadata: {
-            original_name: file.name,
-          }
-        })
-        .select()
-        .single();
+        },
+      });
 
-      if (documentError) {
-        console.error('Error creating document record:', documentError);
-        throw documentError;
+      if (error) {
+        console.error('Error uploading file:', error);
+        throw error;
+      }
+
+      if (!data?.success) {
+        throw new Error(data?.error || 'Erro desconhecido no upload');
       }
 
       // Vectorize the document
-      const { error: vectorizeError } = await supabase.functions.invoke('vectorize-uploaded-document', {
-        body: { document_id: documentData.id }
-      });
-
-      if (vectorizeError) {
-        console.error('Error vectorizing document:', vectorizeError);
+      try {
+        await supabase.functions.invoke('vectorize-uploaded-document', {
+          body: { document_id: data.document_id }
+        });
+      } catch (vectorizeError) {
+        console.warn('Error vectorizing document (non-blocking):', vectorizeError);
       }
 
       toast({
         title: "Sucesso",
-        description: "Arquivo enviado e vetorizado com sucesso!",
+        description: "Arquivo enviado com sucesso!",
       });
 
       queryClient.invalidateQueries({ queryKey: ['uploaded-documents', projectId] });
