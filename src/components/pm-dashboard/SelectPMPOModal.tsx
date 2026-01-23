@@ -32,6 +32,12 @@ export function SelectPMPOModal({ open, onClose, projectId, currentPMPO }: Selec
     }
   }, [open]);
 
+  useEffect(() => {
+    if (open) {
+      setSelectedPMPO(currentPMPO || '');
+    }
+  }, [open, currentPMPO]);
+
   const loadPMPOUsers = async () => {
     setIsLoading(true);
     try {
@@ -78,7 +84,13 @@ export function SelectPMPOModal({ open, onClose, projectId, currentPMPO }: Selec
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        // Only close when the Dialog is actually closing
+        if (!nextOpen) onClose();
+      }}
+    >
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -91,58 +103,59 @@ export function SelectPMPOModal({ open, onClose, projectId, currentPMPO }: Selec
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-          {isLoading ? (
-            <div className="text-center py-4 text-sm text-muted-foreground">
-              Loading PM/PO users...
-            </div>
-          ) : pmpoUsers.length === 0 ? (
-            <div className="text-center py-4 text-sm text-muted-foreground">
-              No PM/PO users found. Please contact an administrator.
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">PM/PO *</label>
-                <Select value={selectedPMPO} onValueChange={setSelectedPMPO}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a PM/PO" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pmpoUsers.map((user) => (
-                      <SelectItem key={user.id} value={user.id}>
-                        <div className="flex flex-col">
-                          <span className="font-medium">
-                            {user.display_name || user.email}
-                          </span>
-                          {user.cargo && (
-                            <span className="text-xs text-muted-foreground">
-                              {user.cargo}
-                            </span>
-                          )}
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">PM/PO *</label>
+            <Select
+              value={selectedPMPO}
+              onValueChange={setSelectedPMPO}
+              disabled={isLoading || pmpoUsers.length === 0}
+            >
+              <SelectTrigger>
+                <SelectValue
+                  placeholder={
+                    isLoading
+                      ? 'Loading PM/PO users...'
+                      : pmpoUsers.length === 0
+                        ? 'No PM/PO users available'
+                        : 'Select a PM/PO'
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {pmpoUsers.map((user) => (
+                  <SelectItem key={user.id} value={user.id}>
+                    <div className="flex flex-col">
+                      <span className="font-medium">{user.display_name || user.email}</span>
+                      {user.cargo && (
+                        <span className="text-xs text-muted-foreground">{user.cargo}</span>
+                      )}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {pmpoUsers.length === 0 && !isLoading && (
+              <p className="text-xs text-muted-foreground">
+                No PM/PO users found. Please contact an administrator.
+              </p>
+            )}
+          </div>
 
-              <div className="flex justify-end gap-2 pt-4">
-                <Button
-                  variant="outline"
-                  onClick={onClose}
-                  disabled={isSaving}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSave}
-                  disabled={!selectedPMPO || isSaving}
-                >
-                  {isSaving ? 'Saving...' : 'Assign PM/PO'}
-                </Button>
-              </div>
-            </>
-          )}
+          <div className="flex justify-end gap-2 pt-4">
+            <Button variant="outline" onClick={onClose} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={!selectedPMPO || isSaving || isLoading}
+            >
+              {isSaving
+                ? 'Saving...'
+                : currentPMPO
+                  ? 'Update PM/PO'
+                  : 'Assign PM/PO'}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
