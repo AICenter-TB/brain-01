@@ -5,7 +5,7 @@ export interface AuthLog {
   id: string;
   user_id: string | null;
   email: string;
-  event_type: 'login' | 'logout';
+  event_type: 'login' | 'logout' | 'document_generated' | 'page_access';
   ip_address: string | null;
   user_agent: string | null;
   created_at: string;
@@ -13,7 +13,7 @@ export interface AuthLog {
 
 export interface AuthLogsFilters {
   email?: string;
-  eventType?: 'login' | 'logout' | 'document_generated' | 'all';
+  eventType?: 'login' | 'logout' | 'document_generated' | 'page_access' | 'all';
   startDate?: Date;
   endDate?: Date;
 }
