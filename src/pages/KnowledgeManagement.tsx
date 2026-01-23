@@ -82,7 +82,15 @@ export default function KnowledgeManagement() {
         orderBy: 'name'
       });
       if (response.error) throw new Error(response.error);
-      return (response.data || []) as Agent[];
+      // Garantir que retorne um array
+      const rawData = response.data;
+      if (Array.isArray(rawData)) {
+        return rawData as Agent[];
+      }
+      if (rawData && Array.isArray(rawData.data)) {
+        return rawData.data as Agent[];
+      }
+      return [] as Agent[];
     }
   });
 
@@ -92,7 +100,15 @@ export default function KnowledgeManagement() {
     queryFn: async () => {
       const response = await entityApi.call('stages-api', 'listar_categorias', {});
       if (response.error) throw new Error(response.error);
-      return (response.data || []) as StageCategory[];
+      // Garantir que retorne um array
+      const rawData = response.data;
+      if (Array.isArray(rawData)) {
+        return rawData as StageCategory[];
+      }
+      if (rawData && Array.isArray(rawData.data)) {
+        return rawData.data as StageCategory[];
+      }
+      return [] as StageCategory[];
     }
   });
 
@@ -105,7 +121,18 @@ export default function KnowledgeManagement() {
         limit: 50
       });
       if (response.error) throw new Error(response.error);
-      return (response.data || []) as AgentDocument[];
+      // Garantir que retorne um array - a API pode retornar { documents: [] } ou array direto
+      const rawData = response.data;
+      if (Array.isArray(rawData)) {
+        return rawData as AgentDocument[];
+      }
+      if (rawData && Array.isArray(rawData.documents)) {
+        return rawData.documents as AgentDocument[];
+      }
+      if (rawData && Array.isArray(rawData.data)) {
+        return rawData.data as AgentDocument[];
+      }
+      return [] as AgentDocument[];
     }
   });
 
