@@ -194,9 +194,17 @@ export function AppSidebar() {
       );
     }
 
+    // Collapse sidebar when clicking Admin Panel
+    const handleClick = () => {
+      if (item.href === "/admin") {
+        setCollapsed(true);
+      }
+    };
+
     const linkContent = (
       <Link
         to={item.href}
+        onClick={handleClick}
         className={cn(
           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200",
           active
