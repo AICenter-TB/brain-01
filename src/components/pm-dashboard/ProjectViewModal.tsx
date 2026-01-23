@@ -3,7 +3,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { Calendar, CheckCircle2, Clock, AlertCircle, FileCheck, UserCog, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,31 +40,15 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     queryFn: async () => {
       if (!projectId) return null;
       
-      const { data, error } = await supabase
-        .from('projects')
-        .select(`
-          *,
-          project_stages(
-            id,
-            nome,
-            descricao,
-            status,
-            ordem,
-            inicio,
-            fim_previsto,
-            responsavel_email,
-            completed_at
-          ),
-          project_objectives(id, objetivo),
-          project_priorities(id, prioridade),
-          project_scope_areas(id, area),
-          project_team_members(id, nome, email, cargo, papel)
-        `)
-        .eq('id', projectId)
-        .single();
-
-      if (error) throw error;
-      return data;
+      // Use entityApi to fetch project with details
+      const response = await entityApi.projects.get(projectId);
+      
+      if (response.error) {
+        console.error('[ProjectViewModal] Error fetching project:', response.error);
+        throw new Error(response.error.message || 'Failed to fetch project');
+      }
+      
+      return response.data;
     },
     enabled: !!projectId && open,
   });
@@ -74,14 +58,10 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     queryFn: async () => {
       if (!project?.pm_po_id) return null;
       
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, display_name, email, cargo')
-        .eq('id', project.pm_po_id)
-        .single();
-
-      if (error) return null;
-      return data;
+      const response = await entityApi.profiles.get(project.pm_po_id);
+      
+      if (response.error) return null;
+      return response.data;
     },
     enabled: !!project?.pm_po_id,
   });

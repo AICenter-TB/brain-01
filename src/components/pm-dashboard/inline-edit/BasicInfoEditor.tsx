@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pencil, Check, X } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useClients } from "@/hooks/useClients";
@@ -59,18 +59,15 @@ export function BasicInfoEditor({ project, canEdit }: BasicInfoEditorProps) {
 
     setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from('projects')
-        .update({
-          nome: formData.nome.trim(),
-          descricao: formData.descricao.trim() || null,
-          cliente: formData.cliente || null,
-          tipo_projeto: formData.tipo_projeto || null,
-          status: formData.status
-        })
-        .eq('id', project.id);
+      const response = await entityApi.projects.update(project.id, {
+        nome: formData.nome.trim(),
+        descricao: formData.descricao.trim() || null,
+        cliente: formData.cliente || null,
+        tipoProjeto: formData.tipo_projeto || null,
+        status: formData.status
+      });
 
-      if (error) throw error;
+      if (response.error) throw new Error(response.error.message);
 
       toast.success('Project updated successfully');
       queryClient.invalidateQueries({ queryKey: ['project-details', project.id] });

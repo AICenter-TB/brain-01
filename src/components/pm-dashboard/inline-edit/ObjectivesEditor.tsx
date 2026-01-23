@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Target, Pencil, Check, X, Plus, Trash2, CheckCircle2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -47,23 +47,13 @@ export function ObjectivesEditor({ projectId, objectives, canEdit }: ObjectivesE
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      // Delete existing objectives
-      await supabase
-        .from('project_objectives')
-        .delete()
-        .eq('project_id', projectId);
+      // Use entityApi to update project objectives
+      const response = await entityApi.call('projects-api', 'atualizar_objetivos', {
+        projectId,
+        objectives: editedObjectives.map(obj => obj.objetivo)
+      });
 
-      // Insert new objectives
-      if (editedObjectives.length > 0) {
-        const { error } = await supabase
-          .from('project_objectives')
-          .insert(editedObjectives.map(obj => ({
-            project_id: projectId,
-            objetivo: obj.objetivo
-          })));
-
-        if (error) throw error;
-      }
+      if (response.error) throw new Error(response.error.message);
 
       toast.success('Objectives updated successfully');
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });

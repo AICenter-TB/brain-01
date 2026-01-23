@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Users, Pencil, Check, X, Plus, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -62,26 +62,18 @@ export function TeamMembersEditor({ projectId, teamMembers, canEdit }: TeamMembe
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      // Delete existing team members
-      await supabase
-        .from('project_team_members')
-        .delete()
-        .eq('project_id', projectId);
+      // Use entityApi to update project team members
+      const response = await entityApi.call('projects-api', 'atualizar_equipe', {
+        projectId,
+        teamMembers: editedMembers.map(m => ({
+          nome: m.nome,
+          email: m.email,
+          cargo: m.cargo,
+          papel: m.papel
+        }))
+      });
 
-      // Insert new team members
-      if (editedMembers.length > 0) {
-        const { error } = await supabase
-          .from('project_team_members')
-          .insert(editedMembers.map(m => ({
-            project_id: projectId,
-            nome: m.nome,
-            email: m.email,
-            cargo: m.cargo,
-            papel: m.papel
-          })));
-
-        if (error) throw error;
-      }
+      if (response.error) throw new Error(response.error.message);
 
       toast.success('Team members updated successfully');
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });

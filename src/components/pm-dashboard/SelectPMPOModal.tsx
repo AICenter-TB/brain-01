@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
+import { entityApi } from '@/lib/secureClient';
 import { toast } from 'sonner';
 import { UserCircle2 } from 'lucide-react';
 
@@ -35,14 +35,16 @@ export function SelectPMPOModal({ open, onClose, projectId, currentPMPO }: Selec
   const loadPMPOUsers = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, display_name, email, cargo')
-        .eq('user_type', 'project_manager')
-        .order('display_name');
+      const response = await entityApi.call('profiles-api', 'listar', {
+        user_type: 'project_manager',
+        limit: 100
+      });
 
-      if (error) throw error;
-      setPmpoUsers(data || []);
+      if (response.error) throw new Error(response.error.message);
+      
+      // Handle both array and paginated response
+      const users = Array.isArray(response.data) ? response.data : (response.data as any)?.data || [];
+      setPmpoUsers(users);
     } catch (error) {
       console.error('Error loading PM/PO users:', error);
       toast.error('Failed to load PM/PO users');
@@ -59,12 +61,11 @@ export function SelectPMPOModal({ open, onClose, projectId, currentPMPO }: Selec
 
     setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from('projects')
-        .update({ pm_po_id: selectedPMPO })
-        .eq('id', projectId);
+      const response = await entityApi.projects.update(projectId, {
+        pmPoId: selectedPMPO
+      });
 
-      if (error) throw error;
+      if (response.error) throw new Error(response.error.message);
 
       toast.success('PM/PO assigned successfully');
       onClose();

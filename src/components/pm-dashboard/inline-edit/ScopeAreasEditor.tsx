@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Pencil, Check, X, Plus } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -42,23 +42,13 @@ export function ScopeAreasEditor({ projectId, scopeAreas, canEdit }: ScopeAreasE
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      // Delete existing scope areas
-      await supabase
-        .from('project_scope_areas')
-        .delete()
-        .eq('project_id', projectId);
+      // Use entityApi to update project scope areas
+      const response = await entityApi.call('projects-api', 'atualizar_escopo', {
+        projectId,
+        scopeAreas: editedAreas.map(a => a.area)
+      });
 
-      // Insert new scope areas
-      if (editedAreas.length > 0) {
-        const { error } = await supabase
-          .from('project_scope_areas')
-          .insert(editedAreas.map(a => ({
-            project_id: projectId,
-            area: a.area
-          })));
-
-        if (error) throw error;
-      }
+      if (response.error) throw new Error(response.error.message);
 
       toast.success('Scope areas updated successfully');
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
