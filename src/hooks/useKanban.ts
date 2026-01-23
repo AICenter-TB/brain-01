@@ -92,7 +92,34 @@ export function useKanban(projectId: string) {
         throw new Error(fullKanbanResponse.error.message);
       }
       
-      setKanban(fullKanbanResponse.data);
+      // Transformar dados da API para o formato esperado pelo hook
+      const rawData = fullKanbanResponse.data;
+      const formattedKanban: Kanban = {
+        id: rawData.id,
+        project_id: rawData.project_id,
+        name: rawData.name,
+        created_at: rawData.created_at,
+        columns: (rawData.kanban_columns || []).map((col: any) => ({
+          id: col.id,
+          kanban_id: col.kanban_id,
+          title: col.title,
+          position: col.position,
+          color: col.color || '#6366f1',
+          tasks: (col.kanban_tasks || []).map((task: any) => ({
+            id: task.id,
+            column_id: task.column_id,
+            title: task.title,
+            description: task.description,
+            status: task.status,
+            priority: task.priority,
+            color: task.color || '#6366f1',
+            position: task.position,
+            created_at: task.created_at,
+          })),
+        })),
+      };
+      
+      setKanban(formattedKanban);
     } catch (error) {
       console.error('[useKanban] Error:', error);
       toast({
