@@ -59,7 +59,7 @@ export const useMessages = (projectId: string) => {
   const [members, setMembers] = useState<BlockMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
-  const { user } = useSecureAuth();
+  const { userId, userProfile } = useSecureAuth();
 
   /**
    * Carrega blocos via Entity API
@@ -175,7 +175,7 @@ export const useMessages = (projectId: string) => {
     is_general?: boolean;
   }) => {
     try {
-      if (!user) throw new Error('Usuário não autenticado');
+      if (!userId) throw new Error('Usuário não autenticado');
 
       // Verificar duplicação
       const existingBlock = blocks.find(b => b.name === data.name);
@@ -215,7 +215,7 @@ export const useMessages = (projectId: string) => {
    */
   const sendMessage = async (blockId: string, content: string) => {
     try {
-      if (!user) throw new Error('Usuário não autenticado');
+      if (!userId) throw new Error('Usuário não autenticado');
 
       const response = await entityApi.messages.createMessage(blockId, content);
       if (response.error) throw new Error(response.error.message);
@@ -238,12 +238,12 @@ export const useMessages = (projectId: string) => {
   /**
    * Adiciona membro ao bloco via Entity API
    */
-  const addMemberToBlock = async (blockId: string, userId: string) => {
+  const addMemberToBlock = async (blockId: string, memberUserId: string) => {
     try {
-      if (!user) throw new Error('Usuário não autenticado');
+      if (!userId) throw new Error('Usuário não autenticado');
 
       // Verificar se já existe
-      const existingMember = members.find(m => m.block_id === blockId && m.user_id === userId);
+      const existingMember = members.find(m => m.block_id === blockId && m.user_id === memberUserId);
       if (existingMember) {
         toast({
           title: 'Membro já existe',
@@ -253,7 +253,7 @@ export const useMessages = (projectId: string) => {
         return;
       }
 
-      const response = await entityApi.messages.addMember(blockId, userId);
+      const response = await entityApi.messages.addMember(blockId, memberUserId);
       if (response.error) throw new Error(response.error.message);
 
       toast({
@@ -274,9 +274,9 @@ export const useMessages = (projectId: string) => {
   /**
    * Remove membro do bloco via Entity API
    */
-  const removeMemberFromBlock = async (blockId: string, userId: string) => {
+  const removeMemberFromBlock = async (blockId: string, memberUserId: string) => {
     try {
-      const response = await entityApi.messages.removeMember(blockId, userId);
+      const response = await entityApi.messages.removeMember(blockId, memberUserId);
       if (response.error) throw new Error(response.error.message);
 
       await loadMembers();
@@ -336,10 +336,10 @@ export const useMessages = (projectId: string) => {
    */
   const createNotificationForMessage = async (messageId: string, blockId: string) => {
     try {
-      if (!user) throw new Error('Usuário não autenticado');
+      if (!userId) throw new Error('Usuário não autenticado');
 
       // Buscar membros do bloco exceto o atual
-      const blockMembers = members.filter(m => m.block_id === blockId && m.user_id !== user.id);
+      const blockMembers = members.filter(m => m.block_id === blockId && m.user_id !== userId);
 
       if (blockMembers.length === 0) {
         toast({

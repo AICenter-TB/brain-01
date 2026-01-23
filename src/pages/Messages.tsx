@@ -8,8 +8,8 @@ import { UserSidebar } from '@/components/messages/UserSidebar';
 import { IntelligentChat } from '@/components/messages/IntelligentChat';
 import { CreateBlockDialog } from '@/components/messages/CreateBlockDialog';
 import { PageBreadcrumb } from '@/components/PageBreadcrumb';
-import { supabase } from '@/integrations/supabase/client';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
+import { entityApi } from '@/lib/secureClient';
 
 const Messages = () => {
   const { id: projectId } = useParams<{ id: string }>();
@@ -37,19 +37,16 @@ const Messages = () => {
     createNotificationForMessage
   } = useMessages(projectId!);
 
-  // Verificar se usuário é dono do projeto e buscar nome
+  // Verificar se usuário é dono do projeto e buscar nome via API segura
   useEffect(() => {
     const checkProjectOwner = async () => {
       if (!projectId || !userId) return;
 
-      const { data: project } = await supabase
-        .from('projects')
-        .select('user_id, nome')
-        .eq('id', projectId)
-        .single();
-
-      setIsProjectOwner(project?.user_id === userId);
-      if (project?.nome) setProjectName(project.nome);
+      const response = await entityApi.projects.get(projectId);
+      if (response.data) {
+        setIsProjectOwner(response.data.user_id === userId);
+        if (response.data.nome) setProjectName(response.data.nome);
+      }
     };
 
     checkProjectOwner();
@@ -59,25 +56,17 @@ const Messages = () => {
   useEffect(() => {
     const initializeGeneralBlock = async () => {
       if (!isLoading && blocks.length === 0 && projectId && (isProjectOwner || isAdmin())) {
-        // Verificar se já existe um bloco geral antes de criar
-        const { data: existingGeneral } = await supabase
-          .from('message_blocks')
-          .select('id')
-          .eq('project_id', projectId)
-          .eq('is_general', true)
-          .maybeSingle();
-
-        if (!existingGeneral) {
-          await createBlock({
-            name: 'Geral',
-            description: 'Discussões gerais do projeto',
-            color: '#6366f1',
-            icon: 'message-circle',
-            is_general: true,
-            position_x: 0,
-            position_y: 0
-          });
-        }
+        // Se não existe bloco, criar o bloco geral
+        // (a API já vai verificar se existe internamente via lista de blocos)
+        await createBlock({
+          name: 'Geral',
+          description: 'Discussões gerais do projeto',
+          color: '#6366f1',
+          icon: 'message-circle',
+          is_general: true,
+          position_x: 0,
+          position_y: 0
+        });
       }
     };
 

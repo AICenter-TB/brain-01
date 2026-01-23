@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Card } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { supabase } from '@/integrations/supabase/client';
 import { Search, UserPlus, UserMinus } from 'lucide-react';
+import { entityApi } from '@/lib/secureClient';
 import {
   Select,
   SelectContent,
@@ -36,18 +34,24 @@ export const UserSidebar = ({
 }: UserSidebarProps) => {
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     loadUsers();
   }, []);
 
   const loadUsers = async () => {
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .order('display_name');
-    
-    if (data) setAllUsers(data);
+    setIsLoading(true);
+    try {
+      const response = await entityApi.profiles.list({ limit: 100 });
+      if (response.data) {
+        setAllUsers(response.data);
+      }
+    } catch (error) {
+      console.error('[UserSidebar] Error loading users:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const filteredUsers = allUsers.filter(user =>
@@ -92,44 +96,54 @@ export const UserSidebar = ({
 
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-2">
-          {filteredUsers.map(user => (
-            <div
-              key={user.id}
-              className="flex items-center gap-2 p-2 rounded-lg hover:bg-accent/50 transition-colors"
-            >
-              <img
-                src={user.foto_perfil || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`}
-                alt={user.display_name || 'User'}
-                className="w-10 h-10 rounded-full"
-              />
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-xs truncate">
-                  {user.display_name || 'Sem nome'}
-                </p>
-                <p className="text-[10px] text-muted-foreground truncate">
-                  {user.email}
-                </p>
-              </div>
-              {selectedBlockId && canManageMembers && (
-                <Button
-                  size="sm"
-                  variant={isUserInBlock(user.id, selectedBlockId) ? 'destructive' : 'default'}
-                  onClick={() =>
-                    isUserInBlock(user.id, selectedBlockId)
-                      ? removeMemberFromBlock(selectedBlockId, user.id)
-                      : addMemberToBlock(selectedBlockId, user.id)
-                  }
-                  className="shrink-0 h-7 w-7 p-0"
-                >
-                  {isUserInBlock(user.id, selectedBlockId) ? (
-                    <UserMinus className="w-3 h-3" />
-                  ) : (
-                    <UserPlus className="w-3 h-3" />
-                  )}
-                </Button>
-              )}
+          {isLoading ? (
+            <div className="text-center py-4 text-muted-foreground text-xs">
+              Carregando usuários...
             </div>
-          ))}
+          ) : filteredUsers.length === 0 ? (
+            <div className="text-center py-4 text-muted-foreground text-xs">
+              Nenhum usuário encontrado
+            </div>
+          ) : (
+            filteredUsers.map(user => (
+              <div
+                key={user.id}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-accent/50 transition-colors"
+              >
+                <img
+                  src={user.foto_perfil || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`}
+                  alt={user.display_name || 'User'}
+                  className="w-10 h-10 rounded-full"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-xs truncate">
+                    {user.display_name || 'Sem nome'}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {user.email}
+                  </p>
+                </div>
+                {selectedBlockId && canManageMembers && (
+                  <Button
+                    size="sm"
+                    variant={isUserInBlock(user.id, selectedBlockId) ? 'destructive' : 'default'}
+                    onClick={() =>
+                      isUserInBlock(user.id, selectedBlockId)
+                        ? removeMemberFromBlock(selectedBlockId, user.id)
+                        : addMemberToBlock(selectedBlockId, user.id)
+                    }
+                    className="shrink-0 h-7 w-7 p-0"
+                  >
+                    {isUserInBlock(user.id, selectedBlockId) ? (
+                      <UserMinus className="w-3 h-3" />
+                    ) : (
+                      <UserPlus className="w-3 h-3" />
+                    )}
+                  </Button>
+                )}
+              </div>
+            ))
+          )}
         </div>
       </ScrollArea>
     </div>
