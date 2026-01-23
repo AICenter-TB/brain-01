@@ -155,17 +155,15 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         setIsUploadingImage(false);
       }
 
-      // Update profile with new user_role
-      const { error } = await supabase
-        .from('profiles')
-        .update({ 
-          display_name: displayName,
-          user_role: userRole as any,
-          foto_perfil: photoUrl
-        })
-        .eq('id', userId);
+      // Update profile via secure API
+      const { error } = await entityApi.call('profiles-api', 'atualizar', {
+        id: userId,
+        displayName,
+        userRole,
+        fotoPerfil: photoUrl,
+      });
 
-      if (error) throw error;
+      if (error) throw new Error(error.message || 'Failed to update profile');
     },
     onSuccess: () => {
       toast({
