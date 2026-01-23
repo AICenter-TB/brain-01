@@ -198,6 +198,26 @@ async function deletarStage(context: RequestContext): Promise<Response> {
   return createSuccessResponse({ message: 'Stage deletada com sucesso' });
 }
 
+/**
+ * Lista todas as categorias de stages
+ * Handler customizado para a página de Knowledge Management
+ */
+async function listarCategorias(context: RequestContext): Promise<Response> {
+  const { supabaseUser } = context;
+  
+  const { data, error } = await supabaseUser
+    .from('stage_categories')
+    .select('id, name, description, color, icon')
+    .order('name', { ascending: true });
+  
+  if (error) {
+    secureLog('stages-api: Erro ao listar categorias', { error: error.message });
+    return createErrorResponse('Erro ao listar categorias', 500);
+  }
+  
+  return createSuccessResponse({ data });
+}
+
 // ============= HANDLER PRINCIPAL =============
 
 const handler = createEntityHandler({
@@ -208,6 +228,7 @@ const handler = createEntityHandler({
     criar: criarStage,
     atualizar: atualizarStage,
     deletar: deletarStage,
+    listar_categorias: listarCategorias,
   },
 });
 
