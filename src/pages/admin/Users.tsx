@@ -36,7 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
 import { UserRole } from '@/lib/types/permissions';
-import { SUPABASE_FUNCTIONS_URL, TokenManager } from '@/lib/secureClient';
+import { entityApi } from '@/lib/secureClient';
 
 interface User {
   id: string;
@@ -82,24 +82,9 @@ export default function AdminUsers() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const tokens = TokenManager.getTokens();
-      if (!tokens) throw new Error('Not authenticated');
-
-      const response = await fetch(`${SUPABASE_FUNCTIONS_URL}/delete-user`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-opaque-token': tokens.opaqueToken,
-          'x-csrf-token': tokens.csrfToken,
-        },
-        body: JSON.stringify({ userId }),
-      });
-
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.error || `Request failed (${response.status})`);
-      }
-      return result;
+      const { data, error } = await entityApi.call('profiles-api', 'deletar_usuario', { userId });
+      if (error) throw new Error(error.message || 'Failed to delete user');
+      return data;
     },
     onSuccess: () => {
       toast({

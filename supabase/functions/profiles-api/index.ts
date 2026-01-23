@@ -161,6 +161,59 @@ async function handleListar(context: RequestContext): Promise<Response> {
   });
 }
 
+// ============= HANDLER: DELETAR USUARIO =============
+
+async function handleDeletarUsuario(context: RequestContext): Promise<Response> {
+  const { supabaseAdmin, userId, body } = context;
+
+  // Verify admin role
+  const { data: requesterRole } = await supabaseAdmin
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .single();
+
+  if (requesterRole?.role !== 'admin') {
+    secureLog('profiles-api: Non-admin user attempted delete', { userId });
+    return createErrorResponse('Admin access required', 403);
+  }
+
+  const targetUserId = body.userId;
+
+  const validation = validateRequiredFields(body, ['userId']);
+  if (!validation.valid) {
+    return createErrorResponse('userId is required', 400);
+  }
+
+  if (!isValidUUID(targetUserId)) {
+    return createErrorResponse('Invalid userId format', 400);
+  }
+
+  if (targetUserId === userId) {
+    return createErrorResponse('Cannot delete yourself', 400);
+  }
+
+  secureLog('profiles-api: Delete user request', { targetUserId });
+
+  // Delete user from auth.users (cascades to profiles)
+  const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(targetUserId);
+
+  if (deleteError) {
+    secureLog('profiles-api: Error deleting user', { error: deleteError.message });
+    return createErrorResponse(`Failed to delete user: ${deleteError.message}`, 500);
+  }
+
+  // Also clean up any opaque sessions for deleted user
+  await supabaseAdmin
+    .from('sessoes_opacas')
+    .delete()
+    .eq('user_id', targetUserId);
+
+  secureLog('profiles-api: User deleted successfully', { targetUserId });
+
+  return createSuccessResponse({ message: 'User permanently deleted' });
+}
+
 // ============= CRIAR HANDLER =============
 
 const handler = createEntityHandler({
@@ -169,7 +222,7 @@ const handler = createEntityHandler({
     ler: handleLer,
     atualizar: handleAtualizar,
     listar: handleListar,
-    // criar e deletar são gerenciados pelo trigger do auth
+    deletar_usuario: handleDeletarUsuario,
   },
 });
 
