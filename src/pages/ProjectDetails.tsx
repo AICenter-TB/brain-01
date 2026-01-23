@@ -308,8 +308,8 @@ export default function ProjectDetails() {
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 overflow-hidden">
+          <div className="flex-1 min-w-0 overflow-hidden">
             <Accordion type="multiple" defaultValue={["stages", "agents", "documents", "upload"]} className="space-y-4">
               {/* Project Stages */}
               <AccordionItem value="stages" className="border rounded-lg bg-card">
