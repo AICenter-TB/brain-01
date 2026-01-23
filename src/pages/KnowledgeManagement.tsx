@@ -74,6 +74,9 @@ export default function KnowledgeManagement() {
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   const audioChunksRef = React.useRef<Blob[]>([]);
   
+  // Ref for auto-scroll
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  
   // File upload state
   const [uploadedFile, setUploadedFile] = useState<{name: string; content: string} | null>(null);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
@@ -129,6 +132,11 @@ export default function KnowledgeManagement() {
       setSelectedAgent(agents[0]);
     }
   }, [agents, selectedAgent]);
+
+  // Auto-scroll to bottom when chat history changes
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatHistory, isSending]);
 
   const handleSendMessage = async () => {
     if (!chatMessage.trim() || !selectedAgent) return;
@@ -207,15 +215,15 @@ export default function KnowledgeManagement() {
       setIsRecording(true);
       
       toast({
-        title: "Gravando",
-        description: "Clique novamente para parar a gravação",
+        title: "Recording",
+        description: "Click again to stop recording",
       });
 
     } catch (error) {
       console.error('Error starting recording:', error);
       toast({
-        title: "Erro",
-        description: "Não foi possível acessar o microfone. Verifique as permissões.",
+        title: "Error",
+        description: "Could not access microphone. Please check permissions.",
         variant: "destructive",
       });
     }
@@ -244,8 +252,8 @@ export default function KnowledgeManagement() {
         if (data.text && data.text.trim()) {
           setChatMessage(prev => prev ? `${prev} ${data.text}` : data.text);
           toast({
-            title: "Transcrição completa",
-            description: "Texto adicionado ao campo de mensagem",
+            title: "Transcription complete",
+            description: "Text added to message field",
           });
         }
 
@@ -253,7 +261,7 @@ export default function KnowledgeManagement() {
       };
 
       reader.onerror = () => {
-        throw new Error('Erro ao processar áudio');
+        throw new Error('Error processing audio');
       };
 
       reader.readAsDataURL(audioBlob);
@@ -261,8 +269,8 @@ export default function KnowledgeManagement() {
     } catch (error: any) {
       console.error('Error transcribing audio:', error);
       toast({
-        title: "Erro na transcrição",
-        description: error.message || "Erro ao transcrever áudio",
+        title: "Transcription error",
+        description: error.message || "Error transcribing audio",
         variant: "destructive",
       });
       setIsTranscribing(false);
@@ -290,28 +298,28 @@ export default function KnowledgeManagement() {
         const text = await file.text();
         setUploadedFile({ name: file.name, content: text });
         toast({
-          title: "Arquivo carregado",
-          description: `${file.name} pronto para ser usado no chat`,
+          title: "File uploaded",
+          description: `${file.name} ready to use in chat`,
         });
       } else if (file.type === 'application/json') {
         const text = await file.text();
         setUploadedFile({ name: file.name, content: text });
         toast({
-          title: "Arquivo carregado",
-          description: `${file.name} pronto para ser usado no chat`,
+          title: "File uploaded",
+          description: `${file.name} ready to use in chat`,
         });
       } else {
         // For other files (PDF, DOCX, etc.), notify user
         toast({
-          title: "Arquivo selecionado",
-          description: `${file.name} - Suporte completo para este tipo de arquivo em breve. Por enquanto, use arquivos .txt ou .md.`,
+          title: "File selected",
+          description: `${file.name} - Full support for this file type coming soon. For now, use .txt or .md files.`,
         });
       }
     } catch (error) {
       console.error('Error reading file:', error);
       toast({
-        title: "Erro",
-        description: "Erro ao ler o arquivo",
+        title: "Error",
+        description: "Error reading file",
         variant: "destructive",
       });
     } finally {
@@ -329,12 +337,12 @@ export default function KnowledgeManagement() {
     
     // If there's a file, prepend its content as context
     if (uploadedFile) {
-      messageToSend = `[Contexto do arquivo "${uploadedFile.name}":\n${uploadedFile.content.substring(0, 5000)}${uploadedFile.content.length > 5000 ? '...(truncado)' : ''}]\n\n${messageToSend || 'Analise o documento acima.'}`;
+      messageToSend = `[File context "${uploadedFile.name}":\n${uploadedFile.content.substring(0, 5000)}${uploadedFile.content.length > 5000 ? '...(truncated)' : ''}]\n\n${messageToSend || 'Analyze the document above.'}`;
       setUploadedFile(null);
     }
 
     setChatMessage("");
-    setChatHistory(prev => [...prev, { role: 'user', content: chatMessage.trim() || 'Analise o documento' }]);
+    setChatHistory(prev => [...prev, { role: 'user', content: chatMessage.trim() || 'Analyze the document' }]);
     setIsSending(true);
 
     try {
@@ -352,17 +360,17 @@ export default function KnowledgeManagement() {
 
       setChatHistory(prev => [...prev, { 
         role: 'assistant', 
-        content: response.data?.response_content || 'Não foi possível gerar uma resposta. Tente novamente.'
+        content: response.data?.response_content || 'Unable to generate a response. Please try again.'
       }]);
     } catch (error) {
       console.error('Chat error:', error);
       setChatHistory(prev => [...prev, { 
         role: 'assistant', 
-        content: 'Ocorreu um erro ao processar sua solicitação. Tente novamente.'
+        content: 'An error occurred while processing your request. Please try again.'
       }]);
       toast({
-        title: "Erro",
-        description: "Falha ao obter resposta do agente",
+        title: "Error",
+        description: "Failed to get response from agent",
         variant: "destructive",
       });
     } finally {
@@ -595,6 +603,7 @@ export default function KnowledgeManagement() {
                         </div>
                       </div>
                     )}
+                    <div ref={chatEndRef} />
                   </div>
                 )}
               </ScrollArea>
@@ -610,7 +619,7 @@ export default function KnowledgeManagement() {
                     className="h-6 px-2 text-xs"
                     onClick={() => setUploadedFile(null)}
                   >
-                    Remover
+                    Remove
                   </Button>
                 </div>
               )}
@@ -618,7 +627,7 @@ export default function KnowledgeManagement() {
               {/* Input Area */}
               <div className="flex gap-2 items-end">
                 <Textarea
-                  placeholder={uploadedFile ? "Adicione uma pergunta sobre o documento..." : "Conversar com Agent"}
+                  placeholder={uploadedFile ? "Add a question about the document..." : "Chat with Agent"}
                   value={chatMessage}
                   onChange={(e) => setChatMessage(e.target.value)}
                   onKeyDown={(e) => {
@@ -657,7 +666,7 @@ export default function KnowledgeManagement() {
                   className={isRecording ? "" : "text-muted-foreground hover:text-primary"}
                   onClick={handleToggleRecording}
                   disabled={isTranscribing}
-                  title={isRecording ? "Parar Gravação" : "Gravar Áudio"}
+                  title={isRecording ? "Stop Recording" : "Record Audio"}
                 >
                   {isTranscribing ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
