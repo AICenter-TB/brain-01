@@ -79,9 +79,10 @@ export default function Admin() {
     mutationFn: async (data: { display_name: string; email: string }) => {
       if (!profile?.id) throw new Error('No user profile');
       
+      // profiles-api expects camelCase keys (displayName, fotoPerfil, userRole, etc.)
+      // and does not support updating email (email is managed by Supabase Auth).
       const { error } = await entityApi.profiles.update(profile.id, {
-        display_name: data.display_name,
-        email: data.email
+        displayName: data.display_name,
       });
       
       if (error) throw new Error(error.message);
@@ -153,16 +154,9 @@ export default function Admin() {
   });
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      // Use entity API for delete - profiles don't have direct delete, use supabase function
-      const response = await fetch(
-        'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/delete-user',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: userId })
-        }
-      );
-      if (!response.ok) throw new Error('Failed to delete user');
+      // Keyless delete via profiles-api (sends x-opaque-token / x-csrf-token automatically)
+      const { error } = await entityApi.call('profiles-api', 'deletar_usuario', { userId });
+      if (error) throw new Error(error.message || 'Failed to delete user');
     },
     onSuccess: () => {
       toast.success('User deleted successfully');
