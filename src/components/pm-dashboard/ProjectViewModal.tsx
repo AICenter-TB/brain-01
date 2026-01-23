@@ -77,8 +77,8 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl max-h-[90vh]">
-        <DialogHeader>
+      <DialogContent className="max-w-6xl max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle className="text-2xl">{project?.nome || 'Project Details'}</DialogTitle>
         </DialogHeader>
 
@@ -88,8 +88,8 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-h-[calc(90vh-120px)]">
-            <ScrollArea className="lg:col-span-2 pr-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1 min-h-0">
+            <ScrollArea className="lg:col-span-2 pr-4 max-h-[calc(90vh-160px)]">
               <div className="space-y-6">
                 {/* Basic Info with inline edit */}
                 {project && (
@@ -256,10 +256,8 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
               </div>
             </ScrollArea>
 
-            <div className="lg:col-span-1 border-l pl-6">
-              <div className="h-[calc(90vh-160px)]">
-                <ProjectChat projectData={project} />
-              </div>
+            <div className="lg:col-span-1 border-l pl-6 flex flex-col max-h-[calc(90vh-160px)]">
+              <ProjectChat projectData={project} />
             </div>
           </div>
         )}

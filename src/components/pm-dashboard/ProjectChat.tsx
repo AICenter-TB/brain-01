@@ -79,20 +79,20 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 pb-4 border-b">
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center gap-2 pb-3 border-b flex-shrink-0">
         <Bot className="h-5 w-5 text-primary" />
         <div>
-          <h3 className="font-semibold">Project Assistant</h3>
+          <h3 className="font-semibold text-sm">Project Assistant</h3>
           <p className="text-xs text-muted-foreground">Ask questions about this project</p>
         </div>
       </div>
 
-      <ScrollArea className="flex-1 pr-4 my-4" ref={scrollRef}>
+      <ScrollArea className="flex-1 pr-2 py-3 min-h-0" ref={scrollRef}>
         <div className="space-y-4">
           {messages.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">
-              <Bot className="h-12 w-12 mx-auto mb-2 opacity-50" />
+            <div className="text-center py-6 text-muted-foreground">
+              <Bot className="h-10 w-10 mx-auto mb-2 opacity-50" />
               <p className="text-sm">Ask me anything about this project</p>
             </div>
           )}
@@ -147,15 +147,21 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         </div>
       </ScrollArea>
 
-      <div className="flex gap-2 pt-4 border-t">
+      <div className="flex gap-2 pt-3 border-t flex-shrink-0">
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
           placeholder="Ask about stages, team, objectives..."
           disabled={isLoading}
+          className="h-9"
         />
-        <Button onClick={handleSend} disabled={isLoading || !input.trim()}>
+        <Button 
+          onClick={handleSend} 
+          disabled={isLoading || !input.trim()} 
+          size="sm"
+          className="h-9 w-9 p-0"
+        >
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
