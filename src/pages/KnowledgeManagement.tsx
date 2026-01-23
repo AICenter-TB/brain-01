@@ -317,116 +317,141 @@ export default function KnowledgeManagement() {
             </p>
           </div>
 
-          {/* Agent Info and Chat */}
-          <div className="grid lg:grid-cols-[1fr,2fr] gap-6 mb-8">
-            {/* Selected Agent Card */}
-            <Card className="border-border">
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between mb-3">
-                  <CardTitle className="text-xl">{selectedAgent?.name || 'Select an Agent'}</CardTitle>
-                  <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                    Active
-                  </Badge>
+          {/* Chat Area with Agent Header */}
+          <Card className="border-border flex flex-col h-[500px] overflow-hidden mb-8">
+            {/* Agent Header - Above Chat */}
+            <div className="border-b border-border p-4 bg-card/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                  <Bot className="h-6 w-6 text-primary" />
                 </div>
-                <div className="flex items-start gap-3">
-                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
-                    <Bot className="h-6 w-6 text-primary" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-foreground truncate">
+                      {selectedAgent?.name || 'Select an Agent'}
+                    </h3>
+                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20 shrink-0">
+                      Active
+                    </Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground line-clamp-4">
+                  <p className="text-sm text-muted-foreground line-clamp-1">
                     {selectedAgent?.description || 'Select an agent from the sidebar to start chatting.'}
                   </p>
                 </div>
-              </CardHeader>
-            </Card>
+              </div>
+            </div>
 
-            {/* Chat Area */}
-            <Card className="border-border flex flex-col h-[400px] overflow-hidden">
-              <CardContent className="flex-1 flex flex-col p-4 min-h-0">
-                {/* Chat Messages */}
-                <ScrollArea className="flex-1 pr-4 mb-4 min-h-0">
-                  {chatHistory.length === 0 ? (
-                    <div className="flex items-center justify-center h-full text-muted-foreground">
-                      <p>Start a conversation with the agent...</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {chatHistory.map((msg, idx) => (
+            <CardContent className="flex-1 flex flex-col p-4 min-h-0">
+              {/* Chat Messages */}
+              <ScrollArea className="flex-1 pr-4 mb-4 min-h-0">
+                {chatHistory.length === 0 ? (
+                  <div className="flex items-center justify-center h-full text-muted-foreground">
+                    <p>Start a conversation with the agent...</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {chatHistory.map((msg, idx) => (
+                      <div
+                        key={idx}
+                        className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                      >
                         <div
-                          key={idx}
-                          className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                          className={`max-w-[80%] rounded-lg px-4 py-2 overflow-hidden ${
+                            msg.role === 'user'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted text-foreground'
+                          }`}
                         >
-                          <div
-                            className={`max-w-[80%] rounded-lg px-4 py-2 overflow-hidden ${
-                              msg.role === 'user'
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-muted text-foreground'
-                            }`}
-                          >
-                            {msg.role === 'assistant' ? (
-                              <div className="overflow-hidden break-words min-w-0">
-                                <FormattedText text={msg.content} />
-                              </div>
-                            ) : (
-                              <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                      {isSending && (
-                        <div className="flex justify-start">
-                          <div className="bg-muted rounded-lg px-4 py-2">
-                            <div className="flex gap-1">
-                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
-                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce delay-100" />
-                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce delay-200" />
+                          {msg.role === 'assistant' ? (
+                            <div className="overflow-hidden break-words min-w-0">
+                              <FormattedText text={msg.content} />
                             </div>
+                          ) : (
+                            <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {isSending && (
+                      <div className="flex justify-start">
+                        <div className="bg-muted rounded-lg px-4 py-2">
+                          <div className="flex gap-1">
+                            <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
+                            <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce delay-100" />
+                            <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce delay-200" />
                           </div>
                         </div>
-                      )}
-                    </div>
-                  )}
-                </ScrollArea>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </ScrollArea>
 
-                {/* Input Area */}
-                <div className="flex gap-2 items-end">
-                  <Textarea
-                    placeholder="Conversar com Agent"
-                    value={chatMessage}
-                    onChange={(e) => setChatMessage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSendMessage();
-                      }
-                    }}
-                    className="flex-1 resize-none min-h-[44px] max-h-[120px]"
-                    rows={1}
-                  />
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    className="text-primary border-primary/30 hover:bg-primary/10"
-                    onClick={handleGenerateDocument}
-                    disabled={chatHistory.length === 0 || isGenerating}
-                    title="Generate Document"
-                  >
-                    <FileOutput className="h-5 w-5" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="text-muted-foreground">
-                    <Mic className="h-5 w-5" />
-                  </Button>
-                  <Button 
-                    size="icon" 
-                    onClick={handleSendMessage}
-                    disabled={!chatMessage.trim() || isSending}
-                    className="bg-primary hover:bg-primary/90"
-                  >
-                    <Send className="h-5 w-5" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+              {/* Input Area */}
+              <div className="flex gap-2 items-end">
+                <Textarea
+                  placeholder="Conversar com Agent"
+                  value={chatMessage}
+                  onChange={(e) => setChatMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  className="flex-1 resize-none min-h-[44px] max-h-[120px]"
+                  rows={1}
+                />
+                <input
+                  type="file"
+                  id="file-upload"
+                  className="hidden"
+                  accept=".pdf,.doc,.docx,.txt,.md"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      toast({
+                        title: "File selected",
+                        description: `${file.name} - File upload to chat coming soon.`,
+                      });
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  className="text-primary border-primary/30 hover:bg-primary/10"
+                  onClick={() => document.getElementById('file-upload')?.click()}
+                  title="Upload Document"
+                >
+                  <FileOutput className="h-5 w-5" />
+                </Button>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="text-muted-foreground hover:text-primary"
+                  onClick={() => {
+                    toast({
+                      title: "Audio Recording",
+                      description: "Voice input feature coming soon.",
+                    });
+                  }}
+                  title="Voice Input"
+                >
+                  <Mic className="h-5 w-5" />
+                </Button>
+                <Button 
+                  size="icon" 
+                  onClick={handleSendMessage}
+                  disabled={!chatMessage.trim() || isSending}
+                  className="bg-primary hover:bg-primary/90"
+                >
+                  <Send className="h-5 w-5" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Documents Section */}
           <div>
