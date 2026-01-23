@@ -45,7 +45,10 @@ export default function PMDashboard() {
         };
       }
       
-      let projects = response.data || [];
+      const raw = response.data as any;
+      let projects = Array.isArray(raw)
+        ? raw
+        : (raw?.data || raw?.projects || raw?.items || []);
       
       // Apply filters on client side
       if (projectFilter !== 'all') {
@@ -121,7 +124,12 @@ export default function PMDashboard() {
         return [];
       }
       
-      let projects = (response.data || []).filter((p: any) => 
+      const raw = response.data as any;
+      const projectsArray = Array.isArray(raw)
+        ? raw
+        : (raw?.data || raw?.projects || raw?.items || []);
+
+      let projects = (projectsArray || []).filter((p: any) =>
         p.status === 'active' || p.status === 'in_progress'
       );
       
@@ -280,7 +288,10 @@ export default function PMDashboard() {
         console.error('[PMDashboard] Error fetching all projects:', response.error);
         return [];
       }
-      const projects = response.data || [];
+      const raw = response.data as any;
+      const projects = Array.isArray(raw)
+        ? raw
+        : (raw?.data || raw?.projects || raw?.items || []);
       // Sort by name
       return projects.sort((a: any, b: any) => (a.nome || '').localeCompare(b.nome || ''));
     }

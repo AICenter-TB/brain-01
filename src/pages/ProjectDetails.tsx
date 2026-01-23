@@ -141,11 +141,11 @@ function AgentsAccordionSection({ project, projectId }: { project: any; projectI
                           <div
                             className={`w-2.5 h-2.5 rounded-full ${agentColors[projectAgent.agent.category] || "bg-primary"}`}
                           />
-                          <div>
-                            <div className="font-medium">{projectAgent.agent.name}</div>
+                          <div className="min-w-0">
+                            <div className="font-medium break-words max-w-full">{projectAgent.agent.name}</div>
                             <div className="text-sm text-muted-foreground">{projectAgent.status}</div>
                             {projectAgent.agent.capabilities && projectAgent.agent.capabilities.length > 0 && (
-                              <div className="text-xs text-muted-foreground mt-1">
+                              <div className="text-xs text-muted-foreground mt-1 break-words max-w-full">
                                 {projectAgent.agent.capabilities.join(", ")}
                               </div>
                             )}
@@ -308,7 +308,7 @@ export default function ProjectDetails() {
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 w-full overflow-hidden">
+        <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8 w-full overflow-hidden">
           <div className="flex-1 min-w-0 w-full overflow-hidden">
             <Accordion type="multiple" defaultValue={["stages", "agents", "documents", "upload"]} className="space-y-4">
               {/* Project Stages */}
@@ -472,7 +472,7 @@ export default function ProjectDetails() {
           </div>
 
           {/* Right Sidebar - Project Actions */}
-          <div className="w-full lg:w-auto lg:flex-shrink-0 lg:sticky lg:top-4 lg:self-start overflow-hidden">
+          <div className="w-full lg:w-auto lg:flex-shrink-0 lg:sticky lg:top-0 lg:self-start overflow-hidden">
             <ProjectActionsSidebar projectId={id!} onActionStart={() => {
             console.log('Agent completed');
           }} />
