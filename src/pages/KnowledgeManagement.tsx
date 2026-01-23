@@ -1,5 +1,12 @@
+/**
+ * KnowledgeManagement - Página de gestão de conhecimento com agentes IA
+ * 
+ * SEGURANÇA: Migrado para arquitetura Keyless usando entityApi e secureClient.
+ * Não expõe chaves do Supabase no frontend.
+ */
+
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,12 +25,12 @@ import {
   Settings,
   FileOutput
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { FormattedText } from "@/components/FormattedText";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { entityApi } from "@/lib/secureClient";
 import jsPDF from "jspdf";
 
 interface Agent {
@@ -56,6 +63,7 @@ interface AgentDocument {
 export default function KnowledgeManagement() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [chatMessage, setChatMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
@@ -65,45 +73,39 @@ export default function KnowledgeManagement() {
   const [categoriesOpen, setCategoriesOpen] = useState(true);
   const [documentsOpen, setDocumentsOpen] = useState(true);
 
-  // Fetch agents
+  // Fetch agents via entityApi (arquitetura segura)
   const { data: agents, isLoading: loadingAgents } = useQuery({
     queryKey: ['knowledge-agents'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('agents')
-        .select('*')
-        .eq('status', 'available')
-        .order('name');
-      if (error) throw error;
-      return data as Agent[];
+      const response = await entityApi.call('agents-api', 'listar', {
+        filters: { status: 'available' },
+        orderBy: 'name'
+      });
+      if (response.error) throw new Error(response.error);
+      return (response.data || []) as Agent[];
     }
   });
 
-  // Fetch stage categories
+  // Fetch stage categories via entityApi
   const { data: categories, isLoading: loadingCategories } = useQuery({
     queryKey: ['knowledge-categories'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('stage_categories')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      return data as StageCategory[];
+      const response = await entityApi.call('stages-api', 'listar_categorias', {});
+      if (response.error) throw new Error(response.error);
+      return (response.data || []) as StageCategory[];
     }
   });
 
-  // Fetch agent documents (only documents without project binding - created in this page only)
+  // Fetch agent documents via entityApi
   const { data: agentDocuments, isLoading: loadingDocuments, refetch: refetchDocuments } = useQuery({
     queryKey: ['knowledge-agent-documents-no-project'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('agent_documents')
-        .select('*')
-        .is('project_id', null)
-        .order('created_at', { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return data as AgentDocument[];
+      const response = await entityApi.call('documents-api', 'listar', {
+        filters: { project_id: null },
+        limit: 50
+      });
+      if (response.error) throw new Error(response.error);
+      return (response.data || []) as AgentDocument[];
     }
   });
 
@@ -123,26 +125,22 @@ export default function KnowledgeManagement() {
     setIsSending(true);
 
     try {
-      // Use a dummy project_id since we're using agents without project binding
-      const dummyProjectId = '00000000-0000-0000-0000-000000000000';
-      
-      const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
-        body: {
-          agent_id: selectedAgent.id,
-          project_id: dummyProjectId,
-          user_message: userMessage,
-          chat_history: chatHistory.slice(-10),
-          include_project_vectorization: false,
-          use_agent_prompt: true,
-          use_chat_context: true
-        }
+      // Use entityApi para chamar a Edge Function de chat (arquitetura segura)
+      const response = await entityApi.call('generate-agent-chat-response', 'gerar', {
+        agent_id: selectedAgent.id,
+        project_id: '00000000-0000-0000-0000-000000000000',
+        user_message: userMessage,
+        chat_history: chatHistory.slice(-10),
+        include_project_vectorization: false,
+        use_agent_prompt: true,
+        use_chat_context: true
       });
 
-      if (error) throw error;
+      if (response.error) throw new Error(response.error);
 
       setChatHistory(prev => [...prev, { 
         role: 'assistant', 
-        content: data?.response_content || 'I apologize, but I was unable to generate a response. Please try again.'
+        content: response.data?.response_content || 'I apologize, but I was unable to generate a response. Please try again.'
       }]);
     } catch (error) {
       console.error('Chat error:', error);
@@ -226,18 +224,17 @@ export default function KnowledgeManagement() {
 
       const documentTitle = `${selectedAgent.name} - Document ${new Date().toLocaleDateString()}`;
 
-      const { error } = await supabase
-        .from('agent_documents')
-        .insert({
-          agent_id: selectedAgent.id,
-          project_id: '00000000-0000-0000-0000-000000000000',
-          title: documentTitle,
-          content: documentContent,
-          status: 'generated',
-          document_type: 'chat_export',
-        });
+      // Use entityApi para criar documento (arquitetura segura)
+      const response = await entityApi.call('documents-api', 'criar', {
+        agent_id: selectedAgent.id,
+        project_id: '00000000-0000-0000-0000-000000000000',
+        title: documentTitle,
+        content: documentContent,
+        status: 'generated',
+        document_type: 'chat_export',
+      });
 
-      if (error) throw error;
+      if (response.error) throw new Error(response.error);
 
       toast({
         title: "Document generated",
