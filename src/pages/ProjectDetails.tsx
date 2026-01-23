@@ -232,7 +232,7 @@ export default function ProjectDetails() {
     const now = new Date();
     return startDate <= now && now <= endDate;
   }) || project.stages[0];
-  return <div className="min-h-full bg-muted/30">
+  return <div className="min-h-full bg-muted/30 overflow-x-hidden">
       
       <SelectPMPOModal 
         open={showPMPOModal}
@@ -244,7 +244,7 @@ export default function ProjectDetails() {
         currentPMPO={project?.pm_po_id}
       />
       
-      <main className="container mx-auto px-4 py-8 space-y-8">
+      <main className="container mx-auto px-4 py-8 space-y-8 max-w-full overflow-hidden">
         <PageBreadcrumb
           items={[
             { label: "Projects", href: "/projects" },
