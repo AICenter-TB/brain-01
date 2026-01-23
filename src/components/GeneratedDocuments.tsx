@@ -296,7 +296,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const generatedDocuments = documents.filter(doc => doc.document_type !== 'uploaded');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 w-full min-w-0 overflow-hidden">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -304,7 +304,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
             Generated Documents ({generatedDocuments.length})
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="w-full min-w-0 overflow-hidden">
           {generatedDocuments.length === 0 ? (
             <p className="text-muted-foreground">
               No documents generated yet. Agents will create documents when performing analyses.
@@ -320,50 +320,50 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                   if (filteredDocs.length === 0) return null;
 
                   return (
-                    <div key={agentId} className="space-y-3">
-                      <div className="flex items-center gap-2">
+                    <div key={agentId} className="space-y-3 w-full min-w-0 overflow-hidden">
+                      <div className="flex items-center gap-2 w-full min-w-0 overflow-hidden">
                         <div 
                           className="w-3 h-3 rounded-full"
                           style={{ backgroundColor: agent.color || '#6366f1' }}
                         />
-                        <h4 className="font-medium">{agent.name}</h4>
-                        <Badge variant="secondary">{agent.category}</Badge>
-                        <Badge variant="outline">{filteredDocs.length} docs</Badge>
+                        <h4 className="font-medium break-words max-w-full min-w-0">{agent.name}</h4>
+                        <Badge variant="secondary" className="shrink-0">{agent.category}</Badge>
+                        <Badge variant="outline" className="shrink-0">{filteredDocs.length} docs</Badge>
                       </div>
                       
-                      <div className="space-y-2 ml-0 md:ml-5">
+                      <div className="space-y-2 ml-0 md:ml-5 w-full min-w-0 overflow-hidden">
                         {filteredDocs.map((doc) => (
                           <div
                             key={doc.id}
-                            className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
+                            className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group w-full min-w-0 overflow-hidden"
                             onClick={() => handleViewDocument(doc)}
                           >
                             {/* Row 1: Icon + Title + Description */}
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 w-full min-w-0 overflow-hidden">
                               <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
                                 <FileText className="h-4 w-4 text-primary" />
                               </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <h5 className="font-medium truncate group-hover:text-primary transition-colors">
+                              <div className="flex-1 min-w-0 overflow-hidden">
+                                <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                                  <h5 className="font-medium truncate max-w-full min-w-0 group-hover:text-primary transition-colors">
                                     {doc.title}
                                   </h5>
                                   <Badge variant="outline" className="text-xs shrink-0">
                                     {doc.document_type}
                                   </Badge>
                                 </div>
-                                <p className="text-sm text-muted-foreground truncate">
+                                <p className="text-sm text-muted-foreground truncate max-w-full">
                                   {doc.content.substring(0, 80)}...
                                 </p>
                               </div>
                             </div>
                             
                             {/* Row 2: Actions */}
-                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
-                              <span className="text-xs text-muted-foreground">
+                            <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-border/50 w-full min-w-0 overflow-hidden">
+                              <span className="text-xs text-muted-foreground truncate min-w-0">
                                 {formatDate(doc.created_at)}
                               </span>
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1 shrink-0">
                                 <Button
                                   variant="ghost"
                                   size="icon"
