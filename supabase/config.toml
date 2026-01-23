@@ -114,7 +114,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.generate-agent-chat-response]
-verify_jwt = true
+verify_jwt = false
 
 [functions.generate-agent-pdf]
 verify_jwt = false

@@ -22,7 +22,6 @@ import {
   Download,
   Bot,
   FolderOpen,
-  Settings,
   FileOutput
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,12 +40,6 @@ interface Agent {
   status: string;
   icon: string | null;
   color: string | null;
-}
-
-interface StageCategory {
-  id: string;
-  name: string;
-  description: string | null;
 }
 
 interface AgentDocument {
@@ -70,8 +63,6 @@ export default function KnowledgeManagement() {
   const [isSending, setIsSending] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [agentsOpen, setAgentsOpen] = useState(true);
-  const [categoriesOpen, setCategoriesOpen] = useState(true);
-  const [documentsOpen, setDocumentsOpen] = useState(true);
 
   // Fetch agents via entityApi (arquitetura segura)
   const { data: agents, isLoading: loadingAgents } = useQuery({
@@ -91,24 +82,6 @@ export default function KnowledgeManagement() {
         return rawData.data as Agent[];
       }
       return [] as Agent[];
-    }
-  });
-
-  // Fetch stage categories via entityApi
-  const { data: categories, isLoading: loadingCategories } = useQuery({
-    queryKey: ['knowledge-categories'],
-    queryFn: async () => {
-      const response = await entityApi.call('stages-api', 'listar_categorias', {});
-      if (response.error) throw new Error(response.error);
-      // Garantir que retorne um array
-      const rawData = response.data;
-      if (Array.isArray(rawData)) {
-        return rawData as StageCategory[];
-      }
-      if (rawData && Array.isArray(rawData.data)) {
-        return rawData.data as StageCategory[];
-      }
-      return [] as StageCategory[];
     }
   });
 
@@ -321,45 +294,6 @@ export default function KnowledgeManagement() {
                   </button>
                 ))
               )}
-            </CollapsibleContent>
-          </Collapsible>
-
-          {/* Categories */}
-          <Collapsible open={categoriesOpen} onOpenChange={setCategoriesOpen} className="mt-6">
-            <CollapsibleTrigger className="flex items-center gap-2 w-full text-left mb-2 font-medium text-foreground">
-              <ChevronRight className={`h-4 w-4 transition-transform ${categoriesOpen ? 'rotate-90' : ''}`} />
-              Categories
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-1 ml-2">
-              {loadingCategories ? (
-                <>
-                  {[1, 2, 3].map(i => (
-                    <Skeleton key={i} className="h-8 w-full" />
-                  ))}
-                </>
-              ) : (
-                categories?.map(category => (
-                  <button
-                    key={category.id}
-                    className="w-full text-left px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                  >
-                    {category.name}
-                  </button>
-                ))
-              )}
-            </CollapsibleContent>
-          </Collapsible>
-
-          {/* Documents Quick Access */}
-          <Collapsible open={documentsOpen} onOpenChange={setDocumentsOpen} className="mt-6">
-            <CollapsibleTrigger className="flex items-center gap-2 w-full text-left mb-2 font-medium text-foreground">
-              <ChevronRight className={`h-4 w-4 transition-transform ${documentsOpen ? 'rotate-90' : ''}`} />
-              Documents
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-1 ml-2">
-              <div className="text-xs text-muted-foreground px-3 py-2">
-                {agentDocuments?.length || 0} documents available
-              </div>
             </CollapsibleContent>
           </Collapsible>
         </ScrollArea>
