@@ -225,13 +225,15 @@ export default function KnowledgeManagement() {
       const documentTitle = `${selectedAgent.name} - Document ${new Date().toLocaleDateString()}`;
 
       // Use entityApi para criar documento (arquitetura segura)
+      // document_type DEVE ser 'agent' para usar a tabela agent_documents
       const response = await entityApi.call('documents-api', 'criar', {
+        document_type: 'agent',
         agent_id: selectedAgent.id,
         project_id: '00000000-0000-0000-0000-000000000000',
         title: documentTitle,
         content: documentContent,
         status: 'generated',
-        document_type: 'chat_export',
+        metadata: { source: 'chat_export' },
       });
 
       if (response.error) throw new Error(response.error);
