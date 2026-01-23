@@ -551,27 +551,27 @@ export const entityApi = {
     delete: (id: string) => entityApi.call('agents-api', 'deletar', { id }),
   },
   
-  // Kanban API
+  // Kanban API (ações em português conforme padrão do backend)
   kanban: {
-    list: (projectId: string) => entityApi.call('kanban-api', 'list', { project_id: projectId }),
-    get: (id: string) => entityApi.call('kanban-api', 'read', { id }),
-    create: (data: Record<string, any>) => entityApi.call('kanban-api', 'create', data),
-    update: (id: string, data: Record<string, any>) => entityApi.call('kanban-api', 'update', { id, ...data }),
-    delete: (id: string) => entityApi.call('kanban-api', 'delete', { id }),
+    list: (projectId: string) => entityApi.call('kanban-api', 'listar', { projectId }),
+    get: (id: string) => entityApi.call('kanban-api', 'ler', { id }),
+    create: (data: Record<string, any>) => entityApi.call('kanban-api', 'criar', { entityType: 'board', projectId: data.project_id, name: data.name }),
+    update: (id: string, data: Record<string, any>) => entityApi.call('kanban-api', 'atualizar', { entityType: 'board', id, ...data }),
+    delete: (id: string) => entityApi.call('kanban-api', 'deletar', { entityType: 'board', id }),
     // Columns
     createColumn: (kanbanId: string, data: Record<string, any>) => 
-      entityApi.call('kanban-api', 'create_column', { kanban_id: kanbanId, ...data }),
+      entityApi.call('kanban-api', 'criar', { entityType: 'column', kanbanId, ...data }),
     updateColumn: (id: string, data: Record<string, any>) => 
-      entityApi.call('kanban-api', 'update_column', { id, ...data }),
+      entityApi.call('kanban-api', 'atualizar', { entityType: 'column', id, ...data }),
     deleteColumn: (id: string) => 
-      entityApi.call('kanban-api', 'delete_column', { id }),
+      entityApi.call('kanban-api', 'deletar', { entityType: 'column', id }),
     // Tasks
     createTask: (columnId: string, data: Record<string, any>) => 
-      entityApi.call('kanban-api', 'create_task', { column_id: columnId, ...data }),
+      entityApi.call('kanban-api', 'criar', { entityType: 'task', columnId, ...data }),
     updateTask: (id: string, data: Record<string, any>) => 
-      entityApi.call('kanban-api', 'update_task', { id, ...data }),
+      entityApi.call('kanban-api', 'atualizar', { entityType: 'task', id, ...data }),
     deleteTask: (id: string) => 
-      entityApi.call('kanban-api', 'delete_task', { id }),
+      entityApi.call('kanban-api', 'deletar', { entityType: 'task', id }),
   },
   
   // Messages API
