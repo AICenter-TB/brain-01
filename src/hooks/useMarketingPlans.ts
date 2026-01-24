@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
 
 export interface MarketingPlan {
@@ -26,14 +27,11 @@ export function useMarketingPlans() {
 
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
-        .from('marketing_plans')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data, error } = await entityApi.marketing.listPlans(100);
 
-      if (error) throw error;
+      if (error) throw new Error(error.message);
 
-      setPlans(data || []);
+      setPlans(data?.plans || []);
       setError(null);
     } catch (err: any) {
       setError(err.message);
@@ -46,21 +44,12 @@ export function useMarketingPlans() {
   useEffect(() => {
     fetchPlans();
 
-    // Subscribe to real-time updates
+    // Realtime subscription
     const channel = supabase
       .channel('marketing_plans_changes')
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'marketing_plans'
-        },
-        (payload) => {
-          console.log('New marketing plan saved:', payload);
-          setPlans(prev => [payload.new as MarketingPlan, ...prev]);
-        }
-      )
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'marketing_plans' }, (payload) => {
+        setPlans(prev => [payload.new as MarketingPlan, ...prev]);
+      })
       .subscribe();
 
     return () => {
@@ -68,10 +57,5 @@ export function useMarketingPlans() {
     };
   }, [userId]);
 
-  return {
-    plans,
-    isLoading,
-    error,
-    refetch: fetchPlans
-  };
+  return { plans, isLoading, error, refetch: fetchPlans };
 }

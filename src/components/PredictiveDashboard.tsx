@@ -8,36 +8,31 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend 
 } from "recharts";
 import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, Target } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi } from "@/lib/secureClient";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const PredictiveDashboard = () => {
-  // Fetch projects with stages
-  const { data: projects, isLoading: loadingProjects } = useQuery({
+  // Fetch projects with stages via entityApi
+  const { data: projectsData, isLoading: loadingProjects } = useQuery({
     queryKey: ['predictive-projects'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('projects')
-        .select(`
-          *,
-          project_stages(*)
-        `)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data;
+      const { data, error } = await entityApi.projects.list({ limit: 100 });
+      if (error) throw new Error(error.message);
+      return data?.projects || data || [];
     }
   });
 
   // Predictive Analytics Calculations
   const analytics = useMemo(() => {
-    if (!projects) return null;
+    if (!projectsData || !Array.isArray(projectsData)) return null;
 
+    const projects = projectsData;
     const now = new Date();
-    const activeProjects = projects.filter(p => p.status === 'active');
+    const activeProjects = projects.filter((p: any) => p.status === 'active');
     
     // Calculate completion predictions
-    const predictions = activeProjects.map(project => {
-      const stages = (project as any).project_stages || [];
+    const predictions = activeProjects.map((project: any) => {
+      const stages = project.project_stages || [];
       const totalStages = stages.length;
       const completedStages = stages.filter((s: any) => new Date(s.fim_previsto) < now).length;
       const progress = totalStages > 0 ? (completedStages / totalStages) * 100 : 0;
@@ -65,14 +60,14 @@ export const PredictiveDashboard = () => {
       date.setMonth(date.getMonth() - i);
       const monthKey = date.toLocaleDateString('en-US', { month: 'short' });
       
-      const completedInMonth = projects.filter(p => {
+      const completedInMonth = projects.filter((p: any) => {
         if (p.status !== 'completed') return false;
         const updatedDate = new Date(p.updated_at);
         return updatedDate.getMonth() === date.getMonth() && 
                updatedDate.getFullYear() === date.getFullYear();
       }).length;
 
-      const startedInMonth = projects.filter(p => {
+      const startedInMonth = projects.filter((p: any) => {
         const createdDate = new Date(p.created_at);
         return createdDate.getMonth() === date.getMonth() && 
                createdDate.getFullYear() === date.getFullYear();
@@ -88,9 +83,9 @@ export const PredictiveDashboard = () => {
 
     // Status distribution
     const statusDistribution = [
-      { name: 'Active', value: projects.filter(p => p.status === 'active').length, color: '#10b981' },
-      { name: 'Draft', value: projects.filter(p => p.status === 'draft').length, color: '#6366f1' },
-      { name: 'Completed', value: projects.filter(p => p.status === 'completed').length, color: '#3b82f6' },
+      { name: 'Active', value: projects.filter((p: any) => p.status === 'active').length, color: '#10b981' },
+      { name: 'Draft', value: projects.filter((p: any) => p.status === 'draft').length, color: '#6366f1' },
+      { name: 'Completed', value: projects.filter((p: any) => p.status === 'completed').length, color: '#3b82f6' },
     ];
 
     return {
@@ -99,9 +94,9 @@ export const PredictiveDashboard = () => {
       statusDistribution,
       totalProjects: projects.length,
       activeProjects: activeProjects.length,
-      avgProgress: predictions.reduce((sum, p) => sum + p.progress, 0) / predictions.length || 0
+      avgProgress: predictions.reduce((sum: number, p: any) => sum + p.progress, 0) / predictions.length || 0
     };
-  }, [projects]);
+  }, [projectsData]);
 
   if (loadingProjects) {
     return (
@@ -157,7 +152,7 @@ export const PredictiveDashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-orange-600">
-              {analytics.predictions.filter(p => p.riskLevel === 'high').length}
+              {analytics.predictions.filter((p: any) => p.riskLevel === 'high').length}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Needs attention</p>
           </CardContent>
@@ -265,9 +260,9 @@ export const PredictiveDashboard = () => {
           </CardHeader>
           <CardContent className="space-y-4">
             {analytics.predictions
-              .filter(p => p.riskLevel !== 'low')
+              .filter((p: any) => p.riskLevel !== 'low')
               .slice(0, 4)
-              .map((project, index) => (
+              .map((project: any, index: number) => (
                 <div key={index} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{project.name}</span>
@@ -290,7 +285,7 @@ export const PredictiveDashboard = () => {
                   </div>
                 </div>
               ))}
-            {analytics.predictions.filter(p => p.riskLevel !== 'low').length === 0 && (
+            {analytics.predictions.filter((p: any) => p.riskLevel !== 'low').length === 0 && (
               <div className="flex items-center justify-center py-8 text-green-600">
                 <CheckCircle className="h-5 w-5 mr-2" />
                 <span>All projects on track!</span>

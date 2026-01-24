@@ -1,15 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MessageCircle, Send, X, Loader2, RefreshCw } from "lucide-react";
+import { MessageCircle, Send, Loader2, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { FormattedText } from "@/components/FormattedText";
-import { supabase } from "@/integrations/supabase/client";
+import { entityApi, secureClient } from "@/lib/secureClient";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Agent {
   id: string;
@@ -31,6 +32,7 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   const [projects, setProjects] = useState<Array<{ id: string; nome: string }>>([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [loadingProjects, setLoadingProjects] = useState(false);
+  const { userId } = useSecureAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -67,34 +69,24 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   const loadProjects = async () => {
     setLoadingProjects(true);
     try {
-      console.log('Loading projects for AI Center...');
+      console.log('Loading projects for AI Center via entityApi...');
       
-      // Try to get current user first
-      const { data: user, error: userError } = await supabase.auth.getUser();
-      
-      if (userError) {
-        console.error('User authentication error');
-      }
-
-      // Get projects - for AI Center users, they should be able to see all projects for testing
-      const { data, error } = await supabase
-        .from('projects')
-        .select('id, nome, user_id')
-        .order('created_at', { ascending: false });
+      // Use entityApi instead of direct supabase call
+      const { data, error } = await entityApi.projects.list({ limit: 100 });
 
       if (error) {
         console.error('Error loading projects:', error);
-        // Try a more verbose error log
         toast({
           variant: "destructive",
           title: "Error loading projects", 
           description: `Failed to load projects: ${error.message}`
         });
       } else {
-        console.log('Projects loaded successfully:', data?.length || 0, 'projects');
-        setProjects(data || []);
+        const projectsList = data?.projects || data || [];
+        console.log('Projects loaded successfully:', projectsList.length, 'projects');
+        setProjects(projectsList.map((p: any) => ({ id: p.id, nome: p.nome })));
         
-        if (!data || data.length === 0) {
+        if (projectsList.length === 0) {
           toast({
             title: "No projects found",
             description: "No projects are available for testing. Please create a project first."
@@ -123,17 +115,18 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
     setIsLoading(true);
 
     try {
-      // Get project documents for context
-      const { data: documents, error: documentsError } = await supabase
+      // Get project documents for context via secureClient
+      const { data: documents, error: documentsError } = await secureClient
         .from('documents')
         .select('content')
-        .eq('project_id', selectedProjectId);
+        .eq('project_id', selectedProjectId)
+        .execute();
 
       if (documentsError) {
         console.error('Error loading documents:', documentsError);
       }
 
-      const documentsContext = documents?.map(doc => `[Documento: ${doc.content}]`).join('\n\n') || '';
+      const documentsContext = documents?.map((doc: any) => `[Documento: ${doc.content}]`).join('\n\n') || '';
       
       // Call the actual edge function
       const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {

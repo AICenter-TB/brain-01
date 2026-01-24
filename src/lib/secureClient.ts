@@ -673,6 +673,42 @@ export const entityApi = {
     delete: (projectId: string, agentId: string) => 
       entityApi.call('agents-api', 'delete_chat_messages', { project_id: projectId, agent_id: agentId }),
   },
+  
+  // Notifications API
+  notifications: {
+    listAll: (limit?: number) => entityApi.call('notifications-api', 'listar', { limit }),
+    listMessages: (limit?: number) => entityApi.call('notifications-api', 'listar_mensagens', { limit }),
+    listDocuments: (limit?: number) => entityApi.call('notifications-api', 'listar_documentos', { limit }),
+    markAsRead: (id: string, type: 'message' | 'document') => 
+      entityApi.call('notifications-api', 'marcar_lida', { id, type }),
+    markAllAsRead: () => entityApi.call('notifications-api', 'marcar_todas_lidas'),
+  },
+  
+  // Stage Requests API
+  stageRequests: {
+    list: (projectId?: string, status?: string) => 
+      entityApi.call('stage-requests-api', 'listar', { project_id: projectId, status }),
+    approve: (id: string) => entityApi.call('stage-requests-api', 'aprovar', { id }),
+    reject: (id: string, reason: string) => entityApi.call('stage-requests-api', 'rejeitar', { id, reason }),
+    listDocumentApprovals: (projectId: string) => 
+      entityApi.call('stage-requests-api', 'listar_aprovacoes', { project_id: projectId }),
+    approveDocument: (notificationId: string) => 
+      entityApi.call('stage-requests-api', 'aprovar_documento', { notification_id: notificationId }),
+    rejectDocument: (notificationId: string, reason: string) => 
+      entityApi.call('stage-requests-api', 'rejeitar_documento', { notification_id: notificationId, reason }),
+  },
+  
+  // Marketing API
+  marketing: {
+    listNotifications: (limit?: number) => entityApi.call('marketing-api', 'listar_notificacoes', { limit }),
+    listDocuments: (limit?: number) => entityApi.call('marketing-api', 'listar_documentos', { limit }),
+    listPlans: (limit?: number) => entityApi.call('marketing-api', 'listar_planos', { limit }),
+    createNotification: (title: string, description?: string, type?: string) => 
+      entityApi.call('marketing-api', 'criar_notificacao', { title, description, notification_type: type }),
+    markNotificationAsRead: (id: string) => entityApi.call('marketing-api', 'marcar_notificacao_lida', { id }),
+    markAllNotificationsAsRead: (ids?: string[]) => entityApi.call('marketing-api', 'marcar_todas_lidas', { notification_ids: ids }),
+    getDashboardStats: () => entityApi.call('marketing-api', 'dashboard_stats'),
+  },
 };
 
 /**
