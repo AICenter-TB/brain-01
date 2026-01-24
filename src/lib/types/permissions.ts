@@ -16,7 +16,7 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
 // Descrições para exibição
 export const USER_ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   admin: 'Acesso total ao sistema. Gerencia usuários, etapas, agentes e todas as configurações.',
-  c_level: 'Acesso executivo. Cria e edita projetos, acessa backoffice e buscas completas.',
+  c_level: 'Acesso executivo. Visualiza dashboards, acessa backoffice e executa buscas completas.',
   pm_po: 'Gerencia projetos. Cria e edita projetos, acessa dashboard PM/PO e outros projetos.',
   especialista: 'Usuário operacional. Apenas executa etapas de projetos.'
 };
@@ -56,17 +56,20 @@ export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
 };
 
 // Matriz de permissões por papel (definição local para fallback/validação)
+// FONTE DA VERDADE: Documento "Usuários_Permissões_Acessos_1.xlsx"
 export const ROLE_PERMISSIONS_MATRIX: Record<UserRole, readonly SystemPermission[]> = {
-  admin: SYSTEM_PERMISSIONS, // TODAS as permissões
+  // Admin: TODAS as 12 permissões
+  admin: SYSTEM_PERMISSIONS,
+  
+  // C-Level: Acesso executivo/visualização - NÃO cria/edita/executa
   c_level: [
-    'CRIA_PROJETO',
-    'EDITA_PROJETO',
-    'EXECUTA_ETAPAS',
     'ACESSA_PM_PO_DASHBOARD',
     'ACESSA_OUTROS_PROJETOS',
     'ACESSA_BACKOFFICE',
     'EXECUTA_BUSCAS_COMPLETAS'
   ],
+  
+  // PM/PO: Gerencia projetos - NÃO acessa backoffice/buscas completas
   pm_po: [
     'CRIA_PROJETO',
     'EDITA_PROJETO',
@@ -74,6 +77,8 @@ export const ROLE_PERMISSIONS_MATRIX: Record<UserRole, readonly SystemPermission
     'ACESSA_PM_PO_DASHBOARD',
     'ACESSA_OUTROS_PROJETOS'
   ],
+  
+  // Especialista: Apenas executa etapas
   especialista: [
     'EXECUTA_ETAPAS'
   ]
