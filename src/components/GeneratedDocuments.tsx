@@ -259,13 +259,15 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     return format(new Date(dateString), "MMM dd, yyyy 'at' HH:mm");
   };
 
+  const generatedDocuments = documents.filter(doc => doc.document_type !== 'uploaded');
+
   if (loading) {
     return (
-      <Card>
+      <Card className="w-full">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Generated Documents
+            <FileText className="h-5 w-5 shrink-0" />
+            <span>Generated Documents</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -277,11 +279,11 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
 
   if (documents.length === 0) {
     return (
-      <Card>
+      <Card className="w-full">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Generated Documents
+            <FileText className="h-5 w-5 shrink-0" />
+            <span>Generated Documents</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -293,18 +295,16 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     );
   }
 
-  const generatedDocuments = documents.filter(doc => doc.document_type !== 'uploaded');
-
   return (
-    <div className="space-y-4 w-full min-w-0 overflow-hidden">
-      <Card className="w-full max-w-full overflow-hidden">
+    <div className="w-full">
+      <Card className="w-full">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Generated Documents ({generatedDocuments.length})
+            <FileText className="h-5 w-5 shrink-0" />
+            <span>Generated Documents ({generatedDocuments.length})</span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="w-full min-w-0 overflow-hidden">
+        <CardContent className="p-4">
           {generatedDocuments.length === 0 ? (
             <p className="text-muted-foreground">
               No documents generated yet. Agents will create documents when performing analyses.
@@ -320,101 +320,30 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                   if (filteredDocs.length === 0) return null;
 
                   return (
-                    <div key={agentId} className="space-y-3 w-full min-w-0 overflow-hidden">
-                      <div className="flex items-center gap-2 w-full min-w-0 overflow-hidden">
+                    <div key={agentId} className="space-y-3">
+                      {/* Agent Header */}
+                      <div className="flex flex-wrap items-center gap-2">
                         <div 
-                          className="w-3 h-3 rounded-full"
+                          className="w-3 h-3 rounded-full shrink-0"
                           style={{ backgroundColor: agent.color || '#6366f1' }}
                         />
-                        <h4 className="font-medium truncate max-w-full min-w-0">{agent.name}</h4>
-                        <Badge variant="secondary" className="shrink-0">{agent.category}</Badge>
-                        <Badge variant="outline" className="shrink-0">{filteredDocs.length} docs</Badge>
+                        <span className="font-medium text-sm">{agent.name}</span>
+                        <Badge variant="secondary" className="shrink-0 text-xs">{agent.category}</Badge>
+                        <Badge variant="outline" className="shrink-0 text-xs">{filteredDocs.length} docs</Badge>
                       </div>
                       
-                      <div className="space-y-2 ml-0 md:ml-5 w-full min-w-0 overflow-hidden">
+                      {/* Documents List */}
+                      <div className="space-y-2 pl-0 md:pl-5">
                         {filteredDocs.map((doc) => (
-                          <div
+                          <DocumentItem
                             key={doc.id}
-                            className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group w-full min-w-0 overflow-hidden"
-                            onClick={() => handleViewDocument(doc)}
-                          >
-                            {/* Row 1: Icon + Title + Description */}
-                             <div className="flex items-center gap-3 w-full min-w-0 overflow-hidden">
-                              <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                                <FileText className="h-4 w-4 text-primary" />
-                              </div>
-                              <div className="flex-1 min-w-0 overflow-hidden">
-                                 <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-                                   <h5 className="flex-1 font-medium truncate min-w-0 group-hover:text-primary transition-colors">
-                                    {doc.title}
-                                  </h5>
-                                  <Badge variant="outline" className="text-xs shrink-0">
-                                    {doc.document_type}
-                                  </Badge>
-                                </div>
-                                 <p className="text-sm text-muted-foreground truncate min-w-0 overflow-hidden">
-                                  {doc.content.substring(0, 80)}...
-                                </p>
-                              </div>
-                            </div>
-                            
-                            {/* Row 2: Actions */}
-                             <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-border/50 w-full min-w-0 overflow-hidden">
-                               <span className="flex-1 text-xs text-muted-foreground truncate min-w-0 overflow-hidden">
-                                {formatDate(doc.created_at)}
-                              </span>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleEdit(doc);
-                                  }}
-                                  title="Edit document"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDownload(doc);
-                                  }}
-                                  title="Download PDF"
-                                >
-                                  <Download className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleViewDocument(doc);
-                                  }}
-                                  title="Open in new tab"
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-destructive hover:text-destructive"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteClick(doc);
-                                  }}
-                                  title="Delete document"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
+                            doc={doc}
+                            onView={() => handleViewDocument(doc)}
+                            onEdit={() => handleEdit(doc)}
+                            onDownload={() => handleDownload(doc)}
+                            onDelete={() => handleDeleteClick(doc)}
+                            formatDate={formatDate}
+                          />
                         ))}
                       </div>
                     </div>
@@ -448,6 +377,109 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+// Componente separado para cada item de documento - estrutura limpa
+interface DocumentItemProps {
+  doc: AgentDocument;
+  onView: () => void;
+  onEdit: () => void;
+  onDownload: () => void;
+  onDelete: () => void;
+  formatDate: (date: string) => string;
+}
+
+function DocumentItem({ doc, onView, onEdit, onDownload, onDelete, formatDate }: DocumentItemProps) {
+  return (
+    <div
+      className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
+      onClick={onView}
+    >
+      {/* Linha 1: Ícone + Info */}
+      <div className="flex items-start gap-3">
+        {/* Ícone fixo */}
+        <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
+          <FileText className="h-4 w-4 text-primary" />
+        </div>
+        
+        {/* Conteúdo flexível */}
+        <div className="flex-1 min-w-0">
+          {/* Título + Badge */}
+          <div className="flex items-center gap-2">
+            <h5 className="font-medium text-sm truncate group-hover:text-primary transition-colors">
+              {doc.title}
+            </h5>
+            <Badge variant="outline" className="text-xs shrink-0 hidden sm:inline-flex">
+              {doc.document_type}
+            </Badge>
+          </div>
+          
+          {/* Descrição */}
+          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+            {doc.content.substring(0, 100)}...
+          </p>
+        </div>
+      </div>
+      
+      {/* Linha 2: Data + Ações */}
+      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
+        <span className="text-xs text-muted-foreground">
+          {formatDate(doc.created_at)}
+        </span>
+        
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit();
+            }}
+            title="Edit document"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDownload();
+            }}
+            title="Download PDF"
+          >
+            <Download className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={(e) => {
+              e.stopPropagation();
+              onView();
+            }}
+            title="Open in new tab"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-destructive hover:text-destructive"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+            title="Delete document"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
