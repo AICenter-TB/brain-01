@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { secureClient } from '@/lib/secureClient';
+import { secureClient, entityApi } from '@/lib/secureClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -229,12 +229,10 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
     if (!documentToDelete) return;
 
     try {
-      const { error } = await supabase
-        .from('agent_documents')
-        .delete()
-        .eq('id', documentToDelete.id);
+      // Use entityApi for secure deletion
+      const { error } = await entityApi.documents.deleteAgentDocument(documentToDelete.id);
 
-      if (error) throw error;
+      if (error) throw new Error(error.message);
 
       toast({
         title: "Document deleted",

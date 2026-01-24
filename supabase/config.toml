@@ -30,6 +30,15 @@ verify_jwt = false
 [functions.settings-api]
 verify_jwt = false
 
+[functions.notifications-api]
+verify_jwt = false
+
+[functions.stage-requests-api]
+verify_jwt = false
+
+[functions.marketing-api]
+verify_jwt = false
+
 [api]
 enabled = true
 port = 54321

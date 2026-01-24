@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, FileText, Sparkles, TrendingUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { supabase } from "@/integrations/supabase/client";
+import { TokenManager, SUPABASE_FUNCTIONS_URL } from "@/lib/secureClient";
 
 interface SearchResult {
   id: number;
@@ -46,16 +46,28 @@ export const SemanticSearch = ({ onResultSelect }: SemanticSearchProps) => {
     setIsSearching(true);
 
     try {
-      // Call edge function to create embedding and search
-      const { data: { session } } = await supabase.auth.getSession();
+      // Get tokens from TokenManager (keyless architecture)
+      const tokens = TokenManager.getTokens();
       
+      if (!tokens) {
+        toast({
+          title: "Authentication Required",
+          description: "Please sign in to use semantic search",
+          variant: "destructive",
+        });
+        setIsSearching(false);
+        return;
+      }
+
+      // Call edge function with opaque tokens
       const response = await fetch(
-        `https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/semantic-search`,
+        `${SUPABASE_FUNCTIONS_URL}/semantic-search`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${session?.access_token}`
+            "x-opaque-token": tokens.opaqueToken,
+            "x-csrf-token": tokens.csrfToken
           },
           body: JSON.stringify({
             query: searchQuery,
