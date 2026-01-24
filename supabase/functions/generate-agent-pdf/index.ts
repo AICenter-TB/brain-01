@@ -28,6 +28,47 @@ function slugifyFilename(input: string): string {
     .replace(/[^a-z0-9\-]/g, '');
 }
 
+/**
+ * Sanitiza texto para ser compatível com fontes WinAnsi (Helvetica, Times, etc.)
+ * Remove ou substitui caracteres que não podem ser codificados.
+ */
+function sanitizeTextForPdf(text: string): string {
+  // Mapeamento de caracteres especiais para equivalentes ASCII usando códigos Unicode
+  const replacements: [RegExp, string][] = [
+    // Letras gregas comuns
+    [/\u03A3/g, 'Sigma'], [/\u03C3/g, 'sigma'], [/\u0394/g, 'Delta'], [/\u03B4/g, 'delta'],
+    [/\u03A9/g, 'Omega'], [/\u03C9/g, 'omega'], [/\u03B1/g, 'alpha'], [/\u03B2/g, 'beta'],
+    [/\u03B3/g, 'gamma'], [/\u03C0/g, 'pi'], [/\u03BC/g, 'mu'], [/\u03BB/g, 'lambda'],
+    [/\u03B8/g, 'theta'], [/\u03C6/g, 'phi'], [/\u03C8/g, 'psi'], [/\u03B5/g, 'epsilon'],
+    // Símbolos matemáticos
+    [/\u2248/g, '~='], [/\u2260/g, '!='], [/\u2264/g, '<='], [/\u2265/g, '>='],
+    [/\u221E/g, 'infinity'], [/\u221A/g, 'sqrt'], [/\u2211/g, 'sum'], [/\u220F/g, 'product'],
+    [/\u00B1/g, '+/-'], [/\u00F7/g, '/'], [/\u00D7/g, 'x'], [/\u2206/g, 'delta'],
+    // Setas
+    [/\u2192/g, '->'], [/\u2190/g, '<-'], [/\u2194/g, '<->'], [/\u21D2/g, '=>'], [/\u21D0/g, '<='],
+    // Outros símbolos
+    [/\u2022/g, '*'], [/\u00B7/g, '.'], [/\u2026/g, '...'], [/\u2013/g, '-'], [/\u2014/g, '--'],
+    [/\u2020/g, '+'], [/\u2021/g, '++'], [/\u00B0/g, 'deg'], [/\u2122/g, '(TM)'], [/\u00A9/g, '(C)'], [/\u00AE/g, '(R)'],
+    // Aspas e apóstrofos especiais
+    [/\u201C/g, '"'], [/\u201D/g, '"'], [/\u2018/g, "'"], [/\u2019/g, "'"], [/\u201E/g, '"'], [/\u201A/g, "'"],
+    // Espaços especiais
+    [/\u00A0/g, ' '], [/\u2003/g, ' '], [/\u2002/g, ' '],
+  ];
+
+  let result = text;
+  
+  // Aplicar substituições conhecidas
+  for (const [pattern, replacement] of replacements) {
+    result = result.replace(pattern, replacement);
+  }
+  
+  // Remover quaisquer caracteres restantes fora do range WinAnsi básico
+  // Mantém: letras latinas básicas, números, pontuação comum, acentos portugueses
+  result = result.replace(/[^\x00-\x7F\xA0-\xFF]/g, '');
+  
+  return result;
+}
+
 async function gerarPdf(context: RequestContext): Promise<Response> {
   const { supabaseUser, userId, body } = context;
 
@@ -38,11 +79,11 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
 
   const projectId = body.project_id as string;
   const agentId = body.agent_id as string;
-  const agentName = truncateString(body.agent_name as string, 120);
-  const content = truncateString(body.content as string, 200000);
+  const agentName = sanitizeTextForPdf(truncateString(body.agent_name as string, 120));
+  const content = sanitizeTextForPdf(truncateString(body.content as string, 200000));
   const messageId = body.message_id as string;
-  const projectName = body.project_name ? truncateString(body.project_name as string, 200) : undefined;
-  const clientName = body.client_name ? truncateString(body.client_name as string, 200) : undefined;
+  const projectName = body.project_name ? sanitizeTextForPdf(truncateString(body.project_name as string, 200)) : undefined;
+  const clientName = body.client_name ? sanitizeTextForPdf(truncateString(body.client_name as string, 200)) : undefined;
 
   secureLog('generate-agent-pdf: gerando PDF', { userId, projectId, agentId });
 
