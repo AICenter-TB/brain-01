@@ -106,6 +106,7 @@ export function MarketingAgentChat({ agent, isOpen, onClose }: MarketingAgentCha
         },
         body: {
           agent_id: agent.id,
+          project_id: '00000000-0000-0000-0000-000000000000', // Dummy project for standalone mode
           user_message: messageToSend,
           chat_history: chatHistory,
           use_agent_prompt: true,
