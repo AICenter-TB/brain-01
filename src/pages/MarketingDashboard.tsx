@@ -1,10 +1,9 @@
-import { useState, ComponentType, SVGProps } from "react";
+import { useState } from "react";
 import { FileText, Users, Clock, BarChart2, Bell, Filter, Search, FileIcon, Target, Loader2, LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMarketingDashboard } from "@/hooks/useMarketingDashboard";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +11,7 @@ import { entityApi } from "@/lib/secureClient";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { MarketingAgentChat } from "@/components/marketing/MarketingAgentChat";
 import { icons } from "lucide-react";
 
 interface Agent {
@@ -43,7 +43,6 @@ const getIconComponent = (iconName: string | null): LucideIcon => {
 const MarketingDashboard = () => {
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatMessage, setChatMessage] = useState("");
 
   const {
     notifications,
@@ -93,10 +92,9 @@ const MarketingDashboard = () => {
     setChatOpen(true);
   };
 
-  const handleSendMessage = () => {
-    if (!chatMessage.trim()) return;
-    // TODO: Integrate with AI agent
-    setChatMessage("");
+  const handleCloseChat = () => {
+    setChatOpen(false);
+    setSelectedAgent(null);
   };
 
   return (
@@ -133,7 +131,7 @@ const MarketingDashboard = () => {
             
             {isLoadingAgents ? (
               <div className="flex items-center justify-center p-8">
-                <Loader2 className="w-6 h-6 animate-spin mr-2" />
+                <Loader2 className="w-6 h-6 animate-spin mr-2 text-primary" />
                 <span className="text-muted-foreground">Loading agents...</span>
               </div>
             ) : marketingAgents.length === 0 ? (
@@ -150,71 +148,67 @@ const MarketingDashboard = () => {
               <div className="grid md:grid-cols-2 gap-4">
                 {marketingAgents.map((agent) => {
                   const IconComponent = getIconComponent(agent.icon);
-                  const agentColor = agent.color || '#8B5CF6';
                   
                   return (
                     <Card 
                       key={agent.id} 
-                      className="bg-card border-border/50 hover:shadow-lg transition-all duration-300 group overflow-hidden"
+                      className="bg-card border-border/50 hover:shadow-lg transition-all duration-300 group overflow-hidden flex flex-col h-full"
                     >
-                      <CardContent className="p-6 relative">
-                        {/* Gradient accent bar */}
+                      <CardContent className="p-6 flex flex-col flex-1">
+                        {/* Gradient accent bar using design system primary */}
                         <div 
-                          className="absolute top-0 left-0 right-0 h-1 opacity-80"
-                          style={{ background: `linear-gradient(90deg, ${agentColor}, ${agentColor}88)` }}
+                          className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary to-primary/60"
                         />
                         
-                        {/* Icon with agent color */}
+                        {/* Icon with design system colors */}
                         <div 
-                          className="p-3 rounded-xl w-fit mb-4 transition-transform group-hover:scale-110"
-                          style={{ backgroundColor: `${agentColor}20` }}
+                          className="p-3 rounded-xl w-fit mb-4 transition-transform group-hover:scale-110 bg-primary/10"
                         >
                           <IconComponent 
-                            className="w-6 h-6" 
-                            style={{ color: agentColor }}
+                            className="w-6 h-6 text-primary" 
                           />
                         </div>
                         
-                        <h3 className="font-semibold text-foreground mb-2">{agent.name}</h3>
-                        <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                        <h3 className="font-semibold text-foreground mb-2 line-clamp-1">{agent.name}</h3>
+                        <p className="text-sm text-muted-foreground mb-4 line-clamp-2 min-h-[40px]">
                           {agent.description || 'AI-powered assistant ready to help with your marketing tasks.'}
                         </p>
                         
-                        {/* Capabilities badges */}
-                        {agent.capabilities && agent.capabilities.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-4">
-                            {agent.capabilities.slice(0, 3).map((cap, idx) => (
-                              <Badge 
-                                key={idx} 
-                                variant="secondary" 
-                                className="text-xs font-normal"
-                                style={{ 
-                                  backgroundColor: `${agentColor}15`,
-                                  color: agentColor,
-                                  borderColor: `${agentColor}30`
-                                }}
-                              >
-                                {cap}
-                              </Badge>
-                            ))}
-                            {agent.capabilities.length > 3 && (
-                              <Badge variant="outline" className="text-xs">
-                                +{agent.capabilities.length - 3}
-                              </Badge>
-                            )}
-                          </div>
-                        )}
+                        {/* Capabilities badges - fixed height area */}
+                        <div className="flex flex-wrap gap-1.5 mb-4 min-h-[56px]">
+                          {agent.capabilities && agent.capabilities.length > 0 ? (
+                            <>
+                              {agent.capabilities.slice(0, 3).map((cap, idx) => (
+                                <Badge 
+                                  key={idx} 
+                                  variant="secondary" 
+                                  className="text-xs font-normal bg-secondary text-secondary-foreground"
+                                >
+                                  {cap}
+                                </Badge>
+                              ))}
+                              {agent.capabilities.length > 3 && (
+                                <Badge variant="outline" className="text-xs">
+                                  +{agent.capabilities.length - 3}
+                                </Badge>
+                              )}
+                            </>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs font-normal">
+                              AI Assistant
+                            </Badge>
+                          )}
+                        </div>
                         
-                        <Button 
-                          className="w-full transition-all"
-                          style={{ 
-                            backgroundColor: agentColor,
-                            color: 'white'
-                          }}
-                          onClick={() => handleStartAgent(agent)}
-                        >
-                          Start AI
-                        </Button>
+                        {/* Button pushed to bottom */}
+                        <div className="mt-auto">
+                          <Button 
+                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                            onClick={() => handleStartAgent(agent)}
+                          >
+                            Start AI
+                          </Button>
+                        </div>
                       </CardContent>
                     </Card>
                   );
@@ -328,20 +322,24 @@ const MarketingDashboard = () => {
             <div>
               <h3 className="font-semibold text-foreground mb-4">Recent Files</h3>
               <div className="space-y-2">
-                {recentFiles.map((file) => (
-                  <div 
-                    key={file.id}
-                    className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent/50 cursor-pointer transition-colors"
-                  >
-                    <div className="p-2 rounded-lg bg-primary/10">
-                      <FileIcon className="w-4 h-4 text-primary" />
+                {recentFiles.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">No recent files</p>
+                ) : (
+                  recentFiles.map((file) => (
+                    <div 
+                      key={file.id}
+                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent/50 cursor-pointer transition-colors"
+                    >
+                      <div className="p-2 rounded-lg bg-primary/10">
+                        <FileIcon className="w-4 h-4 text-primary" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground text-sm truncate">{file.name}</p>
+                        <p className="text-xs text-muted-foreground">{file.category} · {file.time}</p>
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-foreground text-sm">{file.name}</p>
-                      <p className="text-xs text-muted-foreground">{file.category} · {file.time}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </CardContent>
@@ -349,77 +347,13 @@ const MarketingDashboard = () => {
       </div>
 
       {/* Agent Chat Dialog */}
-      <Dialog open={chatOpen} onOpenChange={setChatOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh]">
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              {selectedAgent && (
-                <>
-                  <div 
-                    className="p-2 rounded-lg"
-                    style={{ backgroundColor: `${selectedAgent.color || '#8B5CF6'}20` }}
-                  >
-                    {(() => {
-                      const IconComponent = getIconComponent(selectedAgent.icon);
-                      return <IconComponent className="w-5 h-5" style={{ color: selectedAgent.color || '#8B5CF6' }} />;
-                    })()}
-                  </div>
-                  <div>
-                    <DialogTitle>{selectedAgent.name}</DialogTitle>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedAgent.description?.slice(0, 60)}...
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-          </DialogHeader>
-          
-          <div className="flex flex-col h-[400px]">
-            {/* Chat Area */}
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-6 border rounded-lg bg-muted/20">
-              <div className="p-4 rounded-full bg-muted/50 mb-4">
-                <Bell className="w-8 h-8 text-muted-foreground" />
-              </div>
-              <p className="font-medium text-muted-foreground mb-1">
-                Start a conversation with {selectedAgent?.name || 'the agent'}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                The agent has access to the project's vectorized data and the documents you select.
-              </p>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2 mt-4">
-              <Button variant="outline" size="sm">
-                <FileText className="w-4 h-4 mr-2" />
-                Generate document
-              </Button>
-            </div>
-
-            {/* Input */}
-            <div className="flex items-center gap-2 mt-4">
-              <Input 
-                placeholder="Type your message or use microphone..." 
-                className="flex-1"
-                value={chatMessage}
-                onChange={(e) => setChatMessage(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-              />
-              <Button size="icon" variant="outline">
-                🎤
-              </Button>
-              <Button 
-                size="icon" 
-                className="bg-primary hover:bg-primary/90"
-                onClick={handleSendMessage}
-              >
-                ➤
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {selectedAgent && (
+        <MarketingAgentChat 
+          agent={selectedAgent}
+          isOpen={chatOpen}
+          onClose={handleCloseChat}
+        />
+      )}
     </div>
   );
 };
