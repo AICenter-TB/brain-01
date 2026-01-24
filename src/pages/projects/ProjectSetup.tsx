@@ -283,7 +283,7 @@ const ProjectSetup = () => {
   };
 
   const handleSubmit = async () => {
-    forceScrollToTop();
+    // Removed forceScrollToTop() - não queremos scroll ao criar projeto
     
     if (!isValidProject()) {
       toast({
