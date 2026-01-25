@@ -252,28 +252,54 @@ export function StageDetailsModal({ open, onClose, stage, projectId }: StageDeta
                             </div>
                             
                             {/* Actions */}
-                            <div className="flex items-center gap-1 mt-3 pt-3 border-t">
+                            <div className="flex items-center gap-1 mt-3 pt-3 border-t relative z-10">
                               <button 
-                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                type="button"
+                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 title="Edit"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  console.log('Edit document:', doc.id);
+                                }}
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
                               <button 
-                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                type="button"
+                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 title="Download"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const blob = new Blob([doc.content], { type: 'text/markdown' });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = `${doc.title}.md`;
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                }}
                               >
                                 <Download className="h-4 w-4" />
                               </button>
                               <button 
-                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                type="button"
+                                className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 title="Open in new tab"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  window.open(`/documents/${doc.id}`, '_blank');
+                                }}
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </button>
                               <button 
-                                className="p-2 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                                type="button"
+                                className="p-2 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                                 title="Delete"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  console.log('Delete document:', doc.id);
+                                }}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
