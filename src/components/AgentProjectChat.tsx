@@ -574,7 +574,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                     {docs.map((doc: any) => (
                                       <div
                                         key={doc.id}
-                                        className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors overflow-hidden ${
+                                        className={`grid grid-cols-[auto_1fr_auto] gap-2 p-2.5 rounded-lg border transition-colors ${
                                           selectedDocuments.includes(doc.id)
                                             ? 'bg-primary/10 border-primary'
                                             : 'hover:bg-muted'
@@ -585,14 +585,11 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                           className="mt-0.5 shrink-0"
                                           onClick={() => toggleDocument(doc.id)}
                                         />
-                                        <div className="flex-1 min-w-0 overflow-hidden cursor-pointer" onClick={() => toggleDocument(doc.id)}>
-                                          <p className="text-xs font-medium truncate mb-1" title={doc.title}>
+                                        <div className="min-w-0 overflow-hidden cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                                          <p className="text-xs font-medium truncate" title={doc.title}>
                                             {doc.title}
                                           </p>
-                                          <p className="text-[10px] text-muted-foreground line-clamp-1 break-all">
-                                            {doc.content.substring(0, 60)}...
-                                          </p>
-                                          <p className="text-[9px] text-muted-foreground mt-1">
+                                          <p className="text-[10px] text-muted-foreground truncate mt-0.5">
                                             {new Date(doc.created_at).toLocaleDateString()}
                                           </p>
                                         </div>
@@ -634,7 +631,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                     {uploadedDocs.map((doc: any) => (
                                       <div
                                         key={doc.id}
-                                        className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors overflow-hidden ${
+                                        className={`grid grid-cols-[auto_1fr_auto] gap-2 p-2.5 rounded-lg border transition-colors ${
                                           selectedDocuments.includes(doc.id)
                                             ? 'bg-primary/10 border-primary'
                                             : 'hover:bg-muted'
@@ -645,15 +642,12 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                           className="mt-0.5 shrink-0"
                                           onClick={() => toggleDocument(doc.id)}
                                         />
-                                        <div className="flex-1 min-w-0 overflow-hidden cursor-pointer" onClick={() => toggleDocument(doc.id)}>
-                                          <p className="text-xs font-medium truncate mb-1" title={doc.title}>
+                                        <div className="min-w-0 overflow-hidden cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                                          <p className="text-xs font-medium truncate" title={doc.title}>
                                             {doc.title}
                                           </p>
-                                          <p className="text-[10px] text-muted-foreground line-clamp-1 break-all">
-                                            PDF Document: {doc.title.substring(0, 40)}...
-                                          </p>
-                                          <p className="text-[9px] text-muted-foreground mt-1">
-                                            {new Date(doc.created_at).toLocaleDateString()}
+                                          <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                                            PDF • {new Date(doc.created_at).toLocaleDateString()}
                                           </p>
                                         </div>
                                         <Button
