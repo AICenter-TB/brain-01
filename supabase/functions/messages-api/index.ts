@@ -506,14 +506,67 @@ async function handleListMessages(context: RequestContext): Promise<Response> {
 }
 
 async function handleCreateMessage(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseUser, supabaseAdmin, userId, body } = context;
 
   const validation = validateRequiredFields(body, ['block_id', 'content']);
   if (!validation.valid) {
     return createErrorResponse(`Campos obrigatórios ausentes: ${validation.missing.join(', ')}`, 400);
   }
 
-  const { data, error } = await supabaseUser
+  // Verificar se o usuário é membro do bloco antes de inserir
+  const { data: membership } = await supabaseAdmin
+    .from('message_block_members')
+    .select('id')
+    .eq('block_id', body.block_id)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (!membership) {
+    // Se não é membro, tentar adicionar automaticamente (para donos do projeto)
+    const { data: block } = await supabaseAdmin
+      .from('message_blocks')
+      .select('project_id')
+      .eq('id', body.block_id)
+      .single();
+
+    if (block) {
+      // Verificar se é dono ou PM/PO do projeto
+      const { data: project } = await supabaseAdmin
+        .from('projects')
+        .select('user_id, pm_po_id')
+        .eq('id', block.project_id)
+        .single();
+
+      const isOwnerOrPM = project && (project.user_id === userId || project.pm_po_id === userId);
+
+      // Verificar se é admin
+      const { data: userRole } = await supabaseAdmin
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .eq('role', 'admin')
+        .maybeSingle();
+
+      if (isOwnerOrPM || userRole) {
+        // Adicionar como membro automaticamente
+        await supabaseAdmin
+          .from('message_block_members')
+          .insert({
+            block_id: body.block_id,
+            user_id: userId,
+            added_by: userId,
+          });
+        secureLog('messages-api: Usuário adicionado como membro automaticamente', { blockId: body.block_id, userId });
+      } else {
+        return createErrorResponse('Você não é membro deste bloco de mensagens', 403);
+      }
+    } else {
+      return createErrorResponse('Bloco não encontrado', 404);
+    }
+  }
+
+  // Usar supabaseAdmin para bypass RLS já que verificamos a permissão manualmente
+  const { data, error } = await supabaseAdmin
     .from('messages')
     .insert({
       block_id: body.block_id,
