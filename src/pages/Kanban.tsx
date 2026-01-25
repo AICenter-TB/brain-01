@@ -16,6 +16,7 @@ import { CreateColumnDialog } from '@/components/kanban/CreateColumnDialog';
 import { CreateTaskDialog } from '@/components/kanban/CreateTaskDialog';
 import { EditColumnDialog } from '@/components/kanban/EditColumnDialog';
 import { DroppableColumn } from '@/components/kanban/DroppableColumn';
+import { TaskDetailModal } from '@/components/kanban/TaskDetailModal';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,9 +44,10 @@ export default function Kanban() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isReadOnly } = useProjectOwnership(id);
-  const { kanban, isLoading, moveTask, createColumn, updateColumn, deleteColumn, createTask, deleteTask, refetch } = useKanban(id || '');
+  const { kanban, isLoading, moveTask, createColumn, updateColumn, deleteColumn, createTask, deleteTask, updateTask, refetch } = useKanban(id || '');
   const [projectName, setProjectName] = useState<string>('');
   
+  const [selectedTask, setSelectedTask] = useState<KanbanTask | null>(null);
   const [showCreateColumn, setShowCreateColumn] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState<string | null>(null);
   const [editingColumn, setEditingColumn] = useState<KanbanColumn | null>(null);
@@ -375,6 +377,7 @@ export default function Kanban() {
                 onEditColumn={() => setEditingColumn(column)}
                 onDeleteColumn={() => setDeletingColumn(column)}
                 onDeleteTask={setDeletingTask}
+                onClickTask={setSelectedTask}
               />
             ))}
         </div>
@@ -463,6 +466,14 @@ export default function Kanban() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <TaskDetailModal
+          task={selectedTask}
+          open={!!selectedTask}
+          onOpenChange={(open) => !open && setSelectedTask(null)}
+          onUpdateTask={updateTask}
+          isReadOnly={isReadOnly}
+        />
       </main>
     </div>
   );

@@ -15,9 +15,10 @@ const priorityColors = {
 interface SortableTaskProps {
   task: KanbanTask;
   onDelete: () => void;
+  onClick: () => void;
 }
 
-export function SortableTask({ task, onDelete }: SortableTaskProps) {
+export function SortableTask({ task, onDelete, onClick }: SortableTaskProps) {
   const {
     attributes,
     listeners,
@@ -33,16 +34,28 @@ export function SortableTask({ task, onDelete }: SortableTaskProps) {
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const handleClick = (e: React.MouseEvent) => {
+    // Prevent opening modal when dragging
+    if (!isDragging) {
+      onClick();
+    }
+  };
+
   return (
     <Card
       ref={setNodeRef}
       style={style}
-      className="p-4 cursor-move hover:shadow-md transition-shadow w-full"
-      {...attributes}
-      {...listeners}
+      className="p-4 hover:shadow-md transition-shadow w-full cursor-pointer"
+      onClick={handleClick}
     >
       <div className="flex items-start gap-2 w-full overflow-hidden">
-        <GripVertical className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+        <div 
+          className="cursor-move shrink-0 mt-0.5"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="h-4 w-4 text-muted-foreground" />
+        </div>
         <div className="flex-1 min-w-0 overflow-hidden" style={{ borderLeft: `4px solid ${task.color}`, paddingLeft: '8px' }}>
           <div className="flex items-start justify-between gap-2 mb-2">
             <h4 className="font-medium text-sm line-clamp-2 flex-1 break-words">
@@ -76,7 +89,7 @@ export function SortableTask({ task, onDelete }: SortableTaskProps) {
             </p>
           )}
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="capitalize">{task.status}</span>
+            <span className="capitalize">{task.status.replace('_', ' ')}</span>
           </div>
         </div>
       </div>

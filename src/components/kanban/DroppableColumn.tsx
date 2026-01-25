@@ -13,6 +13,7 @@ interface DroppableColumnProps {
   onEditColumn: () => void;
   onDeleteColumn: () => void;
   onDeleteTask: (task: KanbanTask) => void;
+  onClickTask: (task: KanbanTask) => void;
 }
 
 export function DroppableColumn({
@@ -21,6 +22,7 @@ export function DroppableColumn({
   onEditColumn,
   onDeleteColumn,
   onDeleteTask,
+  onClickTask,
 }: DroppableColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
@@ -73,6 +75,7 @@ export function DroppableColumn({
               key={task.id}
               task={task}
               onDelete={() => onDeleteTask(task)}
+              onClick={() => onClickTask(task)}
             />
           ))}
           {column.tasks.length === 0 && (
