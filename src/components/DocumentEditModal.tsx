@@ -5,7 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { Send, Save, Loader2, Bot, User, Sparkles } from 'lucide-react';
+import { Send, Save, Loader2, Bot, User, Sparkles, Check, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 
@@ -24,6 +24,8 @@ interface DocumentEditModalProps {
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  suggestedContent?: string; // Conteúdo sugerido pela IA (não aplicado automaticamente)
+  applied?: boolean; // Se a sugestão já foi aplicada
 }
 
 export function DocumentEditModal({ open, onOpenChange, document, onSave }: DocumentEditModalProps) {
@@ -79,6 +81,30 @@ export function DocumentEditModal({ open, onOpenChange, document, onSave }: Docu
     }
   };
 
+  const handleApplySuggestion = (messageIndex: number) => {
+    const message = chatMessages[messageIndex];
+    if (message?.suggestedContent) {
+      setContent(message.suggestedContent);
+      setChatMessages(prev => prev.map((msg, idx) => 
+        idx === messageIndex ? { ...msg, applied: true } : msg
+      ));
+      toast({
+        title: "Suggestion applied",
+        description: "The AI suggestion has been applied to the document.",
+      });
+    }
+  };
+
+  const handleRejectSuggestion = (messageIndex: number) => {
+    setChatMessages(prev => prev.map((msg, idx) => 
+      idx === messageIndex ? { ...msg, applied: false, suggestedContent: undefined } : msg
+    ));
+    toast({
+      title: "Suggestion rejected",
+      description: "The AI suggestion was discarded.",
+    });
+  };
+
   const handleChatSubmit = async () => {
     if (!chatInput.trim() || isLoading) return;
 
@@ -99,10 +125,12 @@ export function DocumentEditModal({ open, onOpenChange, document, onSave }: Docu
       if (error) throw error;
 
       if (data?.content) {
-        setContent(data.content);
+        // NÃO aplicar automaticamente - apenas sugerir
         setChatMessages(prev => [...prev, { 
           role: 'assistant', 
-          content: 'Document updated! Check the content above.' 
+          content: 'I have a suggestion for your document. Would you like to apply it?',
+          suggestedContent: data.content,
+          applied: undefined
         }]);
       } else if (data?.error) {
         throw new Error(data.error);
@@ -189,26 +217,66 @@ export function DocumentEditModal({ open, onOpenChange, document, onSave }: Docu
                   {chatMessages.map((msg, index) => (
                     <div
                       key={index}
-                      className={`flex gap-2 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                      className={`flex flex-col gap-2 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                     >
-                      {msg.role === 'assistant' && (
-                        <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                          <Bot className="h-3 w-3 text-primary" />
+                      <div className={`flex gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                        {msg.role === 'assistant' && (
+                          <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                            <Bot className="h-3 w-3 text-primary" />
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-lg px-3 py-2 text-sm max-w-[85%] ${
+                            msg.role === 'user'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted'
+                          }`}
+                        >
+                          {msg.content}
+                        </div>
+                        {msg.role === 'user' && (
+                          <div className="w-6 h-6 rounded-full bg-secondary flex items-center justify-center shrink-0">
+                            <User className="h-3 w-3" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Botões de aprovação para sugestões */}
+                      {msg.role === 'assistant' && msg.suggestedContent && msg.applied === undefined && (
+                        <div className="flex gap-2 ml-8">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            className="h-7 text-xs gap-1"
+                            onClick={() => handleApplySuggestion(index)}
+                          >
+                            <Check className="h-3 w-3" />
+                            Apply
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs gap-1"
+                            onClick={() => handleRejectSuggestion(index)}
+                          >
+                            <X className="h-3 w-3" />
+                            Reject
+                          </Button>
                         </div>
                       )}
-                      <div
-                        className={`rounded-lg px-3 py-2 text-sm max-w-[80%] ${
-                          msg.role === 'user'
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted'
-                        }`}
-                      >
-                        {msg.content}
-                      </div>
-                      {msg.role === 'user' && (
-                        <div className="w-6 h-6 rounded-full bg-secondary flex items-center justify-center shrink-0">
-                          <User className="h-3 w-3" />
-                        </div>
+                      
+                      {/* Status da sugestão */}
+                      {msg.role === 'assistant' && msg.applied === true && (
+                        <span className="text-xs text-green-600 ml-8 flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          Applied
+                        </span>
+                      )}
+                      {msg.role === 'assistant' && msg.applied === false && (
+                        <span className="text-xs text-muted-foreground ml-8 flex items-center gap-1">
+                          <X className="h-3 w-3" />
+                          Rejected
+                        </span>
                       )}
                     </div>
                   ))}
