@@ -52,11 +52,12 @@ interface SecureAuthProviderProps {
   children: ReactNode;
 }
 
-// Intervalo para validação periódica da sessão (5 minutos)
-const SESSION_VALIDATION_INTERVAL = 5 * 60 * 1000;
+// Intervalo para validação periódica da sessão (2 minutos)
+const SESSION_VALIDATION_INTERVAL = 2 * 60 * 1000;
 
-// Intervalo para refresh de tokens (25 minutos - antes de expirar)
-const TOKEN_REFRESH_INTERVAL = 25 * 60 * 1000;
+// Intervalo para refresh de tokens (15 minutos - bem antes do JWT de 1h expirar)
+// O Supabase JWT expira em 1 hora por padrão
+const TOKEN_REFRESH_INTERVAL = 15 * 60 * 1000;
 
 export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
   const [userId, setUserId] = useState<string | null>(null);
@@ -120,7 +121,7 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     setRolesLoading(false);
   }, []);
 
-  // Validar sessão
+  // Validar sessão (com tentativa de refresh automático se inválida)
   const validateSession = useCallback(async (): Promise<boolean> => {
     const result = await secureAuth.validateSession();
     
@@ -130,12 +131,30 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
       return true;
     }
     
+    // Se validação falhou, tentar refresh antes de deslogar
+    console.log('[useSecureAuth] Validation failed, attempting refresh...');
+    const refreshed = await secureAuth.refreshSession();
+    
+    if (refreshed) {
+      // Revalidar após refresh
+      const revalidation = await secureAuth.validateSession();
+      if (revalidation.valid && revalidation.userId) {
+        setIsAuthenticated(true);
+        setUserId(revalidation.userId);
+        setUserFromValidation({ userId: revalidation.userId, user: revalidation.user });
+        console.log('[useSecureAuth] Session recovered after refresh');
+        return true;
+      }
+    }
+    
+    // Sessão realmente expirou
+    console.log('[useSecureAuth] Session expired, logging out');
     setIsAuthenticated(false);
     setUserId(null);
     setUserRoles([]);
     setUserProfile(null);
     return false;
-  }, []);
+  }, [setUserFromValidation]);
 
   // Refresh de sessão
   const refreshSession = useCallback(async (): Promise<boolean> => {
