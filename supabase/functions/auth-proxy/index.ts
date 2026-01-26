@@ -25,7 +25,7 @@ import {
 } from '../_shared/security.ts'
 
 // Constantes de segurança
-const OPAQUE_TOKEN_EXPIRY_DAYS = 7
+const OPAQUE_TOKEN_EXPIRY_DAYS = 365  // 1 ano - sessão permanente
 const MAX_FAILED_ATTEMPTS = 5
 const PROGRESSIVE_DELAYS_MS = [0, 1000, 2000, 5000, 10000, 30000]
 
