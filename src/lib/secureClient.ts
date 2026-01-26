@@ -216,16 +216,20 @@ export const secureAuth = {
   },
   
   /**
-   * Renovar sessão
+   * Renovar sessão (rotação de tokens)
+   * Tenta renovar o JWT interno e o token opaco
    */
   async refreshSession(): Promise<boolean> {
     const tokens = TokenManager.getTokens();
     
     if (!tokens) {
+      console.log('[secureAuth] No tokens to refresh');
       return false;
     }
     
     try {
+      console.log('[secureAuth] Attempting session refresh...');
+      
       const response = await supabase.functions.invoke('auth-proxy', {
         body: { 
           action: 'refresh', 
@@ -234,14 +238,28 @@ export const secureAuth = {
         },
       });
       
-      if (response.data?.success) {
+      if (response.data?.success && response.data?.opaqueToken) {
+        // Atualizar tokens locais com os novos
         TokenManager.setTokens(response.data.opaqueToken, response.data.csrfToken);
+        console.log('[secureAuth] Session refreshed successfully');
+        
+        // Também atualizar sessão nativa do Supabase se existir
+        // Isso mantém a arquitetura híbrida sincronizada
+        try {
+          await supabase.auth.refreshSession();
+        } catch (e) {
+          // Não crítico - operações via proxy ainda funcionam
+          console.warn('[secureAuth] Native session refresh failed (non-critical)');
+        }
+        
         return true;
       }
       
+      console.log('[secureAuth] Refresh failed:', response.data?.error || 'Unknown error');
       TokenManager.clearTokens();
       return false;
-    } catch (e) {
+    } catch (e: any) {
+      console.error('[secureAuth] Refresh error:', e.message);
       return false;
     }
   },
