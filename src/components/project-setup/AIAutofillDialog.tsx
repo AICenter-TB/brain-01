@@ -93,10 +93,18 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
 
     setIsLoading(true);
 
+    // Timeout de 35 segundos no frontend (5s a mais que o backend)
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Request timed out. Please try again.")), 35000);
+    });
+
     try {
-      const { data, error } = await supabase.functions.invoke("generate-project-autofill", {
+      const invokePromise = supabase.functions.invoke("generate-project-autofill", {
         body: { projectDescription: description },
       });
+
+      // Race entre a chamada e o timeout
+      const { data, error } = await Promise.race([invokePromise, timeoutPromise]) as any;
 
       if (error) {
         throw error;
