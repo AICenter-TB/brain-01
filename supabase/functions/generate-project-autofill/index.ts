@@ -46,14 +46,19 @@ Guidelines:
 - Objectives should follow SMART criteria
 - Priorities should be clear and impactful`;
 
+    // AbortController para timeout de 30 segundos
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
+      signal: controller.signal,
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: `Generate project basic info and scope/objectives for: ${projectDescription}` }
@@ -117,6 +122,8 @@ Guidelines:
       }),
     });
 
+    clearTimeout(timeoutId);
+
     if (!response.ok) {
       const errorText = await response.text();
       console.error("AI gateway error:", response.status, errorText);
@@ -155,6 +162,15 @@ Guidelines:
 
   } catch (error) {
     console.error("Error generating project data:", error);
+    
+    // Tratamento específico para timeout
+    if (error instanceof Error && error.name === 'AbortError') {
+      return new Response(
+        JSON.stringify({ error: "Request timed out. Please try again with a simpler description." }),
+        { status: 408, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : "Failed to generate project data" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
