@@ -30,11 +30,11 @@ serve(async (req) => {
       return createErrorResponse('Formato de projectId inválido', 400)
     }
 
-    const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
+    const BRAIN_AI_API_KEY = Deno.env.get('BRAIN_AI_API_KEY');
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
-    if (!OPENAI_API_KEY || !supabaseUrl || !supabaseKey) {
+    if (!BRAIN_AI_API_KEY || !supabaseUrl || !supabaseKey) {
       throw new Error('Missing required environment variables');
     }
 
@@ -57,14 +57,14 @@ serve(async (req) => {
       ?.map((b: any) => `Bloco: ${b.name} - ${b.description || 'Sem descrição'}`)
       .join('\n') || '';
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Authorization': `Bearer ${BRAIN_AI_API_KEY}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: 'google/gemini-2.5-flash',
         messages: [
           {
             role: 'system',
