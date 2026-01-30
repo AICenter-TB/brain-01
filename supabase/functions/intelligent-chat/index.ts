@@ -30,11 +30,11 @@ serve(async (req) => {
       return createErrorResponse('Formato de projectId inválido', 400)
     }
 
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+    const BRAIN_AI_API_KEY = Deno.env.get('BRAIN_AI_API_KEY');
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
-    if (!LOVABLE_API_KEY || !supabaseUrl || !supabaseKey) {
+    if (!BRAIN_AI_API_KEY || !supabaseUrl || !supabaseKey) {
       throw new Error('Missing required environment variables');
     }
 
@@ -60,7 +60,7 @@ serve(async (req) => {
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
+        'Authorization': `Bearer ${BRAIN_AI_API_KEY}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({

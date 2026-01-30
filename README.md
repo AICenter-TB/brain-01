@@ -91,7 +91,7 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 
 4. Configure os secrets do Supabase:
 - `OPENAI_API_KEY` - Para transcrição de áudio e processamento de texto
-- `LOVABLE_API_KEY` - Para geração de respostas de IA
+- `BRAIN_AI_API_KEY` - Para geração de respostas de IA
 
 5. Execute as migrações do banco de dados:
 ```bash
