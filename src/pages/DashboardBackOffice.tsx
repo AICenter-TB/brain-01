@@ -12,6 +12,7 @@ import { PredictiveDashboard } from "@/components/PredictiveDashboard";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { entityApi } from "@/lib/secureClient";
+import { BakeryKnowledgeSearch } from "@/components/backoffice/BakeryKnowledgeSearch";
 
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
@@ -137,9 +138,10 @@ export default function DashboardBackOffice() {
 
         {/* Tabs for different dashboard views */}
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full max-w-md mx-auto grid-cols-2">
+          <TabsList className="grid w-full max-w-lg mx-auto grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="predictive">Predictive Analytics</TabsTrigger>
+            <TabsTrigger value="knowledge">Knowledge Base</TabsTrigger>
+            <TabsTrigger value="predictive">Predictive</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-8">
@@ -376,6 +378,12 @@ export default function DashboardBackOffice() {
                   </div>
                 ))}
               </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="knowledge" className="space-y-6">
+            <div className="max-w-4xl mx-auto">
+              <BakeryKnowledgeSearch />
             </div>
           </TabsContent>
 
