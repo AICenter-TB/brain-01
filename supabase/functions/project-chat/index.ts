@@ -34,9 +34,9 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
  * Processa a conversa com o assistente IA
  */
 async function processChat(messages: any[], projectData: any): Promise<Response> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  if (!LOVABLE_API_KEY) {
-    return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
+  const BRAIN_AI_API_KEY = Deno.env.get("BRAIN_AI_API_KEY");
+  if (!BRAIN_AI_API_KEY) {
+    return createErrorResponse("BRAIN_AI_API_KEY is not configured", 500);
   }
 
   secureLog('Project chat request', { 
@@ -99,7 +99,7 @@ Instructions:
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        Authorization: `Bearer ${BRAIN_AI_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -117,7 +117,7 @@ Instructions:
         return createErrorResponse("Rate limits exceeded, please try again later.", 429);
       }
       if (response.status === 402) {
-        return createErrorResponse("Payment required, please add funds to your Lovable AI workspace.", 402);
+        return createErrorResponse("Payment required, please add funds to your AI workspace.", 402);
       }
       const errorText = await response.text();
       secureLog("AI gateway error", { status: response.status });

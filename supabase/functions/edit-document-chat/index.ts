@@ -13,9 +13,9 @@ serve(async (req) => {
   try {
     const { documentContent, userMessage, chatHistory } = await req.json();
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
+    const BRAIN_AI_API_KEY = Deno.env.get("BRAIN_AI_API_KEY");
+    if (!BRAIN_AI_API_KEY) {
+      throw new Error("BRAIN_AI_API_KEY is not configured");
     }
 
     const systemPrompt = `You are a document editor assistant. The user will ask you to modify a document.
@@ -36,7 +36,7 @@ Your task is to follow the user's instructions and return ONLY the modified docu
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        Authorization: `Bearer ${BRAIN_AI_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -54,7 +54,7 @@ Your task is to follow the user's instructions and return ONLY the modified docu
         });
       }
       if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Payment required, please add funds to your Lovable AI workspace." }), {
+        return new Response(JSON.stringify({ error: "Payment required, please add funds to your AI workspace." }), {
           status: 402,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
