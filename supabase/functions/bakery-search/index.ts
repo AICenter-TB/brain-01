@@ -100,47 +100,69 @@ serve(async (req) => {
     // Conectar ao Supabase do Bakery
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
-    console.log('[bakery-search] Connected to Bakery, checking tables...');
+    console.log('[bakery-search] Connected to Bakery, running diagnostics...');
 
-    // First, let's check if there's any data in the docs table
-    const { data: docsCount, error: countError } = await bakeryClient
+    // DIAGNÓSTICO: Contar registros nas tabelas
+    const { count: docsTotal, error: docsCountError } = await bakeryClient
       .from('stg_docs_embedded')
-      .select('id', { count: 'exact', head: true });
+      .select('*', { count: 'exact', head: true });
     
-    console.log('[bakery-search] Docs table check:', { 
-      countError: countError?.message,
-      hasData: docsCount !== null 
+    const { count: chunksTotal, error: chunksCountError } = await bakeryClient
+      .from('stg_chunks_embedded')
+      .select('*', { count: 'exact', head: true });
+    
+    console.log('[bakery-search] TABLE COUNTS:', { 
+      stg_docs_embedded: docsTotal,
+      stg_chunks_embedded: chunksTotal,
+      docsError: docsCountError?.message,
+      chunksError: chunksCountError?.message
     });
 
-    // Try to get some sample docs to verify connection
+    // Se não há dados, retornar mensagem clara
+    if ((docsTotal === 0 || docsTotal === null) && (chunksTotal === 0 || chunksTotal === null)) {
+      console.log('[bakery-search] EMPTY DATABASE - No documents or chunks found');
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          results: [],
+          message: 'The Bakery database is empty. No documents have been indexed yet.',
+          diagnostics: {
+            docsCount: docsTotal || 0,
+            chunksCount: chunksTotal || 0
+          }
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Buscar amostras para debug
     const { data: sampleDocs, error: sampleError } = await bakeryClient
       .from('stg_docs_embedded')
-      .select('id, item_id, file_name, tipo_documento')
-      .limit(5);
+      .select('id, item_id, file_name, tipo_documento, cliente_guess')
+      .limit(3);
     
     console.log('[bakery-search] Sample docs:', { 
       error: sampleError?.message, 
       count: sampleDocs?.length,
-      samples: sampleDocs?.map(d => d.file_name)
+      samples: sampleDocs?.map(d => ({ name: d.file_name, client: d.cliente_guess }))
     });
 
-    // Also check chunks table
-    const { data: sampleChunks, error: chunksCheckError } = await bakeryClient
+    // Verificar se há chunks com embeddings
+    const { count: chunksWithEmbedding } = await bakeryClient
       .from('stg_chunks_embedded')
-      .select('id, item_id, chunk_index')
-      .limit(5);
-    
-    console.log('[bakery-search] Sample chunks:', { 
-      error: chunksCheckError?.message, 
-      count: sampleChunks?.length 
-    });
+      .select('*', { count: 'exact', head: true })
+      .not('embedding', 'is', null);
 
-    // If no chunks exist, search directly in docs
-    if (!sampleChunks || sampleChunks.length === 0) {
-      console.log('[bakery-search] No chunks found, searching in docs table with text match...');
+    console.log('[bakery-search] Chunks with embeddings:', chunksWithEmbedding);
+
+    // Se não há chunks com embedding, fazer busca textual nos docs
+    if (!chunksWithEmbedding || chunksWithEmbedding === 0) {
+      console.log('[bakery-search] No embedded chunks, performing text search on docs...');
       
-      // Text-based search in docs as fallback
-      const { data: textResults, error: textError } = await bakeryClient
+      // Busca textual mais flexível
+      const searchTerms = sanitizedQuery.toLowerCase().split(' ').filter(t => t.length > 2);
+      
+      let textQuery = bakeryClient
         .from('stg_docs_embedded')
         .select(`
           id,
@@ -154,11 +176,16 @@ serve(async (req) => {
           escopo,
           cliente_guess,
           projeto_guess,
-          tags,
-          metadata
-        `)
-        .or(`clean_text.ilike.%${sanitizedQuery}%,file_name.ilike.%${sanitizedQuery}%,content.ilike.%${sanitizedQuery}%`)
-        .limit(matchCount);
+          tags
+        `);
+      
+      // Busca por termos principais
+      if (searchTerms.length > 0) {
+        const searchPattern = `%${searchTerms[0]}%`;
+        textQuery = textQuery.or(`clean_text.ilike.${searchPattern},file_name.ilike.${searchPattern},content.ilike.${searchPattern},cliente_guess.ilike.${searchPattern},projeto_guess.ilike.${searchPattern}`);
+      }
+      
+      const { data: textResults, error: textError } = await textQuery.limit(matchCount);
 
       if (textError) {
         console.error('[bakery-search] Text search error:', textError);
@@ -186,7 +213,12 @@ serve(async (req) => {
             }
           })),
           source: 'docs_text_search',
-          count: textResults?.length || 0
+          count: textResults?.length || 0,
+          diagnostics: {
+            docsTotal: docsTotal,
+            chunksTotal: chunksTotal,
+            chunksWithEmbedding: chunksWithEmbedding
+          }
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
