@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen } from 'lucide-react';
+import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,8 @@ export function BakeryKnowledgeSearch() {
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto scroll to bottom on new messages
@@ -122,6 +124,94 @@ export function BakeryKnowledgeSearch() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSearch();
+    }
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        }
+      });
+
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm'
+      });
+
+      const chunks: Blob[] = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        setIsTranscribing(true);
+        const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+        
+        stream.getTracks().forEach(track => track.stop());
+
+        try {
+          const reader = new FileReader();
+          reader.onload = async () => {
+            const base64Audio = (reader.result as string).split(',')[1];
+
+            const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+              body: { audio: base64Audio }
+            });
+
+            if (error) throw error;
+
+            if (data.text && data.text.trim()) {
+              setQuery(prev => prev ? `${prev} ${data.text}` : data.text);
+            }
+
+            setIsTranscribing(false);
+          };
+
+          reader.onerror = () => {
+            throw new Error('Error processing audio');
+          };
+
+          reader.readAsDataURL(audioBlob);
+
+        } catch (error: any) {
+          console.error('Error transcribing audio:', error);
+          toast.error('Error transcribing audio');
+          setIsTranscribing(false);
+        }
+      };
+
+      (window as any).__bakeryMediaRecorder = mediaRecorder;
+      (window as any).__bakeryMediaStream = stream;
+
+      mediaRecorder.start(250);
+      setIsRecording(true);
+
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      toast.error('Could not access microphone. Check permissions.');
+    }
+  };
+
+  const stopRecording = () => {
+    const mediaRecorder = (window as any).__bakeryMediaRecorder as MediaRecorder;
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
     }
   };
 
@@ -229,13 +319,30 @@ export function BakeryKnowledgeSearch() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Search knowledge base..."
-              className="pl-10"
-              disabled={isSearching}
+              className="pl-10 pr-10"
+              disabled={isSearching || isTranscribing}
             />
+            <Button
+              type="button"
+              variant={isRecording ? "destructive" : "ghost"}
+              size="icon"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+              onClick={toggleRecording}
+              disabled={isSearching || isTranscribing}
+              title={isRecording ? "Stop recording" : "Start voice input"}
+            >
+              {isTranscribing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : isRecording ? (
+                <MicOff className="h-4 w-4" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </Button>
           </div>
           <Button 
             onClick={handleSearch} 
-            disabled={!query.trim() || isSearching}
+            disabled={!query.trim() || isSearching || isTranscribing}
             size="icon"
           >
             {isSearching ? (
