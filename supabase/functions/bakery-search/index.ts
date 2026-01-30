@@ -104,16 +104,22 @@ serve(async (req) => {
     // Formato do embedding como string para a query
     const embeddingStr = `[${queryEmbedding.join(',')}]`;
     
-    // Query direta usando o índice HNSW
-    const { data: chunks, error: chunksError } = await bakeryClient.rpc('match_bakery_chunks', {
+    // Tentar RPC primeiro, depois fallback para query direta
+    let chunks: any[] | null = null;
+    let chunksError: any = null;
+
+    // Tenta usar a função RPC se existir
+    const rpcResult = await bakeryClient.rpc('match_bakery_chunks', {
       query_embedding: embeddingStr,
       match_count: Math.min(matchCount, 50),
       filter_metadata: filters
-    }).catch(async () => {
+    });
+
+    if (rpcResult.error) {
       // Fallback: Se não existir a função RPC, fazer query direta
-      console.log('[bakery-search] RPC não encontrada, usando query direta...');
+      console.log('[bakery-search] RPC failed, using direct query...', rpcResult.error.message);
       
-      const { data, error } = await bakeryClient
+      const directResult = await bakeryClient
         .from('stg_chunks_embedded')
         .select(`
           id,
@@ -123,14 +129,17 @@ serve(async (req) => {
           clean_text,
           content,
           word_count,
-          metadata,
-          embedding
+          metadata
         `)
         .not('embedding', 'is', null)
-        .limit(matchCount * 3); // Busca mais para filtrar depois
+        .limit(matchCount * 3);
       
-      return { data, error };
-    });
+      chunks = directResult.data;
+      chunksError = directResult.error;
+    } else {
+      chunks = rpcResult.data;
+      chunksError = null;
+    }
 
     if (chunksError) {
       console.error('[bakery-search] Erro na busca de chunks:', chunksError);
