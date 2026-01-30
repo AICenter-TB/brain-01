@@ -100,46 +100,124 @@ serve(async (req) => {
     // Conectar ao Supabase do Bakery
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
-    // Busca vetorial usando HNSW na tabela de chunks
-    // Formato do embedding como string para a query
-    const embeddingStr = `[${queryEmbedding.join(',')}]`;
-    
-    // Tentar RPC primeiro, depois fallback para query direta
-    let chunks: any[] | null = null;
-    let chunksError: any = null;
+    console.log('[bakery-search] Connected to Bakery, checking tables...');
 
-    // Tenta usar a função RPC se existir
-    const rpcResult = await bakeryClient.rpc('match_bakery_chunks', {
-      query_embedding: embeddingStr,
-      match_count: Math.min(matchCount, 50),
-      filter_metadata: filters
+    // First, let's check if there's any data in the docs table
+    const { data: docsCount, error: countError } = await bakeryClient
+      .from('stg_docs_embedded')
+      .select('id', { count: 'exact', head: true });
+    
+    console.log('[bakery-search] Docs table check:', { 
+      countError: countError?.message,
+      hasData: docsCount !== null 
     });
 
-    if (rpcResult.error) {
-      // Fallback: Se não existir a função RPC, fazer query direta
-      console.log('[bakery-search] RPC failed, using direct query...', rpcResult.error.message);
+    // Try to get some sample docs to verify connection
+    const { data: sampleDocs, error: sampleError } = await bakeryClient
+      .from('stg_docs_embedded')
+      .select('id, item_id, file_name, tipo_documento')
+      .limit(5);
+    
+    console.log('[bakery-search] Sample docs:', { 
+      error: sampleError?.message, 
+      count: sampleDocs?.length,
+      samples: sampleDocs?.map(d => d.file_name)
+    });
+
+    // Also check chunks table
+    const { data: sampleChunks, error: chunksCheckError } = await bakeryClient
+      .from('stg_chunks_embedded')
+      .select('id, item_id, chunk_index')
+      .limit(5);
+    
+    console.log('[bakery-search] Sample chunks:', { 
+      error: chunksCheckError?.message, 
+      count: sampleChunks?.length 
+    });
+
+    // If no chunks exist, search directly in docs
+    if (!sampleChunks || sampleChunks.length === 0) {
+      console.log('[bakery-search] No chunks found, searching in docs table with text match...');
       
-      const directResult = await bakeryClient
-        .from('stg_chunks_embedded')
+      // Text-based search in docs as fallback
+      const { data: textResults, error: textError } = await bakeryClient
+        .from('stg_docs_embedded')
         .select(`
           id,
           item_id,
-          chunk_index,
-          text_chunk,
-          clean_text,
+          file_name,
+          file_ext,
+          path_full,
           content,
-          word_count,
+          clean_text,
+          tipo_documento,
+          escopo,
+          cliente_guess,
+          projeto_guess,
+          tags,
           metadata
         `)
-        .not('embedding', 'is', null)
-        .limit(matchCount * 3);
-      
-      chunks = directResult.data;
-      chunksError = directResult.error;
-    } else {
-      chunks = rpcResult.data;
-      chunksError = null;
+        .or(`clean_text.ilike.%${sanitizedQuery}%,file_name.ilike.%${sanitizedQuery}%,content.ilike.%${sanitizedQuery}%`)
+        .limit(matchCount);
+
+      if (textError) {
+        console.error('[bakery-search] Text search error:', textError);
+      }
+
+      console.log('[bakery-search] Text search results:', textResults?.length || 0);
+
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          results: (textResults || []).map(doc => ({
+            id: doc.id,
+            item_id: doc.item_id,
+            text_chunk: doc.clean_text || doc.content,
+            content: doc.content,
+            document: {
+              file_name: doc.file_name,
+              file_ext: doc.file_ext,
+              path_full: doc.path_full,
+              tipo_documento: doc.tipo_documento,
+              escopo: doc.escopo,
+              cliente_guess: doc.cliente_guess,
+              projeto_guess: doc.projeto_guess,
+              tags: doc.tags
+            }
+          })),
+          source: 'docs_text_search',
+          count: textResults?.length || 0
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
+
+    // Busca vetorial usando HNSW na tabela de chunks
+    const embeddingStr = `[${queryEmbedding.join(',')}]`;
+    
+    let chunks: any[] | null = null;
+    let chunksError: any = null;
+
+    // Direct query on chunks (RPC likely doesn't exist)
+    console.log('[bakery-search] Querying chunks with embedding...');
+    
+    const directResult = await bakeryClient
+      .from('stg_chunks_embedded')
+      .select(`
+        id,
+        item_id,
+        chunk_index,
+        text_chunk,
+        clean_text,
+        content,
+        word_count,
+        metadata
+      `)
+      .not('embedding', 'is', null)
+      .limit(matchCount * 3);
+    
+    chunks = directResult.data;
+    chunksError = directResult.error;
 
     if (chunksError) {
       console.error('[bakery-search] Erro na busca de chunks:', chunksError);
