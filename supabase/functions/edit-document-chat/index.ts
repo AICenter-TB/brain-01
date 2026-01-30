@@ -13,9 +13,9 @@ serve(async (req) => {
   try {
     const { documentContent, userMessage, chatHistory } = await req.json();
 
-    const BRAIN_AI_API_KEY = Deno.env.get("BRAIN_AI_API_KEY");
-    if (!BRAIN_AI_API_KEY) {
-      throw new Error("BRAIN_AI_API_KEY is not configured");
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) {
+      throw new Error("OPENAI_API_KEY is not configured");
     }
 
     const systemPrompt = `You are a document editor assistant. The user will ask you to modify a document.
@@ -33,14 +33,14 @@ Your task is to follow the user's instructions and return ONLY the modified docu
       { role: "user", content: userMessage }
     ];
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${BRAIN_AI_API_KEY}`,
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "gpt-4o",
         messages,
         stream: false,
       }),
@@ -48,20 +48,21 @@ Your task is to follow the user's instructions and return ONLY the modified docu
 
     if (!response.ok) {
       if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limits exceeded, please try again later." }), {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again later." }), {
           status: 429,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Payment required, please add funds to your AI workspace." }), {
-          status: 402,
+      if (response.status === 401) {
+        console.error("OpenAI API key is invalid");
+        return new Response(JSON.stringify({ error: "AI service configuration error." }), {
+          status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       const errorText = await response.text();
-      console.error("AI gateway error:", response.status, errorText);
-      throw new Error(`AI gateway error: ${response.status}`);
+      console.error("OpenAI API error:", response.status, errorText);
+      throw new Error(`OpenAI API error: ${response.status}`);
     }
 
     const data = await response.json();
