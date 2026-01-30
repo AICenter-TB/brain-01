@@ -1,167 +1,142 @@
 
-# Plano de Migração para Arquitetura Keyless - Análise Completa
 
-## Resumo Executivo
+# Plano: Migração de Lovable AI Gateway para OpenAI API
 
-Após análise extensiva do código, identifiquei **12 arquivos críticos** que ainda utilizam chamadas diretas ao Supabase (`supabase.from()` ou `supabase.auth.getUser()`) e precisam ser migrados para a arquitetura "keyless" via `entityApi` ou `secureClient`.
+## Visão Geral
 
----
-
-## Problemas Identificados
-
-### Categoria 1: Componentes com Chamadas Diretas ao Supabase (Alta Prioridade)
-
-| Arquivo | Problema | Impacto |
-|---------|----------|---------|
-| `src/components/PredictiveDashboard.tsx` | Usa `supabase.from('projects')` diretamente | Métricas preditivas não funcionam corretamente |
-| `src/components/GeneratedDocuments.tsx` | Usa `supabase.from('agent_documents').delete()` | Exclusão de documentos pode falhar |
-| `src/components/admin/StageCompletionRequests.tsx` | Usa `supabase.from()` e `supabase.auth.getUser()` | Aprovações de etapas não funcionam |
-| `src/components/pm-dashboard/StageApprovalSection.tsx` | Usa `supabase.from()` e `supabase.auth.getUser()` | Aprovações no dashboard PM quebradas |
-| `src/components/pm-dashboard/DocumentApprovalsSection.tsx` | Usa `supabase.auth.getUser()` | Aprovações de documentos falham |
-| `src/components/SemanticSearch.tsx` | Usa `supabase.auth.getSession()` | Busca semântica pode não autenticar |
-| `src/components/ai-center/AgentTestChat.tsx` | Usa `supabase.auth.getUser()` | Teste de agentes falha |
-
-### Categoria 2: Hooks com Chamadas Diretas (Média Prioridade)
-
-| Arquivo | Problema | Impacto |
-|---------|----------|---------|
-| `src/hooks/useNotifications.ts` | Usa `supabase.from()` e `supabase.auth.getUser()` em múltiplos lugares | Notificações não carregam/atualizam |
-| `src/hooks/useMarketingDashboard.ts` | Usa `supabase.from('marketing_notifications')` e `supabase.from('marketing_documents')` | Dashboard de marketing não carrega dados |
-| `src/hooks/useMarketingPlans.ts` | Usa `supabase.from('marketing_plans')` | Planos de marketing não aparecem |
+Migrar todas as 5 Edge Functions que atualmente usam o Lovable AI Gateway (`ai.gateway.lovable.dev`) para a API oficial da OpenAI (`api.openai.com`), utilizando o modelo **GPT-4o**.
 
 ---
 
-## Plano de Correção Detalhado
+## Escopo da Migração
 
-### Fase 1: Componentes Críticos de Analytics
+### Funções Afetadas
 
-**1.1 PredictiveDashboard.tsx**
-- Substituir `supabase.from('projects')` por `entityApi.projects.list()`
-- Processar dados no frontend para cálculos preditivos
-- Manter estrutura de `useMemo` para analytics
-
-```text
-Antes: supabase.from('projects').select('*, project_stages(*)')
-Depois: entityApi.projects.list() + processamento local
-```
-
-### Fase 2: Componentes de Aprovação
-
-**2.1 StageCompletionRequests.tsx**
-- Criar nova Edge Function `stage-requests-api` ou expandir `stages-api`
-- Migrar todas as queries para `entityApi.call()`
-- Usar `useSecureAuth()` em vez de `supabase.auth.getUser()`
-
-**2.2 StageApprovalSection.tsx**
-- Mesma abordagem do item anterior
-- Adicionar ações: `list_requests`, `approve_request`, `reject_request`
-
-**2.3 DocumentApprovalsSection.tsx**
-- Criar ações em `documents-api`: `list_approvals`, `approve`, `reject`
-- Usar `userId` de `useSecureAuth()`
-
-### Fase 3: Sistema de Notificações
-
-**3.1 useNotifications.ts**
-- Criar nova Edge Function `notifications-api` com ações:
-  - `listar_mensagens` - lista notificações de mensagens
-  - `listar_documentos` - lista notificações de documentos
-  - `marcar_lida` - marca notificação como lida
-  - `marcar_todas_lidas` - marca todas como lidas
-- Manter realtime via Supabase channels (permitido pela arquitetura)
-
-### Fase 4: Dashboard de Marketing
-
-**4.1 useMarketingDashboard.ts e useMarketingPlans.ts**
-- Expandir Edge Function existente ou criar `marketing-api` com:
-  - `listar_notificacoes`
-  - `listar_documentos`
-  - `listar_planos`
-  - `marcar_notificacao_lida`
-  - `criar_notificacao`
-
-### Fase 5: Componentes Auxiliares
-
-**5.1 GeneratedDocuments.tsx**
-- Substituir `supabase.from('agent_documents').delete()` por `entityApi.documents.deleteAgentDocument()`
-- Já existe na API, apenas precisa ser usado
-
-**5.2 SemanticSearch.tsx**
-- Usar tokens do `TokenManager` em vez de `supabase.auth.getSession()`
-
-**5.3 AgentTestChat.tsx**
-- Usar `useSecureAuth()` em vez de `supabase.auth.getUser()`
+1. **edit-document-chat** - Chat para edição de documentos
+2. **process-message** - Processamento/formatação de mensagens
+3. **generate-project-autofill** - Geração automática de dados de projeto
+4. **project-chat** - Chat assistente de projetos
+5. **intelligent-chat** - Chat inteligente com contexto de mensagens
 
 ---
 
-## Detalhes Técnicos de Implementação
+## Alterações Técnicas
 
-### Novas Edge Functions Necessárias
+### Para cada Edge Function:
 
-```text
-1. notifications-api/index.ts
-   - Ações: listar_mensagens, listar_documentos, marcar_lida, marcar_todas_lidas
-   
-2. stage-requests-api/index.ts (ou expandir stages-api)
-   - Ações: listar_requests, aprovar, rejeitar
-   
-3. marketing-api/index.ts
-   - Ações: listar_notificacoes, listar_documentos, listar_planos, criar_notificacao
-```
+| Aspecto | Antes | Depois |
+|---------|-------|--------|
+| **URL da API** | `https://ai.gateway.lovable.dev/v1/chat/completions` | `https://api.openai.com/v1/chat/completions` |
+| **Secret** | `BRAIN_AI_API_KEY` | `OPENAI_API_KEY` |
+| **Modelo** | `google/gemini-2.5-flash` | `gpt-4o` |
 
-### Expansão do entityApi (secureClient.ts)
+### Estrutura do Request (permanece compatível)
 
-```text
-notifications: {
-  listMessageNotifications: () => entityApi.call('notifications-api', 'listar_mensagens'),
-  listDocumentNotifications: () => entityApi.call('notifications-api', 'listar_documentos'),
-  markAsRead: (id, type) => entityApi.call('notifications-api', 'marcar_lida', { id, type }),
-  markAllAsRead: () => entityApi.call('notifications-api', 'marcar_todas_lidas'),
-},
+```typescript
+// Antes
+const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+  headers: { Authorization: `Bearer ${BRAIN_AI_API_KEY}` },
+  body: JSON.stringify({ model: 'google/gemini-2.5-flash', messages, ... })
+});
 
-stageRequests: {
-  list: (projectId?) => entityApi.call('stage-requests-api', 'listar', { project_id: projectId }),
-  approve: (requestId) => entityApi.call('stage-requests-api', 'aprovar', { id: requestId }),
-  reject: (requestId, reason) => entityApi.call('stage-requests-api', 'rejeitar', { id: requestId, reason }),
-},
-
-marketing: {
-  listNotifications: () => entityApi.call('marketing-api', 'listar_notificacoes'),
-  listDocuments: () => entityApi.call('marketing-api', 'listar_documentos'),
-  listPlans: () => entityApi.call('marketing-api', 'listar_planos'),
-},
+// Depois
+const response = await fetch('https://api.openai.com/v1/chat/completions', {
+  headers: { Authorization: `Bearer ${OPENAI_API_KEY}` },
+  body: JSON.stringify({ model: 'gpt-4o', messages, ... })
+});
 ```
 
 ---
 
-## Ordem de Execução Recomendada
+## Detalhes por Função
 
-1. **Correções Rápidas (sem nova Edge Function)**
-   - GeneratedDocuments.tsx - já tem API disponível
-   - SemanticSearch.tsx - usar TokenManager
-   - AgentTestChat.tsx - usar useSecureAuth
-   - PredictiveDashboard.tsx - usar entityApi.projects.list()
+### 1. edit-document-chat
+- **Propósito**: Editar documentos via chat
+- **Mudanças**: URL, secret, modelo
+- **Streaming**: Desabilitado (mantém `stream: false`)
 
-2. **Criar notifications-api**
-   - Implementar Edge Function
-   - Migrar useNotifications.ts
+### 2. process-message
+- **Propósito**: Formatar mensagens com emojis
+- **Mudanças**: URL, secret, modelo
+- **Parâmetros**: Mantém `temperature: 0.7`, `max_tokens: 200`
 
-3. **Expandir stages-api ou criar stage-requests-api**
-   - Implementar ações de aprovação
-   - Migrar StageCompletionRequests.tsx
-   - Migrar StageApprovalSection.tsx
-   - Migrar DocumentApprovalsSection.tsx
+### 3. generate-project-autofill
+- **Propósito**: Gerar dados de projeto via function calling
+- **Mudanças**: URL, secret, modelo
+- **Tool Calling**: Compatível com OpenAI (já usa formato correto)
 
-4. **Criar marketing-api**
-   - Implementar Edge Function
-   - Migrar useMarketingDashboard.ts
-   - Migrar useMarketingPlans.ts
+### 4. project-chat
+- **Propósito**: Assistente de gestão de projetos
+- **Mudanças**: URL, secret, modelo
+- **Streaming**: Desabilitado
+
+### 5. intelligent-chat
+- **Propósito**: Chat com contexto de blocos/mensagens
+- **Mudanças**: URL, secret, modelo
+- **Parâmetros**: Mantém `temperature: 0.7`, `max_tokens: 500`
 
 ---
 
-## Benefícios da Migração
+## Tratamento de Erros
 
-- Segurança: Todas as chamadas passam pelo backend com validação de tokens
-- Consistência: Padrão único de acesso a dados
-- Manutenibilidade: Lógica centralizada nas Edge Functions
-- Performance: Possibilidade de cache e otimização no backend
+A estrutura de erros HTTP será ajustada:
+
+| Código | Lovable Gateway | OpenAI API |
+|--------|-----------------|------------|
+| 429 | Rate limit | Rate limit (igual) |
+| 402 | Payment required | N/A (OpenAI usa 429 para quota) |
+| 401 | N/A | Invalid API key |
+
+### Novo tratamento:
+```typescript
+if (response.status === 429) {
+  return new Response(JSON.stringify({ 
+    error: "Rate limit exceeded. Please try again later." 
+  }), { status: 429 });
+}
+if (response.status === 401) {
+  console.error("OpenAI API key is invalid");
+  return new Response(JSON.stringify({ 
+    error: "AI service configuration error." 
+  }), { status: 500 });
+}
+```
+
+---
+
+## Arquivos a Modificar
+
+1. `supabase/functions/edit-document-chat/index.ts`
+2. `supabase/functions/process-message/index.ts`
+3. `supabase/functions/generate-project-autofill/index.ts`
+4. `supabase/functions/project-chat/index.ts`
+5. `supabase/functions/intelligent-chat/index.ts`
+
+---
+
+## Limpeza Pós-Migração
+
+### Secrets no Supabase:
+- **Manter**: `OPENAI_API_KEY` (já existe)
+- **Opcional remover**: `BRAIN_AI_API_KEY` / `LOVABLE_API_KEY` (se não usados em outro lugar)
+
+---
+
+## Riscos e Mitigações
+
+| Risco | Mitigação |
+|-------|-----------|
+| Diferenças de resposta entre modelos | GPT-4o é compatível com o formato de resposta |
+| Custos diferentes | GPT-4o tem pricing por token (monitorar uso) |
+| Function calling | OpenAI suporta nativamente (já implementado) |
+
+---
+
+## Resultado Esperado
+
+Após a migração:
+- Todas as chamadas de IA usarão `api.openai.com`
+- Modelo `gpt-4o` será utilizado
+- Secret `OPENAI_API_KEY` será consumido
+- Nenhuma dependência do Lovable AI Gateway
+
