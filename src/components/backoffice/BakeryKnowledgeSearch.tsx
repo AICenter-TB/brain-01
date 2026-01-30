@@ -68,7 +68,7 @@ export function BakeryKnowledgeSearch() {
 
     try {
       const { data, error } = await supabase.functions.invoke('bakery-search', {
-        body: { query: query.trim(), matchCount: 10 }
+        body: { query: query.trim(), matchCount: 30 }
       });
 
       if (error) throw error;
@@ -83,7 +83,7 @@ export function BakeryKnowledgeSearch() {
       } else {
         responseContent = `Found **${results.length} relevant result(s)** in the knowledge base:\n\n`;
         
-        results.slice(0, 5).forEach((result: SearchResult, index: number) => {
+        results.slice(0, 15).forEach((result: SearchResult, index: number) => {
           const docName = result.document?.file_name || 'Document';
           const docType = result.document?.tipo_documento || 'General';
           const content = result.text_chunk || result.clean_text || result.content || '';
@@ -268,7 +268,7 @@ export function BakeryKnowledgeSearch() {
                       <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
                         <p className="text-xs text-muted-foreground font-medium">Documents found:</p>
                         <div className="flex flex-wrap gap-1">
-                          {message.results.slice(0, 5).map((result, idx) => (
+                          {message.results.slice(0, 10).map((result, idx) => (
                             <Badge 
                               key={idx} 
                               variant="outline" 
