@@ -77,13 +77,13 @@ export function BakeryKnowledgeSearch() {
       let responseContent = '';
       
       if (results.length === 0) {
-        responseContent = 'Não encontrei resultados relevantes para sua pesquisa. Tente reformular a pergunta ou usar termos diferentes.';
+        responseContent = 'No relevant results found for your search. Try rephrasing your question or using different terms.';
       } else {
-        responseContent = `Encontrei **${results.length} resultado(s)** relevantes na base de conhecimento:\n\n`;
+        responseContent = `Found **${results.length} relevant result(s)** in the knowledge base:\n\n`;
         
         results.slice(0, 5).forEach((result: SearchResult, index: number) => {
-          const docName = result.document?.file_name || 'Documento';
-          const docType = result.document?.tipo_documento || 'Geral';
+          const docName = result.document?.file_name || 'Document';
+          const docType = result.document?.tipo_documento || 'General';
           const content = result.text_chunk || result.clean_text || result.content || '';
           const preview = content.slice(0, 300) + (content.length > 300 ? '...' : '');
           
@@ -104,12 +104,12 @@ export function BakeryKnowledgeSearch() {
 
     } catch (error) {
       console.error('Search error:', error);
-      toast.error('Erro ao buscar na base de conhecimento');
+      toast.error('Error searching knowledge base');
       
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Desculpe, ocorreu um erro ao buscar na base de conhecimento. Tente novamente.',
+        content: 'Sorry, an error occurred while searching the knowledge base. Please try again.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -142,10 +142,10 @@ export function BakeryKnowledgeSearch() {
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-[300px] text-center text-muted-foreground">
                 <Sparkles className="h-12 w-12 mb-4 opacity-50" />
-                <p className="text-lg font-medium">Base de Conhecimento The Bakery</p>
+                <p className="text-lg font-medium">The Bakery Knowledge Base</p>
                 <p className="text-sm mt-2 max-w-md">
-                  Pesquise documentos, templates, metodologias e conhecimento acumulado.
-                  Use linguagem natural para encontrar o que precisa.
+                  Search documents, templates, methodologies and accumulated knowledge.
+                  Use natural language to find what you need.
                 </p>
               </div>
             ) : (
@@ -176,7 +176,7 @@ export function BakeryKnowledgeSearch() {
                     {/* Result Documents */}
                     {message.results && message.results.length > 0 && (
                       <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
-                        <p className="text-xs text-muted-foreground font-medium">Documentos encontrados:</p>
+                        <p className="text-xs text-muted-foreground font-medium">Documents found:</p>
                         <div className="flex flex-wrap gap-1">
                           {message.results.slice(0, 5).map((result, idx) => (
                             <Badge 
@@ -212,7 +212,7 @@ export function BakeryKnowledgeSearch() {
                 <div className="bg-muted rounded-lg px-4 py-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Pesquisando na base de conhecimento...
+                    Searching knowledge base...
                   </div>
                 </div>
               </div>
@@ -228,7 +228,7 @@ export function BakeryKnowledgeSearch() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Pesquisar na base de conhecimento..."
+              placeholder="Search knowledge base..."
               className="pl-10"
               disabled={isSearching}
             />
