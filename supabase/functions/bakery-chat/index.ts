@@ -1,69 +1,65 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
 
 /**
- * bakery-chat - Edge Function para gerar respostas RAG contextualizadas
+ * bakery-chat - Orquestrador inteligente para busca na base de conhecimento Bakery
  * 
- * ARQUITETURA:
- * 1. Recebe contexto estruturado dos documentos (chunks + metadados)
- * 2. Detecta intenção do usuário (busca semântica vs listagem/contagem/leitura/data)
- * 3. Para fluxo guiado: oferece opções de período ao usuário
- * 4. Constrói prompt otimizado com hierarquia de documentos
- * 5. Mantém histórico conversacional para follow-ups
- * 6. Gera resposta em markdown com citações
+ * FLUXO CONVERSACIONAL GUIADO:
+ * 1. Usuário pergunta sobre documentos de um projeto
+ * 2. Sistema pergunta: nome do documento, referências de data, ou tipo
+ * 3. Sistema busca e retorna resultados filtrados
+ * 4. Se muitos resultados, oferece refinamento
+ * 
+ * DETECÇÃO DE INTENÇÃO:
+ * - Busca por nome de arquivo
+ * - Busca por período/data
+ * - Listagem geral de documentos
+ * - Busca semântica por conteúdo
  */
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-opaque-token, x-csrf-token',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
-// Padrões para detectar intenções de listagem/contagem
-const LIST_PATTERNS = [
-  /^list(ar|e)?\s*(todos?\s*)?(os\s*)?(documentos?|arquivos?|docs?)/i,
-  /quais\s+(são\s+)?(os\s+)?(documentos?|arquivos?)/i,
-  /mostr(ar|e)\s+(todos?\s+)?(os\s+)?(documentos?|arquivos?)/i,
-  /consegu?e?\s+listar/i,
+// Padrões para detectar intenção de listar documentos
+const LIST_DOCUMENTS_PATTERNS = [
+  /(?:list(?:ar?|e)?|mostr(?:ar?|e)?|exib(?:ir|a)?|ver)\s+(?:os\s+)?(?:todos\s+)?(?:os\s+)?(?:documentos?|arquivos?|docs?)/i,
+  /(?:quais|quantos)\s+(?:são\s+)?(?:os\s+)?(?:documentos?|arquivos?)/i,
+  /(?:documentos?|arquivos?)\s+(?:disponíveis|existentes|cadastrados)/i,
+  /(?:todos?\s+)?(?:os\s+)?(?:documentos?|arquivos?)\s+(?:do|da|de)\s+/i,
 ];
 
-const RECENT_PATTERNS = [
-  /(mais\s+)?recente/i,
-  /(último|ultima|ultimos|ultimas)/i,
-  /newest|latest|most\s+recent/i,
-  /adicionado\s+(por\s+)?último/i,
+// Padrões para detectar busca por nome de arquivo
+const FILE_NAME_PATTERNS = [
+  /(?:arquivo|documento|doc)\s+(?:chamado|com\s+nome|denominado)\s+["']?([^"'\n]+)["']?/i,
+  /(?:buscar?|encontrar?|procurar?|achar?)\s+["']?([^"'\n]{3,})["']?/i,
+  /["']([^"'\n]{3,})["']/i, // Qualquer coisa entre aspas
 ];
 
-const COUNT_PATTERNS = [
-  /quantos?\s+(documentos?|arquivos?|docs?)/i,
-  /n[uú]mero\s+de\s+(documentos?|arquivos?)/i,
-  /total\s+de\s+(documentos?|arquivos?)/i,
-  /how\s+many\s+(documents?|files?)/i,
-];
-
-// Padrões para detectar intenção de LEITURA de documento específico
-const READ_PATTERNS = [
-  /(?:ler|leia|abrir|abra|mostrar|mostra|ver|veja|exibir|exiba|conteúdo\s+(?:do|da)|o\s+que\s+(?:diz|tem|contém))\s+(?:o\s+)?(?:documento|arquivo|doc)?\s*["""']?([^"""'\n]+)["""']?/i,
-  /(?:me\s+)?(?:mostr[ae]|exib[ae]|le[ri]a?)\s+(?:o\s+)?(?:conteúdo\s+(?:do|da)\s+)?["""']?([^"""'\n]+\.(?:pdf|docx?|pptx?|xlsx?|txt|md))["""']?/i,
-  /(?:qual|quais?)\s+(?:é|são)\s+(?:o\s+)?(?:conteúdo|texto)\s+(?:do|da)\s+["""']?([^"""'\n]+)["""']?/i,
-  /["""']([^"""'\n]+\.(?:pdf|docx?|pptx?|xlsx?|txt|md))["""']\s*(?:\?|$)/i,
-];
-
-// Padrões para detectar intenção de NAVEGAR por data
-const DATE_NAVIGATION_PATTERNS = [
-  /(?:documentos?|arquivos?)\s+(?:de|do|da)\s+(\d{4})/i,
-  /(?:documentos?|arquivos?)\s+(?:deste|desse|este|esse)\s+(?:ano|mês)/i,
+// Padrões para detectar referências de data
+const DATE_REFERENCE_PATTERNS = [
+  /(?:de|em|do|da)\s+(\d{4})/i, // ano específico
+  /(?:de|em)\s+(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/i,
   /(?:últimos?|recentes?)\s+(\d+)\s+(?:dias?|meses?|semanas?)/i,
-  /(?:de|do)\s+(?:ano|período)\s+(?:de\s+)?(\d{4})/i,
-  /(?:entre|from)\s+(\d{4})\s+(?:e|and|to)\s+(\d{4})/i,
+  /(?:este|esse|neste|nesse)\s+(?:mês|ano)/i,
+  /(?:mês|ano)\s+(?:passado|anterior)/i,
+  /(ontem|hoje|semana\s+passada)/i,
 ];
 
-// Padrões para detectar escolha de período em resposta ao fluxo guiado
+// Padrões para detectar tipo de documento
+const DOC_TYPE_PATTERNS = [
+  /(?:tipo|categoria)\s+(?:de\s+)?(?:documento)?\s*[=:]?\s*["']?(\w+)["']?/i,
+  /(?:documentos?|arquivos?)\s+(?:do\s+tipo|de\s+tipo|tipo)\s+["']?(\w+)["']?/i,
+  /(?:relatórios?|propostas?|contratos?|atas?|briefings?|apresentações?)/i,
+];
+
+// Padrões para escolha de período (resposta do usuário)
 const PERIOD_CHOICE_PATTERNS = [
   /^(?:opção\s+)?(\d)$/i,
   /(?:últimos?|last)\s*(\d+)\s*dias?/i,
@@ -660,38 +656,101 @@ function formatDocumentsList(data: any, projectName: string | null): string {
 }
 
 /**
- * Gera resposta de fluxo guiado com opções de período
+ * Gera resposta de fluxo guiado com opções de busca flexíveis
+ * Não obriga data - oferece múltiplas formas de buscar
  */
-function generateDateRangePrompt(data: any, projectName: string | null): string {
+function generateGuidedSearchPrompt(data: any, projectName: string | null): string {
   if (!data) {
-    return 'Não foi possível obter informações sobre os períodos disponíveis.';
+    return 'Não foi possível obter informações sobre os documentos.';
   }
 
   const { totalDocuments, periods, years } = data;
 
   let response = projectName 
     ? `## Documentos do Projeto "${projectName}"\n\n`
-    : '## Navegação por Período\n\n';
+    : '## Navegando pela Base de Conhecimento\n\n';
 
-  response += `O projeto tem **${totalDocuments}** documentos no total. De qual período você precisa?\n\n`;
+  response += `O projeto tem **${totalDocuments}** documentos. Como você prefere buscar?\n\n`;
 
-  response += `### Opções Rápidas:\n\n`;
-  periods.forEach((period: any, idx: number) => {
-    if (period.count > 0) {
-      response += `${idx + 1}. **${period.label}** (${period.count} documentos)\n`;
-    }
-  });
+  response += `### 🔍 Opções de Busca:\n\n`;
+  response += `1. **Por nome** - Me diga o nome (ou parte do nome) do documento\n`;
+  response += `   - Ex: *"briefing do projeto"*, *"proposta comercial"*, *"ata de reunião"*\n\n`;
+  
+  response += `2. **Por período** - Me diga uma referência de data\n`;
+  response += `   - Ex: *"documentos de 2024"*, *"últimos 30 dias"*, *"março deste ano"*\n\n`;
+  
+  response += `3. **Por tipo** - Me diga o tipo de documento\n`;
+  response += `   - Ex: *"propostas"*, *"relatórios"*, *"contratos"*, *"apresentações"*\n\n`;
 
+  response += `4. **Listar todos** - Digite *"listar todos"* para ver a lista completa\n\n`;
+
+  // Mostrar resumo de períodos disponíveis
   if (years && years.length > 0) {
-    response += `\n### Por Ano:\n\n`;
-    years.slice(0, 5).forEach((yearData: any) => {
+    response += `### 📅 Períodos Disponíveis:\n`;
+    years.slice(0, 4).forEach((yearData: any) => {
       response += `- **${yearData.year}**: ${yearData.count} documentos\n`;
     });
+    
+    // Mostrar opções rápidas
+    if (periods && periods.length > 0) {
+      const recentPeriod = periods.find((p: any) => p.value === 'last_90' && p.count > 0);
+      if (recentPeriod) {
+        response += `- **Últimos 90 dias**: ${recentPeriod.count} documentos\n`;
+      }
+    }
   }
 
-  response += `\n---\n*Responda com o número da opção (1-4), um ano específico (ex: "2024"), ou "todos" para ver a lista completa.*`;
+  response += `\n---\n*Dica: Você também pode fazer perguntas sobre o conteúdo, ex: "o que fala sobre inovação?"*`;
 
   return response;
+}
+
+/**
+ * Detecta busca por nome de arquivo na query
+ */
+function detectFileNameSearch(query: string): { hasFileName: boolean; searchTerm: string | null } {
+  // Padrões para detectar busca por nome
+  const patterns = [
+    /(?:documento|arquivo|doc)\s+(?:chamado|com\s+nome|denominado)\s+["']?([^"'\n]+)["']?/i,
+    /(?:buscar?|encontrar?|procurar?|achar?)\s+(?:o\s+)?(?:documento|arquivo)?\s*["']?([^"'\n]{3,})["']?/i,
+    /(?:documento|arquivo)\s+["']([^"']+)["']/i,
+    /["']([^"'\n]{3,})["']/i, // Qualquer coisa entre aspas
+  ];
+
+  for (const pattern of patterns) {
+    const match = query.match(pattern);
+    if (match && match[1]) {
+      const term = match[1].trim();
+      if (term.length >= 3) {
+        return { hasFileName: true, searchTerm: term };
+      }
+    }
+  }
+
+  return { hasFileName: false, searchTerm: null };
+}
+
+/**
+ * Detecta busca por tipo de documento
+ */
+function detectDocTypeSearch(query: string): { hasType: boolean; docType: string | null } {
+  const typePatterns: Record<string, RegExp> = {
+    'proposta': /(?:propos(?:ta|tas)|proposal)/i,
+    'relatorio': /(?:relat(?:ório|orios|orio)|report)/i,
+    'contrato': /(?:contrat(?:o|os)|contract)/i,
+    'ata': /(?:ata(?:s)?|minutes)/i,
+    'briefing': /(?:briefing(?:s)?|brief)/i,
+    'apresentacao': /(?:apresenta(?:ção|coes|cao)|presentation)/i,
+    'planejamento': /(?:planejament(?:o|os)|planning)/i,
+  };
+
+  for (const [type, pattern] of Object.entries(typePatterns)) {
+    if (pattern.test(query)) {
+      return { hasType: true, docType: type };
+    }
+  }
+
+  return { hasType: false, docType: null };
 }
 
 serve(async (req) => {
@@ -849,26 +908,119 @@ serve(async (req) => {
     }
 
     // ========================================
-    // FLUXO GUIADO: Iniciar navegação por período (quando projeto tem muitos docs)
+    // FLUXO GUIADO: Oferecer opções de busca (quando projeto tem muitos docs)
     // ========================================
     if ((wantsList || dateNavIntent.wantsDateNav) && activeProject) {
       // Buscar informações de períodos
       const dateRanges = await fetchDateRanges(activeProject);
       
       if (dateRanges && dateRanges.totalDocuments > 50) {
-        // Projeto tem muitos documentos, oferecer fluxo guiado
-        const guidedPrompt = generateDateRangePrompt(dateRanges, activeProject);
+        // Projeto tem muitos documentos, oferecer fluxo guiado FLEXÍVEL
+        const guidedPrompt = generateGuidedSearchPrompt(dateRanges, activeProject);
         
         return new Response(
           JSON.stringify({
             success: true,
             response: guidedPrompt,
             dateRanges,
-            intent: 'date_navigation',
-            guidedFlowState: 'awaiting_period_choice'
+            intent: 'guided_search',
+            guidedFlowState: 'awaiting_search_criteria' // Estado mais flexível
           }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
+      }
+    }
+
+    // ========================================
+    // BUSCA POR NOME DE ARQUIVO (resposta ao fluxo guiado ou direto)
+    // ========================================
+    const fileNameSearch = detectFileNameSearch(query);
+    if (fileNameSearch.hasFileName && fileNameSearch.searchTerm) {
+      console.log('[bakery-chat] Buscando por nome:', fileNameSearch.searchTerm);
+      
+      const docData = await readDocument(fileNameSearch.searchTerm, activeProject);
+      
+      if (docData?.found && docData.document) {
+        const doc = docData.document;
+        const date = doc.created_at 
+          ? new Date(doc.created_at).toLocaleDateString('pt-BR') 
+          : 'Data desconhecida';
+
+        let response = `## ${doc.file_name}\n\n`;
+        response += `**Informações do Documento:**\n`;
+        response += `- **Tipo:** ${doc.tipo_documento || 'Geral'}\n`;
+        response += `- **Cliente:** ${doc.cliente_guess || 'N/A'}\n`;
+        response += `- **Projeto:** ${doc.projeto_guess || 'N/A'}\n`;
+        response += `- **Palavras:** ${(doc.word_count || 0).toLocaleString()}\n`;
+        response += `- **Data:** ${date}\n\n`;
+        
+        // Mostrar preview do conteúdo
+        const content = doc.fullContent || '';
+        const preview = content.slice(0, 3000);
+        response += `### Preview do Conteúdo\n\n${preview}`;
+        
+        if (content.length > 3000) {
+          response += `\n\n---\n*[Preview - ${(content.length / 1000).toFixed(1)}k caracteres no total. Pergunte sobre algo específico do documento.]*`;
+        }
+
+        if (docData.alternativeCount > 0) {
+          response += `\n\n---\n*Encontrados ${docData.alternativeCount + 1} documentos com nome similar. Mostrando o mais recente.*`;
+        }
+
+        return new Response(
+          JSON.stringify({ 
+            success: true, 
+            response,
+            documentData: doc,
+            intent: 'file_search',
+            guidedFlowState: null
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    // ========================================
+    // BUSCA POR TIPO DE DOCUMENTO
+    // ========================================
+    const docTypeSearch = detectDocTypeSearch(query);
+    if (docTypeSearch.hasType && docTypeSearch.docType) {
+      console.log('[bakery-chat] Buscando por tipo:', docTypeSearch.docType);
+      
+      const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+      const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+      
+      if (bakeryUrl && bakeryKey) {
+        const bakeryClient = createClient(bakeryUrl, bakeryKey);
+        
+        let query_db = bakeryClient
+          .from('stg_docs_embedded')
+          .select('item_id, file_name, file_ext, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
+          .ilike('tipo_documento', `%${docTypeSearch.docType}%`)
+          .order('created_at', { ascending: false })
+          .limit(30);
+
+        if (activeProject) {
+          query_db = query_db.ilike('projeto_guess', `%${activeProject}%`);
+        }
+
+        const { data: docs, error } = await query_db;
+
+        if (!error && docs && docs.length > 0) {
+          const formattedData = { documents: docs, action: 'type_search' };
+          const formattedResponse = formatDocumentsList(formattedData, activeProject);
+          
+          return new Response(
+            JSON.stringify({
+              success: true,
+              response: `## Documentos do tipo "${docTypeSearch.docType}"\n\n` + formattedResponse,
+              documentData: formattedData,
+              intent: 'type_search',
+              guidedFlowState: null
+            }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
       }
     }
 
