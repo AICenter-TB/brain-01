@@ -151,10 +151,10 @@ export function AppSidebar() {
           to={item.href}
           className={cn(
             "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 mb-2",
-            "bg-primary text-primary-foreground hover:bg-primary/90 shadow-md"
+            "bg-transparent border-2 border-primary text-primary hover:bg-primary/10"
           )}
         >
-          <Icon className="h-5 w-5 shrink-0" />
+          <Icon className="h-5 w-5 shrink-0 text-primary" />
           {!collapsed && <span className="truncate">{item.title}</span>}
         </Link>
       );
