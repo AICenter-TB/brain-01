@@ -382,8 +382,11 @@ export default function DashboardBackOffice() {
           </TabsContent>
 
           <TabsContent value="knowledge" className="space-y-6">
-            <div className="max-w-4xl mx-auto">
-              <BakeryKnowledgeSearch />
+            {/* Full-bleed content area to use the whole viewport width */}
+            <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen">
+              <div className="px-4 sm:px-6 lg:px-8">
+                <BakeryKnowledgeSearch />
+              </div>
             </div>
           </TabsContent>
 
