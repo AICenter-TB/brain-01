@@ -1,14 +1,16 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff, Download, FolderOpen, FilePlus } from 'lucide-react';
+import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff, Download, FolderOpen, FilePlus, ChevronRight, Filter, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
+
 interface DocumentInfo {
   file_name: string;
   file_ext: string;
@@ -55,6 +57,22 @@ interface ChatMessage {
   timestamp: Date;
 }
 
+interface ProjectCatalogEntry {
+  name: string;
+  client: string;
+  documentCount: number;
+  wordCount: number;
+  documentTypes: string[];
+}
+
+interface CatalogStats {
+  totalProjects: number;
+  totalClients: number;
+  totalDocuments: number;
+  totalChunks: number;
+  uniqueClients: string[];
+}
+
 export function BakeryKnowledgeSearch() {
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -63,6 +81,16 @@ export function BakeryKnowledgeSearch() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [expandedDocs, setExpandedDocs] = useState<Set<string>>(new Set());
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  
+  // ========================================
+  // Novos estados para catálogo de projetos
+  // ========================================
+  const [projectCatalog, setProjectCatalog] = useState<ProjectCatalogEntry[]>([]);
+  const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(null);
+  const [selectedProject, setSelectedProject] = useState<string | null>(null);
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+  const [showProjectSidebar, setShowProjectSidebar] = useState(true);
+  
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -77,6 +105,55 @@ export function BakeryKnowledgeSearch() {
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
+
+  // ========================================
+  // Carregar catálogo de projetos ao iniciar
+  // ========================================
+  useEffect(() => {
+    loadProjectCatalog();
+  }, []);
+
+  const loadProjectCatalog = async () => {
+    setIsLoadingCatalog(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('bakery-catalog', {
+        body: {}
+      });
+
+      if (error) throw error;
+
+      if (data?.success) {
+        setProjectCatalog(data.projects || []);
+        setCatalogStats(data.stats || null);
+        console.log('[BakerySearch] Catálogo carregado:', {
+          projects: data.projects?.length,
+          stats: data.stats
+        });
+      }
+    } catch (error) {
+      console.error('[BakerySearch] Erro ao carregar catálogo:', error);
+      toast.error('Error loading project catalog');
+    } finally {
+      setIsLoadingCatalog(false);
+    }
+  };
+
+  // ========================================
+  // Detectar projeto mencionado na query
+  // ========================================
+  const detectProjectInQuery = (queryText: string): string | null => {
+    if (!projectCatalog.length) return null;
+    
+    const lowerQuery = queryText.toLowerCase();
+    
+    for (const project of projectCatalog) {
+      const projectName = project.name.toLowerCase();
+      if (lowerQuery.includes(projectName)) {
+        return project.name;
+      }
+    }
+    return null;
+  };
 
   const handleSearch = async () => {
     if (!query.trim() || isSearching) return;
@@ -95,10 +172,28 @@ export function BakeryKnowledgeSearch() {
 
     try {
       // ========================================
+      // Detectar projeto automaticamente ou usar selecionado
+      // ========================================
+      const detectedProject = detectProjectInQuery(currentQuery);
+      const activeProject = selectedProject || detectedProject;
+      
+      if (detectedProject && !selectedProject) {
+        // Auto-selecionar projeto detectado
+        setSelectedProject(detectedProject);
+        console.log('[BakerySearch] Projeto detectado automaticamente:', detectedProject);
+      }
+
+      // ========================================
       // PASSO 1: Busca vetorial na base de conhecimento
       // ========================================
       const { data: searchData, error: searchError } = await supabase.functions.invoke('bakery-search', {
-        body: { query: currentQuery.trim(), matchCount: 100, includeGlobalStats: true }
+        body: { 
+          query: currentQuery.trim(), 
+          matchCount: 100, 
+          includeGlobalStats: true,
+          projectFilter: activeProject,  // NOVO: filtro de projeto
+          clientFilter: null
+        }
       });
 
       if (searchError) throw searchError;
@@ -106,12 +201,13 @@ export function BakeryKnowledgeSearch() {
       const results = searchData?.results || [];
       const documents = searchData?.documents || [];
       const stats = searchData?.stats || { totalChunks: 0, uniqueDocuments: 0 };
-      const globalStats = searchData?.globalStats || null;
+      const globalStats = searchData?.globalStats || catalogStats || null;
 
       console.log('[BakerySearch] Resultados:', { 
         results: results.length, 
         documents: documents.length,
-        globalStats 
+        globalStats,
+        activeProject
       });
 
       // ========================================
@@ -128,17 +224,18 @@ export function BakeryKnowledgeSearch() {
         const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
           body: {
             query: currentQuery,
-            documents: documents.slice(0, 25), // Top 25 documentos mais relevantes
+            documents: documents.slice(0, 25),
             conversationHistory,
             resultsCount: results.length,
-            globalStats
+            globalStats,
+            activeProject  // NOVO: passar projeto ativo
           }
         });
 
         if (aiError) {
           console.error('[BakerySearch] Erro na IA:', aiError);
           // Fallback para resposta estruturada sem IA
-          const fallbackContent = generateFallbackResponse(documents, stats);
+          const fallbackContent = generateFallbackResponse(documents, stats, activeProject);
           
           const assistantMessage: ChatMessage = {
             id: crypto.randomUUID(),
@@ -166,10 +263,14 @@ export function BakeryKnowledgeSearch() {
         }
       } else {
         // Nenhum resultado encontrado
+        const noResultsMessage = activeProject
+          ? `No relevant results found for project "${activeProject}". Try a different search or select another project.`
+          : 'No relevant results found. Try rephrasing your question or using different terms.';
+        
         const assistantMessage: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: 'Não encontrei resultados relevantes para sua busca. Tente reformular a pergunta ou usar termos diferentes.',
+          content: noResultsMessage,
           timestamp: new Date(),
         };
         setMessages(prev => [...prev, assistantMessage]);
@@ -177,12 +278,12 @@ export function BakeryKnowledgeSearch() {
 
     } catch (error) {
       console.error('[BakerySearch] Erro:', error);
-      toast.error('Erro ao buscar na base de conhecimento');
+      toast.error('Error searching knowledge base');
       
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Desculpe, ocorreu um erro ao buscar na base de conhecimento. Por favor, tente novamente.',
+        content: 'Sorry, an error occurred while searching. Please try again.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -192,15 +293,17 @@ export function BakeryKnowledgeSearch() {
   };
 
   // Gerar resposta estruturada quando IA não está disponível
-  const generateFallbackResponse = (documents: GroupedDocument[], stats: any): string => {
-    let response = `Encontrei **${stats.totalChunks} fragmentos** em **${stats.uniqueDocuments} documentos** relevantes:\n\n`;
+  const generateFallbackResponse = (documents: GroupedDocument[], stats: any, activeProject?: string | null): string => {
+    let response = activeProject
+      ? `Found **${stats.totalChunks} fragments** in **${stats.uniqueDocuments} documents** for project "${activeProject}":\n\n`
+      : `Found **${stats.totalChunks} fragments** in **${stats.uniqueDocuments} relevant documents**:\n\n`;
     
     documents.slice(0, 10).forEach((doc, idx) => {
       const info = doc.document;
       response += `### ${idx + 1}. ${info.file_name}\n`;
-      response += `- **Tipo:** ${info.tipo_documento || 'Geral'}\n`;
-      if (info.cliente_guess) response += `- **Cliente:** ${info.cliente_guess}\n`;
-      if (info.projeto_guess) response += `- **Projeto:** ${info.projeto_guess}\n`;
+      response += `- **Type:** ${info.tipo_documento || 'General'}\n`;
+      if (info.cliente_guess) response += `- **Client:** ${info.cliente_guess}\n`;
+      if (info.projeto_guess) response += `- **Project:** ${info.projeto_guess}\n`;
       response += '\n';
     });
     
@@ -224,6 +327,32 @@ export function BakeryKnowledgeSearch() {
       }
       return next;
     });
+  };
+
+  const handleProjectSelect = (projectName: string | null) => {
+    setSelectedProject(projectName);
+    
+    if (projectName) {
+      // Adicionar mensagem informativa no chat
+      const infoMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: `🎯 **Project Selected: ${projectName}**\n\nAll future searches will be focused on this project. Ask your questions!`,
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, infoMessage]);
+    }
+  };
+
+  const clearProjectFilter = () => {
+    setSelectedProject(null);
+    const infoMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: `🔓 **Project filter cleared.**\n\nSearching across all projects now.`,
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, infoMessage]);
   };
 
   const downloadAsMarkdown = (content: string) => {
@@ -297,7 +426,7 @@ export function BakeryKnowledgeSearch() {
           reader.readAsDataURL(audioBlob);
         } catch (error) {
           console.error('Transcription error:', error);
-          toast.error('Erro ao transcrever áudio');
+          toast.error('Error transcribing audio');
           setIsTranscribing(false);
         }
       };
@@ -307,7 +436,7 @@ export function BakeryKnowledgeSearch() {
       setIsRecording(true);
     } catch (error) {
       console.error('Recording error:', error);
-      toast.error('Não foi possível acessar o microfone');
+      toast.error('Could not access microphone');
     }
   };
 
@@ -328,7 +457,6 @@ export function BakeryKnowledgeSearch() {
   // Renderização de Markdown Simples
   // ========================================
   const renderMarkdown = (text: string) => {
-    // Processar markdown básico
     return text
       .split('\n')
       .map((line, i) => {
@@ -380,197 +508,341 @@ export function BakeryKnowledgeSearch() {
   };
 
   return (
-    <Card className="h-[700px] flex flex-col">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2">
-          <BookOpen className="h-5 w-5 text-primary" />
-          Knowledge Base Search
-          <Badge variant="secondary" className="ml-2">The Bakery RAG</Badge>
-        </CardTitle>
-      </CardHeader>
-      
-      <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
-        {/* Chat Messages */}
-        <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
-          <div className="space-y-4">
-            {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[400px] text-center text-muted-foreground">
-                <Sparkles className="h-12 w-12 mb-4 opacity-50" />
-                <p className="text-lg font-medium">The Bakery Knowledge Base</p>
-                <p className="text-sm mt-2 max-w-md">
-                  Pesquise documentos, templates, metodologias e conhecimento acumulado.
-                  Use linguagem natural para encontrar o que precisa.
-                </p>
-                <div className="flex flex-wrap gap-2 mt-4 justify-center">
-                  <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Liste todos os projetos disponíveis')}>
-                    Listar projetos
-                  </Badge>
-                  <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Quais templates temos?')}>
-                    Templates
-                  </Badge>
-                  <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Resumo das metodologias')}>
-                    Metodologias
-                  </Badge>
+    <div className="flex gap-4 h-[700px]">
+      {/* ========================================
+          Sidebar de Projetos
+          ======================================== */}
+      {showProjectSidebar && (
+        <Card className="w-64 flex flex-col flex-shrink-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center justify-between text-sm">
+              <span className="flex items-center gap-2">
+                <FolderOpen className="h-4 w-4" />
+                Projects
+              </span>
+              {isLoadingCatalog && <Loader2 className="h-3 w-3 animate-spin" />}
+            </CardTitle>
+          </CardHeader>
+          
+          <CardContent className="flex-1 flex flex-col gap-3 overflow-hidden p-3">
+            {/* Filtro de projeto */}
+            <div className="space-y-2">
+              <Select
+                value={selectedProject || 'all'}
+                onValueChange={(value) => handleProjectSelect(value === 'all' ? null : value)}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="All projects" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Projects</SelectItem>
+                  {projectCatalog.map((project) => (
+                    <SelectItem key={project.name} value={project.name}>
+                      {project.name} ({project.documentCount})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              {selectedProject && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full h-7 text-xs justify-start gap-2"
+                  onClick={clearProjectFilter}
+                >
+                  <X className="h-3 w-3" />
+                  Clear filter
+                </Button>
+              )}
+            </div>
+
+            {/* Lista de projetos */}
+            <ScrollArea className="flex-1">
+              <div className="space-y-1">
+                {projectCatalog.map((project) => (
+                  <button
+                    key={project.name}
+                    onClick={() => handleProjectSelect(project.name)}
+                    className={`w-full text-left p-2 rounded-md text-xs transition-colors ${
+                      selectedProject === project.name
+                        ? 'bg-primary/10 text-primary font-medium'
+                        : 'hover:bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate flex-1">{project.name}</span>
+                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                        {project.documentCount}
+                      </Badge>
+                    </div>
+                    {project.client && project.client !== project.name && (
+                      <div className="text-[10px] text-muted-foreground/70 truncate mt-0.5">
+                        {project.client}
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </ScrollArea>
+
+            {/* Estatísticas */}
+            {catalogStats && (
+              <div className="pt-2 border-t border-border space-y-1 text-[10px] text-muted-foreground">
+                <div className="flex justify-between">
+                  <span>Documents:</span>
+                  <span className="font-medium">{catalogStats.totalDocuments.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Projects:</span>
+                  <span className="font-medium">{catalogStats.totalProjects}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Clients:</span>
+                  <span className="font-medium">{catalogStats.totalClients}</span>
                 </div>
               </div>
-            ) : (
-              messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  {message.role === 'assistant' && (
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <Bot className="h-4 w-4 text-primary" />
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ========================================
+          Área Principal do Chat
+          ======================================== */}
+      <Card className="flex-1 flex flex-col">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-primary" />
+              Knowledge Base Search
+              <Badge variant="secondary" className="ml-2">The Bakery RAG</Badge>
+            </CardTitle>
+            
+            <div className="flex items-center gap-2">
+              {selectedProject && (
+                <Badge variant="default" className="gap-1">
+                  <Filter className="h-3 w-3" />
+                  {selectedProject}
+                  <button 
+                    onClick={clearProjectFilter}
+                    className="ml-1 hover:bg-primary-foreground/20 rounded-full"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
+              
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setShowProjectSidebar(!showProjectSidebar)}
+              >
+                <ChevronRight className={`h-4 w-4 transition-transform ${showProjectSidebar ? 'rotate-180' : ''}`} />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        
+        <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
+          {/* Chat Messages */}
+          <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
+            <div className="space-y-4">
+              {messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-[400px] text-center text-muted-foreground">
+                  <Sparkles className="h-12 w-12 mb-4 opacity-50" />
+                  <p className="text-lg font-medium">The Bakery Knowledge Base</p>
+                  <p className="text-sm mt-2 max-w-md">
+                    Search documents, templates, methodologies and accumulated knowledge.
+                    Use natural language to find what you need.
+                  </p>
+                  
+                  {catalogStats && (
+                    <div className="mt-4 p-3 bg-muted/50 rounded-lg text-xs">
+                      <div className="flex gap-4">
+                        <span><strong>{catalogStats.totalDocuments.toLocaleString()}</strong> documents</span>
+                        <span><strong>{catalogStats.totalProjects}</strong> projects</span>
+                        <span><strong>{catalogStats.totalClients}</strong> clients</span>
+                      </div>
                     </div>
                   )}
                   
+                  <div className="flex flex-wrap gap-2 mt-4 justify-center">
+                    <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('List all available projects')}>
+                      List projects
+                    </Badge>
+                    <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('What templates do we have?')}>
+                      Templates
+                    </Badge>
+                    <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Summary of methodologies')}>
+                      Methodologies
+                    </Badge>
+                  </div>
+                </div>
+              ) : (
+                messages.map((message) => (
                   <div
-                    className={`max-w-[85%] rounded-lg px-4 py-3 ${
-                      message.role === 'user'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted'
-                    }`}
+                    key={message.id}
+                    className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
-                    <div className="text-sm prose prose-sm dark:prose-invert max-w-none">
-                      {message.role === 'assistant' ? renderMarkdown(message.content) : message.content}
+                    {message.role === 'assistant' && (
+                      <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <Bot className="h-4 w-4 text-primary" />
+                      </div>
+                    )}
+                    
+                    <div
+                      className={`max-w-[85%] rounded-lg px-4 py-3 ${
+                        message.role === 'user'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted'
+                      }`}
+                    >
+                      <div className="text-sm prose prose-sm dark:prose-invert max-w-none">
+                        {message.role === 'assistant' ? renderMarkdown(message.content) : message.content}
+                      </div>
+                      
+                      {/* Documents Found Section */}
+                      {message.documents && message.documents.length > 0 && (
+                        <Collapsible className="mt-3 pt-3 border-t border-border/50">
+                          <CollapsibleTrigger className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                            <FolderOpen className="h-3 w-3" />
+                            <span className="font-medium">
+                              {message.stats?.uniqueDocuments || message.documents.length} documents found
+                            </span>
+                          </CollapsibleTrigger>
+                          <CollapsibleContent className="mt-2 space-y-1">
+                            {message.documents.slice(0, 20).map((doc, idx) => (
+                              <div 
+                                key={doc.item_id || idx} 
+                                className="flex items-center gap-2 p-1.5 rounded hover:bg-background/50 cursor-pointer text-xs"
+                                title={doc.document?.path_full}
+                              >
+                                <FileText className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                                <span className="truncate flex-1">{doc.document?.file_name || 'Unknown'}</span>
+                                {doc.document?.cliente_guess && (
+                                  <Badge variant="outline" className="text-[10px] py-0">
+                                    {doc.document.cliente_guess}
+                                  </Badge>
+                                )}
+                              </div>
+                            ))}
+                            {(message.documents.length > 20) && (
+                              <p className="text-xs text-muted-foreground pl-5">
+                                +{message.documents.length - 20} more documents
+                              </p>
+                            )}
+                          </CollapsibleContent>
+                        </Collapsible>
+                      )}
+
+                      {/* Download Buttons */}
+                      {message.role === 'assistant' && message.content.length > 100 && (
+                        <div className="mt-2 pt-2 border-t border-border/30 flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 text-xs gap-1"
+                            onClick={() => downloadAsMarkdown(message.content)}
+                          >
+                            <Download className="h-3 w-3" />
+                            .md
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 text-xs gap-1"
+                            onClick={() => generatePdf(message.content)}
+                            disabled={isGeneratingPdf}
+                          >
+                            {isGeneratingPdf ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <FilePlus className="h-3 w-3" />
+                            )}
+                            PDF
+                          </Button>
+                        </div>
+                      )}
                     </div>
                     
-                    {/* Documents Found Section */}
-                    {message.documents && message.documents.length > 0 && (
-                      <Collapsible className="mt-3 pt-3 border-t border-border/50">
-                        <CollapsibleTrigger className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                          <FolderOpen className="h-3 w-3" />
-                          <span className="font-medium">
-                            {message.stats?.uniqueDocuments || message.documents.length} documents found
-                          </span>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent className="mt-2 space-y-1">
-                          {message.documents.slice(0, 20).map((doc, idx) => (
-                            <div 
-                              key={doc.item_id || idx} 
-                              className="flex items-center gap-2 p-1.5 rounded hover:bg-background/50 cursor-pointer text-xs"
-                              title={doc.document?.path_full}
-                            >
-                              <FileText className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-                              <span className="truncate flex-1">{doc.document?.file_name || 'Unknown'}</span>
-                              {doc.document?.cliente_guess && (
-                                <Badge variant="outline" className="text-[10px] py-0">
-                                  {doc.document.cliente_guess}
-                                </Badge>
-                              )}
-                            </div>
-                          ))}
-                          {(message.documents.length > 20) && (
-                            <p className="text-xs text-muted-foreground pl-5">
-                              +{message.documents.length - 20} more documents
-                            </p>
-                          )}
-                        </CollapsibleContent>
-                      </Collapsible>
-                    )}
-
-                    {/* Download Buttons */}
-                    {message.role === 'assistant' && message.content.length > 100 && (
-                      <div className="mt-2 pt-2 border-t border-border/30 flex gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 text-xs gap-1"
-                          onClick={() => downloadAsMarkdown(message.content)}
-                        >
-                          <Download className="h-3 w-3" />
-                          .md
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 text-xs gap-1"
-                          onClick={() => generatePdf(message.content)}
-                          disabled={isGeneratingPdf}
-                        >
-                          {isGeneratingPdf ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <FilePlus className="h-3 w-3" />
-                          )}
-                          PDF
-                        </Button>
+                    {message.role === 'user' && (
+                      <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+                        <User className="h-4 w-4 text-primary-foreground" />
                       </div>
                     )}
                   </div>
-                  
-                  {message.role === 'user' && (
-                    <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
-                      <User className="h-4 w-4 text-primary-foreground" />
+                ))
+              )}
+              
+              {/* Loading indicator */}
+              {isSearching && (
+                <div className="flex gap-3 justify-start">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <Bot className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="bg-muted rounded-lg px-4 py-3">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {selectedProject 
+                        ? `Searching in ${selectedProject}...` 
+                        : 'Searching and analyzing documents...'}
                     </div>
-                  )}
-                </div>
-              ))
-            )}
-            
-            {/* Loading indicator */}
-            {isSearching && (
-              <div className="flex gap-3 justify-start">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <Bot className="h-4 w-4 text-primary" />
-                </div>
-                <div className="bg-muted rounded-lg px-4 py-3">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Buscando e analisando documentos...
                   </div>
                 </div>
-              </div>
-            )}
-            {/* Scroll anchor */}
-            <div ref={messagesEndRef} />
-          </div>
-        </ScrollArea>
+              )}
+              {/* Scroll anchor */}
+              <div ref={messagesEndRef} />
+            </div>
+          </ScrollArea>
 
-        {/* Search Input */}
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Pergunte sobre projetos, documentos, metodologias..."
-              className="pl-10 pr-10"
-              disabled={isSearching || isTranscribing}
-            />
-            <Button
-              type="button"
-              variant={isRecording ? "destructive" : "ghost"}
+          {/* Search Input */}
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={selectedProject 
+                  ? `Ask about ${selectedProject}...` 
+                  : 'Ask about projects, documents, methodologies...'}
+                className="pl-10 pr-10"
+                disabled={isSearching || isTranscribing}
+              />
+              <Button
+                type="button"
+                variant={isRecording ? "destructive" : "ghost"}
+                size="icon"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                onClick={toggleRecording}
+                disabled={isSearching || isTranscribing}
+                title={isRecording ? "Stop recording" : "Voice input"}
+              >
+                {isTranscribing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isRecording ? (
+                  <MicOff className="h-4 w-4" />
+                ) : (
+                  <Mic className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+            <Button 
+              onClick={handleSearch} 
+              disabled={!query.trim() || isSearching || isTranscribing}
               size="icon"
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
-              onClick={toggleRecording}
-              disabled={isSearching || isTranscribing}
-              title={isRecording ? "Parar gravação" : "Entrada de voz"}
             >
-              {isTranscribing ? (
+              {isSearching ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
-              ) : isRecording ? (
-                <MicOff className="h-4 w-4" />
               ) : (
-                <Mic className="h-4 w-4" />
+                <Send className="h-4 w-4" />
               )}
             </Button>
           </div>
-          <Button 
-            onClick={handleSearch} 
-            disabled={!query.trim() || isSearching || isTranscribing}
-            size="icon"
-          >
-            {isSearching ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
