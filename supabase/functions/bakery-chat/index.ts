@@ -1,14 +1,17 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
 
 /**
  * bakery-chat - Edge Function para gerar respostas RAG contextualizadas
  * 
  * ARQUITETURA:
  * 1. Recebe contexto estruturado dos documentos (chunks + metadados)
- * 2. Constrói prompt otimizado com hierarquia de documentos
- * 3. Mantém histórico conversacional para follow-ups
- * 4. Gera resposta em markdown com citações
+ * 2. Detecta intenção do usuário (busca semântica vs listagem/contagem)
+ * 3. Para listagens: chama bakery-documents diretamente
+ * 4. Constrói prompt otimizado com hierarquia de documentos
+ * 5. Mantém histórico conversacional para follow-ups
+ * 6. Gera resposta em markdown com citações
  */
 
 const corsHeaders = {
@@ -20,6 +23,28 @@ const corsHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
+
+// Padrões para detectar intenções de listagem/contagem
+const LIST_PATTERNS = [
+  /^list(ar|e)?\s*(todos?\s*)?(os\s*)?(documentos?|arquivos?|docs?)/i,
+  /quais\s+(são\s+)?(os\s+)?(documentos?|arquivos?)/i,
+  /mostr(ar|e)\s+(todos?\s+)?(os\s+)?(documentos?|arquivos?)/i,
+  /consegu?e?\s+listar/i,
+];
+
+const RECENT_PATTERNS = [
+  /(mais\s+)?recente/i,
+  /(último|ultima|ultimos|ultimas)/i,
+  /newest|latest|most\s+recent/i,
+  /adicionado\s+(por\s+)?último/i,
+];
+
+const COUNT_PATTERNS = [
+  /quantos?\s+(documentos?|arquivos?|docs?)/i,
+  /n[uú]mero\s+de\s+(documentos?|arquivos?)/i,
+  /total\s+de\s+(documentos?|arquivos?)/i,
+  /how\s+many\s+(documents?|files?)/i,
+];
 
 // Prompt do sistema otimizado para RAG
 const SYSTEM_PROMPT = `Você é um assistente especializado da base de conhecimento "The Bakery", uma consultoria de inovação. Seu papel é ajudar usuários a encontrar e entender informações dos documentos internos da empresa.
@@ -60,6 +85,218 @@ const SYSTEM_PROMPT = `Você é um assistente especializado da base de conhecime
 Quando citar um documento, use o formato:
 > "texto citado" — *Nome do Documento*`;
 
+/**
+ * Detecta se a query é uma solicitação de listagem de documentos
+ */
+function detectListIntent(query: string): boolean {
+  return LIST_PATTERNS.some(pattern => pattern.test(query));
+}
+
+/**
+ * Detecta se a query pede o documento mais recente
+ */
+function detectRecentIntent(query: string): boolean {
+  return RECENT_PATTERNS.some(pattern => pattern.test(query));
+}
+
+/**
+ * Detecta se a query é sobre contagem
+ */
+function detectCountIntent(query: string): boolean {
+  return COUNT_PATTERNS.some(pattern => pattern.test(query));
+}
+
+/**
+ * Busca documentos do projeto no banco Bakery
+ */
+async function fetchProjectDocuments(
+  projectFilter: string | null, 
+  action: 'list' | 'recent' | 'stats',
+  limit: number = 50,
+  page: number = 1
+): Promise<any> {
+  const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+  const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+  
+  if (!bakeryUrl || !bakeryKey) {
+    console.error('[bakery-chat] Credenciais do Bakery não configuradas');
+    return null;
+  }
+
+  const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+  try {
+    if (action === 'recent') {
+      console.log('[bakery-chat] Buscando documentos mais recentes...');
+      
+      let query = bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at, updated_at')
+        .order('created_at', { ascending: false });
+
+      if (projectFilter) {
+        query = query.ilike('projeto_guess', `%${projectFilter}%`);
+      }
+
+      const { data: docs, error } = await query.limit(limit);
+
+      if (error) {
+        console.error('[bakery-chat] Erro ao buscar recentes:', error);
+        return null;
+      }
+
+      return { documents: docs || [], action: 'recent' };
+    }
+
+    if (action === 'stats') {
+      console.log('[bakery-chat] Calculando estatísticas...');
+      
+      let query = bakeryClient
+        .from('stg_docs_embedded')
+        .select('tipo_documento, word_count, created_at');
+
+      if (projectFilter) {
+        query = query.ilike('projeto_guess', `%${projectFilter}%`);
+      }
+
+      const { data: docs, error } = await query;
+
+      if (error) {
+        console.error('[bakery-chat] Erro ao calcular stats:', error);
+        return null;
+      }
+
+      const totalDocs = docs?.length || 0;
+      const totalWords = docs?.reduce((sum, d) => sum + (d.word_count || 0), 0) || 0;
+      
+      const typeDistribution: Record<string, number> = {};
+      docs?.forEach(doc => {
+        const tipo = doc.tipo_documento || 'outros';
+        typeDistribution[tipo] = (typeDistribution[tipo] || 0) + 1;
+      });
+
+      const sortedByDate = [...(docs || [])].sort((a, b) => 
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+
+      return { 
+        stats: {
+          totalDocuments: totalDocs,
+          totalWords,
+          typeDistribution,
+          oldestDocument: sortedByDate[0]?.created_at || null,
+          newestDocument: sortedByDate[sortedByDate.length - 1]?.created_at || null,
+        },
+        action: 'stats' 
+      };
+    }
+
+    // action === 'list'
+    console.log('[bakery-chat] Listando documentos...');
+    
+    const pageSize = limit;
+    const offset = (page - 1) * pageSize;
+    
+    // Contar total
+    let countQuery = bakeryClient
+      .from('stg_docs_embedded')
+      .select('*', { count: 'exact', head: true });
+
+    if (projectFilter) {
+      countQuery = countQuery.ilike('projeto_guess', `%${projectFilter}%`);
+    }
+
+    const { count: totalCount } = await countQuery;
+
+    // Buscar documentos
+    let listQuery = bakeryClient
+      .from('stg_docs_embedded')
+      .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
+      .order('created_at', { ascending: false });
+
+    if (projectFilter) {
+      listQuery = listQuery.ilike('projeto_guess', `%${projectFilter}%`);
+    }
+
+    const { data: documents, error: listError } = await listQuery.range(offset, offset + pageSize - 1);
+
+    if (listError) {
+      console.error('[bakery-chat] Erro ao listar:', listError);
+      return null;
+    }
+
+    return {
+      documents: documents || [],
+      totalCount: totalCount || 0,
+      page,
+      pageSize,
+      totalPages: Math.ceil((totalCount || 0) / pageSize),
+      action: 'list'
+    };
+
+  } catch (error) {
+    console.error('[bakery-chat] Erro ao buscar documentos:', error);
+    return null;
+  }
+}
+
+/**
+ * Formata lista de documentos como markdown
+ */
+function formatDocumentsList(data: any, projectName: string | null): string {
+  if (!data || !data.documents || data.documents.length === 0) {
+    return projectName 
+      ? `Não encontrei documentos no projeto "${projectName}".`
+      : 'Não encontrei documentos na base de conhecimento.';
+  }
+
+  const { documents, totalCount, page, totalPages, action } = data;
+
+  let response = '';
+
+  if (action === 'recent') {
+    response = projectName 
+      ? `## Documentos Mais Recentes do Projeto "${projectName}"\n\n`
+      : '## Documentos Mais Recentes da Base\n\n';
+    
+    response += `Aqui estão os **${documents.length}** documentos mais recentes:\n\n`;
+  } else {
+    response = projectName 
+      ? `## Documentos do Projeto "${projectName}"\n\n`
+      : '## Documentos da Base de Conhecimento\n\n';
+    
+    if (totalCount) {
+      response += `Total: **${totalCount}** documentos`;
+      if (totalPages > 1) {
+        response += ` (página ${page} de ${totalPages})`;
+      }
+      response += '\n\n';
+    }
+  }
+
+  // Listar documentos
+  documents.forEach((doc: any, idx: number) => {
+    const date = doc.created_at 
+      ? new Date(doc.created_at).toLocaleDateString('pt-BR') 
+      : 'Data desconhecida';
+    
+    response += `${idx + 1}. **${doc.file_name || 'Sem nome'}**\n`;
+    response += `   - Tipo: ${doc.tipo_documento || 'Geral'}\n`;
+    if (doc.cliente_guess && !projectName) {
+      response += `   - Cliente: ${doc.cliente_guess}\n`;
+    }
+    response += `   - Palavras: ${(doc.word_count || 0).toLocaleString()}\n`;
+    response += `   - Data: ${date}\n`;
+    response += '\n';
+  });
+
+  if (totalPages > 1 && page < totalPages) {
+    response += `\n---\n*Para ver mais documentos, peça a próxima página.*`;
+  }
+
+  return response;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -73,7 +310,7 @@ serve(async (req) => {
       conversationHistory = [], 
       resultsCount = 0,
       globalStats = null,
-      activeProject = null  // NOVO: projeto ativo selecionado pelo usuário
+      activeProject = null  // Projeto ativo selecionado pelo usuário
     } = await req.json();
 
     if (!query || typeof query !== 'string') {
@@ -93,8 +330,41 @@ serve(async (req) => {
       );
     }
 
-    console.log('[bakery-chat] Gerando resposta para:', query.substring(0, 100));
+    console.log('[bakery-chat] Query:', query.substring(0, 100));
     console.log('[bakery-chat] Documentos no contexto:', documents?.length || 0);
+    console.log('[bakery-chat] Projeto ativo:', activeProject);
+
+    // ========================================
+    // DETECTAR INTENÇÃO ESPECIAL (lista/recente/contagem)
+    // ========================================
+    const wantsList = detectListIntent(query);
+    const wantsRecent = detectRecentIntent(query);
+    const wantsCount = detectCountIntent(query);
+
+    console.log('[bakery-chat] Intenções detectadas:', { wantsList, wantsRecent, wantsCount });
+
+    // Se o usuário quer listar ou ver recentes, buscar diretamente do banco
+    if (wantsList || wantsRecent) {
+      const action = wantsRecent ? 'recent' : 'list';
+      const limit = wantsRecent ? 10 : 50;
+      
+      const docData = await fetchProjectDocuments(activeProject, action, limit);
+      
+      if (docData) {
+        const formattedResponse = formatDocumentsList(docData, activeProject);
+        
+        return new Response(
+          JSON.stringify({ 
+            success: true, 
+            response: formattedResponse,
+            documentData: docData,
+            intent: action
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      // Se falhar, continua com fluxo normal
+    }
 
     // ========================================
     // Construir contexto estruturado
@@ -189,6 +459,13 @@ ${activeProject ? `**Projeto Selecionado:** ${activeProject}\n\n` : ''}Foram enc
 ${structuredContext || 'Nenhum documento encontrado para esta consulta.'}
 
 ---
+
+## IMPORTANTE - CAPACIDADES ESPECIAIS
+
+Se o usuário pedir para:
+- **Listar documentos**: Informe que você pode listar os documentos se ele pedir novamente de forma clara (ex: "listar todos os documentos", "mostrar lista de arquivos")
+- **Documento mais recente**: Informe que você pode buscar o documento mais recente (ex: "qual é o documento mais recente?")
+- **Contagem total**: Use as ESTATÍSTICAS GLOBAIS acima para informar a contagem correta
 
 ${activeProject 
   ? `Responda a pergunta do usuário focando EXCLUSIVAMENTE no projeto "${activeProject}". Use as informações dos documentos acima.`
