@@ -155,6 +155,41 @@ export function BakeryKnowledgeSearch() {
     return null;
   };
 
+  // Agrupar resultados por documento quando a API não retorna agrupado
+  const groupResultsByDocument = (results: SearchResult[]): GroupedDocument[] => {
+    const groupedMap: Record<string, GroupedDocument> = {};
+    
+    for (const result of results) {
+      const itemId = result.item_id;
+      if (!groupedMap[itemId]) {
+        groupedMap[itemId] = {
+          item_id: itemId,
+          document: result.document || {
+            file_name: 'Unknown',
+            file_ext: '',
+            path_full: '',
+            tipo_documento: 'general',
+            escopo: '',
+            cliente_guess: '',
+            projeto_guess: '',
+            tags: ''
+          },
+          chunks: [],
+          totalRelevance: 0
+        };
+      }
+      
+      groupedMap[itemId].chunks.push({
+        index: result.chunk_index || 0,
+        text: result.text_chunk || '',
+        similarity: result.similarity
+      });
+      groupedMap[itemId].totalRelevance += result.similarity || 0;
+    }
+    
+    return Object.values(groupedMap).sort((a, b) => b.totalRelevance - a.totalRelevance);
+  };
+
   const handleSearch = async () => {
     if (!query.trim() || isSearching) return;
 
@@ -220,15 +255,18 @@ export function BakeryKnowledgeSearch() {
           content: msg.content.slice(0, 500)
         }));
 
+        // Agrupar resultados por documento se documents estiver vazio
+        const documentsToSend = documents.length > 0 ? documents : groupResultsByDocument(results);
+
         // Chamar IA com documentos estruturados e estatísticas globais
         const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
           body: {
             query: currentQuery,
-            documents: documents.slice(0, 25),
+            documents: documentsToSend.slice(0, 25),
             conversationHistory,
             resultsCount: results.length,
             globalStats,
-            activeProject  // NOVO: passar projeto ativo
+            activeProject
           }
         });
 
@@ -331,28 +369,12 @@ export function BakeryKnowledgeSearch() {
 
   const handleProjectSelect = (projectName: string | null) => {
     setSelectedProject(projectName);
-    
-    if (projectName) {
-      // Adicionar mensagem informativa no chat
-      const infoMessage: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: `🎯 **Project Selected: ${projectName}**\n\nAll future searches will be focused on this project. Ask your questions!`,
-        timestamp: new Date(),
-      };
-      setMessages(prev => [...prev, infoMessage]);
-    }
+    // Não adicionar mensagem automática - o usuário pode começar a perguntar diretamente
   };
 
   const clearProjectFilter = () => {
     setSelectedProject(null);
-    const infoMessage: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: 'assistant',
-      content: `🔓 **Project filter cleared.**\n\nSearching across all projects now.`,
-      timestamp: new Date(),
-    };
-    setMessages(prev => [...prev, infoMessage]);
+    // Não adicionar mensagem automática
   };
 
   const downloadAsMarkdown = (content: string) => {

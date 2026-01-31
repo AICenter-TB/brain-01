@@ -105,7 +105,7 @@ serve(async (req) => {
     let activeProjectSection = '';
     if (activeProject) {
       activeProjectSection = `
-## 🎯 CONTEXTO ESPECÍFICO DO PROJETO: ${activeProject}
+## CONTEXTO ESPECÍFICO DO PROJETO: ${activeProject}
 
 **IMPORTANTE:** O usuário está focado especificamente no projeto "${activeProject}".
 Todos os documentos abaixo são relacionados a este projeto específico.
@@ -171,7 +171,7 @@ ${globalStatsSection}
 
 ## DOCUMENTOS RELEVANTES PARA ESTA CONSULTA
 
-${activeProject ? `📁 **Projeto Selecionado:** ${activeProject}\n\n` : ''}Foram encontrados **${resultsCount}** fragmentos relevantes em **${documents?.length || 0}** documentos${activeProject ? ` do projeto "${activeProject}"` : ''} (de um total de ${globalStats?.totalDocuments || 'N/A'} documentos na base).
+${activeProject ? `**Projeto Selecionado:** ${activeProject}\n\n` : ''}Foram encontrados **${resultsCount}** fragmentos relevantes em **${documents?.length || 0}** documentos${activeProject ? ` do projeto "${activeProject}"` : ''} (de um total de ${globalStats?.totalDocuments || 'N/A'} documentos na base).
 
 ${structuredContext || 'Nenhum documento encontrado para esta consulta.'}
 
