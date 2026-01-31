@@ -508,7 +508,7 @@ export function BakeryKnowledgeSearch() {
   };
 
   return (
-    <div className="flex gap-4 h-[700px]">
+    <div className="flex gap-4 h-[calc(100vh-280px)] min-h-[500px]">
       {/* ========================================
           Sidebar de Projetos
           ======================================== */}
@@ -570,9 +570,9 @@ export function BakeryKnowledgeSearch() {
                         : 'hover:bg-muted text-muted-foreground'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate flex-1">{project.name}</span>
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="truncate flex-1 min-w-0">{project.name}</span>
+                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 flex-shrink-0 min-w-[28px] text-center">
                         {project.documentCount}
                       </Badge>
                     </div>
