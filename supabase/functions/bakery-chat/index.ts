@@ -71,7 +71,8 @@ serve(async (req) => {
       context, 
       documents = [], 
       conversationHistory = [], 
-      resultsCount = 0 
+      resultsCount = 0,
+      globalStats = null 
     } = await req.json();
 
     if (!query || typeof query !== 'string') {
@@ -99,9 +100,25 @@ serve(async (req) => {
     // ========================================
     let structuredContext = '';
 
+    // Adicionar estatísticas globais se disponíveis
+    let globalStatsSection = '';
+    if (globalStats) {
+      globalStatsSection = `
+## ESTATÍSTICAS GLOBAIS DA BASE DE CONHECIMENTO
+
+- **Total de documentos na base:** ${globalStats.totalDocuments || 'desconhecido'}
+- **Clientes únicos identificados:** ${globalStats.uniqueClients?.length || 0}
+  ${globalStats.uniqueClients?.length > 0 ? `  - Lista: ${globalStats.uniqueClients.slice(0, 30).join(', ')}${globalStats.uniqueClients.length > 30 ? '...' : ''}` : ''}
+- **Projetos únicos identificados:** ${globalStats.uniqueProjects?.length || 0}
+  ${globalStats.uniqueProjects?.length > 0 ? `  - Lista: ${globalStats.uniqueProjects.slice(0, 30).join(', ')}${globalStats.uniqueProjects.length > 30 ? '...' : ''}` : ''}
+
+---
+`;
+    }
+
     if (documents && documents.length > 0) {
-      // Contexto organizado por documento
-      structuredContext = documents.slice(0, 15).map((doc: any, idx: number) => {
+      // Contexto organizado por documento (aumentado para 25 documentos)
+      structuredContext = documents.slice(0, 25).map((doc: any, idx: number) => {
         const docInfo = doc.document || {};
         const chunks = doc.chunks || [];
         
@@ -114,8 +131,8 @@ ${docInfo.tags ? `- **Tags:** ${docInfo.tags}` : ''}`;
 
         const content = chunks
           .sort((a: any, b: any) => (a.index || 0) - (b.index || 0))
-          .slice(0, 3) // Limitar chunks por documento
-          .map((chunk: any) => chunk.text?.slice(0, 2000) || '')
+          .slice(0, 5) // Aumentar chunks por documento
+          .map((chunk: any) => chunk.text?.slice(0, 1500) || '')
           .join('\n\n');
 
         return `${header}\n\n**Conteúdo:**\n${content}`;
@@ -133,15 +150,17 @@ ${docInfo.tags ? `- **Tags:** ${docInfo.tags}` : ''}`;
         role: 'system',
         content: `${SYSTEM_PROMPT}
 
-## CONTEXTO DA BASE DE CONHECIMENTO
+${globalStatsSection}
 
-Foram encontrados **${resultsCount}** fragmentos relevantes em **${documents?.length || 0}** documentos.
+## DOCUMENTOS RELEVANTES PARA ESTA CONSULTA
+
+Foram encontrados **${resultsCount}** fragmentos relevantes em **${documents?.length || 0}** documentos (de um total de ${globalStats?.totalDocuments || 'N/A'} documentos na base).
 
 ${structuredContext || 'Nenhum documento encontrado para esta consulta.'}
 
 ---
 
-Responda a pergunta do usuário com base APENAS nas informações acima.`
+Responda a pergunta do usuário com base APENAS nas informações acima. Para perguntas de contagem, use as ESTATÍSTICAS GLOBAIS.`
       }
     ];
 
