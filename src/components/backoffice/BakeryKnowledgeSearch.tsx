@@ -1,32 +1,45 @@
 import { useState, useRef, useEffect } from 'react';
-import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff } from 'lucide-react';
+import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff, Download, FolderOpen } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+
+interface DocumentInfo {
+  file_name: string;
+  file_ext: string;
+  path_full: string;
+  path_hierarchy?: string[];
+  tipo_documento: string;
+  escopo: string;
+  cliente_guess: string;
+  projeto_guess: string;
+  tags: string;
+  is_template?: boolean;
+}
 
 interface SearchResult {
   id: string;
   item_id: string;
   chunk_index?: number;
   text_chunk?: string;
-  clean_text?: string;
-  content?: string;
-  word_count?: number;
-  metadata?: Record<string, any>;
-  document?: {
-    file_name: string;
-    file_ext: string;
-    path_full: string;
-    tipo_documento: string;
-    escopo: string;
-    cliente_guess: string;
-    projeto_guess: string;
-    tags: string;
-  };
+  similarity?: number;
+  document?: DocumentInfo;
+}
+
+interface GroupedDocument {
+  item_id: string;
+  document: DocumentInfo;
+  chunks: Array<{
+    index: number;
+    text: string;
+    similarity?: number;
+  }>;
+  totalRelevance: number;
 }
 
 interface ChatMessage {
@@ -34,6 +47,11 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   results?: SearchResult[];
+  documents?: GroupedDocument[];
+  stats?: {
+    totalChunks: number;
+    uniqueDocuments: number;
+  };
   timestamp: Date;
 }
 
@@ -43,6 +61,7 @@ export function BakeryKnowledgeSearch() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [expandedDocs, setExpandedDocs] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto scroll to bottom on new messages
@@ -68,90 +87,89 @@ export function BakeryKnowledgeSearch() {
     setIsSearching(true);
 
     try {
-      // Step 1: Search the knowledge base
+      // ========================================
+      // PASSO 1: Busca vetorial na base de conhecimento
+      // ========================================
       const { data: searchData, error: searchError } = await supabase.functions.invoke('bakery-search', {
-        body: { query: currentQuery.trim(), matchCount: 100 }
+        body: { query: currentQuery.trim(), matchCount: 50 }
       });
 
       if (searchError) throw searchError;
 
       const results = searchData?.results || [];
-      
-      // Step 2: If we have results, use AI to generate a contextual response
-      if (results.length > 0) {
-        // Build context from search results (limit to avoid token overflow)
-        const contextChunks = results.slice(0, 20).map((result: SearchResult, index: number) => {
-          const docName = result.document?.file_name || 'Document';
-          const docType = result.document?.tipo_documento || 'General';
-          const cliente = result.document?.cliente_guess || '';
-          const projeto = result.document?.projeto_guess || '';
-          const content = result.text_chunk || result.clean_text || result.content || '';
-          
-          return `[Document ${index + 1}: ${docName}]
-Type: ${docType}${cliente ? `, Client: ${cliente}` : ''}${projeto ? `, Project: ${projeto}` : ''}
-Content: ${content.slice(0, 1500)}`;
-        }).join('\n\n---\n\n');
+      const documents = searchData?.documents || [];
+      const stats = searchData?.stats || { totalChunks: 0, uniqueDocuments: 0 };
 
-        // Build conversation history for context
+      console.log('[BakerySearch] Resultados:', { results: results.length, documents: documents.length });
+
+      // ========================================
+      // PASSO 2: Gerar resposta com IA usando contexto estruturado
+      // ========================================
+      if (results.length > 0) {
+        // Construir histórico conversacional
         const conversationHistory = messages.slice(-6).map(msg => ({
           role: msg.role,
-          content: msg.content.slice(0, 500) // Limit previous messages
+          content: msg.content.slice(0, 500)
         }));
 
-        // Step 3: Call AI to generate response
+        // Chamar IA com documentos estruturados
         const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
           body: {
             query: currentQuery,
-            context: contextChunks,
+            documents: documents.slice(0, 15), // Top 15 documentos mais relevantes
             conversationHistory,
             resultsCount: results.length
           }
         });
 
         if (aiError) {
-          console.error('AI response error:', aiError);
-          // Fallback to showing raw results if AI fails
-          const fallbackContent = generateFallbackResponse(results);
+          console.error('[BakerySearch] Erro na IA:', aiError);
+          // Fallback para resposta estruturada sem IA
+          const fallbackContent = generateFallbackResponse(documents, stats);
           
           const assistantMessage: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
             content: fallbackContent,
             results,
+            documents,
+            stats,
             timestamp: new Date(),
           };
           setMessages(prev => [...prev, assistantMessage]);
         } else {
-          const aiResponse = aiData?.response || 'Could not generate a response.';
+          const aiResponse = aiData?.response || 'Não foi possível gerar uma resposta.';
           
           const assistantMessage: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
             content: aiResponse,
             results,
+            documents,
+            stats,
             timestamp: new Date(),
           };
           setMessages(prev => [...prev, assistantMessage]);
         }
       } else {
-        // No results found
+        // Nenhum resultado encontrado
         const assistantMessage: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: 'No relevant results found for your search. Try rephrasing your question or using different terms.',
+          content: 'Não encontrei resultados relevantes para sua busca. Tente reformular a pergunta ou usar termos diferentes.',
           timestamp: new Date(),
         };
         setMessages(prev => [...prev, assistantMessage]);
       }
 
     } catch (error) {
-      console.error('Search error:', error);
-      toast.error('Error searching knowledge base');
+      console.error('[BakerySearch] Erro:', error);
+      toast.error('Erro ao buscar na base de conhecimento');
       
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Sorry, an error occurred while searching the knowledge base. Please try again.',
+        content: 'Desculpe, ocorreu um erro ao buscar na base de conhecimento. Por favor, tente novamente.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -160,21 +178,20 @@ Content: ${content.slice(0, 1500)}`;
     }
   };
 
-  // Fallback response generator when AI is unavailable
-  const generateFallbackResponse = (results: SearchResult[]): string => {
-    let responseContent = `Found **${results.length} relevant result(s)** in the knowledge base:\n\n`;
+  // Gerar resposta estruturada quando IA não está disponível
+  const generateFallbackResponse = (documents: GroupedDocument[], stats: any): string => {
+    let response = `Encontrei **${stats.totalChunks} fragmentos** em **${stats.uniqueDocuments} documentos** relevantes:\n\n`;
     
-    results.forEach((result: SearchResult, index: number) => {
-      const docName = result.document?.file_name || 'Document';
-      const docType = result.document?.tipo_documento || 'General';
-      const content = result.text_chunk || result.clean_text || result.content || '';
-      const preview = content.slice(0, 300) + (content.length > 300 ? '...' : '');
-      
-      responseContent += `**${index + 1}. ${docName}** _(${docType})_\n`;
-      responseContent += `${preview}\n\n`;
+    documents.slice(0, 10).forEach((doc, idx) => {
+      const info = doc.document;
+      response += `### ${idx + 1}. ${info.file_name}\n`;
+      response += `- **Tipo:** ${info.tipo_documento || 'Geral'}\n`;
+      if (info.cliente_guess) response += `- **Cliente:** ${info.cliente_guess}\n`;
+      if (info.projeto_guess) response += `- **Projeto:** ${info.projeto_guess}\n`;
+      response += '\n';
     });
     
-    return responseContent;
+    return response;
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -184,75 +201,78 @@ Content: ${content.slice(0, 1500)}`;
     }
   };
 
+  const toggleDocExpand = (itemId: string) => {
+    setExpandedDocs(prev => {
+      const next = new Set(prev);
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
+      return next;
+    });
+  };
+
+  const downloadAsMarkdown = (content: string) => {
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bakery-response-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Document downloaded');
+  };
+
+  // ========================================
+  // Gravação de Áudio
+  // ========================================
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          sampleRate: 16000,
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-        }
+        audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
       });
 
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm'
-      });
-
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
       const chunks: Blob[] = [];
 
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunks.push(event.data);
-        }
+        if (event.data.size > 0) chunks.push(event.data);
       };
 
       mediaRecorder.onstop = async () => {
         setIsTranscribing(true);
         const audioBlob = new Blob(chunks, { type: 'audio/webm' });
-        
         stream.getTracks().forEach(track => track.stop());
 
         try {
           const reader = new FileReader();
           reader.onload = async () => {
             const base64Audio = (reader.result as string).split(',')[1];
-
             const { data, error } = await supabase.functions.invoke('transcribe-audio', {
               body: { audio: base64Audio }
             });
 
             if (error) throw error;
-
-            if (data.text && data.text.trim()) {
+            if (data.text?.trim()) {
               setQuery(prev => prev ? `${prev} ${data.text}` : data.text);
             }
-
             setIsTranscribing(false);
           };
-
-          reader.onerror = () => {
-            throw new Error('Error processing audio');
-          };
-
           reader.readAsDataURL(audioBlob);
-
-        } catch (error: any) {
-          console.error('Error transcribing audio:', error);
-          toast.error('Error transcribing audio');
+        } catch (error) {
+          console.error('Transcription error:', error);
+          toast.error('Erro ao transcrever áudio');
           setIsTranscribing(false);
         }
       };
 
       (window as any).__bakeryMediaRecorder = mediaRecorder;
-      (window as any).__bakeryMediaStream = stream;
-
       mediaRecorder.start(250);
       setIsRecording(true);
-
     } catch (error) {
-      console.error('Error starting recording:', error);
-      toast.error('Could not access microphone. Check permissions.');
+      console.error('Recording error:', error);
+      toast.error('Não foi possível acessar o microfone');
     }
   };
 
@@ -265,20 +285,72 @@ Content: ${content.slice(0, 1500)}`;
   };
 
   const toggleRecording = () => {
-    if (isRecording) {
-      stopRecording();
-    } else {
-      startRecording();
-    }
+    if (isRecording) stopRecording();
+    else startRecording();
+  };
+
+  // ========================================
+  // Renderização de Markdown Simples
+  // ========================================
+  const renderMarkdown = (text: string) => {
+    // Processar markdown básico
+    return text
+      .split('\n')
+      .map((line, i) => {
+        // Headers
+        if (line.startsWith('### ')) {
+          return <h4 key={i} className="font-semibold text-base mt-3 mb-1">{line.slice(4)}</h4>;
+        }
+        if (line.startsWith('## ')) {
+          return <h3 key={i} className="font-semibold text-lg mt-4 mb-2">{line.slice(3)}</h3>;
+        }
+        if (line.startsWith('# ')) {
+          return <h2 key={i} className="font-bold text-xl mt-4 mb-2">{line.slice(2)}</h2>;
+        }
+        // Blockquotes
+        if (line.startsWith('> ')) {
+          return <blockquote key={i} className="border-l-2 border-primary/50 pl-3 italic text-muted-foreground my-2">{line.slice(2)}</blockquote>;
+        }
+        // List items
+        if (line.startsWith('- ')) {
+          const content = line.slice(2);
+          return <li key={i} className="ml-4 list-disc">{renderInlineMarkdown(content)}</li>;
+        }
+        // Horizontal rule
+        if (line === '---') {
+          return <hr key={i} className="my-3 border-border" />;
+        }
+        // Empty line
+        if (!line.trim()) {
+          return <div key={i} className="h-2" />;
+        }
+        // Regular paragraph
+        return <p key={i} className="my-1">{renderInlineMarkdown(line)}</p>;
+      });
+  };
+
+  const renderInlineMarkdown = (text: string) => {
+    // Bold **text**
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={i}>{part.slice(2, -2)}</strong>;
+      }
+      // Italic *text*
+      if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+        return <em key={i}>{part.slice(1, -1)}</em>;
+      }
+      return part;
+    });
   };
 
   return (
-    <Card className="h-[600px] flex flex-col">
+    <Card className="h-[700px] flex flex-col">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2">
           <BookOpen className="h-5 w-5 text-primary" />
-          Search Knowledge Base
-          <Badge variant="secondary" className="ml-2">The Bakery</Badge>
+          Knowledge Base Search
+          <Badge variant="secondary" className="ml-2">The Bakery RAG</Badge>
         </CardTitle>
       </CardHeader>
       
@@ -287,13 +359,24 @@ Content: ${content.slice(0, 1500)}`;
         <ScrollArea className="flex-1 pr-4" ref={scrollRef}>
           <div className="space-y-4">
             {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[300px] text-center text-muted-foreground">
+              <div className="flex flex-col items-center justify-center h-[400px] text-center text-muted-foreground">
                 <Sparkles className="h-12 w-12 mb-4 opacity-50" />
                 <p className="text-lg font-medium">The Bakery Knowledge Base</p>
                 <p className="text-sm mt-2 max-w-md">
-                  Search documents, templates, methodologies and accumulated knowledge.
-                  Use natural language to find what you need.
+                  Pesquise documentos, templates, metodologias e conhecimento acumulado.
+                  Use linguagem natural para encontrar o que precisa.
                 </p>
+                <div className="flex flex-wrap gap-2 mt-4 justify-center">
+                  <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Liste todos os projetos disponíveis')}>
+                    Listar projetos
+                  </Badge>
+                  <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Quais templates temos?')}>
+                    Templates
+                  </Badge>
+                  <Badge variant="outline" className="cursor-pointer hover:bg-primary/10" onClick={() => setQuery('Resumo das metodologias')}>
+                    Metodologias
+                  </Badge>
+                </div>
               </div>
             ) : (
               messages.map((message) => (
@@ -308,40 +391,62 @@ Content: ${content.slice(0, 1500)}`;
                   )}
                   
                   <div
-                    className={`max-w-[80%] rounded-lg px-4 py-3 ${
+                    className={`max-w-[85%] rounded-lg px-4 py-3 ${
                       message.role === 'user'
                         ? 'bg-primary text-primary-foreground'
                         : 'bg-muted'
                     }`}
                   >
-                    <div className="whitespace-pre-wrap text-sm">
-                      {message.content.split('**').map((part, i) => 
-                        i % 2 === 1 ? <strong key={i}>{part}</strong> : part
-                      )}
+                    <div className="text-sm prose prose-sm dark:prose-invert max-w-none">
+                      {message.role === 'assistant' ? renderMarkdown(message.content) : message.content}
                     </div>
                     
-                    {/* Result Documents */}
-                    {message.results && message.results.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
-                        <p className="text-xs text-muted-foreground font-medium">Documents found ({message.results.length}):</p>
-                        <div className="flex flex-wrap gap-1">
-                          {message.results.slice(0, 15).map((result, idx) => (
-                            <Badge 
-                              key={idx} 
-                              variant="outline" 
-                              className="text-xs cursor-pointer hover:bg-primary/10"
-                              title={result.document?.path_full || result.item_id}
+                    {/* Documents Found Section */}
+                    {message.documents && message.documents.length > 0 && (
+                      <Collapsible className="mt-3 pt-3 border-t border-border/50">
+                        <CollapsibleTrigger className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                          <FolderOpen className="h-3 w-3" />
+                          <span className="font-medium">
+                            {message.stats?.uniqueDocuments || message.documents.length} documents found
+                          </span>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="mt-2 space-y-1">
+                          {message.documents.slice(0, 20).map((doc, idx) => (
+                            <div 
+                              key={doc.item_id || idx} 
+                              className="flex items-center gap-2 p-1.5 rounded hover:bg-background/50 cursor-pointer text-xs"
+                              title={doc.document?.path_full}
                             >
-                              <FileText className="h-3 w-3 mr-1" />
-                              {result.document?.file_name || `Doc ${idx + 1}`}
-                            </Badge>
+                              <FileText className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                              <span className="truncate flex-1">{doc.document?.file_name || 'Unknown'}</span>
+                              {doc.document?.cliente_guess && (
+                                <Badge variant="outline" className="text-[10px] py-0">
+                                  {doc.document.cliente_guess}
+                                </Badge>
+                              )}
+                            </div>
                           ))}
-                          {message.results.length > 15 && (
-                            <Badge variant="secondary" className="text-xs">
-                              +{message.results.length - 15} more
-                            </Badge>
+                          {(message.documents.length > 20) && (
+                            <p className="text-xs text-muted-foreground pl-5">
+                              +{message.documents.length - 20} more documents
+                            </p>
                           )}
-                        </div>
+                        </CollapsibleContent>
+                      </Collapsible>
+                    )}
+
+                    {/* Download Button */}
+                    {message.role === 'assistant' && message.content.length > 100 && (
+                      <div className="mt-2 pt-2 border-t border-border/30">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs gap-1"
+                          onClick={() => downloadAsMarkdown(message.content)}
+                        >
+                          <Download className="h-3 w-3" />
+                          Download .md
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -364,7 +469,7 @@ Content: ${content.slice(0, 1500)}`;
                 <div className="bg-muted rounded-lg px-4 py-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Searching and analyzing...
+                    Buscando e analisando documentos...
                   </div>
                 </div>
               </div>
@@ -380,7 +485,7 @@ Content: ${content.slice(0, 1500)}`;
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask anything about the knowledge base..."
+              placeholder="Pergunte sobre projetos, documentos, metodologias..."
               className="pl-10 pr-10"
               disabled={isSearching || isTranscribing}
             />
@@ -391,7 +496,7 @@ Content: ${content.slice(0, 1500)}`;
               className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
               onClick={toggleRecording}
               disabled={isSearching || isTranscribing}
-              title={isRecording ? "Stop recording" : "Start voice input"}
+              title={isRecording ? "Parar gravação" : "Entrada de voz"}
             >
               {isTranscribing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
