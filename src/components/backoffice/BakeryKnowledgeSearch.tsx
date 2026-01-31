@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff, Download, FolderOpen } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff, Download, FolderOpen, FilePlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-
+import { PDFGenerator } from '@/lib/utils/pdfGenerator';
 interface DocumentInfo {
   file_name: string;
   file_ext: string;
@@ -62,14 +62,21 @@ export function BakeryKnowledgeSearch() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [expandedDocs, setExpandedDocs] = useState<Set<string>>(new Set());
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Scroll to bottom function
+  const scrollToBottom = useCallback(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, []);
 
   // Auto scroll to bottom on new messages
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
+    scrollToBottom();
+  }, [messages, scrollToBottom]);
 
   const handleSearch = async () => {
     if (!query.trim() || isSearching) return;
@@ -221,7 +228,29 @@ export function BakeryKnowledgeSearch() {
     a.download = `bakery-response-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('Document downloaded');
+    toast.success('Markdown downloaded');
+  };
+
+  const generatePdf = async (content: string, title?: string) => {
+    setIsGeneratingPdf(true);
+    try {
+      const pdfTitle = title || `Bakery Knowledge - ${new Date().toLocaleDateString('pt-BR')}`;
+      const generator = new PDFGenerator();
+      generator.generate({
+        title: pdfTitle,
+        agentName: 'The Bakery Knowledge Base',
+        date: new Date().toLocaleDateString('pt-BR'),
+        content: content
+      });
+      
+      generator.save(`bakery-response-${new Date().toISOString().slice(0, 10)}.pdf`);
+      toast.success('PDF generated successfully');
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      toast.error('Failed to generate PDF');
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   // ========================================
@@ -356,7 +385,7 @@ export function BakeryKnowledgeSearch() {
       
       <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
         {/* Chat Messages */}
-        <ScrollArea className="flex-1 pr-4" ref={scrollRef}>
+        <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
           <div className="space-y-4">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-[400px] text-center text-muted-foreground">
@@ -435,9 +464,9 @@ export function BakeryKnowledgeSearch() {
                       </Collapsible>
                     )}
 
-                    {/* Download Button */}
+                    {/* Download Buttons */}
                     {message.role === 'assistant' && message.content.length > 100 && (
-                      <div className="mt-2 pt-2 border-t border-border/30">
+                      <div className="mt-2 pt-2 border-t border-border/30 flex gap-2">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -445,7 +474,21 @@ export function BakeryKnowledgeSearch() {
                           onClick={() => downloadAsMarkdown(message.content)}
                         >
                           <Download className="h-3 w-3" />
-                          Download .md
+                          .md
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs gap-1"
+                          onClick={() => generatePdf(message.content)}
+                          disabled={isGeneratingPdf}
+                        >
+                          {isGeneratingPdf ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <FilePlus className="h-3 w-3" />
+                          )}
+                          PDF
                         </Button>
                       </div>
                     )}
@@ -474,6 +517,8 @@ export function BakeryKnowledgeSearch() {
                 </div>
               </div>
             )}
+            {/* Scroll anchor */}
+            <div ref={messagesEndRef} />
           </div>
         </ScrollArea>
 
