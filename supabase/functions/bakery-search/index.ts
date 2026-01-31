@@ -3,14 +3,17 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
 
 /**
- * bakery-search - Edge Function para busca semântica na base de conhecimento The Bakery
+ * bakery-search - Edge Function para busca semântica vetorial na base de conhecimento The Bakery
  * 
- * Conecta ao projeto Supabase externo (The Bakery) e realiza busca vetorial
- * utilizando índices HNSW para performance otimizada.
+ * ARQUITETURA RAG OTIMIZADA:
+ * 1. Cria embedding da query do usuário via OpenAI
+ * 2. Busca vetorial por similaridade de cosseno em stg_chunks_embedded
+ * 3. Enriquece com metadados do documento pai (stg_docs_embedded)
+ * 4. Agrupa e ordena por relevância
  * 
- * Estrutura do banco externo:
- * - stg_docs_embedded: Metadados completos dos documentos
- * - stg_chunks_embedded: Chunks vetorizados com embeddings
+ * Estrutura do banco externo (projeto iihemzdmqzerxrpgasdj):
+ * - stg_docs_embedded: Documentos completos com metadados (cliente, projeto, tipo)
+ * - stg_chunks_embedded: Chunks vetorizados com embeddings 1536d
  */
 
 const corsHeaders = {
@@ -21,17 +24,15 @@ const corsHeaders = {
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
 };
 
 serve(async (req) => {
-  // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    const { query, matchCount = 10, filters = {} } = await req.json();
+    const { query, matchCount = 50 } = await req.json();
 
     if (!query || typeof query !== 'string') {
       return new Response(
@@ -40,16 +41,15 @@ serve(async (req) => {
       );
     }
 
-    // Limitar tamanho da query
-    const sanitizedQuery = query.slice(0, 2000);
+    // Sanitizar e limitar tamanho da query
+    const sanitizedQuery = query.trim().slice(0, 2000);
     
-    console.log('[bakery-search] Iniciando busca:', { 
+    console.log('[bakery-search] Iniciando busca RAG:', { 
       queryLength: sanitizedQuery.length, 
-      matchCount,
-      filters 
+      matchCount 
     });
 
-    // Conectar ao projeto The Bakery
+    // Validar variáveis de ambiente
     const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
     const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
     const openAIKey = Deno.env.get('OPENAI_API_KEY');
@@ -70,7 +70,11 @@ serve(async (req) => {
       );
     }
 
-    // Criar embedding da query usando OpenAI
+    // ========================================
+    // PASSO 1: Criar embedding da query
+    // ========================================
+    console.log('[bakery-search] Criando embedding da query...');
+    
     const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
       method: 'POST',
       headers: {
@@ -85,7 +89,7 @@ serve(async (req) => {
 
     if (!embeddingResponse.ok) {
       const errorData = await embeddingResponse.json();
-      console.error('[bakery-search] Erro OpenAI:', errorData);
+      console.error('[bakery-search] Erro OpenAI Embedding:', errorData);
       return new Response(
         JSON.stringify({ success: false, error: 'Falha ao criar embedding' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -95,218 +99,101 @@ serve(async (req) => {
     const embeddingData = await embeddingResponse.json();
     const queryEmbedding = embeddingData.data[0].embedding;
 
-    console.log('[bakery-search] Embedding criado, conectando ao Bakery...');
+    console.log('[bakery-search] Embedding criado com sucesso, dimensões:', queryEmbedding.length);
 
-    // Conectar ao Supabase do Bakery
+    // ========================================
+    // PASSO 2: Conectar ao Supabase do Bakery
+    // ========================================
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
-    console.log('[bakery-search] Connected to Bakery, running diagnostics...');
+    // ========================================
+    // PASSO 3: Busca Vetorial por Similaridade de Cosseno
+    // ========================================
+    console.log('[bakery-search] Executando busca vetorial em stg_chunks_embedded...');
 
-    // DIAGNÓSTICO: Contar registros nas tabelas
-    const { count: docsTotal, error: docsCountError } = await bakeryClient
-      .from('stg_docs_embedded')
-      .select('*', { count: 'exact', head: true });
-    
-    const { count: chunksTotal, error: chunksCountError } = await bakeryClient
-      .from('stg_chunks_embedded')
-      .select('*', { count: 'exact', head: true });
-    
-    console.log('[bakery-search] TABLE COUNTS:', { 
-      stg_docs_embedded: docsTotal,
-      stg_chunks_embedded: chunksTotal,
-      docsError: docsCountError?.message,
-      chunksError: chunksCountError?.message
-    });
-
-    // Se não há dados, retornar mensagem clara
-    if ((docsTotal === 0 || docsTotal === null) && (chunksTotal === 0 || chunksTotal === null)) {
-      console.log('[bakery-search] EMPTY DATABASE - No documents or chunks found');
-      return new Response(
-        JSON.stringify({ 
-          success: true, 
-          results: [],
-          message: 'The Bakery database is empty. No documents have been indexed yet.',
-          diagnostics: {
-            docsCount: docsTotal || 0,
-            chunksCount: chunksTotal || 0
-          }
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Buscar amostras para debug
-    const { data: sampleDocs, error: sampleError } = await bakeryClient
-      .from('stg_docs_embedded')
-      .select('id, item_id, file_name, tipo_documento, cliente_guess')
-      .limit(3);
-    
-    console.log('[bakery-search] Sample docs:', { 
-      error: sampleError?.message, 
-      count: sampleDocs?.length,
-      samples: sampleDocs?.map(d => ({ name: d.file_name, client: d.cliente_guess }))
-    });
-
-    // Verificar se há chunks com embeddings
-    const { count: chunksWithEmbedding } = await bakeryClient
-      .from('stg_chunks_embedded')
-      .select('*', { count: 'exact', head: true })
-      .not('embedding', 'is', null);
-
-    console.log('[bakery-search] Chunks with embeddings:', chunksWithEmbedding);
-
-    // Se não há chunks com embedding, fazer busca textual nos docs
-    if (!chunksWithEmbedding || chunksWithEmbedding === 0) {
-      console.log('[bakery-search] No embedded chunks, performing text search on docs...');
-      
-      // Busca textual mais flexível
-      const searchTerms = sanitizedQuery.toLowerCase().split(' ').filter(t => t.length > 2);
-      
-      let textQuery = bakeryClient
-        .from('stg_docs_embedded')
-        .select(`
-          id,
-          item_id,
-          file_name,
-          file_ext,
-          path_full,
-          content,
-          clean_text,
-          tipo_documento,
-          escopo,
-          cliente_guess,
-          projeto_guess,
-          tags
-        `);
-      
-      // Busca por termos principais
-      if (searchTerms.length > 0) {
-        const searchPattern = `%${searchTerms[0]}%`;
-        textQuery = textQuery.or(`clean_text.ilike.${searchPattern},file_name.ilike.${searchPattern},content.ilike.${searchPattern},cliente_guess.ilike.${searchPattern},projeto_guess.ilike.${searchPattern}`);
-      }
-      
-      const { data: textResults, error: textError } = await textQuery.limit(matchCount);
-
-      if (textError) {
-        console.error('[bakery-search] Text search error:', textError);
-      }
-
-      console.log('[bakery-search] Text search results:', textResults?.length || 0);
-
-      return new Response(
-        JSON.stringify({ 
-          success: true, 
-          results: (textResults || []).map(doc => ({
-            id: doc.id,
-            item_id: doc.item_id,
-            text_chunk: doc.clean_text || doc.content,
-            content: doc.content,
-            document: {
-              file_name: doc.file_name,
-              file_ext: doc.file_ext,
-              path_full: doc.path_full,
-              tipo_documento: doc.tipo_documento,
-              escopo: doc.escopo,
-              cliente_guess: doc.cliente_guess,
-              projeto_guess: doc.projeto_guess,
-              tags: doc.tags
-            }
-          })),
-          source: 'docs_text_search',
-          count: textResults?.length || 0,
-          diagnostics: {
-            docsTotal: docsTotal,
-            chunksTotal: chunksTotal,
-            chunksWithEmbedding: chunksWithEmbedding
-          }
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Busca vetorial usando HNSW na tabela de chunks
+    // Converter embedding para string PostgreSQL
     const embeddingStr = `[${queryEmbedding.join(',')}]`;
-    
-    let chunks: any[] | null = null;
-    let chunksError: any = null;
 
-    // Direct query on chunks (RPC likely doesn't exist)
-    console.log('[bakery-search] Querying chunks with embedding...');
-    
-    const directResult = await bakeryClient
-      .from('stg_chunks_embedded')
-      .select(`
-        id,
-        item_id,
-        chunk_index,
-        text_chunk,
-        clean_text,
-        content,
-        word_count,
-        metadata
-      `)
-      .not('embedding', 'is', null)
-      .limit(matchCount * 3);
-    
-    chunks = directResult.data;
-    chunksError = directResult.error;
+    // Busca vetorial usando operador <=> (cosine distance)
+    // Menor distância = maior similaridade
+    const { data: chunks, error: chunksError } = await bakeryClient.rpc(
+      'match_bakery_chunks',
+      {
+        query_embedding: embeddingStr,
+        match_threshold: 0.3, // Threshold de similaridade (1 - cosine_distance)
+        match_count: Math.min(matchCount, 100)
+      }
+    );
 
+    // Se a função RPC não existir, fazer query direta
+    let searchResults = chunks;
+    
     if (chunksError) {
-      console.error('[bakery-search] Erro na busca de chunks:', chunksError);
+      console.log('[bakery-search] RPC não disponível, usando query direta...', chunksError.message);
       
-      // Tentar busca alternativa direta na tabela de docs
-      const { data: docs, error: docsError } = await bakeryClient
-        .from('stg_docs_embedded')
+      // Query direta na tabela de chunks
+      // Nota: sem índice HNSW, isso será mais lento em bases grandes
+      const { data: directChunks, error: directError } = await bakeryClient
+        .from('stg_chunks_embedded')
         .select(`
           id,
           item_id,
-          file_name,
-          file_ext,
-          path_full,
-          content,
+          chunk_index,
+          text_chunk,
           clean_text,
-          tipo_documento,
-          escopo,
-          cliente_guess,
-          projeto_guess,
-          tags,
+          content,
+          word_count,
           metadata
         `)
         .not('embedding', 'is', null)
-        .limit(matchCount);
+        .limit(matchCount * 2);
 
-      if (docsError) {
-        console.error('[bakery-search] Erro na busca de docs:', docsError);
-        return new Response(
-          JSON.stringify({ success: false, error: 'Erro ao buscar na base de conhecimento' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+      if (directError) {
+        console.error('[bakery-search] Erro na query direta:', directError);
+        
+        // Fallback: buscar direto nos documentos
+        return await fallbackDocumentSearch(bakeryClient, sanitizedQuery, matchCount, corsHeaders);
       }
 
-      console.log('[bakery-search] Busca em docs concluída:', docs?.length || 0);
-      
-      return new Response(
-        JSON.stringify({ 
-          success: true, 
-          results: docs || [],
-          source: 'docs',
-          count: docs?.length || 0
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      searchResults = directChunks;
     }
 
-    // Enriquecer chunks com dados do documento pai
-    const itemIds = [...new Set((chunks || []).map((c: any) => c.item_id))];
+    // ========================================
+    // PASSO 4: Enriquecer com Metadados do Documento Pai
+    // ========================================
+    console.log('[bakery-search] Enriquecendo resultados com metadados...');
+
+    const itemIds = [...new Set((searchResults || []).map((c: any) => c.item_id))];
     
     let docsMap: Record<string, any> = {};
+    
     if (itemIds.length > 0) {
-      const { data: parentDocs } = await bakeryClient
+      const { data: parentDocs, error: docsError } = await bakeryClient
         .from('stg_docs_embedded')
-        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags')
+        .select(`
+          item_id,
+          file_name,
+          file_ext,
+          path_full,
+          path_lv1,
+          path_lv2,
+          path_lv3,
+          tipo_documento,
+          tipo_confidence,
+          escopo,
+          cliente_guess,
+          cliente_confidence,
+          projeto_guess,
+          projeto_confidence,
+          tags,
+          is_template,
+          word_count
+        `)
         .in('item_id', itemIds);
-      
-      if (parentDocs) {
+
+      if (docsError) {
+        console.error('[bakery-search] Erro ao buscar metadados:', docsError);
+      } else if (parentDocs) {
         docsMap = parentDocs.reduce((acc: Record<string, any>, doc: any) => {
           acc[doc.item_id] = doc;
           return acc;
@@ -314,23 +201,82 @@ serve(async (req) => {
       }
     }
 
-    // Combinar chunks com metadados do documento pai
-    const enrichedResults = (chunks || []).map((chunk: any) => ({
-      ...chunk,
-      document: docsMap[chunk.item_id] || null,
-    }));
+    // ========================================
+    // PASSO 5: Montar Resultados Enriquecidos
+    // ========================================
+    const enrichedResults = (searchResults || []).map((chunk: any) => {
+      const doc = docsMap[chunk.item_id] || {};
+      
+      return {
+        id: chunk.id,
+        item_id: chunk.item_id,
+        chunk_index: chunk.chunk_index,
+        text_chunk: chunk.text_chunk || chunk.clean_text || chunk.content,
+        word_count: chunk.word_count,
+        similarity: chunk.similarity || null,
+        document: {
+          file_name: doc.file_name || 'Unknown',
+          file_ext: doc.file_ext || '',
+          path_full: doc.path_full || '',
+          path_hierarchy: [doc.path_lv1, doc.path_lv2, doc.path_lv3].filter(Boolean),
+          tipo_documento: doc.tipo_documento || 'general',
+          tipo_confidence: doc.tipo_confidence,
+          escopo: doc.escopo || '',
+          cliente_guess: doc.cliente_guess || '',
+          cliente_confidence: doc.cliente_confidence,
+          projeto_guess: doc.projeto_guess || '',
+          projeto_confidence: doc.projeto_confidence,
+          tags: doc.tags || '',
+          is_template: doc.is_template || false,
+          total_words: doc.word_count
+        }
+      };
+    });
+
+    // ========================================
+    // PASSO 6: Agrupar por Documento (para contexto)
+    // ========================================
+    const groupedByDocument = enrichedResults.reduce((acc: Record<string, any>, result: any) => {
+      const key = result.item_id;
+      if (!acc[key]) {
+        acc[key] = {
+          document: result.document,
+          chunks: [],
+          totalRelevance: 0
+        };
+      }
+      acc[key].chunks.push({
+        index: result.chunk_index,
+        text: result.text_chunk,
+        similarity: result.similarity
+      });
+      acc[key].totalRelevance += result.similarity || 0;
+      return acc;
+    }, {});
+
+    // Ordenar documentos por relevância total
+    const sortedDocuments = Object.entries(groupedByDocument)
+      .sort((a: any, b: any) => b[1].totalRelevance - a[1].totalRelevance)
+      .map(([itemId, data]: [string, any]) => ({
+        item_id: itemId,
+        ...data
+      }));
 
     console.log('[bakery-search] Busca concluída:', {
-      chunksFound: chunks?.length || 0,
-      documentsEnriched: Object.keys(docsMap).length
+      totalChunks: enrichedResults.length,
+      uniqueDocuments: sortedDocuments.length
     });
 
     return new Response(
       JSON.stringify({ 
         success: true, 
         results: enrichedResults,
-        source: 'chunks',
-        count: enrichedResults.length
+        documents: sortedDocuments,
+        stats: {
+          totalChunks: enrichedResults.length,
+          uniqueDocuments: sortedDocuments.length,
+          query: sanitizedQuery.slice(0, 100)
+        }
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
@@ -346,3 +292,91 @@ serve(async (req) => {
     );
   }
 });
+
+/**
+ * Fallback: Busca textual diretamente na tabela de documentos
+ * Usado quando chunks não estão disponíveis ou há erro na busca vetorial
+ */
+async function fallbackDocumentSearch(
+  client: any, 
+  query: string, 
+  limit: number,
+  corsHeaders: Record<string, string>
+) {
+  console.log('[bakery-search] Executando fallback de busca textual...');
+
+  // Extrair termos principais para busca
+  const searchTerms = query.toLowerCase()
+    .split(/\s+/)
+    .filter(t => t.length > 2)
+    .slice(0, 5);
+
+  let queryBuilder = client
+    .from('stg_docs_embedded')
+    .select(`
+      id,
+      item_id,
+      file_name,
+      file_ext,
+      path_full,
+      content,
+      clean_text,
+      tipo_documento,
+      escopo,
+      cliente_guess,
+      projeto_guess,
+      tags,
+      word_count
+    `);
+
+  // Busca por termos em múltiplos campos
+  if (searchTerms.length > 0) {
+    const patterns = searchTerms.map(term => `%${term}%`);
+    const orConditions = patterns.map(p => 
+      `clean_text.ilike.${p},file_name.ilike.${p},cliente_guess.ilike.${p},projeto_guess.ilike.${p},tags.ilike.${p}`
+    ).join(',');
+    
+    queryBuilder = queryBuilder.or(orConditions);
+  }
+
+  const { data: docs, error } = await queryBuilder.limit(limit);
+
+  if (error) {
+    console.error('[bakery-search] Erro no fallback:', error);
+    return new Response(
+      JSON.stringify({ success: false, error: 'Erro na busca' }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+
+  // Formatar resultados no mesmo formato
+  const results = (docs || []).map((doc: any) => ({
+    id: doc.id,
+    item_id: doc.item_id,
+    text_chunk: doc.clean_text || doc.content,
+    document: {
+      file_name: doc.file_name,
+      file_ext: doc.file_ext,
+      path_full: doc.path_full,
+      tipo_documento: doc.tipo_documento,
+      escopo: doc.escopo,
+      cliente_guess: doc.cliente_guess,
+      projeto_guess: doc.projeto_guess,
+      tags: doc.tags
+    }
+  }));
+
+  return new Response(
+    JSON.stringify({ 
+      success: true, 
+      results,
+      documents: [],
+      stats: {
+        totalChunks: results.length,
+        uniqueDocuments: results.length,
+        source: 'text_fallback'
+      }
+    }),
+    { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+  );
+}
