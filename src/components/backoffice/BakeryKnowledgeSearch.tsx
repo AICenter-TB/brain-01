@@ -102,6 +102,7 @@ export function BakeryKnowledgeSearch() {
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
   const [showProjectSidebar, setShowProjectSidebar] = useState(true);
+  const [guidedFlowState, setGuidedFlowState] = useState<string | null>(null);
   
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -296,9 +297,15 @@ export function BakeryKnowledgeSearch() {
             conversationHistory,
             resultsCount: results.length,
             globalStats: enhancedGlobalStats,
-            activeProject
+            activeProject,
+            guidedFlowState
           }
         });
+        
+        // Atualizar estado do fluxo guiado se retornado
+        if (aiData?.guidedFlowState !== undefined) {
+          setGuidedFlowState(aiData.guidedFlowState);
+        }
 
         if (aiError) {
           console.error('[BakerySearch] AI Error:', aiError);
