@@ -1,6 +1,23 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, Send, Bot, User, FileText, Loader2, Sparkles, BookOpen, Mic, MicOff, Download, FolderOpen, FilePlus, ChevronLeft, ChevronRight, Filter, X, Database, Layers, Users, TrendingUp } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { 
+  Search, 
+  Send, 
+  FileText, 
+  Loader2, 
+  Mic, 
+  MicOff, 
+  Download, 
+  FolderKanban, 
+  ChevronLeft, 
+  ChevronRight, 
+  X, 
+  LayoutDashboard,
+  Briefcase,
+  User,
+  Settings,
+  FolderOpen,
+  Users
+} from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -159,7 +176,6 @@ export function BakeryKnowledgeSearch() {
     return null;
   };
 
-  // Get selected project data for stats
   const getSelectedProjectData = (): ProjectCatalogEntry | null => {
     if (!selectedProject) return null;
     return projectCatalog.find(p => p.name === selectedProject) || null;
@@ -222,7 +238,6 @@ export function BakeryKnowledgeSearch() {
         setSelectedProject(detectedProject);
       }
 
-      // Get project-specific stats if project is selected
       const projectData = activeProject 
         ? projectCatalog.find(p => p.name === activeProject) 
         : null;
@@ -244,13 +259,11 @@ export function BakeryKnowledgeSearch() {
       const stats = searchData?.stats || { totalChunks: 0, uniqueDocuments: 0 };
       const globalStats = searchData?.globalStats || catalogStats || null;
 
-      // Build enhanced stats with project-specific info
       const enhancedGlobalStats = {
         ...globalStats,
         totalDocuments: catalogStats?.totalDocuments || globalStats?.totalDocuments,
         uniqueProjects: projectCatalog.map(p => p.name),
         uniqueClients: catalogStats?.uniqueClients || [],
-        // Add project-specific stats if project is selected
         selectedProjectStats: projectData ? {
           name: projectData.name,
           documentCount: projectData.documentCount,
@@ -526,48 +539,46 @@ export function BakeryKnowledgeSearch() {
   const selectedProjectData = getSelectedProjectData();
 
   return (
-    <div className="flex w-full gap-0 h-[calc(100vh-180px)] min-h-[600px]">
-      {/* Sidebar */}
+    <div className="flex w-full h-[calc(100vh-160px)] min-h-[500px]">
+      {/* Sidebar - Projects List */}
       <div 
         className={`transition-all duration-300 ease-in-out flex-shrink-0 ${
-          showProjectSidebar ? 'w-72' : 'w-0'
+          showProjectSidebar ? 'w-80' : 'w-0'
         } overflow-hidden`}
       >
-        <div className="w-72 h-full flex flex-col bg-card/50 backdrop-blur-sm border border-border/50 rounded-l-xl">
+        <div className="w-80 h-full flex flex-col bg-card border-r border-border">
           {/* Sidebar Header */}
-          <div className="p-4 border-b border-border/50">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Database className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-foreground">Projects</h3>
-                  <p className="text-[10px] text-muted-foreground">
-                    {isLoadingCatalog ? 'Loading...' : `${projectCatalog.length} available`}
-                  </p>
-                </div>
+          <div className="p-4 border-b border-border">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+                <FolderKanban className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-sm text-foreground">Projects</h3>
+                <p className="text-xs text-muted-foreground">
+                  {isLoadingCatalog ? 'Loading...' : `${projectCatalog.length} available`}
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Stats Cards */}
+          {/* Stats */}
           {catalogStats && (
-            <div className="p-3 grid grid-cols-2 gap-2 border-b border-border/50">
-              <div className="bg-background/50 rounded-lg p-2.5 text-center">
-                <div className="text-lg font-bold text-primary">{catalogStats.totalDocuments.toLocaleString()}</div>
-                <div className="text-[10px] text-muted-foreground">Documents</div>
+            <div className="p-4 grid grid-cols-2 gap-3 border-b border-border">
+              <div className="bg-muted/50 rounded-lg p-3 text-center">
+                <div className="text-xl font-bold text-primary">{catalogStats.totalDocuments.toLocaleString()}</div>
+                <div className="text-xs text-muted-foreground">Documents</div>
               </div>
-              <div className="bg-background/50 rounded-lg p-2.5 text-center">
-                <div className="text-lg font-bold text-primary">{catalogStats.totalProjects}</div>
-                <div className="text-[10px] text-muted-foreground">Projects</div>
+              <div className="bg-muted/50 rounded-lg p-3 text-center">
+                <div className="text-xl font-bold text-primary">{catalogStats.totalProjects}</div>
+                <div className="text-xs text-muted-foreground">Projects</div>
               </div>
             </div>
           )}
 
           {/* Active Filter */}
           {selectedProject && selectedProjectData && (
-            <div className="px-3 pt-3">
+            <div className="p-4 border-b border-border">
               <div className="bg-primary/10 border border-primary/20 rounded-lg p-3">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-medium text-primary">Active Filter</span>
@@ -581,13 +592,13 @@ export function BakeryKnowledgeSearch() {
                   </Button>
                 </div>
                 <div className="font-semibold text-sm text-foreground truncate">{selectedProject}</div>
-                <div className="flex items-center gap-3 mt-1.5 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <FileText className="h-3 w-3" />
                     {selectedProjectData.documentCount} docs
                   </span>
                   <span className="flex items-center gap-1">
-                    <Layers className="h-3 w-3" />
+                    <Settings className="h-3 w-3" />
                     {Math.round(selectedProjectData.wordCount / 1000)}k words
                   </span>
                 </div>
@@ -596,32 +607,33 @@ export function BakeryKnowledgeSearch() {
           )}
 
           {/* Project List */}
-          <ScrollArea className="flex-1 px-3 py-2">
-            <div className="space-y-1">
+          <ScrollArea className="flex-1">
+            <div className="p-2 space-y-1">
               {projectCatalog.map((project) => (
                 <button
                   key={project.name}
                   onClick={() => handleProjectSelect(project.name)}
-                  className={`w-full text-left p-2.5 rounded-lg text-xs transition-all duration-200 group ${
+                  className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-all duration-200 group ${
                     selectedProject === project.name
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'hover:bg-muted/80 text-foreground'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'hover:bg-muted text-foreground'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium truncate flex-1">{project.name}</span>
-                    <span 
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium min-w-[32px] text-center ${
+                    <Badge 
+                      variant="secondary"
+                      className={`text-xs px-2 py-0.5 ${
                         selectedProject === project.name 
                           ? 'bg-primary-foreground/20 text-primary-foreground' 
-                          : 'bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary'
+                          : 'bg-muted text-muted-foreground'
                       }`}
                     >
                       {project.documentCount}
-                    </span>
+                    </Badge>
                   </div>
                   {project.client && project.client !== project.name && (
-                    <div className={`text-[10px] mt-0.5 truncate ${
+                    <div className={`text-xs mt-0.5 truncate ${
                       selectedProject === project.name ? 'text-primary-foreground/70' : 'text-muted-foreground'
                     }`}>
                       {project.client}
@@ -637,7 +649,7 @@ export function BakeryKnowledgeSearch() {
       {/* Toggle Sidebar Button */}
       <button
         onClick={() => setShowProjectSidebar(!showProjectSidebar)}
-        className="flex-shrink-0 w-5 flex items-center justify-center hover:bg-muted/50 transition-colors border-y border-border/50 bg-card/30"
+        className="flex-shrink-0 w-6 flex items-center justify-center hover:bg-muted transition-colors border-r border-border bg-card"
       >
         {showProjectSidebar ? (
           <ChevronLeft className="h-4 w-4 text-muted-foreground" />
@@ -646,14 +658,14 @@ export function BakeryKnowledgeSearch() {
         )}
       </button>
 
-      {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col bg-card/30 backdrop-blur-sm border border-l-0 border-border/50 rounded-r-xl overflow-hidden">
+      {/* Main Chat Area - Full Width */}
+      <div className="flex-1 flex flex-col bg-background overflow-hidden">
         {/* Chat Header */}
-        <div className="px-6 py-4 border-b border-border/50 bg-background/30">
+        <div className="px-6 py-4 border-b border-border bg-card">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center border border-primary/20">
-                <BookOpen className="h-5 w-5 text-primary" />
+              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Briefcase className="h-5 w-5 text-primary" />
               </div>
               <div>
                 <h2 className="font-semibold text-foreground">Knowledge Base</h2>
@@ -666,7 +678,7 @@ export function BakeryKnowledgeSearch() {
                 variant="outline" 
                 className="gap-1.5 px-3 py-1.5 bg-primary/5 border-primary/20 text-primary"
               >
-                <Filter className="h-3 w-3" />
+                <FolderKanban className="h-3 w-3" />
                 {selectedProject}
                 <button 
                   onClick={clearProjectFilter}
@@ -679,38 +691,35 @@ export function BakeryKnowledgeSearch() {
           </div>
         </div>
         
-        {/* Messages Area */}
+        {/* Messages Area - Expanded */}
         <ScrollArea className="flex-1 px-6" ref={scrollAreaRef}>
-          <div className="py-6 space-y-4">
+          <div className="py-6 space-y-4 max-w-4xl mx-auto">
             {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
-                <div className="relative mb-6">
-                  <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent flex items-center justify-center border border-primary/10">
-                    <Sparkles className="h-10 w-10 text-primary/60" />
-                  </div>
-                  <div className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center">
-                    <TrendingUp className="h-3 w-3 text-primary" />
+              <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center py-12">
+                <div className="mb-6">
+                  <div className="h-20 w-20 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20 mx-auto">
+                    <LayoutDashboard className="h-10 w-10 text-primary" />
                   </div>
                 </div>
                 
                 <h3 className="text-xl font-semibold text-foreground mb-2">The Bakery Knowledge Base</h3>
-                <p className="text-sm text-muted-foreground max-w-md mb-6">
+                <p className="text-sm text-muted-foreground max-w-md mb-8">
                   Search documents, templates, and methodologies using natural language.
                   {selectedProject && ` Currently focused on: ${selectedProject}`}
                 </p>
                 
                 {catalogStats && (
-                  <div className="flex items-center gap-6 mb-6 text-sm">
+                  <div className="flex items-center gap-8 mb-8 text-sm">
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      <FileText className="h-4 w-4 text-primary/60" />
+                      <FileText className="h-4 w-4 text-primary" />
                       <span><strong className="text-foreground">{catalogStats.totalDocuments.toLocaleString()}</strong> documents</span>
                     </div>
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      <FolderOpen className="h-4 w-4 text-primary/60" />
+                      <FolderOpen className="h-4 w-4 text-primary" />
                       <span><strong className="text-foreground">{catalogStats.totalProjects}</strong> projects</span>
                     </div>
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      <Users className="h-4 w-4 text-primary/60" />
+                      <Users className="h-4 w-4 text-primary" />
                       <span><strong className="text-foreground">{catalogStats.totalClients}</strong> clients</span>
                     </div>
                   </div>
@@ -721,7 +730,7 @@ export function BakeryKnowledgeSearch() {
                     <button
                       key={suggestion}
                       onClick={() => setQuery(suggestion)}
-                      className="px-4 py-2 text-xs font-medium rounded-full border border-border/50 bg-background/50 hover:bg-muted hover:border-primary/30 transition-all text-muted-foreground hover:text-foreground"
+                      className="px-4 py-2 text-sm font-medium rounded-lg border border-border bg-card hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
                     >
                       {suggestion}
                     </button>
@@ -735,16 +744,16 @@ export function BakeryKnowledgeSearch() {
                   className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {message.role === 'assistant' && (
-                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 border border-primary/10">
-                      <Bot className="h-4 w-4 text-primary" />
+                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <Briefcase className="h-4 w-4 text-primary" />
                     </div>
                   )}
                   
                   <div
-                    className={`max-w-[80%] rounded-xl px-4 py-3 ${
+                    className={`max-w-[75%] rounded-xl px-4 py-3 ${
                       message.role === 'user'
                         ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted/50 border border-border/50'
+                        : 'bg-card border border-border'
                     }`}
                   >
                     <div className="prose prose-sm dark:prose-invert max-w-none">
@@ -754,7 +763,7 @@ export function BakeryKnowledgeSearch() {
                     </div>
                     
                     {message.documents && message.documents.length > 0 && (
-                      <Collapsible className="mt-3 pt-3 border-t border-border/30">
+                      <Collapsible className="mt-3 pt-3 border-t border-border">
                         <CollapsibleTrigger className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
                           <FolderOpen className="h-3 w-3" />
                           <span className="font-medium">
@@ -765,15 +774,15 @@ export function BakeryKnowledgeSearch() {
                           {message.documents.slice(0, 15).map((doc, idx) => (
                             <div 
                               key={doc.item_id || idx} 
-                              className="flex items-center gap-2 p-1.5 rounded-md hover:bg-background/50 cursor-pointer text-xs"
+                              className="flex items-center gap-2 p-1.5 rounded-md hover:bg-muted cursor-pointer text-xs"
                               title={doc.document?.path_full}
                             >
                               <FileText className="h-3 w-3 text-muted-foreground flex-shrink-0" />
                               <span className="truncate flex-1 text-foreground">{doc.document?.file_name || 'Unknown'}</span>
                               {doc.document?.cliente_guess && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
                                   {doc.document.cliente_guess}
-                                </span>
+                                </Badge>
                               )}
                             </div>
                           ))}
@@ -787,7 +796,7 @@ export function BakeryKnowledgeSearch() {
                     )}
 
                     {message.role === 'assistant' && message.content.length > 100 && (
-                      <div className="mt-3 pt-2 border-t border-border/30 flex gap-2">
+                      <div className="mt-3 pt-2 border-t border-border flex gap-2">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -795,7 +804,7 @@ export function BakeryKnowledgeSearch() {
                           onClick={() => downloadAsMarkdown(message.content)}
                         >
                           <Download className="h-3 w-3" />
-                          Markdown
+                          .md
                         </Button>
                         <Button
                           variant="ghost"
@@ -807,7 +816,7 @@ export function BakeryKnowledgeSearch() {
                           {isGeneratingPdf ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
                           ) : (
-                            <FilePlus className="h-3 w-3" />
+                            <FileText className="h-3 w-3" />
                           )}
                           PDF
                         </Button>
@@ -826,10 +835,10 @@ export function BakeryKnowledgeSearch() {
             
             {isSearching && (
               <div className="flex gap-3 justify-start">
-                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 border border-primary/10">
-                  <Bot className="h-4 w-4 text-primary" />
+                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <Briefcase className="h-4 w-4 text-primary" />
                 </div>
-                <div className="bg-muted/50 border border-border/50 rounded-xl px-4 py-3">
+                <div className="bg-card border border-border rounded-xl px-4 py-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     {selectedProject 
@@ -844,8 +853,8 @@ export function BakeryKnowledgeSearch() {
         </ScrollArea>
 
         {/* Input Area */}
-        <div className="px-6 py-4 border-t border-border/50 bg-background/30">
-          <div className="flex gap-3">
+        <div className="px-6 py-4 border-t border-border bg-card">
+          <div className="flex gap-3 max-w-4xl mx-auto">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -855,7 +864,7 @@ export function BakeryKnowledgeSearch() {
                 placeholder={selectedProject 
                   ? `Ask about ${selectedProject}...` 
                   : 'Ask about projects, documents, methodologies...'}
-                className="pl-11 pr-11 h-12 rounded-xl border-border/50 bg-background/50 focus:bg-background"
+                className="pl-11 pr-11 h-12 rounded-xl"
                 disabled={isSearching || isTranscribing}
               />
               <Button
