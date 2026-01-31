@@ -27,6 +27,15 @@ const corsHeaders = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
+// Padrões para detectar intenção de listar TODOS os documentos (nomes completos)
+const LIST_ALL_NAMES_PATTERNS = [
+  /(?:trazer?|mostrar?|listar?|exibir?)\s+(?:o\s+)?nome\s+(?:de\s+)?todos/i,
+  /(?:todos?\s+)?(?:os\s+)?nomes?\s+(?:dos?\s+)?(?:documentos?|arquivos?)/i,
+  /(?:nome\s+de\s+)?todos?\s+(?:os\s+)?(?:documentos?|arquivos?)/i,
+  /lista(?:r)?\s+(?:todos?\s+)?(?:os\s+)?nomes?/i,
+  /(?:cada|todo)\s+(?:um\s+)?(?:dos?\s+)?(?:documento|arquivo)/i,
+];
+
 // Padrões para detectar intenção de listar documentos
 const LIST_DOCUMENTS_PATTERNS = [
   /(?:list(?:ar?|e)?|mostr(?:ar?|e)?|exib(?:ir|a)?|ver)\s+(?:os\s+)?(?:todos\s+)?(?:os\s+)?(?:documentos?|arquivos?|docs?)/i,
@@ -108,10 +117,17 @@ Quando citar um documento, use o formato:
 > "texto citado" — *Nome do Documento*`;
 
 /**
+ * Detecta se a query quer TODOS os nomes de documentos listados
+ */
+function detectListAllNamesIntent(query: string): boolean {
+  return LIST_ALL_NAMES_PATTERNS.some(pattern => pattern.test(query));
+}
+
+/**
  * Detecta se a query é uma solicitação de listagem de documentos
  */
 function detectListIntent(query: string): boolean {
-  return LIST_PATTERNS.some(pattern => pattern.test(query));
+  return LIST_DOCUMENTS_PATTERNS.some(pattern => pattern.test(query));
 }
 
 /**
@@ -459,6 +475,118 @@ async function fetchDocumentsByDate(
 }
 
 /**
+ * Busca TODOS os nomes de documentos usando a view vw_project_documents
+ * Retorna lista completa de nomes agrupados (sem duplicatas de chunks)
+ */
+async function fetchAllDocumentNames(
+  projectFilter: string | null
+): Promise<any> {
+  const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+  const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+  
+  if (!bakeryUrl || !bakeryKey) {
+    console.error('[bakery-chat] Credenciais do Bakery não configuradas');
+    return null;
+  }
+
+  const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+  try {
+    console.log('[bakery-chat] Buscando TODOS os nomes de documentos via view...');
+    
+    // Usar a view que já agrupa documentos únicos
+    let query = bakeryClient
+      .from('vw_project_documents')
+      .select('item_id, file_name, tipo_documento, projeto, cliente, word_count, data_formatada, ano, mes')
+      .order('created_at', { ascending: false });
+
+    if (projectFilter) {
+      query = query.ilike('projeto', `%${projectFilter}%`);
+    }
+
+    // Remover limite para trazer TODOS
+    const { data: docs, error } = await query;
+
+    if (error) {
+      console.error('[bakery-chat] Erro ao buscar nomes via view:', error);
+      // Fallback para tabela original se view não existir
+      return await fetchAllDocumentNamesFallback(projectFilter, bakeryClient);
+    }
+
+    // Agrupar por item_id para garantir unicidade (view pode ter linhas por chunk)
+    const uniqueDocs = new Map();
+    docs?.forEach(doc => {
+      if (!uniqueDocs.has(doc.item_id)) {
+        uniqueDocs.set(doc.item_id, doc);
+      }
+    });
+
+    const uniqueList = Array.from(uniqueDocs.values());
+    
+    console.log('[bakery-chat] Nomes únicos encontrados:', uniqueList.length);
+
+    return {
+      documents: uniqueList,
+      totalCount: uniqueList.length,
+      action: 'list_all_names'
+    };
+  } catch (error) {
+    console.error('[bakery-chat] Erro ao buscar nomes:', error);
+    return null;
+  }
+}
+
+/**
+ * Fallback caso a view não exista - busca da tabela original
+ */
+async function fetchAllDocumentNamesFallback(
+  projectFilter: string | null,
+  bakeryClient: any
+): Promise<any> {
+  console.log('[bakery-chat] Usando fallback para buscar nomes...');
+  
+  let query = bakeryClient
+    .from('stg_docs_embedded')
+    .select('item_id, file_name, tipo_documento, projeto_guess, cliente_guess, word_count, created_at')
+    .order('created_at', { ascending: false });
+
+  if (projectFilter) {
+    query = query.ilike('projeto_guess', `%${projectFilter}%`);
+  }
+
+  const { data: docs, error } = await query;
+
+  if (error) {
+    console.error('[bakery-chat] Erro no fallback:', error);
+    return null;
+  }
+
+  // Agrupar por item_id
+  const uniqueDocs = new Map();
+  docs?.forEach(doc => {
+    if (!uniqueDocs.has(doc.item_id)) {
+      uniqueDocs.set(doc.item_id, {
+        item_id: doc.item_id,
+        file_name: doc.file_name,
+        tipo_documento: doc.tipo_documento,
+        projeto: doc.projeto_guess,
+        cliente: doc.cliente_guess,
+        word_count: doc.word_count,
+        data_formatada: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : 'N/A'
+      });
+    }
+  });
+
+  const uniqueList = Array.from(uniqueDocs.values());
+
+  return {
+    documents: uniqueList,
+    totalCount: uniqueList.length,
+    action: 'list_all_names'
+  };
+}
+
+/**
  * Busca documentos do projeto no banco Bakery
  */
 async function fetchProjectDocuments(
@@ -606,6 +734,42 @@ function formatDocumentsList(data: any, projectName: string | null): string {
 
   let response = '';
 
+  // Formato especial para lista completa de nomes
+  if (action === 'list_all_names') {
+    response = projectName 
+      ? `## Lista Completa de Documentos do Projeto "${projectName}"\n\n`
+      : '## Lista Completa de Documentos da Base\n\n';
+    
+    response += `Total: **${documents.length}** documentos únicos\n\n`;
+    
+    // Agrupar por ano para melhor organização
+    const byYear: Record<number, any[]> = {};
+    documents.forEach((doc: any) => {
+      const year = doc.ano || new Date().getFullYear();
+      if (!byYear[year]) byYear[year] = [];
+      byYear[year].push(doc);
+    });
+    
+    // Ordenar anos do mais recente para o mais antigo
+    const sortedYears = Object.keys(byYear).map(Number).sort((a, b) => b - a);
+    
+    for (const year of sortedYears) {
+      const yearDocs = byYear[year];
+      response += `### ${year} (${yearDocs.length} documentos)\n\n`;
+      
+      yearDocs.forEach((doc: any, idx: number) => {
+        const date = doc.data_formatada || 'N/A';
+        response += `${idx + 1}. **${doc.file_name || 'Sem nome'}** `;
+        response += `— ${doc.tipo_documento || 'Geral'} `;
+        response += `(${date})\n`;
+      });
+      response += '\n';
+    }
+    
+    response += `---\n*Para ver o conteúdo de um documento, peça pelo nome.*`;
+    return response;
+  }
+
   if (action === 'recent') {
     response = projectName 
       ? `## Documentos Mais Recentes do Projeto "${projectName}"\n\n`
@@ -634,14 +798,14 @@ function formatDocumentsList(data: any, projectName: string | null): string {
 
   // Listar documentos
   documents.forEach((doc: any, idx: number) => {
-    const date = doc.created_at 
-      ? new Date(doc.created_at).toLocaleDateString('pt-BR') 
+    const date = doc.data_formatada || doc.created_at 
+      ? (doc.data_formatada || new Date(doc.created_at).toLocaleDateString('pt-BR'))
       : 'Data desconhecida';
     
     response += `${idx + 1}. **${doc.file_name || 'Sem nome'}**\n`;
     response += `   - Tipo: ${doc.tipo_documento || 'Geral'}\n`;
-    if (doc.cliente_guess && !projectName) {
-      response += `   - Cliente: ${doc.cliente_guess}\n`;
+    if ((doc.cliente_guess || doc.cliente) && !projectName) {
+      response += `   - Cliente: ${doc.cliente_guess || doc.cliente}\n`;
     }
     response += `   - Palavras: ${(doc.word_count || 0).toLocaleString()}\n`;
     response += `   - Data: ${date}\n`;
@@ -796,6 +960,7 @@ serve(async (req) => {
     // ========================================
     // DETECTAR INTENÇÕES
     // ========================================
+    const wantsAllNames = detectListAllNamesIntent(query);
     const wantsList = detectListIntent(query);
     const wantsRecent = detectRecentIntent(query);
     const wantsCount = detectCountIntent(query);
@@ -804,6 +969,7 @@ serve(async (req) => {
     const periodChoice = detectPeriodChoice(query);
 
     console.log('[bakery-chat] Intenções detectadas:', { 
+      wantsAllNames,
       wantsList, 
       wantsRecent, 
       wantsCount, 
@@ -812,6 +978,30 @@ serve(async (req) => {
       wantsDateNav: dateNavIntent.wantsDateNav,
       isPeriodChoice: periodChoice.isPeriodChoice
     });
+
+    // ========================================
+    // LISTAR TODOS OS NOMES DE DOCUMENTOS (prioridade máxima)
+    // ========================================
+    if (wantsAllNames) {
+      console.log('[bakery-chat] Usuário quer TODOS os nomes de documentos');
+      
+      const allNamesData = await fetchAllDocumentNames(activeProject);
+      
+      if (allNamesData && allNamesData.documents.length > 0) {
+        const formattedResponse = formatDocumentsList(allNamesData, activeProject);
+        
+        return new Response(
+          JSON.stringify({
+            success: true,
+            response: formattedResponse,
+            documentData: allNamesData,
+            intent: 'list_all_names',
+            guidedFlowState: null
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     // ========================================
     // FLUXO GUIADO: Usuário escolheu um período
