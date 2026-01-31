@@ -123,11 +123,32 @@ export function BakeryKnowledgeSearch() {
       if (error) throw error;
 
       if (data?.success) {
-        setProjectCatalog(data.projects || []);
-        setCatalogStats(data.stats || null);
+        // Normalizar payload (algumas respostas podem vir em snake_case)
+        const normalizedProjects: ProjectCatalogEntry[] = (data.projects || []).map((p: any) => ({
+          name: p.name ?? p.project_name ?? 'Unknown',
+          client: p.client ?? p.client_name ?? 'Unknown',
+          documentCount: p.documentCount ?? p.document_count ?? 0,
+          wordCount: p.wordCount ?? p.total_words ?? 0,
+          documentTypes: p.documentTypes ?? p.document_types ?? [],
+        }));
+
+        setProjectCatalog(normalizedProjects);
+
+        const s = data.stats || null;
+        setCatalogStats(
+          s
+            ? {
+                totalProjects: s.totalProjects ?? s.total_projects ?? 0,
+                totalClients: s.totalClients ?? s.total_clients ?? 0,
+                totalDocuments: s.totalDocuments ?? s.total_documents ?? 0,
+                totalChunks: s.totalChunks ?? s.total_chunks ?? 0,
+                uniqueClients: s.uniqueClients ?? s.unique_clients ?? [],
+              }
+            : null
+        );
         console.log('[BakerySearch] Catálogo carregado:', {
-          projects: data.projects?.length,
-          stats: data.stats
+          projects: normalizedProjects.length,
+          stats: data.stats,
         });
       }
     } catch (error) {
@@ -530,7 +551,7 @@ export function BakeryKnowledgeSearch() {
   };
 
   return (
-    <div className="flex gap-4 h-[calc(100vh-280px)] min-h-[500px]">
+    <div className="flex w-full gap-4 h-[calc(100vh-200px)] min-h-[600px]">
       {/* ========================================
           Sidebar de Projetos
           ======================================== */}
@@ -669,10 +690,10 @@ export function BakeryKnowledgeSearch() {
         
         <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
           {/* Chat Messages */}
-          <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
+           <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
             <div className="space-y-4">
               {messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-[400px] text-center text-muted-foreground">
+                 <div className="flex flex-col items-center justify-center h-full min-h-[520px] text-center text-muted-foreground">
                   <Sparkles className="h-12 w-12 mb-4 opacity-50" />
                   <p className="text-lg font-medium">The Bakery Knowledge Base</p>
                   <p className="text-sm mt-2 max-w-md">
