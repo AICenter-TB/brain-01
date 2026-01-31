@@ -63,46 +63,86 @@ export function BakeryKnowledgeSearch() {
     };
 
     setMessages(prev => [...prev, userMessage]);
+    const currentQuery = query;
     setQuery('');
     setIsSearching(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke('bakery-search', {
-        body: { query: query.trim(), matchCount: 100 }
+      // Step 1: Search the knowledge base
+      const { data: searchData, error: searchError } = await supabase.functions.invoke('bakery-search', {
+        body: { query: currentQuery.trim(), matchCount: 100 }
       });
 
-      if (error) throw error;
+      if (searchError) throw searchError;
 
-      const results = data?.results || [];
+      const results = searchData?.results || [];
       
-      // Formatar resposta
-      let responseContent = '';
-      
-      if (results.length === 0) {
-        responseContent = 'No relevant results found for your search. Try rephrasing your question or using different terms.';
-      } else {
-        responseContent = `Found **${results.length} relevant result(s)** in the knowledge base:\n\n`;
-        
-        results.forEach((result: SearchResult, index: number) => {
+      // Step 2: If we have results, use AI to generate a contextual response
+      if (results.length > 0) {
+        // Build context from search results (limit to avoid token overflow)
+        const contextChunks = results.slice(0, 20).map((result: SearchResult, index: number) => {
           const docName = result.document?.file_name || 'Document';
           const docType = result.document?.tipo_documento || 'General';
+          const cliente = result.document?.cliente_guess || '';
+          const projeto = result.document?.projeto_guess || '';
           const content = result.text_chunk || result.clean_text || result.content || '';
-          const preview = content.slice(0, 300) + (content.length > 300 ? '...' : '');
           
-          responseContent += `**${index + 1}. ${docName}** _(${docType})_\n`;
-          responseContent += `${preview}\n\n`;
+          return `[Document ${index + 1}: ${docName}]
+Type: ${docType}${cliente ? `, Client: ${cliente}` : ''}${projeto ? `, Project: ${projeto}` : ''}
+Content: ${content.slice(0, 1500)}`;
+        }).join('\n\n---\n\n');
+
+        // Build conversation history for context
+        const conversationHistory = messages.slice(-6).map(msg => ({
+          role: msg.role,
+          content: msg.content.slice(0, 500) // Limit previous messages
+        }));
+
+        // Step 3: Call AI to generate response
+        const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
+          body: {
+            query: currentQuery,
+            context: contextChunks,
+            conversationHistory,
+            resultsCount: results.length
+          }
         });
+
+        if (aiError) {
+          console.error('AI response error:', aiError);
+          // Fallback to showing raw results if AI fails
+          const fallbackContent = generateFallbackResponse(results);
+          
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: fallbackContent,
+            results,
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        } else {
+          const aiResponse = aiData?.response || 'Could not generate a response.';
+          
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: aiResponse,
+            results,
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        }
+      } else {
+        // No results found
+        const assistantMessage: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: 'No relevant results found for your search. Try rephrasing your question or using different terms.',
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, assistantMessage]);
       }
-
-      const assistantMessage: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: responseContent,
-        results,
-        timestamp: new Date(),
-      };
-
-      setMessages(prev => [...prev, assistantMessage]);
 
     } catch (error) {
       console.error('Search error:', error);
@@ -118,6 +158,23 @@ export function BakeryKnowledgeSearch() {
     } finally {
       setIsSearching(false);
     }
+  };
+
+  // Fallback response generator when AI is unavailable
+  const generateFallbackResponse = (results: SearchResult[]): string => {
+    let responseContent = `Found **${results.length} relevant result(s)** in the knowledge base:\n\n`;
+    
+    results.forEach((result: SearchResult, index: number) => {
+      const docName = result.document?.file_name || 'Document';
+      const docType = result.document?.tipo_documento || 'General';
+      const content = result.text_chunk || result.clean_text || result.content || '';
+      const preview = content.slice(0, 300) + (content.length > 300 ? '...' : '');
+      
+      responseContent += `**${index + 1}. ${docName}** _(${docType})_\n`;
+      responseContent += `${preview}\n\n`;
+    });
+    
+    return responseContent;
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -266,9 +323,9 @@ export function BakeryKnowledgeSearch() {
                     {/* Result Documents */}
                     {message.results && message.results.length > 0 && (
                       <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
-                        <p className="text-xs text-muted-foreground font-medium">Documents found:</p>
+                        <p className="text-xs text-muted-foreground font-medium">Documents found ({message.results.length}):</p>
                         <div className="flex flex-wrap gap-1">
-                          {message.results.map((result, idx) => (
+                          {message.results.slice(0, 15).map((result, idx) => (
                             <Badge 
                               key={idx} 
                               variant="outline" 
@@ -279,6 +336,11 @@ export function BakeryKnowledgeSearch() {
                               {result.document?.file_name || `Doc ${idx + 1}`}
                             </Badge>
                           ))}
+                          {message.results.length > 15 && (
+                            <Badge variant="secondary" className="text-xs">
+                              +{message.results.length - 15} more
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     )}
@@ -302,7 +364,7 @@ export function BakeryKnowledgeSearch() {
                 <div className="bg-muted rounded-lg px-4 py-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Searching knowledge base...
+                    Searching and analyzing...
                   </div>
                 </div>
               </div>
@@ -318,7 +380,7 @@ export function BakeryKnowledgeSearch() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Search knowledge base..."
+              placeholder="Ask anything about the knowledge base..."
               className="pl-10 pr-10"
               disabled={isSearching || isTranscribing}
             />
