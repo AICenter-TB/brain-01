@@ -32,7 +32,7 @@ serve(async (req) => {
   }
 
   try {
-    const { query, matchCount = 50 } = await req.json();
+    const { query, matchCount = 50, includeGlobalStats = true } = await req.json();
 
     if (!query || typeof query !== 'string') {
       return new Response(
@@ -46,7 +46,8 @@ serve(async (req) => {
     
     console.log('[bakery-search] Iniciando busca RAG:', { 
       queryLength: sanitizedQuery.length, 
-      matchCount 
+      matchCount,
+      includeGlobalStats
     });
 
     // Validar variáveis de ambiente
@@ -262,6 +263,57 @@ serve(async (req) => {
         ...data
       }));
 
+    // ========================================
+    // PASSO 7: Buscar estatísticas globais do banco
+    // ========================================
+    let globalStats = {
+      totalDocuments: 0,
+      totalChunks: 0,
+      uniqueClients: [] as string[],
+      uniqueProjects: [] as string[]
+    };
+
+    if (includeGlobalStats) {
+      try {
+        // Contar total de documentos
+        const { count: docCount } = await bakeryClient
+          .from('stg_docs_embedded')
+          .select('*', { count: 'exact', head: true });
+
+        // Buscar clientes e projetos únicos
+        const { data: clientsData } = await bakeryClient
+          .from('stg_docs_embedded')
+          .select('cliente_guess')
+          .not('cliente_guess', 'is', null)
+          .not('cliente_guess', 'eq', '');
+
+        const { data: projectsData } = await bakeryClient
+          .from('stg_docs_embedded')
+          .select('projeto_guess')
+          .not('projeto_guess', 'is', null)
+          .not('projeto_guess', 'eq', '');
+
+        // Extrair valores únicos
+        const uniqueClients = [...new Set((clientsData || []).map((d: any) => d.cliente_guess).filter(Boolean))];
+        const uniqueProjects = [...new Set((projectsData || []).map((d: any) => d.projeto_guess).filter(Boolean))];
+
+        globalStats = {
+          totalDocuments: docCount || 0,
+          totalChunks: enrichedResults.length,
+          uniqueClients: uniqueClients as string[],
+          uniqueProjects: uniqueProjects as string[]
+        };
+
+        console.log('[bakery-search] Estatísticas globais:', {
+          totalDocuments: globalStats.totalDocuments,
+          uniqueClients: globalStats.uniqueClients.length,
+          uniqueProjects: globalStats.uniqueProjects.length
+        });
+      } catch (statsError) {
+        console.warn('[bakery-search] Erro ao buscar estatísticas globais:', statsError);
+      }
+    }
+
     console.log('[bakery-search] Busca concluída:', {
       totalChunks: enrichedResults.length,
       uniqueDocuments: sortedDocuments.length
@@ -276,7 +328,8 @@ serve(async (req) => {
           totalChunks: enrichedResults.length,
           uniqueDocuments: sortedDocuments.length,
           query: sanitizedQuery.slice(0, 100)
-        }
+        },
+        globalStats
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

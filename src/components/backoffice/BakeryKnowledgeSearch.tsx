@@ -98,7 +98,7 @@ export function BakeryKnowledgeSearch() {
       // PASSO 1: Busca vetorial na base de conhecimento
       // ========================================
       const { data: searchData, error: searchError } = await supabase.functions.invoke('bakery-search', {
-        body: { query: currentQuery.trim(), matchCount: 50 }
+        body: { query: currentQuery.trim(), matchCount: 100, includeGlobalStats: true }
       });
 
       if (searchError) throw searchError;
@@ -106,8 +106,13 @@ export function BakeryKnowledgeSearch() {
       const results = searchData?.results || [];
       const documents = searchData?.documents || [];
       const stats = searchData?.stats || { totalChunks: 0, uniqueDocuments: 0 };
+      const globalStats = searchData?.globalStats || null;
 
-      console.log('[BakerySearch] Resultados:', { results: results.length, documents: documents.length });
+      console.log('[BakerySearch] Resultados:', { 
+        results: results.length, 
+        documents: documents.length,
+        globalStats 
+      });
 
       // ========================================
       // PASSO 2: Gerar resposta com IA usando contexto estruturado
@@ -119,13 +124,14 @@ export function BakeryKnowledgeSearch() {
           content: msg.content.slice(0, 500)
         }));
 
-        // Chamar IA com documentos estruturados
+        // Chamar IA com documentos estruturados e estatísticas globais
         const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
           body: {
             query: currentQuery,
-            documents: documents.slice(0, 15), // Top 15 documentos mais relevantes
+            documents: documents.slice(0, 25), // Top 25 documentos mais relevantes
             conversationHistory,
-            resultsCount: results.length
+            resultsCount: results.length,
+            globalStats
           }
         });
 
