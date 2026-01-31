@@ -77,6 +77,35 @@ const PERIOD_CHOICE_PATTERNS = [
   /todos?\s+(?:os\s+)?(?:documentos?)?/i,
 ];
 
+// Padrões para detectar busca por documentos recentes
+const RECENT_PATTERNS = [
+  /(?:mais\s+)?recentes?/i,
+  /(?:último|ultima|últimos|ultimas)\s+(?:documento|arquivo)/i,
+  /(?:adicionado|criado|atualizado)\s+(?:recentemente|por\s+último)/i,
+  /(?:documento|arquivo)\s+mais\s+novo/i,
+];
+
+// Padrões para detectar intenção de contagem
+const COUNT_PATTERNS = [
+  /(?:quantos?|quantas?)\s+(?:documentos?|arquivos?)/i,
+  /(?:total\s+de|número\s+de)\s+(?:documentos?|arquivos?)/i,
+  /(?:contagem|contar)\s+(?:de\s+)?(?:documentos?|arquivos?)/i,
+];
+
+// Padrões para detectar intenção de leitura de documento específico
+const READ_PATTERNS = [
+  /(?:ler|abrir|mostrar|exibir)\s+(?:o\s+)?(?:documento|arquivo)\s+["']?([^"'\n]+)["']?/i,
+  /(?:conteúdo|texto)\s+(?:do|da)\s+["']?([^"'\n]+)["']?/i,
+  /(?:o\s+que\s+(?:diz|fala|contém))\s+(?:o\s+)?["']?([^"'\n]+)["']?/i,
+];
+
+// Padrões para navegação por data
+const DATE_NAVIGATION_PATTERNS = [
+  /(?:documentos?|arquivos?)\s+(?:de|em|do)\s+(\d{4})/i,
+  /(?:ano\s+de?\s*)?(\d{4})/i,
+  /(?:por|filtrar\s+por)\s+(?:data|ano|período)/i,
+];
+
 // Prompt do sistema otimizado para RAG
 const SYSTEM_PROMPT = `Você é um assistente especializado da base de conhecimento "The Bakery", uma consultoria de inovação. Seu papel é ajudar usuários a encontrar e entender informações dos documentos internos da empresa.
 
