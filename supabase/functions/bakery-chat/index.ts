@@ -119,9 +119,22 @@ Responda com foco total neste projeto, não misture com outros projetos.
     // Adicionar estatísticas globais se disponíveis
     let globalStatsSection = '';
     if (globalStats) {
-      globalStatsSection = `
-## ESTATÍSTICAS GLOBAIS DA BASE DE CONHECIMENTO
+      // Estatísticas do projeto selecionado (se houver)
+      const projectStatsInfo = globalStats.selectedProjectStats 
+        ? `
+**ESTATÍSTICAS DO PROJETO SELECIONADO: ${globalStats.selectedProjectStats.name}**
+- Total de documentos deste projeto: ${globalStats.selectedProjectStats.documentCount}
+- Total de palavras: ${globalStats.selectedProjectStats.wordCount?.toLocaleString() || 'N/A'}
+- Cliente: ${globalStats.selectedProjectStats.client || 'N/A'}
+- Tipos de documento: ${globalStats.selectedProjectStats.documentTypes?.join(', ') || 'N/A'}
 
+`
+        : '';
+      
+      globalStatsSection = `
+## ESTATÍSTICAS DA BASE DE CONHECIMENTO
+
+${projectStatsInfo}**ESTATÍSTICAS GLOBAIS:**
 - **Total de documentos na base:** ${globalStats.totalDocuments || 'desconhecido'}
 - **Clientes únicos identificados:** ${globalStats.uniqueClients?.length || 0}
   ${globalStats.uniqueClients?.length > 0 ? `  - Lista: ${globalStats.uniqueClients.slice(0, 30).join(', ')}${globalStats.uniqueClients.length > 30 ? '...' : ''}` : ''}
