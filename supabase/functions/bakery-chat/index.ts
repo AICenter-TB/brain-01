@@ -7,8 +7,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
  * 
  * ARQUITETURA:
  * 1. Recebe contexto estruturado dos documentos (chunks + metadados)
- * 2. Detecta intenção do usuário (busca semântica vs listagem/contagem)
- * 3. Para listagens: chama bakery-documents diretamente
+ * 2. Detecta intenção do usuário (busca semântica vs listagem/contagem/leitura/data)
+ * 3. Para fluxo guiado: oferece opções de período ao usuário
  * 4. Constrói prompt otimizado com hierarquia de documentos
  * 5. Mantém histórico conversacional para follow-ups
  * 6. Gera resposta em markdown com citações
@@ -52,6 +52,24 @@ const READ_PATTERNS = [
   /(?:me\s+)?(?:mostr[ae]|exib[ae]|le[ri]a?)\s+(?:o\s+)?(?:conteúdo\s+(?:do|da)\s+)?["""']?([^"""'\n]+\.(?:pdf|docx?|pptx?|xlsx?|txt|md))["""']?/i,
   /(?:qual|quais?)\s+(?:é|são)\s+(?:o\s+)?(?:conteúdo|texto)\s+(?:do|da)\s+["""']?([^"""'\n]+)["""']?/i,
   /["""']([^"""'\n]+\.(?:pdf|docx?|pptx?|xlsx?|txt|md))["""']\s*(?:\?|$)/i,
+];
+
+// Padrões para detectar intenção de NAVEGAR por data
+const DATE_NAVIGATION_PATTERNS = [
+  /(?:documentos?|arquivos?)\s+(?:de|do|da)\s+(\d{4})/i,
+  /(?:documentos?|arquivos?)\s+(?:deste|desse|este|esse)\s+(?:ano|mês)/i,
+  /(?:últimos?|recentes?)\s+(\d+)\s+(?:dias?|meses?|semanas?)/i,
+  /(?:de|do)\s+(?:ano|período)\s+(?:de\s+)?(\d{4})/i,
+  /(?:entre|from)\s+(\d{4})\s+(?:e|and|to)\s+(\d{4})/i,
+];
+
+// Padrões para detectar escolha de período em resposta ao fluxo guiado
+const PERIOD_CHOICE_PATTERNS = [
+  /^(?:opção\s+)?(\d)$/i,
+  /(?:últimos?|last)\s*(\d+)\s*dias?/i,
+  /(?:últimos?|last)\s*(\d+)\s*(?:meses?|months?)/i,
+  /(?:ano\s+)?(\d{4})/i,
+  /todos?\s+(?:os\s+)?(?:documentos?)?/i,
 ];
 
 // Prompt do sistema otimizado para RAG
@@ -134,6 +152,64 @@ function detectReadIntent(query: string): { wantsRead: boolean; fileName: string
     }
   }
   return { wantsRead: false, fileName: null };
+}
+
+/**
+ * Detecta se a query quer navegar por período de data
+ */
+function detectDateNavigationIntent(query: string): { wantsDateNav: boolean; year?: number } {
+  for (const pattern of DATE_NAVIGATION_PATTERNS) {
+    const match = query.match(pattern);
+    if (match) {
+      const year = match[1] ? parseInt(match[1]) : undefined;
+      if (year && year >= 2000 && year <= 2030) {
+        return { wantsDateNav: true, year };
+      }
+      return { wantsDateNav: true };
+    }
+  }
+  return { wantsDateNav: false };
+}
+
+/**
+ * Detecta se o usuário está respondendo a um fluxo guiado com escolha de período
+ */
+function detectPeriodChoice(query: string): { isPeriodChoice: boolean; period?: string; year?: number } {
+  const normalizedQuery = query.toLowerCase().trim();
+  
+  // Opção numérica (1, 2, 3, 4)
+  const optionMatch = normalizedQuery.match(/^(?:opção\s+)?([1-4])$/);
+  if (optionMatch) {
+    const option = parseInt(optionMatch[1]);
+    const periods = ['last_30', 'last_90', 'last_180', 'last_365'];
+    return { isPeriodChoice: true, period: periods[option - 1] };
+  }
+  
+  // "Últimos X dias"
+  const daysMatch = normalizedQuery.match(/(?:últimos?|last)\s*(\d+)\s*dias?/);
+  if (daysMatch) {
+    const days = parseInt(daysMatch[1]);
+    if (days <= 30) return { isPeriodChoice: true, period: 'last_30' };
+    if (days <= 90) return { isPeriodChoice: true, period: 'last_90' };
+    if (days <= 180) return { isPeriodChoice: true, period: 'last_180' };
+    return { isPeriodChoice: true, period: 'last_365' };
+  }
+  
+  // "Ano XXXX"
+  const yearMatch = normalizedQuery.match(/(?:ano\s+)?(\d{4})/);
+  if (yearMatch) {
+    const year = parseInt(yearMatch[1]);
+    if (year >= 2000 && year <= 2030) {
+      return { isPeriodChoice: true, period: 'year', year };
+    }
+  }
+  
+  // "Todos" / "Listar todos"
+  if (/todos?\s*(?:os\s+)?(?:documentos?)?/i.test(normalizedQuery)) {
+    return { isPeriodChoice: true, period: 'all' };
+  }
+  
+  return { isPeriodChoice: false };
 }
 
 /**
@@ -224,6 +300,164 @@ async function readDocument(
 
   } catch (error) {
     console.error('[bakery-chat] Erro ao ler documento:', error);
+    return null;
+  }
+}
+
+/**
+ * Busca períodos de data disponíveis para o projeto
+ */
+async function fetchDateRanges(projectFilter: string | null): Promise<any> {
+  const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+  const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+  
+  if (!bakeryUrl || !bakeryKey) {
+    console.error('[bakery-chat] Credenciais do Bakery não configuradas');
+    return null;
+  }
+
+  const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+  try {
+    let query = bakeryClient
+      .from('stg_docs_embedded')
+      .select('created_at');
+
+    if (projectFilter) {
+      query = query.ilike('projeto_guess', `%${projectFilter}%`);
+    }
+
+    const { data: docs, error } = await query;
+
+    if (error) {
+      console.error('[bakery-chat] Erro ao calcular períodos:', error);
+      return null;
+    }
+
+    const now = new Date();
+    const totalDocs = docs?.length || 0;
+
+    // Calcular quantos docs em cada período
+    const periods = {
+      last_30: 0,
+      last_90: 0,
+      last_180: 0,
+      last_365: 0
+    };
+
+    // Agrupar por ano
+    const years: Record<number, number> = {};
+
+    docs?.forEach(doc => {
+      const docDate = new Date(doc.created_at);
+      const diffDays = Math.floor((now.getTime() - docDate.getTime()) / (1000 * 60 * 60 * 24));
+      const docYear = docDate.getFullYear();
+      
+      if (diffDays <= 30) periods.last_30++;
+      if (diffDays <= 90) periods.last_90++;
+      if (diffDays <= 180) periods.last_180++;
+      if (diffDays <= 365) periods.last_365++;
+      
+      years[docYear] = (years[docYear] || 0) + 1;
+    });
+
+    // Ordenar anos do mais recente para o mais antigo
+    const sortedYears = Object.entries(years)
+      .sort((a, b) => Number(b[0]) - Number(a[0]))
+      .map(([year, count]) => ({ year: Number(year), count }));
+
+    return {
+      totalDocuments: totalDocs,
+      periods: [
+        { label: 'Últimos 30 dias', value: 'last_30', count: periods.last_30 },
+        { label: 'Últimos 90 dias', value: 'last_90', count: periods.last_90 },
+        { label: 'Últimos 6 meses', value: 'last_180', count: periods.last_180 },
+        { label: 'Último ano', value: 'last_365', count: periods.last_365 },
+      ],
+      years: sortedYears
+    };
+  } catch (error) {
+    console.error('[bakery-chat] Erro ao buscar períodos:', error);
+    return null;
+  }
+}
+
+/**
+ * Busca documentos por período de data
+ */
+async function fetchDocumentsByDate(
+  projectFilter: string | null,
+  dateRange: string,
+  year?: number,
+  page: number = 1,
+  pageSize: number = 20
+): Promise<any> {
+  const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+  const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+  
+  if (!bakeryUrl || !bakeryKey) {
+    console.error('[bakery-chat] Credenciais do Bakery não configuradas');
+    return null;
+  }
+
+  const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+  try {
+    let query = bakeryClient
+      .from('stg_docs_embedded')
+      .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
+      .order('created_at', { ascending: false });
+
+    if (projectFilter) {
+      query = query.ilike('projeto_guess', `%${projectFilter}%`);
+    }
+
+    // Aplicar filtro de data
+    const now = new Date();
+    let dateFilterLabel = 'Todos os documentos';
+
+    if (dateRange === 'last_30') {
+      const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      query = query.gte('created_at', cutoff.toISOString());
+      dateFilterLabel = 'Últimos 30 dias';
+    } else if (dateRange === 'last_90') {
+      const cutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      query = query.gte('created_at', cutoff.toISOString());
+      dateFilterLabel = 'Últimos 90 dias';
+    } else if (dateRange === 'last_180') {
+      const cutoff = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
+      query = query.gte('created_at', cutoff.toISOString());
+      dateFilterLabel = 'Últimos 6 meses';
+    } else if (dateRange === 'last_365') {
+      const cutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+      query = query.gte('created_at', cutoff.toISOString());
+      dateFilterLabel = 'Último ano';
+    } else if (dateRange === 'year' && year) {
+      const startOfYear = new Date(year, 0, 1);
+      const endOfYear = new Date(year, 11, 31, 23, 59, 59);
+      query = query.gte('created_at', startOfYear.toISOString()).lte('created_at', endOfYear.toISOString());
+      dateFilterLabel = `Ano ${year}`;
+    }
+
+    // Paginação
+    const offset = (page - 1) * pageSize;
+    query = query.range(offset, offset + pageSize - 1);
+
+    const { data: docs, error } = await query;
+
+    if (error) {
+      console.error('[bakery-chat] Erro ao buscar por data:', error);
+      return null;
+    }
+
+    return {
+      documents: docs || [],
+      dateFilterLabel,
+      page,
+      pageSize
+    };
+  } catch (error) {
+    console.error('[bakery-chat] Erro ao buscar documentos por data:', error);
     return null;
   }
 }
@@ -372,7 +606,7 @@ function formatDocumentsList(data: any, projectName: string | null): string {
       : 'Não encontrei documentos na base de conhecimento.';
   }
 
-  const { documents, totalCount, page, totalPages, action } = data;
+  const { documents, totalCount, page, totalPages, action, dateFilterLabel } = data;
 
   let response = '';
 
@@ -382,6 +616,12 @@ function formatDocumentsList(data: any, projectName: string | null): string {
       : '## Documentos Mais Recentes da Base\n\n';
     
     response += `Aqui estão os **${documents.length}** documentos mais recentes:\n\n`;
+  } else if (dateFilterLabel) {
+    response = projectName 
+      ? `## Documentos do Projeto "${projectName}" - ${dateFilterLabel}\n\n`
+      : `## Documentos da Base - ${dateFilterLabel}\n\n`;
+    
+    response += `Encontrados **${documents.length}** documentos neste período:\n\n`;
   } else {
     response = projectName 
       ? `## Documentos do Projeto "${projectName}"\n\n`
@@ -419,6 +659,41 @@ function formatDocumentsList(data: any, projectName: string | null): string {
   return response;
 }
 
+/**
+ * Gera resposta de fluxo guiado com opções de período
+ */
+function generateDateRangePrompt(data: any, projectName: string | null): string {
+  if (!data) {
+    return 'Não foi possível obter informações sobre os períodos disponíveis.';
+  }
+
+  const { totalDocuments, periods, years } = data;
+
+  let response = projectName 
+    ? `## Documentos do Projeto "${projectName}"\n\n`
+    : '## Navegação por Período\n\n';
+
+  response += `O projeto tem **${totalDocuments}** documentos no total. De qual período você precisa?\n\n`;
+
+  response += `### Opções Rápidas:\n\n`;
+  periods.forEach((period: any, idx: number) => {
+    if (period.count > 0) {
+      response += `${idx + 1}. **${period.label}** (${period.count} documentos)\n`;
+    }
+  });
+
+  if (years && years.length > 0) {
+    response += `\n### Por Ano:\n\n`;
+    years.slice(0, 5).forEach((yearData: any) => {
+      response += `- **${yearData.year}**: ${yearData.count} documentos\n`;
+    });
+  }
+
+  response += `\n---\n*Responda com o número da opção (1-4), um ano específico (ex: "2024"), ou "todos" para ver a lista completa.*`;
+
+  return response;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -432,7 +707,9 @@ serve(async (req) => {
       conversationHistory = [], 
       resultsCount = 0,
       globalStats = null,
-      activeProject = null  // Projeto ativo selecionado pelo usuário
+      activeProject = null,
+      // Novos parâmetros para fluxo guiado
+      guidedFlowState = null  // 'awaiting_period_choice' | null
     } = await req.json();
 
     if (!query || typeof query !== 'string') {
@@ -455,16 +732,57 @@ serve(async (req) => {
     console.log('[bakery-chat] Query:', query.substring(0, 100));
     console.log('[bakery-chat] Documentos no contexto:', documents?.length || 0);
     console.log('[bakery-chat] Projeto ativo:', activeProject);
+    console.log('[bakery-chat] Estado do fluxo guiado:', guidedFlowState);
 
     // ========================================
-    // DETECTAR INTENÇÃO ESPECIAL (lista/recente/contagem/leitura)
+    // DETECTAR INTENÇÕES
     // ========================================
     const wantsList = detectListIntent(query);
     const wantsRecent = detectRecentIntent(query);
     const wantsCount = detectCountIntent(query);
     const readIntent = detectReadIntent(query);
+    const dateNavIntent = detectDateNavigationIntent(query);
+    const periodChoice = detectPeriodChoice(query);
 
-    console.log('[bakery-chat] Intenções detectadas:', { wantsList, wantsRecent, wantsCount, wantsRead: readIntent.wantsRead, fileName: readIntent.fileName });
+    console.log('[bakery-chat] Intenções detectadas:', { 
+      wantsList, 
+      wantsRecent, 
+      wantsCount, 
+      wantsRead: readIntent.wantsRead, 
+      fileName: readIntent.fileName,
+      wantsDateNav: dateNavIntent.wantsDateNav,
+      isPeriodChoice: periodChoice.isPeriodChoice
+    });
+
+    // ========================================
+    // FLUXO GUIADO: Usuário escolheu um período
+    // ========================================
+    if (guidedFlowState === 'awaiting_period_choice' && periodChoice.isPeriodChoice) {
+      console.log('[bakery-chat] Processando escolha de período:', periodChoice);
+      
+      const docsData = await fetchDocumentsByDate(
+        activeProject, 
+        periodChoice.period!, 
+        periodChoice.year,
+        1,
+        30
+      );
+      
+      if (docsData && docsData.documents.length > 0) {
+        const formattedResponse = formatDocumentsList(docsData, activeProject);
+        
+        return new Response(
+          JSON.stringify({
+            success: true,
+            response: formattedResponse,
+            documentData: docsData,
+            intent: 'by_date',
+            guidedFlowState: null // Resetar estado
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     // ========================================
     // LEITURA DE DOCUMENTO ESPECÍFICO
@@ -480,7 +798,7 @@ serve(async (req) => {
           ? new Date(doc.created_at).toLocaleDateString('pt-BR') 
           : 'Data desconhecida';
 
-        let response = `## 📄 ${doc.file_name}\n\n`;
+        let response = `## ${doc.file_name}\n\n`;
         response += `**Informações do Documento:**\n`;
         response += `- **Tipo:** ${doc.tipo_documento || 'Geral'}\n`;
         response += `- **Cliente:** ${doc.cliente_guess || 'N/A'}\n`;
@@ -524,6 +842,30 @@ serve(async (req) => {
             response,
             intent: 'read',
             documentFound: false
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    // ========================================
+    // FLUXO GUIADO: Iniciar navegação por período (quando projeto tem muitos docs)
+    // ========================================
+    if ((wantsList || dateNavIntent.wantsDateNav) && activeProject) {
+      // Buscar informações de períodos
+      const dateRanges = await fetchDateRanges(activeProject);
+      
+      if (dateRanges && dateRanges.totalDocuments > 50) {
+        // Projeto tem muitos documentos, oferecer fluxo guiado
+        const guidedPrompt = generateDateRangePrompt(dateRanges, activeProject);
+        
+        return new Response(
+          JSON.stringify({
+            success: true,
+            response: guidedPrompt,
+            dateRanges,
+            intent: 'date_navigation',
+            guidedFlowState: 'awaiting_period_choice'
           }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
@@ -652,6 +994,7 @@ Se o usuário pedir para:
 - **Listar documentos**: Informe que você pode listar os documentos se ele pedir novamente de forma clara (ex: "listar todos os documentos", "mostrar lista de arquivos")
 - **Documento mais recente**: Informe que você pode buscar o documento mais recente (ex: "qual é o documento mais recente?")
 - **Contagem total**: Use as ESTATÍSTICAS GLOBAIS acima para informar a contagem correta
+- **Documentos por período**: Sugira ao usuário filtrar por período (ex: "últimos 30 dias", "ano 2024")
 
 ${activeProject 
   ? `Responda a pergunta do usuário focando EXCLUSIVAMENTE no projeto "${activeProject}". Use as informações dos documentos acima.`

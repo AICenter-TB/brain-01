@@ -12,6 +12,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
  * - action: "list" - Lista documentos com filtros
  * - action: "recent" - Retorna os N documentos mais recentes
  * - action: "stats" - Retorna estatísticas do projeto
+ * - action: "read" - Lê conteúdo completo de um documento
+ * - action: "date_ranges" - Retorna períodos de data disponíveis (para fluxo guiado)
+ * - action: "by_date" - Busca documentos por período de data
  */
 
 const corsHeaders = {
@@ -25,7 +28,7 @@ const corsHeaders = {
 };
 
 interface DocumentListParams {
-  action: 'list' | 'recent' | 'stats' | 'read';
+  action: 'list' | 'recent' | 'stats' | 'read' | 'date_ranges' | 'by_date';
   projectFilter?: string | null;
   clientFilter?: string | null;
   typeFilter?: string | null;
@@ -37,6 +40,9 @@ interface DocumentListParams {
   // Para action: 'read'
   fileName?: string;
   itemId?: string;
+  // Para action: 'by_date'
+  dateRange?: 'last_30' | 'last_90' | 'last_180' | 'last_365' | 'year' | 'all';
+  year?: number;
 }
 
 serve(async (req) => {
@@ -57,10 +63,12 @@ serve(async (req) => {
       pageSize = 50,
       limit = 10,
       fileName = null,
-      itemId = null
+      itemId = null,
+      dateRange = null,
+      year = null
     } = params;
 
-    console.log('[bakery-documents] Request:', { action, projectFilter, clientFilter, typeFilter, sortBy, sortOrder, page, pageSize, fileName, itemId });
+    console.log('[bakery-documents] Request:', { action, projectFilter, clientFilter, typeFilter, sortBy, sortOrder, page, pageSize, fileName, itemId, dateRange, year });
 
     // Validar variáveis de ambiente
     const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
@@ -75,6 +83,193 @@ serve(async (req) => {
     }
 
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+    // ========================================
+    // ACTION: DATE_RANGES - Retorna períodos disponíveis para fluxo guiado
+    // ========================================
+    if (action === 'date_ranges') {
+      console.log('[bakery-documents] Calculando períodos de data...');
+      
+      let query = bakeryClient
+        .from('stg_docs_embedded')
+        .select('created_at');
+
+      if (projectFilter) {
+        query = query.ilike('projeto_guess', `%${projectFilter}%`);
+      }
+      if (clientFilter) {
+        query = query.ilike('cliente_guess', `%${clientFilter}%`);
+      }
+
+      const { data: docs, error } = await query;
+
+      if (error) {
+        console.error('[bakery-documents] Erro ao calcular períodos:', error);
+        throw error;
+      }
+
+      const now = new Date();
+      const totalDocs = docs?.length || 0;
+
+      // Calcular quantos docs em cada período
+      const periods = {
+        last_30: 0,
+        last_90: 0,
+        last_180: 0,
+        last_365: 0
+      };
+
+      // Agrupar por ano
+      const years: Record<number, number> = {};
+
+      docs?.forEach(doc => {
+        const docDate = new Date(doc.created_at);
+        const diffDays = Math.floor((now.getTime() - docDate.getTime()) / (1000 * 60 * 60 * 24));
+        const docYear = docDate.getFullYear();
+        
+        if (diffDays <= 30) periods.last_30++;
+        if (diffDays <= 90) periods.last_90++;
+        if (diffDays <= 180) periods.last_180++;
+        if (diffDays <= 365) periods.last_365++;
+        
+        years[docYear] = (years[docYear] || 0) + 1;
+      });
+
+      // Ordenar anos do mais recente para o mais antigo
+      const sortedYears = Object.entries(years)
+        .sort((a, b) => Number(b[0]) - Number(a[0]))
+        .map(([year, count]) => ({ year: Number(year), count }));
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          action: 'date_ranges',
+          totalDocuments: totalDocs,
+          projectFilter,
+          clientFilter,
+          periods: [
+            { label: 'Últimos 30 dias', value: 'last_30', count: periods.last_30 },
+            { label: 'Últimos 90 dias', value: 'last_90', count: periods.last_90 },
+            { label: 'Últimos 6 meses', value: 'last_180', count: periods.last_180 },
+            { label: 'Último ano', value: 'last_365', count: periods.last_365 },
+          ],
+          years: sortedYears
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // ========================================
+    // ACTION: BY_DATE - Busca documentos por período
+    // ========================================
+    if (action === 'by_date') {
+      console.log('[bakery-documents] Buscando documentos por período:', { dateRange, year });
+      
+      let query = bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at, updated_at')
+        .order('created_at', { ascending: false });
+
+      if (projectFilter) {
+        query = query.ilike('projeto_guess', `%${projectFilter}%`);
+      }
+      if (clientFilter) {
+        query = query.ilike('cliente_guess', `%${clientFilter}%`);
+      }
+
+      // Aplicar filtro de data
+      const now = new Date();
+      let dateFilterLabel = 'Todos os documentos';
+
+      if (dateRange === 'last_30') {
+        const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        query = query.gte('created_at', cutoff.toISOString());
+        dateFilterLabel = 'Últimos 30 dias';
+      } else if (dateRange === 'last_90') {
+        const cutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        query = query.gte('created_at', cutoff.toISOString());
+        dateFilterLabel = 'Últimos 90 dias';
+      } else if (dateRange === 'last_180') {
+        const cutoff = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
+        query = query.gte('created_at', cutoff.toISOString());
+        dateFilterLabel = 'Últimos 6 meses';
+      } else if (dateRange === 'last_365') {
+        const cutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+        query = query.gte('created_at', cutoff.toISOString());
+        dateFilterLabel = 'Último ano';
+      } else if (dateRange === 'year' && year) {
+        const startOfYear = new Date(year, 0, 1);
+        const endOfYear = new Date(year, 11, 31, 23, 59, 59);
+        query = query.gte('created_at', startOfYear.toISOString()).lte('created_at', endOfYear.toISOString());
+        dateFilterLabel = `Ano ${year}`;
+      }
+
+      // Paginação
+      const offset = (page - 1) * pageSize;
+      query = query.range(offset, offset + pageSize - 1);
+
+      const { data: docs, error } = await query;
+
+      if (error) {
+        console.error('[bakery-documents] Erro ao buscar por data:', error);
+        throw error;
+      }
+
+      // Também contar total
+      let countQuery = bakeryClient
+        .from('stg_docs_embedded')
+        .select('*', { count: 'exact', head: true });
+
+      if (projectFilter) {
+        countQuery = countQuery.ilike('projeto_guess', `%${projectFilter}%`);
+      }
+      if (clientFilter) {
+        countQuery = countQuery.ilike('cliente_guess', `%${clientFilter}%`);
+      }
+      if (dateRange === 'last_30') {
+        const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        countQuery = countQuery.gte('created_at', cutoff.toISOString());
+      } else if (dateRange === 'last_90') {
+        const cutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        countQuery = countQuery.gte('created_at', cutoff.toISOString());
+      } else if (dateRange === 'last_180') {
+        const cutoff = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
+        countQuery = countQuery.gte('created_at', cutoff.toISOString());
+      } else if (dateRange === 'last_365') {
+        const cutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+        countQuery = countQuery.gte('created_at', cutoff.toISOString());
+      } else if (dateRange === 'year' && year) {
+        const startOfYear = new Date(year, 0, 1);
+        const endOfYear = new Date(year, 11, 31, 23, 59, 59);
+        countQuery = countQuery.gte('created_at', startOfYear.toISOString()).lte('created_at', endOfYear.toISOString());
+      }
+
+      const { count: totalCount } = await countQuery;
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          action: 'by_date',
+          documents: docs || [],
+          pagination: {
+            page,
+            pageSize,
+            totalCount: totalCount || docs?.length || 0,
+            totalPages: Math.ceil((totalCount || docs?.length || 0) / pageSize),
+            hasNext: page < Math.ceil((totalCount || 0) / pageSize),
+            hasPrev: page > 1
+          },
+          filters: {
+            projectFilter,
+            clientFilter,
+            dateRange,
+            year,
+            dateFilterLabel
+          }
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // ========================================
     // ACTION: READ - Ler conteúdo de um documento específico
