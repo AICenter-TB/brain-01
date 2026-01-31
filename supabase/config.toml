@@ -1,5 +1,8 @@
 project_id = "dmlbkuaohfxhresubrgo"
 
+[functions.bakery-catalog]
+verify_jwt = false
+
 [functions.bakery-search]
 verify_jwt = false
 

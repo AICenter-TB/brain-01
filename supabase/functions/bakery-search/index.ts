@@ -32,7 +32,13 @@ serve(async (req) => {
   }
 
   try {
-    const { query, matchCount = 50, includeGlobalStats = true } = await req.json();
+    const { 
+      query, 
+      matchCount = 50, 
+      includeGlobalStats = true,
+      projectFilter = null,  // NOVO: filtrar por projeto específico
+      clientFilter = null    // NOVO: filtrar por cliente específico
+    } = await req.json();
 
     if (!query || typeof query !== 'string') {
       return new Response(
@@ -47,7 +53,9 @@ serve(async (req) => {
     console.log('[bakery-search] Iniciando busca RAG:', { 
       queryLength: sanitizedQuery.length, 
       matchCount,
-      includeGlobalStats
+      includeGlobalStats,
+      projectFilter,
+      clientFilter
     });
 
     // Validar variáveis de ambiente
@@ -108,6 +116,55 @@ serve(async (req) => {
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
     // ========================================
+    // PASSO 2.5: Se houver filtro de projeto/cliente, buscar item_ids relevantes
+    // ========================================
+    let targetItemIds: string[] | null = null;
+    
+    if (projectFilter || clientFilter) {
+      console.log('[bakery-search] Aplicando filtros de projeto/cliente:', { projectFilter, clientFilter });
+      
+      let filterQuery = bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id');
+      
+      if (projectFilter) {
+        filterQuery = filterQuery.ilike('projeto_guess', `%${projectFilter}%`);
+      }
+      
+      if (clientFilter) {
+        filterQuery = filterQuery.ilike('cliente_guess', `%${clientFilter}%`);
+      }
+      
+      const { data: filteredDocs, error: filterError } = await filterQuery;
+      
+      if (filterError) {
+        console.error('[bakery-search] Erro ao aplicar filtros:', filterError);
+      } else if (filteredDocs && filteredDocs.length > 0) {
+        targetItemIds = [...new Set(filteredDocs.map((d: any) => d.item_id))];
+        console.log('[bakery-search] Filtro aplicado, documentos alvo:', targetItemIds.length);
+      } else {
+        console.log('[bakery-search] Nenhum documento encontrado com os filtros');
+        // Retornar resposta vazia se filtro não encontrou nada
+        return new Response(
+          JSON.stringify({ 
+            success: true, 
+            results: [],
+            documents: [],
+            stats: {
+              totalChunks: 0,
+              uniqueDocuments: 0,
+              query: sanitizedQuery.slice(0, 100),
+              projectFilter,
+              clientFilter
+            },
+            globalStats: { totalDocuments: 0, uniqueClients: [], uniqueProjects: [] }
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    // ========================================
     // PASSO 3: Busca Vetorial por Similaridade de Cosseno
     // ========================================
     console.log('[bakery-search] Executando busca vetorial em stg_chunks_embedded...');
@@ -132,9 +189,8 @@ serve(async (req) => {
     if (chunksError) {
       console.log('[bakery-search] RPC não disponível, usando query direta...', chunksError.message);
       
-      // Query direta na tabela de chunks
-      // Nota: sem índice HNSW, isso será mais lento em bases grandes
-      const { data: directChunks, error: directError } = await bakeryClient
+      // Query direta na tabela de chunks COM filtro de item_ids se disponível
+      let directQuery = bakeryClient
         .from('stg_chunks_embedded')
         .select(`
           id,
@@ -146,17 +202,27 @@ serve(async (req) => {
           word_count,
           metadata
         `)
-        .not('embedding', 'is', null)
-        .limit(matchCount * 2);
+        .not('embedding', 'is', null);
+      
+      // Aplicar filtro de item_ids se temos projeto/cliente selecionado
+      if (targetItemIds && targetItemIds.length > 0) {
+        directQuery = directQuery.in('item_id', targetItemIds);
+      }
+      
+      const { data: directChunks, error: directError } = await directQuery.limit(matchCount * 2);
 
       if (directError) {
         console.error('[bakery-search] Erro na query direta:', directError);
         
         // Fallback: buscar direto nos documentos
-        return await fallbackDocumentSearch(bakeryClient, sanitizedQuery, matchCount, corsHeaders);
+        return await fallbackDocumentSearch(bakeryClient, sanitizedQuery, matchCount, corsHeaders, projectFilter, clientFilter);
       }
 
       searchResults = directChunks;
+    } else if (targetItemIds && targetItemIds.length > 0 && searchResults) {
+      // Se RPC funcionou mas temos filtro, filtrar resultados
+      searchResults = searchResults.filter((chunk: any) => targetItemIds!.includes(chunk.item_id));
+      console.log('[bakery-search] Resultados filtrados por projeto:', searchResults.length);
     }
 
     // ========================================
@@ -327,7 +393,9 @@ serve(async (req) => {
         stats: {
           totalChunks: enrichedResults.length,
           uniqueDocuments: sortedDocuments.length,
-          query: sanitizedQuery.slice(0, 100)
+          query: sanitizedQuery.slice(0, 100),
+          projectFilter,
+          clientFilter
         },
         globalStats
       }),
@@ -354,7 +422,9 @@ async function fallbackDocumentSearch(
   client: any, 
   query: string, 
   limit: number,
-  corsHeaders: Record<string, string>
+  corsHeaders: Record<string, string>,
+  projectFilter?: string | null,
+  clientFilter?: string | null
 ) {
   console.log('[bakery-search] Executando fallback de busca textual...');
 
@@ -382,8 +452,17 @@ async function fallbackDocumentSearch(
       word_count
     `);
 
-  // Busca por termos em múltiplos campos
-  if (searchTerms.length > 0) {
+  // Aplicar filtros de projeto/cliente se fornecidos
+  if (projectFilter) {
+    queryBuilder = queryBuilder.ilike('projeto_guess', `%${projectFilter}%`);
+  }
+  
+  if (clientFilter) {
+    queryBuilder = queryBuilder.ilike('cliente_guess', `%${clientFilter}%`);
+  }
+
+  // Busca por termos em múltiplos campos (apenas se não houver filtro de projeto)
+  if (searchTerms.length > 0 && !projectFilter && !clientFilter) {
     const patterns = searchTerms.map(term => `%${term}%`);
     const orConditions = patterns.map(p => 
       `clean_text.ilike.${p},file_name.ilike.${p},cliente_guess.ilike.${p},projeto_guess.ilike.${p},tags.ilike.${p}`
@@ -427,7 +506,9 @@ async function fallbackDocumentSearch(
       stats: {
         totalChunks: results.length,
         uniqueDocuments: results.length,
-        source: 'text_fallback'
+        source: 'text_fallback',
+        projectFilter,
+        clientFilter
       }
     }),
     { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

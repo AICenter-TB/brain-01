@@ -72,7 +72,8 @@ serve(async (req) => {
       documents = [], 
       conversationHistory = [], 
       resultsCount = 0,
-      globalStats = null 
+      globalStats = null,
+      activeProject = null  // NOVO: projeto ativo selecionado pelo usuário
     } = await req.json();
 
     if (!query || typeof query !== 'string') {
@@ -99,6 +100,21 @@ serve(async (req) => {
     // Construir contexto estruturado
     // ========================================
     let structuredContext = '';
+
+    // Seção de projeto ativo (se selecionado)
+    let activeProjectSection = '';
+    if (activeProject) {
+      activeProjectSection = `
+## 🎯 CONTEXTO ESPECÍFICO DO PROJETO: ${activeProject}
+
+**IMPORTANTE:** O usuário está focado especificamente no projeto "${activeProject}".
+Todos os documentos abaixo são relacionados a este projeto específico.
+Responda com foco total neste projeto, não misture com outros projetos.
+
+---
+`;
+      console.log('[bakery-chat] Contexto de projeto ativo:', activeProject);
+    }
 
     // Adicionar estatísticas globais se disponíveis
     let globalStatsSection = '';
@@ -150,17 +166,20 @@ ${docInfo.tags ? `- **Tags:** ${docInfo.tags}` : ''}`;
         role: 'system',
         content: `${SYSTEM_PROMPT}
 
+${activeProjectSection}
 ${globalStatsSection}
 
 ## DOCUMENTOS RELEVANTES PARA ESTA CONSULTA
 
-Foram encontrados **${resultsCount}** fragmentos relevantes em **${documents?.length || 0}** documentos (de um total de ${globalStats?.totalDocuments || 'N/A'} documentos na base).
+${activeProject ? `📁 **Projeto Selecionado:** ${activeProject}\n\n` : ''}Foram encontrados **${resultsCount}** fragmentos relevantes em **${documents?.length || 0}** documentos${activeProject ? ` do projeto "${activeProject}"` : ''} (de um total de ${globalStats?.totalDocuments || 'N/A'} documentos na base).
 
 ${structuredContext || 'Nenhum documento encontrado para esta consulta.'}
 
 ---
 
-Responda a pergunta do usuário com base APENAS nas informações acima. Para perguntas de contagem, use as ESTATÍSTICAS GLOBAIS.`
+${activeProject 
+  ? `Responda a pergunta do usuário focando EXCLUSIVAMENTE no projeto "${activeProject}". Use as informações dos documentos acima.`
+  : 'Responda a pergunta do usuário com base APENAS nas informações acima. Para perguntas de contagem, use as ESTATÍSTICAS GLOBAIS.'}`
       }
     ];
 
