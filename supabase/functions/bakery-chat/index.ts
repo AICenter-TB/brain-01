@@ -46,6 +46,14 @@ const COUNT_PATTERNS = [
   /how\s+many\s+(documents?|files?)/i,
 ];
 
+// Padrões para detectar intenção de LEITURA de documento específico
+const READ_PATTERNS = [
+  /(?:ler|leia|abrir|abra|mostrar|mostra|ver|veja|exibir|exiba|conteúdo\s+(?:do|da)|o\s+que\s+(?:diz|tem|contém))\s+(?:o\s+)?(?:documento|arquivo|doc)?\s*["""']?([^"""'\n]+)["""']?/i,
+  /(?:me\s+)?(?:mostr[ae]|exib[ae]|le[ri]a?)\s+(?:o\s+)?(?:conteúdo\s+(?:do|da)\s+)?["""']?([^"""'\n]+\.(?:pdf|docx?|pptx?|xlsx?|txt|md))["""']?/i,
+  /(?:qual|quais?)\s+(?:é|são)\s+(?:o\s+)?(?:conteúdo|texto)\s+(?:do|da)\s+["""']?([^"""'\n]+)["""']?/i,
+  /["""']([^"""'\n]+\.(?:pdf|docx?|pptx?|xlsx?|txt|md))["""']\s*(?:\?|$)/i,
+];
+
 // Prompt do sistema otimizado para RAG
 const SYSTEM_PROMPT = `Você é um assistente especializado da base de conhecimento "The Bakery", uma consultoria de inovação. Seu papel é ajudar usuários a encontrar e entender informações dos documentos internos da empresa.
 
@@ -104,6 +112,120 @@ function detectRecentIntent(query: string): boolean {
  */
 function detectCountIntent(query: string): boolean {
   return COUNT_PATTERNS.some(pattern => pattern.test(query));
+}
+
+/**
+ * Detecta se a query quer LER um documento específico e extrai o nome do arquivo
+ */
+function detectReadIntent(query: string): { wantsRead: boolean; fileName: string | null } {
+  for (const pattern of READ_PATTERNS) {
+    const match = query.match(pattern);
+    if (match) {
+      // Extrair nome do arquivo do grupo de captura ou do match completo
+      let fileName = match[1] || match[0];
+      // Limpar o nome
+      fileName = fileName.replace(/^(o\s+)?(documento|arquivo|doc)\s+/i, '').trim();
+      fileName = fileName.replace(/^["""']|["""']$/g, '').trim();
+      
+      if (fileName && fileName.length > 2) {
+        console.log('[bakery-chat] Documento detectado para leitura:', fileName);
+        return { wantsRead: true, fileName };
+      }
+    }
+  }
+  return { wantsRead: false, fileName: null };
+}
+
+/**
+ * Busca e lê o conteúdo de um documento específico
+ */
+async function readDocument(
+  fileName: string,
+  projectFilter: string | null
+): Promise<any> {
+  const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+  const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+  
+  if (!bakeryUrl || !bakeryKey) {
+    console.error('[bakery-chat] Credenciais do Bakery não configuradas');
+    return null;
+  }
+
+  const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+  try {
+    console.log('[bakery-chat] Lendo documento:', fileName);
+    
+    // Buscar todos os chunks do documento para reconstruir o conteúdo
+    let query = bakeryClient
+      .from('stg_docs_embedded')
+      .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, word_count, text_chunk, chunk_index, created_at')
+      .ilike('file_name', `%${fileName}%`);
+
+    if (projectFilter) {
+      query = query.ilike('projeto_guess', `%${projectFilter}%`);
+    }
+
+    const { data: chunks, error } = await query.order('chunk_index', { ascending: true });
+
+    if (error) {
+      console.error('[bakery-chat] Erro ao ler documento:', error);
+      return null;
+    }
+
+    if (!chunks || chunks.length === 0) {
+      return { found: false, fileName };
+    }
+
+    // Agrupar chunks por item_id
+    const documentGroups: Record<string, any> = {};
+    
+    for (const chunk of chunks) {
+      const id = chunk.item_id;
+      if (!documentGroups[id]) {
+        documentGroups[id] = {
+          item_id: id,
+          file_name: chunk.file_name,
+          file_ext: chunk.file_ext,
+          path_full: chunk.path_full,
+          tipo_documento: chunk.tipo_documento,
+          cliente_guess: chunk.cliente_guess,
+          projeto_guess: chunk.projeto_guess,
+          word_count: chunk.word_count,
+          created_at: chunk.created_at,
+          chunks: []
+        };
+      }
+      documentGroups[id].chunks.push({
+        index: chunk.chunk_index,
+        text: chunk.text_chunk
+      });
+    }
+
+    // Reconstruir conteúdo completo
+    const documents = Object.values(documentGroups).map((doc: any) => {
+      const sortedChunks = doc.chunks.sort((a: any, b: any) => (a.index || 0) - (b.index || 0));
+      const fullContent = sortedChunks.map((c: any) => c.text || '').join('\n\n');
+      
+      return {
+        ...doc,
+        fullContent,
+        chunkCount: sortedChunks.length,
+        chunks: undefined // Remover chunks do retorno para economizar payload
+      };
+    });
+
+    // Retornar o documento mais relevante (primeiro match)
+    return {
+      found: true,
+      document: documents[0],
+      alternativeCount: documents.length - 1
+    };
+
+  } catch (error) {
+    console.error('[bakery-chat] Erro ao ler documento:', error);
+    return null;
+  }
 }
 
 /**
@@ -335,13 +457,78 @@ serve(async (req) => {
     console.log('[bakery-chat] Projeto ativo:', activeProject);
 
     // ========================================
-    // DETECTAR INTENÇÃO ESPECIAL (lista/recente/contagem)
+    // DETECTAR INTENÇÃO ESPECIAL (lista/recente/contagem/leitura)
     // ========================================
     const wantsList = detectListIntent(query);
     const wantsRecent = detectRecentIntent(query);
     const wantsCount = detectCountIntent(query);
+    const readIntent = detectReadIntent(query);
 
-    console.log('[bakery-chat] Intenções detectadas:', { wantsList, wantsRecent, wantsCount });
+    console.log('[bakery-chat] Intenções detectadas:', { wantsList, wantsRecent, wantsCount, wantsRead: readIntent.wantsRead, fileName: readIntent.fileName });
+
+    // ========================================
+    // LEITURA DE DOCUMENTO ESPECÍFICO
+    // ========================================
+    if (readIntent.wantsRead && readIntent.fileName) {
+      console.log('[bakery-chat] Tentando ler documento:', readIntent.fileName);
+      
+      const docData = await readDocument(readIntent.fileName, activeProject);
+      
+      if (docData?.found && docData.document) {
+        const doc = docData.document;
+        const date = doc.created_at 
+          ? new Date(doc.created_at).toLocaleDateString('pt-BR') 
+          : 'Data desconhecida';
+
+        let response = `## 📄 ${doc.file_name}\n\n`;
+        response += `**Informações do Documento:**\n`;
+        response += `- **Tipo:** ${doc.tipo_documento || 'Geral'}\n`;
+        response += `- **Cliente:** ${doc.cliente_guess || 'N/A'}\n`;
+        response += `- **Projeto:** ${doc.projeto_guess || 'N/A'}\n`;
+        response += `- **Palavras:** ${(doc.word_count || 0).toLocaleString()}\n`;
+        response += `- **Data:** ${date}\n`;
+        response += `- **Caminho:** ${doc.path_full || 'N/A'}\n\n`;
+        response += `---\n\n`;
+        response += `### Conteúdo do Documento\n\n`;
+        
+        // Limitar conteúdo para não estourar o response
+        const content = doc.fullContent || '';
+        const maxChars = 15000;
+        if (content.length > maxChars) {
+          response += content.slice(0, maxChars);
+          response += `\n\n---\n*[Documento truncado - mostrando ${maxChars.toLocaleString()} de ${content.length.toLocaleString()} caracteres]*`;
+        } else {
+          response += content;
+        }
+
+        if (docData.alternativeCount > 0) {
+          response += `\n\n---\n*Encontrados ${docData.alternativeCount + 1} documentos com nome similar. Mostrando o mais recente.*`;
+        }
+
+        return new Response(
+          JSON.stringify({ 
+            success: true, 
+            response,
+            documentData: doc,
+            intent: 'read'
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } else {
+        // Documento não encontrado
+        const response = `Não consegui encontrar o documento **"${readIntent.fileName}"**${activeProject ? ` no projeto "${activeProject}"` : ''}.\n\nVerifique se o nome está correto ou tente buscar por palavras-chave do documento.`;
+        
+        return new Response(
+          JSON.stringify({ 
+            success: true, 
+            response,
+            intent: 'read',
+            documentFound: false
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     // Se o usuário quer listar ou ver recentes, buscar diretamente do banco
     if (wantsList || wantsRecent) {
@@ -354,8 +541,7 @@ serve(async (req) => {
         const formattedResponse = formatDocumentsList(docData, activeProject);
         
         return new Response(
-          JSON.stringify({ 
-            success: true, 
+          JSON.stringify({
             response: formattedResponse,
             documentData: docData,
             intent: action
