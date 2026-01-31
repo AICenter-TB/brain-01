@@ -1,5 +1,6 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 /**
  * bakery-chat - Orquestrador inteligente para busca na base de conhecimento Bakery
@@ -31,12 +32,14 @@ const corsHeaders = {
 const LIST_ALL_NAMES_PATTERNS = [
   /(?:trazer?|mostrar?|listar?|exibir?)\s+(?:pra\s+mim\s+)?(?:o\s+)?nome\s+(?:de\s+)?(?:todos?|os\s+\d+)/i,
   /(?:trazer?|mostrar?|listar?|exibir?)\s+(?:pra\s+mim\s+)?(?:os\s+)?\d+\s+nomes?/i,
+  /\b(?:os\s+)?\d+\s+nomes?\b/i,
   /(?:todos?\s+)?(?:os\s+)?nomes?\s+(?:dos?\s+)?(?:\d+\s+)?(?:documentos?|arquivos?)/i,
   /(?:nome\s+de\s+)?todos?\s+(?:os\s+)?(?:\d+\s+)?(?:documentos?|arquivos?)/i,
   /lista(?:r)?\s+(?:todos?\s+)?(?:os\s+)?(?:\d+\s+)?nomes?/i,
   /(?:cada|todo)\s+(?:um\s+)?(?:dos?\s+)?(?:documento|arquivo)/i,
   /os\s+\d+\s+nomes?\s+(?:dos?\s+)?(?:documentos?|arquivos?)/i,
   /nomes?\s+dos?\s+\d+\s+(?:documentos?|arquivos?)/i,
+  /\bnomes?\s+dos?\s+\d+\b/i,
   /trazer?\s+(?:pra\s+mim\s+)?(?:os\s+)?\d+\s+(?:documentos?|arquivos?)/i,
 ];
 
@@ -154,6 +157,48 @@ Quando citar um documento, use o formato:
  */
 function detectListAllNamesIntent(query: string): boolean {
   return LIST_ALL_NAMES_PATTERNS.some(pattern => pattern.test(query));
+}
+
+/**
+ * Extrai número da página do texto (ex: "página 2", "page 3")
+ */
+function extractPageNumber(query: string): number | null {
+  const match = query.match(/\b(?:p[aá]gina|page)\s*(\d{1,4})\b/i);
+  if (!match?.[1]) return null;
+  const page = Number(match[1]);
+  if (!Number.isFinite(page) || page < 1) return null;
+  return page;
+}
+
+/**
+ * PostgREST tem limite padrão de 1000 linhas por request.
+ * Para garantir listagens completas (ex.: view pode ter várias linhas por documento), paginamos.
+ */
+async function fetchAllRowsPaginated(
+  queryBuilder: any,
+  pageSize: number = 1000,
+  maxPages: number = 50
+): Promise<any[]> {
+  const rows: any[] = [];
+
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const to = from + pageSize - 1;
+    const { data, error } = await queryBuilder.range(from, to);
+
+    if (error) {
+      throw error;
+    }
+
+    const batch = data || [];
+    rows.push(...batch);
+
+    if (batch.length < pageSize) {
+      break;
+    }
+  }
+
+  return rows;
 }
 
 /**
@@ -512,7 +557,9 @@ async function fetchDocumentsByDate(
  * Retorna lista completa de nomes agrupados (sem duplicatas de chunks)
  */
 async function fetchAllDocumentNames(
-  projectFilter: string | null
+  projectFilter: string | null,
+  page: number = 1,
+  pageSize: number = 200
 ): Promise<any> {
   const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
   const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
@@ -530,20 +577,20 @@ async function fetchAllDocumentNames(
     // Usar a view que já agrupa documentos únicos
     let query = bakeryClient
       .from('vw_project_documents')
-      .select('item_id, file_name, tipo_documento, projeto, cliente, word_count, data_formatada, ano, mes')
+      .select('item_id, file_name, tipo_documento, projeto, cliente, word_count, data_formatada, ano, mes, created_at')
       .order('created_at', { ascending: false });
 
     if (projectFilter) {
       query = query.ilike('projeto', `%${projectFilter}%`);
     }
 
-    // Remover limite para trazer TODOS
-    const { data: docs, error } = await query;
-
-    if (error) {
-      console.error('[bakery-chat] Erro ao buscar nomes via view:', error);
-      // Fallback para tabela original se view não existir
-      return await fetchAllDocumentNamesFallback(projectFilter, bakeryClient);
+    // PostgREST limita a 1000 linhas por request; buscar em páginas.
+    let docs: any[] = [];
+    try {
+      docs = await fetchAllRowsPaginated(query, 1000, 100);
+    } catch (e) {
+      console.error('[bakery-chat] Erro ao buscar nomes via view (paginado):', e);
+      return await fetchAllDocumentNamesFallback(projectFilter, bakeryClient, page, pageSize);
     }
 
     // Agrupar por item_id para garantir unicidade (view pode ter linhas por chunk)
@@ -558,9 +605,19 @@ async function fetchAllDocumentNames(
     
     console.log('[bakery-chat] Nomes únicos encontrados:', uniqueList.length);
 
+    const safePageSize = Math.min(Math.max(pageSize, 10), 500);
+    const totalPages = Math.max(1, Math.ceil(uniqueList.length / safePageSize));
+    const safePage = Math.min(Math.max(page, 1), totalPages);
+    const start = (safePage - 1) * safePageSize;
+    const end = start + safePageSize;
+    const pagedDocs = uniqueList.slice(start, end);
+
     return {
-      documents: uniqueList,
+      documents: pagedDocs,
       totalCount: uniqueList.length,
+      page: safePage,
+      pageSize: safePageSize,
+      totalPages,
       action: 'list_all_names'
     };
   } catch (error) {
@@ -574,7 +631,9 @@ async function fetchAllDocumentNames(
  */
 async function fetchAllDocumentNamesFallback(
   projectFilter: string | null,
-  bakeryClient: any
+  bakeryClient: any,
+  page: number = 1,
+  pageSize: number = 200
 ): Promise<any> {
   console.log('[bakery-chat] Usando fallback para buscar nomes...');
   
@@ -587,10 +646,12 @@ async function fetchAllDocumentNamesFallback(
     query = query.ilike('projeto_guess', `%${projectFilter}%`);
   }
 
-  const { data: docs, error } = await query;
-
-  if (error) {
-    console.error('[bakery-chat] Erro no fallback:', error);
+  // Também paginar no fallback para evitar limite de 1000 linhas (stg_docs_embedded tem múltiplos chunks).
+  let docs: any[] = [];
+  try {
+    docs = await fetchAllRowsPaginated(query, 1000, 200);
+  } catch (e) {
+    console.error('[bakery-chat] Erro no fallback (paginado):', e);
     return null;
   }
 
@@ -612,9 +673,19 @@ async function fetchAllDocumentNamesFallback(
 
   const uniqueList = Array.from(uniqueDocs.values());
 
+  const safePageSize = Math.min(Math.max(pageSize, 10), 500);
+  const totalPages = Math.max(1, Math.ceil(uniqueList.length / safePageSize));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const start = (safePage - 1) * safePageSize;
+  const end = start + safePageSize;
+  const pagedDocs = uniqueList.slice(start, end);
+
   return {
-    documents: uniqueList,
+    documents: pagedDocs,
     totalCount: uniqueList.length,
+    page: safePage,
+    pageSize: safePageSize,
+    totalPages,
     action: 'list_all_names'
   };
 }
@@ -773,7 +844,11 @@ function formatDocumentsList(data: any, projectName: string | null): string {
       ? `## Lista Completa de Documentos do Projeto "${projectName}"\n\n`
       : '## Lista Completa de Documentos da Base\n\n';
     
-    response += `Total: **${documents.length}** documentos únicos\n\n`;
+    response += `Total: **${totalCount ?? documents.length}** documentos únicos`;
+    if (page && totalPages) {
+      response += ` — Página **${page}** de **${totalPages}** (mostrando ${documents.length})`;
+    }
+    response += `\n\n`;
     
     // Agrupar por ano para melhor organização
     const byYear: Record<number, any[]> = {};
@@ -800,6 +875,9 @@ function formatDocumentsList(data: any, projectName: string | null): string {
     }
     
     response += `---\n*Para ver o conteúdo de um documento, peça pelo nome.*`;
+    if (totalPages && totalPages > 1) {
+      response += `\n\n*Para continuar, peça: \"página ${Math.min((page || 1) + 1, totalPages)}\".*`;
+    }
     return response;
   }
 
@@ -1017,8 +1095,9 @@ serve(async (req) => {
     // ========================================
     if (wantsAllNames) {
       console.log('[bakery-chat] Usuário quer TODOS os nomes de documentos');
-      
-      const allNamesData = await fetchAllDocumentNames(activeProject);
+
+      const requestedPage = extractPageNumber(query) || 1;
+      const allNamesData = await fetchAllDocumentNames(activeProject, requestedPage, 200);
       
       if (allNamesData && allNamesData.documents.length > 0) {
         const formattedResponse = formatDocumentsList(allNamesData, activeProject);
