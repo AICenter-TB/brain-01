@@ -693,7 +693,7 @@ export function BakeryKnowledgeSearch() {
         
         {/* Messages Area - Expanded */}
         <ScrollArea className="flex-1 px-6" ref={scrollAreaRef}>
-          <div className="py-6 space-y-4 max-w-4xl mx-auto">
+          <div className="py-6 space-y-4 w-full">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center py-12">
                 <div className="mb-6">
@@ -854,7 +854,7 @@ export function BakeryKnowledgeSearch() {
 
         {/* Input Area */}
         <div className="px-6 py-4 border-t border-border bg-card">
-          <div className="flex gap-3 max-w-4xl mx-auto">
+          <div className="flex gap-3 w-full">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
