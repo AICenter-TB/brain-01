@@ -104,7 +104,115 @@ const READ_PATTERNS = [
   /(?:ler|abrir|mostrar|exibir)\s+(?:o\s+)?(?:documento|arquivo)\s+["']?([^"'\n]+)["']?/i,
   /(?:conteúdo|texto)\s+(?:do|da)\s+["']?([^"'\n]+)["']?/i,
   /(?:o\s+que\s+(?:diz|fala|contém))\s+(?:o\s+)?["']?([^"'\n]+)["']?/i,
+  // Pedidos de resumo costumam vir com metadados colados ("Tipo", "Caminho")
+  /(?:resum(?:a|e)|faça\s+um\s+resumo|fazer\s+um\s+resumo)\s*(?:desse|deste|dessa|disto|disso|aqui|:)?\s*([^\n]{3,})/i,
 ];
+
+// Padrões para detectar intenção explícita de resumo
+const SUMMARY_PATTERNS = [
+  /\bresum(?:a|e)\b/i,
+  /\bf(a|á)ça\s+um\s+resumo\b/i,
+  /\bfazer\s+um\s+resumo\b/i,
+  /\bsumariz(?:e|ar)\b/i,
+];
+
+function detectSummaryIntent(query: string): boolean {
+  return SUMMARY_PATTERNS.some((p) => p.test(query));
+}
+
+/**
+ * Extrai um nome de arquivo a partir de mensagens "ricas" (com Tipo/Caminho/backticks).
+ * Ex.: "resuma esse: appjsuto - DRE jul21.pdf - Tipo: relatório - Caminho: `/.../appjsuto - DRE jul21.pdf.pdf`"
+ */
+function extractFileNameFromRichQuery(query: string): string | null {
+  const raw = String(query || '').trim();
+  if (!raw) return null;
+
+  // 1) Se houver Caminho: `...`, pegar o basename
+  const pathMatch = raw.match(/caminho\s*:\s*`([^`]+)`/i);
+  if (pathMatch?.[1]) {
+    const path = pathMatch[1].trim();
+    const parts = path.split('/').filter(Boolean);
+    const base = (parts[parts.length - 1] || '').trim();
+    const cleaned = base.replace(/\.(pdf|docx|pptx|xlsx)\.(pdf|docx|pptx|xlsx)$/i, '.$1'); // remover duplicidade ".pdf.pdf"
+    return cleaned || null;
+  }
+
+  // 2) Se estiver em uma lista enumerada "30. Nome - Tipo: ...", extrair o nome
+  const listItemMatch = raw.match(/\b\d+\.\s*([^\n]+?)(?:\s*-\s*Tipo\s*:|$)/i);
+  if (listItemMatch?.[1]) {
+    const candidate = listItemMatch[1].trim();
+    return candidate || null;
+  }
+
+  // 3) Se houver "- Tipo:" na mesma linha, pegar o que vem antes
+  const beforeType = raw.split(/\s*-\s*Tipo\s*:/i)[0]?.trim();
+  if (beforeType && beforeType.length >= 3) {
+    // remover prefixos comuns
+    const cleaned = beforeType
+      .replace(/^(?:resum(?:a|e)|faça\s+um\s+resumo|fazer\s+um\s+resumo)\s*(?:desse|deste|dessa|disto|disso|aqui|:)?\s*/i, '')
+      .trim();
+    return cleaned || null;
+  }
+
+  return null;
+}
+
+async function summarizeDocumentWithOpenAI(params: {
+  openAIKey: string;
+  fileName: string;
+  content: string;
+  language: 'pt-BR' | 'en-US';
+}): Promise<string> {
+  const { openAIKey, fileName, content, language } = params;
+
+  const safeContent = (content || '').slice(0, 30000); // proteger payload
+  const promptLanguage = language === 'pt-BR' ? 'Português (Brasil)' : 'English';
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${openAIKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      temperature: 0.2,
+      messages: [
+        {
+          role: 'system',
+          content:
+            `You are a precise assistant. Summarize the provided document content. ` +
+            `Answer in ${promptLanguage}. ` +
+            `Do not invent facts. If the content is incomplete/truncated, say so clearly. ` +
+            `Format:
+1) Executive summary (3-6 bullets)
+2) Key numbers & dates (bullets, only if present)
+3) Risks / Open questions (bullets)
+4) Suggested next steps (bullets)`
+        },
+        {
+          role: 'user',
+          content: `Document: ${fileName}\n\nContent:\n${safeContent}`,
+        },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    console.error('[bakery-chat] Erro OpenAI (summary):', res.status, err?.slice(0, 500));
+    throw new Error('Falha ao gerar resumo com OpenAI');
+  }
+
+  const json = await res.json();
+  const text = json?.choices?.[0]?.message?.content;
+  if (!text || typeof text !== 'string') {
+    throw new Error('Resposta inválida da OpenAI (summary)');
+  }
+
+  return text.trim();
+}
 
 // Padrões para navegação por data
 const DATE_NAVIGATION_PATTERNS = [
@@ -1076,6 +1184,7 @@ serve(async (req) => {
     const wantsRecent = detectRecentIntent(query);
     const wantsCount = detectCountIntent(query);
     const readIntent = detectReadIntent(query);
+    const wantsSummary = detectSummaryIntent(query);
     const dateNavIntent = detectDateNavigationIntent(query);
     const periodChoice = detectPeriodChoice(query);
 
@@ -1086,9 +1195,63 @@ serve(async (req) => {
       wantsCount, 
       wantsRead: readIntent.wantsRead, 
       fileName: readIntent.fileName,
+      wantsSummary,
       wantsDateNav: dateNavIntent.wantsDateNav,
       isPeriodChoice: periodChoice.isPeriodChoice
     });
+
+    // ========================================
+    // RESUMO DE DOCUMENTO (prioridade alta)
+    // - Captura casos onde o usuário cola "Tipo/Caminho" e a intenção vira "doc_type"
+    // ========================================
+    if (wantsSummary) {
+      const extractedFileName =
+        extractFileNameFromRichQuery(query) ||
+        (readIntent.wantsRead ? readIntent.fileName : null);
+
+      if (extractedFileName) {
+        console.log('[bakery-chat] Resumo solicitado para:', extractedFileName);
+
+        const docData = await readDocument(extractedFileName, activeProject);
+
+        if (docData?.found && docData.document) {
+          const doc = docData.document;
+          const fullContent = doc.fullContent || '';
+          const truncated = fullContent.length > 30000;
+          const summary = await summarizeDocumentWithOpenAI({
+            openAIKey: openAIKey,
+            fileName: doc.file_name || extractedFileName,
+            content: fullContent,
+            language: 'pt-BR',
+          });
+
+          let response = `## Resumo — ${doc.file_name || extractedFileName}\n\n`;
+          response += summary;
+          if (truncated) {
+            response += `\n\n---\n*Obs.: o documento é longo; o resumo foi gerado a partir de um recorte inicial do conteúdo (até 30k caracteres).*`;
+          }
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              response,
+              documentData: {
+                file_name: doc.file_name,
+                path_full: doc.path_full,
+                tipo_documento: doc.tipo_documento,
+                cliente_guess: doc.cliente_guess,
+                projeto_guess: doc.projeto_guess,
+                word_count: doc.word_count,
+                created_at: doc.created_at,
+              },
+              intent: 'summary',
+              guidedFlowState: null,
+            }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
+    }
 
     // ========================================
     // LISTAR TODOS OS NOMES DE DOCUMENTOS (prioridade máxima)
