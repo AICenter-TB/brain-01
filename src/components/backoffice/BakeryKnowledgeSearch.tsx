@@ -89,6 +89,54 @@ interface CatalogStats {
   uniqueClients: string[];
 }
 
+type ListRequestFormat = 'comma' | 'csv';
+
+function parseListRequest(queryText: string): { limit: number; format: ListRequestFormat } | null {
+  const q = (queryText || '').toLowerCase();
+
+  const wantsCsv = q.includes('csv');
+
+  // Detecta números explícitos: "somente 100", "200 nomes", etc.
+  const numberMatch = q.match(/\b(\d{1,4})\b/);
+  const requested = numberMatch ? Number(numberMatch[1]) : NaN;
+
+  // Heurística: se pediu "todos" e mencionou 700, limita a 700.
+  const isAll = /\b(todos|todas)\b/.test(q) || q.includes('liste') || q.includes('listar');
+
+  // Só ativa se existir intenção clara de listagem (nomes/docs)
+  const looksLikeList =
+    /(nomes?|docs?|documentos?|arquivos?)/i.test(queryText) &&
+    /(traga|trazer|liste|listar|mostre|mostrar)/i.test(queryText);
+
+  if (!looksLikeList) return null;
+
+  let limit = 100;
+  if (Number.isFinite(requested) && requested > 0) limit = Math.min(requested, 1000);
+  if (isAll && Number.isFinite(requested) && requested > 0) limit = Math.min(requested, 1000);
+
+  return { limit, format: wantsCsv ? 'csv' : 'comma' };
+}
+
+function toCsvRows(items: Array<{ file_name: string; tipo_documento?: string; created_at?: string }>): string {
+  const header = ['file_name', 'tipo_documento', 'created_at'];
+  const escape = (v: unknown) => {
+    const s = String(v ?? '');
+    const needsQuotes = /[\n\r,\"]/g.test(s);
+    const safe = s.replace(/\"/g, '""');
+    return needsQuotes ? `"${safe}"` : safe;
+  };
+
+  const lines = [header.join(',')];
+  for (const it of items) {
+    lines.push([
+      escape(it.file_name),
+      escape(it.tipo_documento ?? ''),
+      escape(it.created_at ?? ''),
+    ].join(','));
+  }
+  return lines.join('\n');
+}
+
 export function BakeryKnowledgeSearch() {
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -124,6 +172,42 @@ export function BakeryKnowledgeSearch() {
   const loadProjectCatalog = async () => {
     setIsLoadingCatalog(true);
     try {
+      // 1) Tentar usar cache local (preload feito pelo Backoffice)
+      const cached = sessionStorage.getItem('bakery_catalog_cache_v1');
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          const data = parsed?.data;
+          if (data?.success) {
+            const normalizedProjects: ProjectCatalogEntry[] = (data.projects || []).map((p: any) => ({
+              name: p.name ?? p.project_name ?? 'Unknown',
+              client: p.client ?? p.client_name ?? 'Unknown',
+              documentCount: p.documentCount ?? p.document_count ?? 0,
+              wordCount: p.wordCount ?? p.total_words ?? 0,
+              documentTypes: p.documentTypes ?? p.document_types ?? [],
+            }));
+
+            setProjectCatalog(normalizedProjects);
+
+            const s = data.stats || null;
+            setCatalogStats(
+              s
+                ? {
+                    totalProjects: s.totalProjects ?? s.total_projects ?? normalizedProjects.length ?? 0,
+                    totalClients: s.totalClients ?? s.total_clients ?? 0,
+                    totalDocuments: s.totalDocuments ?? s.total_documents ?? 0,
+                    totalChunks: s.totalChunks ?? s.total_chunks ?? 0,
+                    uniqueClients: s.uniqueClients ?? s.unique_clients ?? [],
+                  }
+                : null
+            );
+          }
+        } catch {
+          // ignore cache parse
+        }
+      }
+
+      // 2) Buscar versão mais atual (e atualizar cache)
       const { data, error } = await supabase.functions.invoke('bakery-catalog', {
         body: {}
       });
@@ -157,6 +241,11 @@ export function BakeryKnowledgeSearch() {
           projects: normalizedProjects.length,
           stats: data.stats,
         });
+
+        sessionStorage.setItem('bakery_catalog_cache_v1', JSON.stringify({
+          data,
+          cachedAt: new Date().toISOString(),
+        }));
       }
     } catch (error) {
       console.error('[BakerySearch] Catalog error:', error);
@@ -232,8 +321,62 @@ export function BakeryKnowledgeSearch() {
     setIsSearching(true);
 
     try {
+      // =========================================================
+      // FAST PATH: listagem de nomes/CSV (sem LLM)
+      // =========================================================
+      const listReq = parseListRequest(currentQuery);
+
       const detectedProject = detectProjectInQuery(currentQuery);
       const activeProject = selectedProject || detectedProject;
+
+      if (listReq && activeProject) {
+        const pageSize = Math.max(1, Math.min(listReq.limit, 1000));
+        const { data: listData, error: listError } = await supabase.functions.invoke('bakery-documents', {
+          body: {
+            action: 'list',
+            projectFilter: activeProject,
+            page: 1,
+            pageSize,
+            sortBy: 'file_name',
+            sortOrder: 'asc',
+          }
+        });
+
+        if (listError) throw listError;
+
+        const docs = (listData?.documents || []) as Array<any>;
+        const normalized = docs.map(d => ({
+          file_name: d.file_name || d.fileName || 'Unknown',
+          tipo_documento: d.tipo_documento || d.document_type || '',
+          created_at: d.created_at || '',
+        }));
+
+        const content =
+          listReq.format === 'csv'
+            ? toCsvRows(normalized)
+            : normalized.map(d => d.file_name).join(', ');
+
+        const assistantMessage: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content,
+          timestamp: new Date(),
+        };
+
+        setMessages(prev => [...prev, assistantMessage]);
+        return;
+      }
+
+      if (listReq && !activeProject) {
+        const assistantMessage: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: 'Please select a project on the left sidebar (or include the project name in your message) so I can list its documents.',
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        return;
+      }
       
       if (detectedProject && !selectedProject) {
         setSelectedProject(detectedProject);

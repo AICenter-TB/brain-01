@@ -179,6 +179,8 @@ export const secureAuth = {
       cargo?: string | null;
       systemRole?: string;
     };
+    transientError?: boolean;
+    errorMessage?: string;
   }> {
     const tokens = TokenManager.getTokens();
     
@@ -194,6 +196,12 @@ export const secureAuth = {
           csrfToken: tokens.csrfToken,
         },
       });
+
+      // Erro de transporte (rede/5xx) — manter tokens e permitir refresh posterior.
+      if (response.error) {
+        console.warn('[secureAuth] validateSession transport error (keeping tokens):', response.error.message);
+        return { valid: false, transientError: true, errorMessage: response.error.message };
+      }
       
       if (response.data?.success && response.data?.valid) {
         // Atualizar CSRF token se foi rotacionado
@@ -206,12 +214,12 @@ export const secureAuth = {
           user: response.data.user,
         };
       }
-      
-      // Sessão inválida, limpar tokens
-      TokenManager.clearTokens();
-      return { valid: false };
-    } catch (e) {
-      return { valid: false };
+
+      // NÃO limpar tokens aqui — deixa o caller tentar refresh.
+      return { valid: false, transientError: false, errorMessage: response.data?.error || 'Session validation failed' };
+    } catch (e: any) {
+      console.warn('[secureAuth] validateSession exception (keeping tokens):', e?.message || e);
+      return { valid: false, transientError: true, errorMessage: e?.message || 'Unknown error' };
     }
   },
   
