@@ -144,11 +144,17 @@ function startsWithAny(text: string, words: string[]): boolean {
 function extractFileName(text: string): string | null {
   let cleaned = text;
   
-  // Remove instructional prefixes
+  // Remove instructional prefixes - ordered from most specific to least
   const prefixPatterns = [
+    // Natural language patterns like "Achei, queria um resumo deste doc aqui:"
+    /^[^:]*:\s*/i, // Remove everything before and including the first colon
+    /^(achei|encontrei|aqui está|olha)[,.]?\s*/i,
+    /^(queria|quero|gostaria de|preciso de)\s+(um\s+)?(resumo|ver|ler|o conteúdo)\s+(d?este|d?esse|deste|desse|do|da|de)\s+(doc|documento|arquivo)?\s*(aqui)?[:\s]*/i,
+    /^(me\s+)?(dá|da|traga|mostre|faz|faça)\s+(um\s+)?(resumo|resumido)\s+(d?este|d?esse|do|da|de)\s+(doc|documento|arquivo)?\s*/i,
     /^(traga|mostre|abra|leia|busque|encontre|exiba)\s+(o\s+)?(conteúdo|conteudo)\s+(completo|inteiro|integral|full)\s+(de|do|da)\s+/i,
     /^(traga|mostre|abra|leia|busque|encontre|exiba)\s+(pra mim|por favor|pf|me)?\s*/i,
     /^(resuma|resumir|resumo)\s+(o\s+)?(documento|arquivo|doc)?\s*/i,
+    /^(um\s+)?resumo\s+(d?este|d?esse|do|da|de)\s+(doc|documento|arquivo)?\s*/i,
   ];
   
   for (const pattern of prefixPatterns) {
