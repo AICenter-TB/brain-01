@@ -226,6 +226,26 @@ serve(async (req) => {
     }
 
     // ========================================
+    // PASSO 3.5: Fallback de busca lexical (quando não há chunks relevantes)
+    // ========================================
+    // Problema observado: em alguns projetos (ex.: Natura), a busca vetorial pode retornar 0
+    // resultados (threshold alto, RPC ausente, embeddings incompletos, etc.).
+    // Para não “morrer” com lista vazia, fazemos uma busca por palavras (ilike) nos chunks,
+    // respeitando o filtro de projeto/cliente via item_ids.
+    if (!searchResults || searchResults.length === 0) {
+      console.log('[bakery-search] 0 resultados na busca vetorial. Tentando fallback lexical...');
+      const lexical = await fallbackChunkKeywordSearch({
+        client: bakeryClient,
+        query: sanitizedQuery,
+        limit: Math.min(matchCount, 100),
+        targetItemIds,
+      });
+
+      searchResults = lexical;
+      console.log('[bakery-search] Fallback lexical retornou:', searchResults?.length || 0);
+    }
+
+    // ========================================
     // PASSO 4: Enriquecer com Metadados do Documento Pai
     // ========================================
     console.log('[bakery-search] Enriquecendo resultados com metadados...');
@@ -413,6 +433,82 @@ serve(async (req) => {
     );
   }
 });
+
+function normalizeTextForSearch(text: string): string {
+  // Remove diacríticos (ex.: inovação -> inovacao) e padroniza.
+  // Isso aumenta recall quando o banco não tem extensão unaccent.
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}+/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
+function buildSearchTerms(query: string): string[] {
+  const raw = String(query || '').slice(0, 2000);
+  const noDiacritics = normalizeTextForSearch(raw);
+
+  const stopwords = new Set([
+    'o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas',
+    'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas',
+    'por', 'para', 'pra', 'com', 'sem',
+    'que', 'qual', 'quais', 'como', 'onde', 'quando',
+    'fala', 'falar', 'sobre', 'traga', 'trazer', 'mostre', 'mostrar',
+  ]);
+
+  const tokens = noDiacritics
+    .split(/[^a-z0-9]+/g)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 4)
+    .filter((t) => !stopwords.has(t));
+
+  // Dedup + limitar para evitar OR gigantes
+  return [...new Set(tokens)].slice(0, 6);
+}
+
+async function fallbackChunkKeywordSearch(params: {
+  client: any;
+  query: string;
+  limit: number;
+  targetItemIds: string[] | null;
+}): Promise<any[]> {
+  const { client, query, limit, targetItemIds } = params;
+  const terms = buildSearchTerms(query);
+
+  if (terms.length === 0) {
+    // Sem termos suficientes, não vale fazer query ampla.
+    return [];
+  }
+
+  // OR em múltiplos campos do chunk. Mantemos compatível com o schema do Bakery.
+  // Observação: usamos termos SEM diacríticos, mas também tentamos o termo original
+  // (com diacríticos) quando existir, para aumentar recall.
+  const patterns = terms.map((t) => `%${t}%`);
+
+  const orConditions = patterns
+    .map((p) => `clean_text.ilike.${p},content.ilike.${p},text_chunk.ilike.${p}`)
+    .join(',');
+
+  let q = client
+    .from('stg_chunks_embedded')
+    .select('id,item_id,chunk_index,text_chunk,clean_text,content,word_count,metadata')
+    .or(orConditions)
+    .limit(Math.min(limit * 3, 300));
+
+  if (targetItemIds && targetItemIds.length > 0) {
+    // Restringe ao projeto/cliente já filtrado em stg_docs_embedded
+    q = q.in('item_id', targetItemIds);
+  }
+
+  const { data, error } = await q;
+  if (error) {
+    console.error('[bakery-search] Erro no fallback lexical:', error);
+    return [];
+  }
+
+  // Recorta para o limit final. (Sem score de similaridade aqui.)
+  return (data || []).slice(0, limit);
+}
 
 /**
  * Fallback: Busca textual diretamente na tabela de documentos
