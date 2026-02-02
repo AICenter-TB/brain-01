@@ -33,7 +33,14 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   // INTENT 1: List documents (Fast-Path)
   // =============================================
-  const wantsList = /(liste?|listar|traga|trazer|mostre|mostrar)\s+(todos?|todas?|os|as)?\s*(nomes?|docs?|documentos?|arquivos?)/i.test(raw);
+  // Pattern 1: Explicit list request with document keywords
+  const wantsListExplicit = /(liste?|listar|traga|trazer|mostre|mostrar)\s+(todos?|todas?|os|as)?\s*(nomes?|docs?|documentos?|arquivos?)/i.test(raw);
+  // Pattern 2: "liste eles/deles/os nomes" - pronoun references
+  const wantsListPronoun = /(liste?|listar)\s+(o\s+nome\s+)?(deles?|delas?|eles?|elas?|os|as)/i.test(raw);
+  // Pattern 3: "mostre os nomes" or "me dê a lista"
+  const wantsListNames = /(mostre?|mostrar|traga|trazer|dê|de)\s+(os\s+)?(nomes?|lista)/i.test(raw);
+  
+  const wantsList = wantsListExplicit || wantsListPronoun || wantsListNames;
   const wantsCsv = /csv/i.test(raw);
   
   if (wantsList) {
