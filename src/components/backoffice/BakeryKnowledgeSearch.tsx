@@ -26,7 +26,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
-import { normalizeFileToken, parseBakeryReadIntent } from './bakery/intent';
+import { parseBakeryIntent, normalizeFileToken, detectProjectMention, type BakeryIntent } from './bakery/intent';
 
 interface DocumentInfo {
   file_name: string;
@@ -92,31 +92,7 @@ interface CatalogStats {
 
 type ListRequestFormat = 'comma' | 'csv';
 
-function parseListRequest(queryText: string): { limit: number; format: ListRequestFormat } | null {
-  const q = (queryText || '').toLowerCase();
-
-  const wantsCsv = q.includes('csv');
-
-  // Detecta números explícitos: "somente 100", "200 nomes", etc.
-  const numberMatch = q.match(/\b(\d{1,4})\b/);
-  const requested = numberMatch ? Number(numberMatch[1]) : NaN;
-
-  // Heurística: se pediu "todos" e mencionou 700, limita a 700.
-  const isAll = /\b(todos|todas)\b/.test(q) || q.includes('liste') || q.includes('listar');
-
-  // Só ativa se existir intenção clara de listagem (nomes/docs)
-  const looksLikeList =
-    /(nomes?|docs?|documentos?|arquivos?)/i.test(queryText) &&
-    /(traga|trazer|liste|listar|mostre|mostrar)/i.test(queryText);
-
-  if (!looksLikeList) return null;
-
-  let limit = 100;
-  if (Number.isFinite(requested) && requested > 0) limit = Math.min(requested, 1000);
-  if (isAll && Number.isFinite(requested) && requested > 0) limit = Math.min(requested, 1000);
-
-  return { limit, format: wantsCsv ? 'csv' : 'comma' };
-}
+// Moved to intent.ts - using parseBakeryIntent instead
 
 function toCsvRows(items: Array<{ file_name: string; tipo_documento?: string; created_at?: string }>): string {
   const header = ['file_name', 'tipo_documento', 'created_at'];
@@ -256,16 +232,10 @@ export function BakeryKnowledgeSearch() {
     }
   };
 
-  const detectProjectInQuery = (queryText: string): string | null => {
+  const detectProjectInQuery = useCallback((queryText: string): string | null => {
     if (!projectCatalog.length) return null;
-    const lowerQuery = queryText.toLowerCase();
-    for (const project of projectCatalog) {
-      if (lowerQuery.includes(project.name.toLowerCase())) {
-        return project.name;
-      }
-    }
-    return null;
-  };
+    return detectProjectMention(queryText, projectCatalog.map(p => p.name));
+  }, [projectCatalog]);
 
   const getSelectedProjectData = (): ProjectCatalogEntry | null => {
     if (!selectedProject) return null;
@@ -323,128 +293,35 @@ export function BakeryKnowledgeSearch() {
 
     try {
       // =========================================================
-      // FAST PATH: listagem de nomes/CSV (sem LLM)
+      // PARSE INTENT: Detect user's intention
       // =========================================================
-      const listReq = parseListRequest(currentQuery);
-
-      // =========================================================
-      // FAST PATH: leitura de documento por nome (sem busca vetorial)
-      // Ex.: "traga o conteúdo do card18_Urubatan.pdf" / "procure: card18_Urubatan"
-      // =========================================================
-      const readIntent = parseBakeryReadIntent(currentQuery);
-
+      const intent = parseBakeryIntent(currentQuery);
       const detectedProject = detectProjectInQuery(currentQuery);
       const activeProject = selectedProject || detectedProject;
 
-      if (readIntent && activeProject) {
-        const { data: readData, error: readError } = await supabase.functions.invoke('bakery-documents', {
-          body: {
-            action: 'read',
-            projectFilter: activeProject,
-            fileName: readIntent.fileNameQuery,
-          }
-        });
+      console.log('[BakerySearch] Intent detected:', { intent, activeProject });
 
-        if (readError) throw readError;
-
-        const docs = (readData?.documents || []) as Array<any>;
-        if (!docs.length) {
+      // =========================================================
+      // FLOW 1: LIST DOCUMENTS (Fast-Path - No LLM)
+      // =========================================================
+      if (intent.type === 'list_documents') {
+        if (!activeProject) {
           const assistantMessage: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
-            content: `I couldn't find a document matching "${readIntent.fileNameQuery}" in project "${activeProject}". Please confirm the exact file name (or paste it from the list).`,
+            content: 'Please select a project on the left sidebar (or include the project name in your message) so I can list its documents.',
             timestamp: new Date(),
           };
           setMessages(prev => [...prev, assistantMessage]);
           return;
         }
 
-        // Choose the best match among up to 5 returned documents.
-        const wanted = normalizeFileToken(readIntent.fileNameQuery);
-        const best =
-          docs.find(d => normalizeFileToken(d.file_name) === wanted) ||
-          docs.find(d => normalizeFileToken(d.file_name).includes(wanted)) ||
-          docs[0];
-
-        const fullContent = String(best.fullContent || '');
-        const groupedDoc: GroupedDocument = {
-          item_id: String(best.item_id || 'unknown'),
-          document: {
-            file_name: best.file_name || 'Unknown',
-            file_ext: best.file_ext || '',
-            path_full: best.path_full || '',
-            tipo_documento: best.tipo_documento || 'general',
-            escopo: best.escopo || '',
-            cliente_guess: best.cliente_guess || '',
-            projeto_guess: best.projeto_guess || '',
-            tags: best.tags || '',
-            is_template: Boolean(best.is_template),
-          },
-          chunks: [
-            {
-              index: 0,
-              text: fullContent,
-            },
-          ],
-          totalRelevance: 1,
-        };
-
-        // Ask the LLM to summarize the document content.
-        const conversationHistory = messages.slice(-6).map(msg => ({
-          role: msg.role,
-          content: msg.content.slice(0, 500),
-        }));
-
-        const summarizeQuery = readIntent.wantsSummary
-          ? `Summarize the document "${best.file_name}". Provide: (1) a short summary, (2) key points, (3) any mentions of actions/investments/angel investors if present.`
-          : `Bring the full content of the document "${best.file_name}" and then provide a short summary.`;
-
-        const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
-          body: {
-            query: summarizeQuery,
-            documents: [groupedDoc],
-            conversationHistory,
-            resultsCount: 1,
-            globalStats: catalogStats,
-            activeProject,
-            guidedFlowState,
-          }
-        });
-
-        if (aiError) {
-          const assistantMessage: ChatMessage = {
-            id: crypto.randomUUID(),
-            role: 'assistant',
-            content: `### ${best.file_name}\n\n${fullContent}`,
-            documents: [groupedDoc],
-            stats: { totalChunks: 1, uniqueDocuments: 1 },
-            timestamp: new Date(),
-          };
-          setMessages(prev => [...prev, assistantMessage]);
-          return;
-        }
-
-        const aiResponse = aiData?.response || 'Unable to generate response.';
-        const assistantMessage: ChatMessage = {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: aiResponse,
-          documents: [groupedDoc],
-          stats: { totalChunks: 1, uniqueDocuments: 1 },
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, assistantMessage]);
-        return;
-      }
-
-      if (listReq && activeProject) {
-        const pageSize = Math.max(1, Math.min(listReq.limit, 1000));
         const { data: listData, error: listError } = await supabase.functions.invoke('bakery-documents', {
           body: {
             action: 'list',
             projectFilter: activeProject,
             page: 1,
-            pageSize,
+            pageSize: intent.limit,
             sortBy: 'file_name',
             sortOrder: 'asc',
           }
@@ -459,10 +336,9 @@ export function BakeryKnowledgeSearch() {
           created_at: d.created_at || '',
         }));
 
-        const content =
-          listReq.format === 'csv'
-            ? toCsvRows(normalized)
-            : normalized.map(d => d.file_name).join(', ');
+        const content = intent.format === 'csv'
+          ? toCsvRows(normalized)
+          : `**${activeProject}** - ${normalized.length} documents:\n\n${normalized.map(d => d.file_name).join(', ')}`;
 
         const assistantMessage: ChatMessage = {
           id: crypto.randomUUID(),
@@ -470,26 +346,155 @@ export function BakeryKnowledgeSearch() {
           content,
           timestamp: new Date(),
         };
-
         setMessages(prev => [...prev, assistantMessage]);
         return;
       }
 
-      if (listReq && !activeProject) {
+      // =========================================================
+      // FLOW 2: COUNT DOCUMENTS (Fast-Path - No LLM)
+      // =========================================================
+      if (intent.type === 'count_documents') {
+        if (activeProject) {
+          const projectData = projectCatalog.find(p => p.name === activeProject);
+          const count = projectData?.documentCount || 0;
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: `**${activeProject}** has **${count} documents** in the knowledge base.`,
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        } else {
+          const totalDocs = catalogStats?.totalDocuments || 0;
+          const totalProjects = projectCatalog.length;
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: `The knowledge base contains **${totalDocs} documents** across **${totalProjects} projects**.`,
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        }
+        return;
+      }
+
+      // =========================================================
+      // FLOW 3: READ SPECIFIC DOCUMENT (Reconstruct from chunks)
+      // =========================================================
+      if (intent.type === 'read_document' && activeProject) {
+        const { data: readData, error: readError } = await supabase.functions.invoke('bakery-documents', {
+          body: {
+            action: intent.wantsFull ? 'read_full' : 'read',
+            projectFilter: activeProject,
+            fileName: intent.fileNameQuery,
+          }
+        });
+
+        if (readError) throw readError;
+
+        // Handle read_full response
+        if (intent.wantsFull && readData?.document) {
+          const doc = readData.document;
+          const fullContent = doc.fullContent || 'Content not available';
+          
+          const groupedDoc: GroupedDocument = {
+            item_id: String(doc.item_id || 'unknown'),
+            document: {
+              file_name: doc.file_name || 'Unknown',
+              file_ext: doc.file_ext || '',
+              path_full: doc.path_full || '',
+              tipo_documento: doc.tipo_documento || 'general',
+              escopo: doc.escopo || '',
+              cliente_guess: doc.cliente_guess || '',
+              projeto_guess: doc.projeto_guess || '',
+              tags: doc.tags || '',
+              is_template: Boolean(doc.is_template),
+            },
+            chunks: [{ index: 0, text: fullContent }],
+            totalRelevance: 1,
+          };
+
+          // If user wants summary, use LLM
+          if (intent.wantsSummary) {
+            const conversationHistory = messages.slice(-6).map(msg => ({
+              role: msg.role,
+              content: msg.content.slice(0, 500),
+            }));
+
+            const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
+              body: {
+                query: `Summarize the document "${doc.file_name}". Provide: (1) a short summary, (2) key points, (3) any important findings.`,
+                documents: [groupedDoc],
+                conversationHistory,
+                resultsCount: 1,
+                globalStats: catalogStats,
+                activeProject,
+                guidedFlowState,
+              }
+            });
+
+            const aiResponse = aiError ? `### ${doc.file_name}\n\n${fullContent}` : (aiData?.response || fullContent);
+            
+            const assistantMessage: ChatMessage = {
+              id: crypto.randomUUID(),
+              role: 'assistant',
+              content: aiResponse,
+              documents: [groupedDoc],
+              stats: { totalChunks: doc.chunksCount || 1, uniqueDocuments: 1 },
+              timestamp: new Date(),
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+          } else {
+            // Return full content directly
+            const assistantMessage: ChatMessage = {
+              id: crypto.randomUUID(),
+              role: 'assistant',
+              content: `### ${doc.file_name}\n\n**Type:** ${doc.tipo_documento || 'General'}\n**Words:** ${doc.word_count || 'N/A'}\n**Chunks:** ${doc.chunksCount || 1}\n\n---\n\n${fullContent}`,
+              documents: [groupedDoc],
+              stats: { totalChunks: doc.chunksCount || 1, uniqueDocuments: 1 },
+              timestamp: new Date(),
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+          }
+          return;
+        }
+
+        // Handle regular read response (metadata only)
+        const docs = (readData?.documents || []) as Array<any>;
+        if (!docs.length) {
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: `I couldn't find a document matching "${intent.fileNameQuery}" in project "${activeProject}". Please confirm the exact file name.`,
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          return;
+        }
+
+        const wanted = normalizeFileToken(intent.fileNameQuery);
+        const best = docs.find(d => normalizeFileToken(d.file_name) === wanted) ||
+                     docs.find(d => normalizeFileToken(d.file_name).includes(wanted)) ||
+                     docs[0];
+
         const assistantMessage: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: 'Please select a project on the left sidebar (or include the project name in your message) so I can list its documents.',
+          content: `**Found:** ${best.file_name}\n- **Type:** ${best.tipo_documento || 'General'}\n- **Words:** ${best.word_count || 'N/A'}\n- **Project:** ${best.projeto_guess || 'N/A'}\n\n*Use "traga o conteúdo completo de ${best.file_name}" to see the full content.*`,
           timestamp: new Date(),
         };
         setMessages(prev => [...prev, assistantMessage]);
         return;
       }
       
+      // Update selected project if detected
       if (detectedProject && !selectedProject) {
         setSelectedProject(detectedProject);
       }
 
+      // =========================================================
+      // FLOW 4: SEMANTIC SEARCH (Vector similarity + LLM)
+      // =========================================================
       const projectData = activeProject 
         ? projectCatalog.find(p => p.name === activeProject) 
         : null;
