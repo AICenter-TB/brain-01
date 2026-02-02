@@ -28,7 +28,7 @@ const corsHeaders = {
 };
 
 interface DocumentListParams {
-  action: 'list' | 'recent' | 'stats' | 'read' | 'read_full' | 'date_ranges' | 'by_date' | 'semantic';
+  action: 'list' | 'recent' | 'stats' | 'read' | 'read_full' | 'date_ranges' | 'by_date' | 'semantic' | 'test_table' | 'test_rpc';
   projectFilter?: string | null;
   clientFilter?: string | null;
   typeFilter?: string | null;
@@ -45,6 +45,9 @@ interface DocumentListParams {
   year?: number;
   // Para action: 'semantic' - busca por assunto nos chunks
   semanticQuery?: string;
+  // Para action: 'test_table' e 'test_rpc'
+  table?: string;
+  rpc_name?: string;
 }
 
 serve(async (req) => {
@@ -85,6 +88,137 @@ serve(async (req) => {
     }
 
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+    // ========================================
+    // ACTION: TEST_TABLE - Testar contagem e amostra de tabelas
+    // ========================================
+    if (action === 'test_table') {
+      const tableName = params.table || 'stg_docs_embedded';
+      console.log('[bakery-documents] Testando tabela:', tableName);
+      
+      try {
+        // Contar registros
+        const { count, error: countError } = await bakeryClient
+          .from(tableName)
+          .select('*', { count: 'exact', head: true });
+
+        if (countError) {
+          console.error('[bakery-documents] Erro ao contar:', countError);
+          return new Response(
+            JSON.stringify({ 
+              success: false, 
+              error: countError.message,
+              table: tableName
+            }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Buscar amostra
+        const { data: sample, error: sampleError } = await bakeryClient
+          .from(tableName)
+          .select('*')
+          .limit(3);
+
+        if (sampleError) {
+          console.error('[bakery-documents] Erro ao buscar amostra:', sampleError);
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            action: 'test_table',
+            table: tableName,
+            count: count || 0,
+            sample: sample || [],
+            columns: sample && sample.length > 0 ? Object.keys(sample[0]) : []
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (err) {
+        console.error('[bakery-documents] Erro ao testar tabela:', err);
+        return new Response(
+          JSON.stringify({ 
+            success: false, 
+            error: err instanceof Error ? err.message : 'Erro desconhecido',
+            table: tableName
+          }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    // ========================================
+    // ACTION: TEST_RPC - Testar funções RPC
+    // ========================================
+    if (action === 'test_rpc') {
+      const rpcName = params.rpc_name || 'match_bakery_chunks';
+      console.log('[bakery-documents] Testando RPC:', rpcName);
+      
+      try {
+        // Criar um embedding de teste (zeros)
+        const testEmbedding = new Array(1536).fill(0);
+        testEmbedding[0] = 0.1; // Pequeno valor para evitar zero absoluto
+
+        let rpcResult;
+        let resultCount = 0;
+
+        if (rpcName === 'match_bakery_chunks') {
+          const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
+            query_embedding: testEmbedding,
+            match_threshold: 0.0, // Baixo threshold para teste
+            match_count: 5
+          });
+          
+          if (error) throw error;
+          rpcResult = data;
+          resultCount = data?.length || 0;
+        } else if (rpcName === 'hybrid_search_chunks') {
+          const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
+            query_embedding: testEmbedding,
+            query_text: 'teste',
+            match_threshold: 0.0,
+            match_count: 5
+          });
+          
+          if (error) throw error;
+          rpcResult = data;
+          resultCount = data?.length || 0;
+        } else {
+          return new Response(
+            JSON.stringify({ 
+              success: false, 
+              error: `RPC não suportada para teste: ${rpcName}`,
+              available_rpcs: ['match_bakery_chunks', 'hybrid_search_chunks']
+            }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            action: 'test_rpc',
+            rpc_name: rpcName,
+            result_count: resultCount,
+            sample: rpcResult?.slice(0, 2) || [],
+            note: 'RPC executada com embedding de teste (valores baixos de similaridade esperados)'
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (err) {
+        console.error('[bakery-documents] Erro ao testar RPC:', err);
+        return new Response(
+          JSON.stringify({ 
+            success: false, 
+            error: err instanceof Error ? err.message : 'Erro desconhecido',
+            rpc_name: rpcName,
+            hint: 'Verifique se a função RPC existe e tem permissões para service_role'
+          }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     // ========================================
     // ACTION: DATE_RANGES - Retorna períodos disponíveis para fluxo guiado
