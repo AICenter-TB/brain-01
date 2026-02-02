@@ -197,6 +197,12 @@ verify_jwt = true
 [functions.upload-document]
 verify_jwt = false
 
+[functions.bakery-intelligent-router]
+verify_jwt = false
+
+[functions.bakery-documents]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
