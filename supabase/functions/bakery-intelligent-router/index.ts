@@ -1,0 +1,534 @@
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+
+/**
+ * bakery-intelligent-router - Orquestrador inteligente usando LLM para classificação
+ * 
+ * Em vez de usar regex/keywords rígidos, este router usa GPT para:
+ * 1. Classificar a intenção do usuário de forma natural
+ * 2. Extrair parâmetros relevantes (nome de arquivo, projeto, etc.)
+ * 3. Rotear para a ação apropriada
+ * 4. Gerar resposta conversacional
+ * 
+ * FLUXO:
+ * 1. Usuário envia mensagem natural
+ * 2. LLM classifica: list_documents | read_document | search | count | general_question
+ * 3. Sistema executa ação
+ * 4. LLM gera resposta final com os dados
+ */
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-opaque-token, x-csrf-token',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
+// Intent classification schema
+interface ClassifiedIntent {
+  intent: 'list_documents' | 'read_document' | 'summarize_document' | 'search' | 'count' | 'general_question';
+  confidence: number;
+  parameters: {
+    fileName?: string;
+    documentType?: string;
+    limit?: number;
+    searchQuery?: string;
+    wantsSummary?: boolean;
+    wantsFullContent?: boolean;
+  };
+  reasoning: string;
+}
+
+// Prompt for intent classification
+const CLASSIFICATION_PROMPT = `You are an intent classifier for a knowledge base chat system called "The Bakery".
+
+Your job is to analyze the user's message and classify their intent. The user is interacting with a document database.
+
+## AVAILABLE INTENTS
+
+1. **list_documents**: User wants to see a list of document names
+   - Examples: "liste os documentos", "mostre os arquivos", "quais docs tem?", "100 documentos", "nomes dos arquivos"
+   
+2. **read_document**: User wants to read/open a specific document
+   - Examples: "abra o arquivo X", "mostre o conteúdo de Y", "leia o documento Z"
+   - MUST extract the fileName parameter
+   
+3. **summarize_document**: User wants a summary of a specific document
+   - Examples: "resuma o documento X", "faça um resumo de Y", "summarize Z"
+   - MUST extract the fileName parameter
+   
+4. **search**: User wants to search for information across documents (semantic search)
+   - Examples: "o que fala sobre marketing?", "encontre informações sobre vendas", "busque dados de receita"
+   
+5. **count**: User wants to know how many documents exist
+   - Examples: "quantos documentos?", "total de arquivos", "contagem"
+   
+6. **general_question**: General questions about the knowledge base or conversational follow-ups
+   - Examples: "o que você pode fazer?", "ajuda", "como funciona?"
+
+## IMPORTANT RULES
+
+1. If the user mentions a specific file name (especially with extensions like .pdf, .docx, .xlsx, .pptx), extract it as fileName
+2. If the user uses pronouns like "ele", "esse", "este", "isso" referring to a previous document, set intent as "read_document" or "summarize_document" with fileName: "CONTEXT_REFERENCE"
+3. If the user asks for "resumo", "resuma", "summarize", classify as "summarize_document"
+4. If the user asks for "conteúdo completo", "conteúdo integral", "full content", classify as "read_document" with wantsFullContent: true
+5. Numbers in the query often indicate limits for listing (e.g., "100 documentos" → limit: 100)
+6. Be flexible - users speak naturally, not in commands
+
+## OUTPUT FORMAT
+
+Respond with a valid JSON object:
+{
+  "intent": "one_of_the_intents",
+  "confidence": 0.0 to 1.0,
+  "parameters": {
+    "fileName": "extracted file name if any",
+    "documentType": "document type if specified",
+    "limit": number_if_specified,
+    "searchQuery": "the search topic if intent is search",
+    "wantsSummary": true/false,
+    "wantsFullContent": true/false
+  },
+  "reasoning": "brief explanation of why this classification"
+}`;
+
+async function classifyIntent(
+  query: string,
+  conversationHistory: Array<{ role: string; content: string }>,
+  openAIKey: string
+): Promise<ClassifiedIntent> {
+  const historyContext = conversationHistory.length > 0
+    ? `\n\nPrevious messages (for context):\n${conversationHistory.slice(-4).map(m => `${m.role}: ${m.content}`).join('\n')}`
+    : '';
+
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${openAIKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: CLASSIFICATION_PROMPT },
+        { role: 'user', content: `User message: "${query}"${historyContext}\n\nClassify the intent:` }
+      ],
+      temperature: 0.1,
+      max_tokens: 500,
+      response_format: { type: 'json_object' }
+    }),
+  });
+
+  if (!response.ok) {
+    console.error('[router] OpenAI classification error:', response.status);
+    // Fallback to search intent
+    return {
+      intent: 'search',
+      confidence: 0.5,
+      parameters: { searchQuery: query },
+      reasoning: 'Fallback due to classification error'
+    };
+  }
+
+  const data = await response.json();
+  const content = data.choices[0]?.message?.content;
+  
+  try {
+    const parsed = JSON.parse(content);
+    console.log('[router] Classified intent:', parsed);
+    return parsed as ClassifiedIntent;
+  } catch (e) {
+    console.error('[router] Failed to parse classification:', content);
+    return {
+      intent: 'search',
+      confidence: 0.5,
+      parameters: { searchQuery: query },
+      reasoning: 'Fallback due to parse error'
+    };
+  }
+}
+
+async function executeAction(
+  intent: ClassifiedIntent,
+  activeProject: string | null,
+  bakeryClient: any
+): Promise<{ success: boolean; data: any; action: string }> {
+  const { intent: intentType, parameters } = intent;
+  
+  console.log('[router] Executing action:', intentType, parameters);
+
+  switch (intentType) {
+    case 'list_documents': {
+      const limit = parameters.limit || 100;
+      let query = bakeryClient
+        .from('vw_project_documents')
+        .select('item_id, file_name, tipo_documento, cliente, projeto, data_formatada, ano, mes, total_chunks')
+        .order('file_name', { ascending: true })
+        .limit(limit);
+
+      if (activeProject) {
+        query = query.ilike('projeto', `%${activeProject}%`);
+      }
+
+      const { data, error } = await query;
+      
+      if (error) {
+        console.error('[router] List error:', error);
+        return { success: false, data: error.message, action: 'list_documents' };
+      }
+
+      return { 
+        success: true, 
+        data: { documents: data, count: data?.length || 0 },
+        action: 'list_documents'
+      };
+    }
+
+    case 'read_document':
+    case 'summarize_document': {
+      const fileName = parameters.fileName;
+      
+      if (!fileName || fileName === 'CONTEXT_REFERENCE') {
+        return { 
+          success: false, 
+          data: 'Não consegui identificar qual documento você quer. Por favor, mencione o nome do arquivo.',
+          action: intentType
+        };
+      }
+
+      // Step 1: Find document metadata
+      let docQuery = bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, word_count, created_at')
+        .ilike('file_name', `%${fileName.replace(/\.(pdf|docx|pptx|xlsx|txt|md|csv)$/i, '')}%`);
+
+      if (activeProject) {
+        docQuery = docQuery.ilike('projeto_guess', `%${activeProject}%`);
+      }
+
+      const { data: docs, error: docError } = await docQuery.limit(5);
+
+      if (docError || !docs || docs.length === 0) {
+        return { 
+          success: false, 
+          data: `Documento "${fileName}" não encontrado.`,
+          action: intentType
+        };
+      }
+
+      const targetDoc = docs[0];
+
+      // Step 2: Fetch all chunks
+      const { data: chunks, error: chunksError } = await bakeryClient
+        .from('stg_chunks_embedded')
+        .select('chunk_index, text_chunk, clean_text, content, word_count')
+        .eq('item_id', targetDoc.item_id)
+        .order('chunk_index', { ascending: true });
+
+      if (chunksError) {
+        return { 
+          success: true, 
+          data: { document: targetDoc, fullContent: null, chunkCount: 0 },
+          action: intentType
+        };
+      }
+
+      // Step 3: Reconstruct content
+      const fullContent = (chunks || [])
+        .map((c: any) => c.text_chunk || c.clean_text || c.content || '')
+        .join('\n\n');
+
+      return { 
+        success: true, 
+        data: { 
+          document: targetDoc, 
+          fullContent,
+          chunkCount: chunks?.length || 0,
+          wantsSummary: intentType === 'summarize_document' || parameters.wantsSummary
+        },
+        action: intentType
+      };
+    }
+
+    case 'count': {
+      let query = bakeryClient
+        .from('vw_project_catalog')
+        .select('project_name, document_count, total_words');
+
+      if (activeProject) {
+        query = query.ilike('project_name', `%${activeProject}%`);
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        return { success: false, data: error.message, action: 'count' };
+      }
+
+      const totalDocs = (data || []).reduce((sum: number, p: any) => sum + (p.document_count || 0), 0);
+      
+      return { 
+        success: true, 
+        data: { 
+          totalDocuments: totalDocs,
+          projects: data,
+          activeProject
+        },
+        action: 'count'
+      };
+    }
+
+    case 'search': {
+      const searchQuery = parameters.searchQuery || '';
+      
+      // Use hybrid search RPC
+      const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
+        query_text: searchQuery,
+        query_embedding: null, // Will be generated by the function
+        match_count: 20,
+        full_text_weight: 0.3,
+        semantic_weight: 0.7,
+        rrf_k: 60
+      });
+
+      if (error) {
+        console.error('[router] Search error:', error);
+        // Fallback to simple text search
+        let fallbackQuery = bakeryClient
+          .from('stg_chunks_embedded')
+          .select('id, item_id, chunk_index, text_chunk, clean_text')
+          .textSearch('clean_text', searchQuery.split(' ').join(' & '))
+          .limit(15);
+
+        const { data: fallbackData } = await fallbackQuery;
+        return { 
+          success: true, 
+          data: { results: fallbackData || [], searchQuery },
+          action: 'search'
+        };
+      }
+
+      return { 
+        success: true, 
+        data: { results: data || [], searchQuery },
+        action: 'search'
+      };
+    }
+
+    case 'general_question':
+    default: {
+      return { 
+        success: true, 
+        data: { isGeneralQuestion: true },
+        action: 'general_question'
+      };
+    }
+  }
+}
+
+async function generateResponse(
+  query: string,
+  intent: ClassifiedIntent,
+  actionResult: { success: boolean; data: any; action: string },
+  conversationHistory: Array<{ role: string; content: string }>,
+  activeProject: string | null,
+  globalStats: any,
+  openAIKey: string
+): Promise<string> {
+  const { action, data, success } = actionResult;
+
+  // Build context based on action result
+  let contextForLLM = '';
+
+  if (action === 'list_documents' && success) {
+    const docs = data.documents || [];
+    const docList = docs.slice(0, 100).map((d: any, i: number) => 
+      `${i + 1}. ${d.file_name} (${d.tipo_documento || 'geral'})`
+    ).join('\n');
+    
+    contextForLLM = `## Documentos Encontrados (${docs.length} total)
+
+${docList}`;
+  } else if ((action === 'read_document' || action === 'summarize_document') && success) {
+    const doc = data.document;
+    const content = data.fullContent || 'Conteúdo não disponível';
+    const truncatedContent = content.slice(0, 25000);
+    
+    contextForLLM = `## Documento: ${doc.file_name}
+
+**Tipo:** ${doc.tipo_documento || 'Geral'}
+**Projeto:** ${doc.projeto_guess || 'N/A'}
+**Cliente:** ${doc.cliente_guess || 'N/A'}
+**Palavras:** ${doc.word_count || 'N/A'}
+
+### Conteúdo:
+${truncatedContent}${content.length > 25000 ? '\n\n[... conteúdo truncado ...]' : ''}`;
+  } else if (action === 'count' && success) {
+    contextForLLM = `## Contagem de Documentos
+
+**Total:** ${data.totalDocuments} documentos
+${activeProject ? `**Projeto selecionado:** ${activeProject}` : ''}`;
+  } else if (action === 'search' && success) {
+    const results = data.results || [];
+    const formattedResults = results.slice(0, 10).map((r: any, i: number) => 
+      `### Resultado ${i + 1}
+${r.text_chunk || r.clean_text || ''}`
+    ).join('\n\n');
+    
+    contextForLLM = `## Resultados da Busca: "${data.searchQuery}"
+
+Encontrados ${results.length} fragmentos relevantes.
+
+${formattedResults}`;
+  } else if (!success) {
+    contextForLLM = `## Erro na Operação
+
+${data}`;
+  }
+
+  // Generate response with context
+  const systemPrompt = `Você é um assistente especializado da base de conhecimento "The Bakery", uma consultoria de inovação.
+
+## SUAS CAPACIDADES
+- Listar documentos de projetos
+- Ler e resumir documentos específicos
+- Buscar informações em toda a base
+- Responder perguntas sobre os documentos
+
+## REGRAS
+1. Responda SEMPRE em Português (Brasil)
+2. Use formatação Markdown (títulos, listas, negrito)
+3. Seja conversacional e natural
+4. Se for pedido um resumo, estruture com: Resumo Executivo, Pontos-Chave, Números/Datas importantes, Próximos Passos
+5. Cite os nomes dos documentos quando relevante
+6. Se não encontrar a informação, diga claramente
+
+## CONTEXTO ATUAL
+${activeProject ? `**Projeto Selecionado:** ${activeProject}` : 'Nenhum projeto selecionado'}
+${globalStats?.totalDocuments ? `**Total de documentos na base:** ${globalStats.totalDocuments}` : ''}
+
+${contextForLLM}`;
+
+  const messages: Array<{ role: string; content: string }> = [
+    { role: 'system', content: systemPrompt }
+  ];
+
+  // Add conversation history
+  if (conversationHistory && conversationHistory.length > 0) {
+    conversationHistory.slice(-6).forEach((msg) => {
+      messages.push({
+        role: msg.role === 'user' ? 'user' : 'assistant',
+        content: msg.content.slice(0, 1000)
+      });
+    });
+  }
+
+  messages.push({ role: 'user', content: query });
+
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${openAIKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o',
+      messages,
+      temperature: 0.7,
+      max_tokens: 3000,
+    }),
+  });
+
+  if (!response.ok) {
+    console.error('[router] Response generation error:', response.status);
+    return 'Desculpe, ocorreu um erro ao gerar a resposta. Tente novamente.';
+  }
+
+  const responseData = await response.json();
+  return responseData.choices[0]?.message?.content || 'Não foi possível gerar uma resposta.';
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const { 
+      query,
+      conversationHistory = [],
+      activeProject = null,
+      globalStats = null
+    } = await req.json();
+
+    if (!query || typeof query !== 'string') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Query is required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const openAIKey = Deno.env.get('OPENAI_API_KEY');
+    const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+    const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+
+    if (!openAIKey || !bakeryUrl || !bakeryKey) {
+      console.error('[router] Missing environment variables');
+      return new Response(
+        JSON.stringify({ success: false, error: 'Server configuration error' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+    console.log('[router] Processing query:', query.slice(0, 100));
+
+    // Step 1: Classify intent using LLM
+    const classifiedIntent = await classifyIntent(query, conversationHistory, openAIKey);
+    
+    console.log('[router] Intent:', classifiedIntent.intent, 'Confidence:', classifiedIntent.confidence);
+
+    // Step 2: Execute the appropriate action
+    const actionResult = await executeAction(classifiedIntent, activeProject, bakeryClient);
+    
+    console.log('[router] Action result:', actionResult.action, actionResult.success);
+
+    // Step 3: Generate natural language response
+    const response = await generateResponse(
+      query,
+      classifiedIntent,
+      actionResult,
+      conversationHistory,
+      activeProject,
+      globalStats,
+      openAIKey
+    );
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        response,
+        intent: classifiedIntent.intent,
+        confidence: classifiedIntent.confidence,
+        actionExecuted: actionResult.action,
+        actionSuccess: actionResult.success
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+
+  } catch (error) {
+    console.error('[router] Error:', error);
+    return new Response(
+      JSON.stringify({ 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Internal error' 
+      }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+});
