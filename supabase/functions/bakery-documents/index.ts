@@ -167,7 +167,7 @@ serve(async (req) => {
       
       let query = bakeryClient
         .from('stg_docs_embedded')
-        .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at, updated_at')
+         .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
         .order('created_at', { ascending: false });
 
       if (projectFilter) {
@@ -288,7 +288,7 @@ serve(async (req) => {
       // Primeiro, buscar metadados do documento (sem o conteúdo dos chunks)
       let query = bakeryClient
         .from('stg_docs_embedded')
-        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, created_at, updated_at');
+         .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, created_at');
 
       if (itemId) {
         query = query.eq('item_id', itemId);
@@ -336,7 +336,7 @@ serve(async (req) => {
             is_template: doc.is_template,
             word_count: doc.word_count,
             created_at: doc.created_at,
-            updated_at: doc.updated_at,
+            updated_at: null,
             // Nota: conteúdo completo não disponível via esta query
             fullContent: null,
             contentNote: 'Use bakery-search for semantic content retrieval'
@@ -366,7 +366,7 @@ serve(async (req) => {
       
       let query = bakeryClient
         .from('stg_docs_embedded')
-        .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at, updated_at')
+         .select('item_id, file_name, file_ext, path_full, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
         .order('created_at', { ascending: false });
 
       if (projectFilter) {
@@ -485,7 +485,7 @@ serve(async (req) => {
     // Buscar documentos com paginação
     let listQuery = bakeryClient
       .from('stg_docs_embedded')
-      .select(`
+       .select(`
         item_id,
         file_name,
         file_ext,
@@ -500,8 +500,7 @@ serve(async (req) => {
         tags,
         is_template,
         word_count,
-        created_at,
-        updated_at
+         created_at
       `);
 
     if (projectFilter) {
