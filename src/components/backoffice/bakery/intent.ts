@@ -33,8 +33,17 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   // INTENT 1: List documents (Fast-Path)
   // =============================================
+  // Allow common filler words between the verb and the target keyword.
+  // Examples:
+  // - "Liste pra mim o nome dos docs"
+  // - "Mostre por favor os documentos"
+  const filler = String.raw`(?:\s+(?:pra|para)\s+mim|\s+por\s+favor|\s+pf|\s+por\s+gentileza|\s+me)?`;
+
   // Pattern 1: Explicit list request with document keywords
-  const wantsListExplicit = /(liste?|listar|traga|trazer|mostre|mostrar)\s+(todos?|todas?|os|as)?\s*(nomes?|docs?|documentos?|arquivos?)/i.test(raw);
+  const wantsListExplicit = new RegExp(
+    String.raw`\b(liste?|listar|traga|trazer|mostre|mostrar)${filler}\s+(todos?|todas?|os|as)?\s*(nomes?|nome|docs?|docks?|documentos?|arquivos?)\b`,
+    'i'
+  ).test(raw);
   // Pattern 2: "liste eles/deles/os nomes" - pronoun references
   const wantsListPronoun = /(liste?|listar)\s+(o\s+nome\s+)?(deles?|delas?|eles?|elas?|os|as)/i.test(raw);
   // Pattern 3: "mostre os nomes" or "me dê a lista"
@@ -58,8 +67,12 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   // INTENT 2: Count documents
   // =============================================
-  const wantsCount = /\b(quantos?|quantas?|total|contagem|contar)\b.*\b(docs?|documentos?|arquivos?)\b/i.test(raw) ||
-                     /\b(docs?|documentos?|arquivos?)\b.*\b(quantos?|quantas?|total)\b/i.test(raw);
+  // Accept common misspelling "docks" as well.
+  const docToken = String.raw`(?:docs?|docks?|documentos?|arquivos?)`;
+  const wantsCount = new RegExp(String.raw`\b(quantos?|quantas?|total|contagem|contar)\b.*\b${docToken}\b`, 'i').test(raw) ||
+                     new RegExp(String.raw`\b${docToken}\b.*\b(quantos?|quantas?|total)\b`, 'i').test(raw) ||
+                     // "Quantos docs tem?" / "Quantos docs o X tem?"
+                     new RegExp(String.raw`\bquantos?\b.*\b${docToken}\b.*\btem\b`, 'i').test(raw);
   
   if (wantsCount) {
     return { type: 'count_documents' };
