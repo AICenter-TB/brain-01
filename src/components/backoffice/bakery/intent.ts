@@ -112,20 +112,30 @@ export function parseBakeryIntent(text: string): BakeryIntent {
 
   let fileNameQuery: string | null = null;
   
+  // Clean the raw input: remove instructional prefixes
+  let cleanedRaw = raw
+    // Remove common instructional phrases
+    .replace(/^(traga|mostre|abra|leia|busque|encontre)\s+(o\s+)?(conteúdo|conteudo)\s+(completo|inteiro|integral|full)\s+(de|do|da)\s+/i, '')
+    .replace(/^(traga|mostre|abra|leia|busque|encontre)\s+(pra mim|por favor|pf)?\s*/i, '')
+    .replace(/\s*"\s*to see the full content\.?$/i, '') // Remove trailing instruction from suggested text
+    .trim();
+  
   // First, try to find file with extension (strongest signal)
-  const extensionMatch = raw.match(/([a-zA-Z0-9][^\n]{2,}\.(pdf|docx|pptx|xlsx|txt|md))/i);
+  const extensionMatch = cleanedRaw.match(/([a-zA-Z0-9\[\]][^\n]{2,}\.(pdf|docx|pptx|xlsx|txt|md))/i);
   if (extensionMatch) {
     // Clean up the match - take just the filename part
     let candidate = extensionMatch[1].trim();
     // Remove trailing metadata like " — planilha (02/03/2023)"
     candidate = candidate.replace(/\s*[—–-]\s*(planilha|relatorio|apresentacao|contrato|manual|proposta|outro).*$/i, '').trim();
+    // Remove trailing quotes or punctuation
+    candidate = candidate.replace(/["\s]+$/g, '').trim();
     fileNameQuery = candidate;
   }
   
   // Fallback to other patterns if no extension match
   if (!fileNameQuery) {
     for (const pattern of filePatterns) {
-      const match = raw.match(pattern);
+      const match = cleanedRaw.match(pattern);
       if (match) {
         const candidate = match[1];
         // Exclude common Portuguese words that aren't file names
