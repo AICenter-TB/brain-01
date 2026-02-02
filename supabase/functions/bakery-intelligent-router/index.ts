@@ -30,10 +30,11 @@ const corsHeaders = {
 
 // Intent classification schema
 interface ClassifiedIntent {
-  intent: 'list_documents' | 'read_document' | 'summarize_document' | 'search' | 'count' | 'general_question';
+  intent: 'list_documents' | 'list_projects' | 'read_document' | 'summarize_document' | 'search' | 'count' | 'general_question';
   confidence: number;
   parameters: {
     fileName?: string;
+    projectName?: string;
     documentType?: string;
     limit?: number;
     searchQuery?: string;
@@ -50,24 +51,29 @@ Your job is to analyze the user's message and classify their intent. The user is
 
 ## AVAILABLE INTENTS
 
-1. **list_documents**: User wants to see a list of document names
+1. **list_documents**: User wants to see a list of document names/files
    - Examples: "liste os documentos", "mostre os arquivos", "quais docs tem?", "100 documentos", "nomes dos arquivos"
    
-2. **read_document**: User wants to read/open a specific document
+2. **list_projects**: User wants to see a list of projects/clients in the database
+   - Examples: "liste os projetos", "quais projetos existem?", "mostre os clientes", "50 projetos", "projetos disponíveis"
+   - Extract limit if specified (e.g., "50 projetos" → limit: 50)
+   
+3. **read_document**: User wants to read/open a specific document
    - Examples: "abra o arquivo X", "mostre o conteúdo de Y", "leia o documento Z"
    - MUST extract the fileName parameter
    
-3. **summarize_document**: User wants a summary of a specific document
+4. **summarize_document**: User wants a summary of a specific document
    - Examples: "resuma o documento X", "faça um resumo de Y", "summarize Z"
    - MUST extract the fileName parameter
    
-4. **search**: User wants to search for information across documents (semantic search)
+5. **search**: User wants to search for information across documents (semantic search)
    - Examples: "o que fala sobre marketing?", "encontre informações sobre vendas", "busque dados de receita"
+   - Also use for queries about specific projects when no document name is given: "fale sobre o projeto X", "o que tem sobre Natura"
    
-5. **count**: User wants to know how many documents exist
+6. **count**: User wants to know how many documents exist
    - Examples: "quantos documentos?", "total de arquivos", "contagem"
    
-6. **general_question**: General questions about the knowledge base or conversational follow-ups
+7. **general_question**: General questions about the knowledge base or conversational follow-ups
    - Examples: "o que você pode fazer?", "ajuda", "como funciona?"
 
 ## IMPORTANT RULES
@@ -79,6 +85,12 @@ Your job is to analyze the user's message and classify their intent. The user is
 5. Numbers in the query often indicate limits for listing (e.g., "100 documentos" → limit: 100)
 6. Be flexible - users speak naturally, not in commands
 
+## CRITICAL RULES
+
+1. NEVER invent or hallucinate data. If you don't know, classify as "search" to query the database.
+2. When user asks about a specific project (e.g., "Projeto L1", "fale sobre Natura"), use "search" intent with projectName parameter.
+3. For listing projects, ALWAYS use "list_projects" intent - the system will query the real database.
+
 ## OUTPUT FORMAT
 
 Respond with a valid JSON object:
@@ -87,6 +99,7 @@ Respond with a valid JSON object:
   "confidence": 0.0 to 1.0,
   "parameters": {
     "fileName": "extracted file name if any",
+    "projectName": "project name if asking about a specific project",
     "documentType": "document type if specified",
     "limit": number_if_specified,
     "searchQuery": "the search topic if intent is search",
@@ -185,6 +198,37 @@ async function executeAction(
         success: true, 
         data: { documents: data, count: data?.length || 0 },
         action: 'list_documents'
+      };
+    }
+
+    case 'list_projects': {
+      const limit = parameters.limit || 50;
+      
+      const { data, error } = await bakeryClient
+        .from('vw_project_catalog')
+        .select('project_name, client_name, document_count, total_words, document_types')
+        .order('project_name', { ascending: true })
+        .limit(limit);
+
+      if (error) {
+        console.error('[router] List projects error:', error);
+        return { success: false, data: error.message, action: 'list_projects' };
+      }
+
+      // Filter out null/empty project names and deduplicate
+      const uniqueProjects = data
+        ?.filter((p: any) => p.project_name && p.project_name.trim() !== '')
+        .reduce((acc: any[], curr: any) => {
+          if (!acc.find(p => p.project_name === curr.project_name)) {
+            acc.push(curr);
+          }
+          return acc;
+        }, []) || [];
+
+      return { 
+        success: true, 
+        data: { projects: uniqueProjects, count: uniqueProjects.length },
+        action: 'list_projects'
       };
     }
 
@@ -353,6 +397,17 @@ async function generateResponse(
     contextForLLM = `## Documentos Encontrados (${docs.length} total)
 
 ${docList}`;
+  } else if (action === 'list_projects' && success) {
+    const projects = data.projects || [];
+    const projectList = projects.map((p: any, i: number) => 
+      `${i + 1}. **${p.project_name}** - Cliente: ${p.client_name || 'N/A'} (${p.document_count || 0} documentos)`
+    ).join('\n');
+    
+    contextForLLM = `## Projetos Encontrados na Base (${projects.length} total)
+
+IMPORTANTE: Liste APENAS os projetos abaixo. NÃO invente projetos que não estão nesta lista.
+
+${projectList}`;
   } else if ((action === 'read_document' || action === 'summarize_document') && success) {
     const doc = data.document;
     const content = data.fullContent || 'Conteúdo não disponível';
@@ -393,8 +448,12 @@ ${data}`;
   // Generate response with context
   const systemPrompt = `Você é um assistente especializado da base de conhecimento "The Bakery", uma consultoria de inovação.
 
+## REGRA CRÍTICA - ANTI-ALUCINAÇÃO
+**NUNCA invente ou fabrique dados.** Você só pode mencionar projetos, documentos e informações que estão EXPLICITAMENTE listados no CONTEXTO ATUAL abaixo.
+Se o usuário perguntar sobre algo que não está no contexto, diga claramente: "Não encontrei informações sobre isso na base de dados."
+
 ## SUAS CAPACIDADES
-- Listar documentos de projetos
+- Listar documentos e projetos REAIS da base
 - Ler e resumir documentos específicos
 - Buscar informações em toda a base
 - Responder perguntas sobre os documentos
@@ -405,7 +464,8 @@ ${data}`;
 3. Seja conversacional e natural
 4. Se for pedido um resumo, estruture com: Resumo Executivo, Pontos-Chave, Números/Datas importantes, Próximos Passos
 5. Cite os nomes dos documentos quando relevante
-6. Se não encontrar a informação, diga claramente
+6. **Se não encontrar a informação, diga claramente - NUNCA invente**
+7. Quando listar projetos, use APENAS os projetos do contexto abaixo
 
 ## CONTEXTO ATUAL
 ${activeProject ? `**Projeto Selecionado:** ${activeProject}` : 'Nenhum projeto selecionado'}
