@@ -375,43 +375,13 @@ export function BakeryKnowledgeSearch() {
 
     } catch (error) {
       console.error('[BakerySearch] Error:', error);
-      
-      // Fallback to old bakery-chat if intelligent router fails
-      try {
-        const { data: fallbackData, error: fallbackError } = await supabase.functions.invoke('bakery-chat', {
-          body: {
-            query: currentQuery,
-            documents: [],
-            conversationHistory: messages.slice(-6).map(msg => ({
-              role: msg.role,
-              content: msg.content.slice(0, 500)
-            })),
-            resultsCount: 0,
-            globalStats: catalogStats,
-            activeProject: selectedProject
-          }
-        });
 
-        if (!fallbackError && fallbackData?.response) {
-          const assistantMessage: ChatMessage = {
-            id: crypto.randomUUID(),
-            role: 'assistant',
-            content: fallbackData.response,
-            timestamp: new Date(),
-          };
-          setMessages(prev => [...prev, assistantMessage]);
-          return;
-        }
-      } catch (fallbackErr) {
-        console.error('[BakerySearch] Fallback also failed:', fallbackErr);
-      }
-      
       toast.error('Erro ao buscar na base de conhecimento');
       
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Desculpe, ocorreu um erro ao processar sua solicitação. Por favor, tente novamente.',
+        content: 'Desculpe, ocorreu um erro ao processar sua solicitação. Tente novamente em instantes. Se persistir, me diga qual foi a frase exata e eu verifico nos logs do roteador.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
