@@ -430,70 +430,91 @@ async function readDocument(
   try {
     console.log('[bakery-chat] Lendo documento:', fileName);
     
-    // Buscar todos os chunks do documento para reconstruir o conteúdo
-    let query = bakeryClient
+    // PASSO 1: Buscar METADADOS na tabela stg_docs_embedded
+    // Esta tabela NÃO tem text_chunk ou chunk_index
+    let docQuery = bakeryClient
       .from('stg_docs_embedded')
-      .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, word_count, text_chunk, chunk_index, created_at')
+      .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, word_count, created_at')
       .ilike('file_name', `%${fileName}%`);
 
     if (projectFilter) {
-      query = query.ilike('projeto_guess', `%${projectFilter}%`);
+      docQuery = docQuery.ilike('projeto_guess', `%${projectFilter}%`);
     }
 
-    const { data: chunks, error } = await query.order('chunk_index', { ascending: true });
+    const { data: docs, error: docError } = await docQuery.limit(5);
 
-    if (error) {
-      console.error('[bakery-chat] Erro ao ler documento:', error);
+    if (docError) {
+      console.error('[bakery-chat] Erro ao buscar metadados:', docError);
       return null;
     }
 
-    if (!chunks || chunks.length === 0) {
+    if (!docs || docs.length === 0) {
+      console.log('[bakery-chat] Documento não encontrado:', fileName);
       return { found: false, fileName };
     }
 
-    // Agrupar chunks por item_id
-    const documentGroups: Record<string, any> = {};
+    console.log('[bakery-chat] Documento encontrado, buscando chunks...');
     
-    for (const chunk of chunks) {
-      const id = chunk.item_id;
-      if (!documentGroups[id]) {
-        documentGroups[id] = {
-          item_id: id,
-          file_name: chunk.file_name,
-          file_ext: chunk.file_ext,
-          path_full: chunk.path_full,
-          tipo_documento: chunk.tipo_documento,
-          cliente_guess: chunk.cliente_guess,
-          projeto_guess: chunk.projeto_guess,
-          word_count: chunk.word_count,
-          created_at: chunk.created_at,
-          chunks: []
-        };
-      }
-      documentGroups[id].chunks.push({
-        index: chunk.chunk_index,
-        text: chunk.text_chunk
-      });
+    // Pegar o primeiro documento (mais relevante)
+    const targetDoc = docs[0];
+    const targetItemId = targetDoc.item_id;
+
+    // PASSO 2: Buscar CHUNKS na tabela stg_chunks_embedded usando item_id
+    // Esta tabela TEM text_chunk, chunk_index, content, clean_text
+    const { data: chunks, error: chunksError } = await bakeryClient
+      .from('stg_chunks_embedded')
+      .select('chunk_index, text_chunk, clean_text, content, word_count')
+      .eq('item_id', targetItemId)
+      .order('chunk_index', { ascending: true });
+
+    if (chunksError) {
+      console.error('[bakery-chat] Erro ao buscar chunks:', chunksError);
+      // Fallback: retornar apenas metadados sem conteúdo
+      return {
+        found: true,
+        document: {
+          ...targetDoc,
+          fullContent: null,
+          chunkCount: 0,
+          contentNote: 'Chunks não disponíveis'
+        },
+        alternativeCount: docs.length - 1
+      };
     }
 
-    // Reconstruir conteúdo completo
-    const documents = Object.values(documentGroups).map((doc: any) => {
-      const sortedChunks = doc.chunks.sort((a: any, b: any) => (a.index || 0) - (b.index || 0));
-      const fullContent = sortedChunks.map((c: any) => c.text || '').join('\n\n');
-      
-      return {
-        ...doc,
-        fullContent,
-        chunkCount: sortedChunks.length,
-        chunks: undefined // Remover chunks do retorno para economizar payload
-      };
+    // PASSO 3: Reconstruir conteúdo completo juntando chunks
+    const reconstructedContent = (chunks || [])
+      .map(c => c.text_chunk || c.clean_text || c.content || '')
+      .join('\n\n');
+
+    const totalChunkWords = (chunks || []).reduce((sum, c) => sum + (c.word_count || 0), 0);
+
+    console.log('[bakery-chat] Documento reconstruído:', {
+      file_name: targetDoc.file_name,
+      chunksCount: chunks?.length || 0,
+      reconstructedLength: reconstructedContent.length,
+      totalChunkWords
     });
 
-    // Retornar o documento mais relevante (primeiro match)
     return {
       found: true,
-      document: documents[0],
-      alternativeCount: documents.length - 1
+      document: {
+        item_id: targetDoc.item_id,
+        file_name: targetDoc.file_name,
+        file_ext: targetDoc.file_ext,
+        path_full: targetDoc.path_full,
+        tipo_documento: targetDoc.tipo_documento,
+        escopo: targetDoc.escopo,
+        cliente_guess: targetDoc.cliente_guess,
+        projeto_guess: targetDoc.projeto_guess,
+        tags: targetDoc.tags,
+        word_count: targetDoc.word_count,
+        created_at: targetDoc.created_at,
+        fullContent: reconstructedContent,
+        chunkCount: chunks?.length || 0,
+        reconstructedWordCount: totalChunkWords
+      },
+      alternativeCount: docs.length - 1
     };
 
   } catch (error) {
