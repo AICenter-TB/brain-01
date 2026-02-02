@@ -26,6 +26,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
+import { normalizeFileToken, parseBakeryReadIntent } from './bakery/intent';
 
 interface DocumentInfo {
   file_name: string;
@@ -326,8 +327,115 @@ export function BakeryKnowledgeSearch() {
       // =========================================================
       const listReq = parseListRequest(currentQuery);
 
+      // =========================================================
+      // FAST PATH: leitura de documento por nome (sem busca vetorial)
+      // Ex.: "traga o conteúdo do card18_Urubatan.pdf" / "procure: card18_Urubatan"
+      // =========================================================
+      const readIntent = parseBakeryReadIntent(currentQuery);
+
       const detectedProject = detectProjectInQuery(currentQuery);
       const activeProject = selectedProject || detectedProject;
+
+      if (readIntent && activeProject) {
+        const { data: readData, error: readError } = await supabase.functions.invoke('bakery-documents', {
+          body: {
+            action: 'read',
+            projectFilter: activeProject,
+            fileName: readIntent.fileNameQuery,
+          }
+        });
+
+        if (readError) throw readError;
+
+        const docs = (readData?.documents || []) as Array<any>;
+        if (!docs.length) {
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: `I couldn't find a document matching "${readIntent.fileNameQuery}" in project "${activeProject}". Please confirm the exact file name (or paste it from the list).`,
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          return;
+        }
+
+        // Choose the best match among up to 5 returned documents.
+        const wanted = normalizeFileToken(readIntent.fileNameQuery);
+        const best =
+          docs.find(d => normalizeFileToken(d.file_name) === wanted) ||
+          docs.find(d => normalizeFileToken(d.file_name).includes(wanted)) ||
+          docs[0];
+
+        const fullContent = String(best.fullContent || '');
+        const groupedDoc: GroupedDocument = {
+          item_id: String(best.item_id || 'unknown'),
+          document: {
+            file_name: best.file_name || 'Unknown',
+            file_ext: best.file_ext || '',
+            path_full: best.path_full || '',
+            tipo_documento: best.tipo_documento || 'general',
+            escopo: best.escopo || '',
+            cliente_guess: best.cliente_guess || '',
+            projeto_guess: best.projeto_guess || '',
+            tags: best.tags || '',
+            is_template: Boolean(best.is_template),
+          },
+          chunks: [
+            {
+              index: 0,
+              text: fullContent,
+            },
+          ],
+          totalRelevance: 1,
+        };
+
+        // Ask the LLM to summarize the document content.
+        const conversationHistory = messages.slice(-6).map(msg => ({
+          role: msg.role,
+          content: msg.content.slice(0, 500),
+        }));
+
+        const summarizeQuery = readIntent.wantsSummary
+          ? `Summarize the document "${best.file_name}". Provide: (1) a short summary, (2) key points, (3) any mentions of actions/investments/angel investors if present.`
+          : `Bring the full content of the document "${best.file_name}" and then provide a short summary.`;
+
+        const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
+          body: {
+            query: summarizeQuery,
+            documents: [groupedDoc],
+            conversationHistory,
+            resultsCount: 1,
+            globalStats: catalogStats,
+            activeProject,
+            guidedFlowState,
+          }
+        });
+
+        if (aiError) {
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: `### ${best.file_name}\n\n${fullContent}`,
+            documents: [groupedDoc],
+            stats: { totalChunks: 1, uniqueDocuments: 1 },
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          return;
+        }
+
+        const aiResponse = aiData?.response || 'Unable to generate response.';
+        const assistantMessage: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: aiResponse,
+          documents: [groupedDoc],
+          stats: { totalChunks: 1, uniqueDocuments: 1 },
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        return;
+      }
 
       if (listReq && activeProject) {
         const pageSize = Math.max(1, Math.min(listReq.limit, 1000));
