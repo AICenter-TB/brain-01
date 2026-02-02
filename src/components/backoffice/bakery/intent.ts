@@ -48,8 +48,13 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   const wantsListPronoun = /(liste?|listar)\s+(o\s+nome\s+)?(deles?|delas?|eles?|elas?|os|as)/i.test(raw);
   // Pattern 3: "mostre os nomes" or "me dê a lista"
   const wantsListNames = /(mostre?|mostrar|traga|trazer|dê|de)\s+(os\s+)?(nomes?|lista)/i.test(raw);
+  // Pattern 4: Short pronoun-only phrases like "e os nomes?" or "e os nomes deles?"
+  // These are follow-up questions referencing a previous context.
+  const shortPronounList = /^e?\s*(os|as)?\s*nomes?\s*(deles?|delas?)?\s*\??$/i.test(raw);
+  // Pattern 5: Generic pronoun reference like "quero ver eles" or "me mostre eles"
+  const genericPronounList = /\b(quero|mostre?|liste?|traga)\s+(ver\s+)?(eles?|elas?|os|as)\b/i.test(raw);
   
-  const wantsList = wantsListExplicit || wantsListPronoun || wantsListNames;
+  const wantsList = wantsListExplicit || wantsListPronoun || wantsListNames || shortPronounList || genericPronounList;
   const wantsCsv = /csv/i.test(raw);
   
   if (wantsList) {
