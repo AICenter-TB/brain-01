@@ -1,10 +1,8 @@
 /**
  * Intent detection module for Bakery Knowledge Base
  * 
- * Detects user intent to route queries to the optimal flow:
- * 1. Fast-Path Listing - Direct SQL for document names/counts
- * 2. Document Reading - Reconstruct content from chunks
- * 3. Semantic Search - Vector similarity for topic-based queries
+ * Uses keyword-based detection with text normalization for robust intent parsing.
+ * Supports Portuguese natural language variations.
  */
 
 export type BakeryIntent =
@@ -21,52 +19,209 @@ export type BakeryReadIntent = {
   wantsSummary: boolean;
 };
 
+// =============================================
+// KEYWORD DICTIONARIES
+// =============================================
+
+const FILLER_WORDS = [
+  'por favor', 'pf', 'pra mim', 'para mim', 'por gentileza', 
+  'me', 'aqui', 'agora', 'ok', 'please', 'obrigado', 'obrigada',
+  'então', 'entao', 'aí', 'ai', 'lá', 'la', 'né', 'ne'
+];
+
+const LIST_VERBS = [
+  'liste', 'listar', 'lista', 'traga', 'trazer', 'traz',
+  'mostre', 'mostrar', 'mostra', 'exiba', 'exibir', 'exibe',
+  'dê', 'de', 'dar', 'quero', 'preciso', 'gostaria', 'poderia',
+  'busque', 'buscar', 'encontre', 'encontrar', 'pegue', 'pegar'
+];
+
+const DOCUMENT_KEYWORDS = [
+  'docs', 'doc', 'docks', 'dock', 'documentos', 'documento',
+  'arquivos', 'arquivo', 'files', 'file', 'pdfs', 'pdf'
+];
+
+const NAME_KEYWORDS = [
+  'nomes', 'nome', 'títulos', 'titulo', 'titulos', 'título',
+  'names', 'name', 'lista', 'listagem', 'relação', 'relacao'
+];
+
+const ALL_KEYWORDS = ['todos', 'todas', 'all', 'tudo', 'completo', 'completa', 'inteiro', 'inteira'];
+
+const COUNT_KEYWORDS = ['quantos', 'quantas', 'total', 'contagem', 'contar', 'número', 'numero', 'count', 'quantidade'];
+
+const READ_VERBS = [
+  'leia', 'ler', 'abra', 'abrir', 'abre', 'traga', 'trazer', 'traz',
+  'mostre', 'mostrar', 'mostra', 'exiba', 'exibir', 'busque', 'buscar'
+];
+
+const CONTENT_KEYWORDS = [
+  'conteúdo', 'conteudo', 'content', 'texto', 'text',
+  'inteiro', 'inteira', 'completo', 'completa', 'full', 'integral'
+];
+
+const SUMMARY_KEYWORDS = [
+  'resumo', 'resuma', 'resumir', 'resumido', 'resumida',
+  'sumário', 'sumario', 'summary', 'sumarize', 'sumarizar',
+  'sintetize', 'sintetizar', 'síntese', 'sintese'
+];
+
+const PRONOUN_REFERENCES = [
+  'eles', 'elas', 'deles', 'delas', 'dele', 'dela',
+  'isso', 'isto', 'esse', 'essa', 'este', 'esta',
+  'os', 'as', 'ele', 'ela'
+];
+
+const FILE_EXTENSIONS = ['pdf', 'docx', 'pptx', 'xlsx', 'txt', 'md', 'csv', 'doc', 'ppt', 'xls'];
+
+const EXCLUDED_FILE_NAMES = [
+  'documento', 'documentos', 'arquivo', 'arquivos', 'projeto', 'projetos',
+  'cliente', 'clientes', 'sobre', 'todos', 'todas', 'mostre', 'traga',
+  'lista', 'listar', 'resumo', 'conteudo', 'conteúdo', 'completo', 'este',
+  'esse', 'aqui', 'isso', 'nomes', 'nome', 'favor', 'obrigado', 'preciso',
+  'quero', 'gostaria', 'poderia', 'melhor', 'formatado', 'organizado'
+];
+
+// =============================================
+// TEXT NORMALIZATION
+// =============================================
+
+/**
+ * Normalize text for intent detection:
+ * - Lowercase
+ * - Remove punctuation (except for file extensions)
+ * - Remove filler words
+ * - Normalize whitespace
+ */
+function normalizeText(text: string): string {
+  let normalized = (text || '').toLowerCase().trim();
+  
+  // Remove common punctuation (keep dots for file extensions)
+  normalized = normalized.replace(/[,;:!?¿¡"'`´""''«»()[\]{}]/g, ' ');
+  
+  // Remove filler words (as whole words)
+  for (const filler of FILLER_WORDS) {
+    const regex = new RegExp(`\\b${escapeRegex(filler)}\\b`, 'gi');
+    normalized = normalized.replace(regex, ' ');
+  }
+  
+  // Normalize whitespace
+  normalized = normalized.replace(/\s+/g, ' ').trim();
+  
+  return normalized;
+}
+
+/**
+ * Escape special regex characters
+ */
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Check if text contains any word from a list
+ */
+function containsAny(text: string, words: string[]): boolean {
+  const lowerText = ` ${text.toLowerCase()} `;
+  return words.some(word => lowerText.includes(` ${word.toLowerCase()} `) || lowerText.includes(` ${word.toLowerCase()}.`));
+}
+
+/**
+ * Check if text starts with any word from a list
+ */
+function startsWithAny(text: string, words: string[]): boolean {
+  const lowerText = text.toLowerCase();
+  return words.some(word => lowerText.startsWith(word.toLowerCase()));
+}
+
+// =============================================
+// FILE NAME EXTRACTION
+// =============================================
+
+/**
+ * Extract file name from text, cleaning instructional phrases
+ */
+function extractFileName(text: string): string | null {
+  let cleaned = text;
+  
+  // Remove instructional prefixes
+  const prefixPatterns = [
+    /^(traga|mostre|abra|leia|busque|encontre|exiba)\s+(o\s+)?(conteúdo|conteudo)\s+(completo|inteiro|integral|full)\s+(de|do|da)\s+/i,
+    /^(traga|mostre|abra|leia|busque|encontre|exiba)\s+(pra mim|por favor|pf|me)?\s*/i,
+    /^(resuma|resumir|resumo)\s+(o\s+)?(documento|arquivo|doc)?\s*/i,
+  ];
+  
+  for (const pattern of prefixPatterns) {
+    cleaned = cleaned.replace(pattern, '');
+  }
+  
+  // Remove trailing instructions
+  cleaned = cleaned.replace(/\s*["'"]\s*to see the full content\.?$/i, '');
+  cleaned = cleaned.replace(/\s*-+\s*(planilha|relatorio|apresentacao|contrato|manual|proposta|outro).*$/i, '');
+  cleaned = cleaned.trim();
+  
+  // Try to find file with extension (strongest signal)
+  const extensionPattern = new RegExp(
+    `([a-zA-Z0-9\\[\\]][^\\n]{2,}\\.(${FILE_EXTENSIONS.join('|')}))`,
+    'i'
+  );
+  const extensionMatch = cleaned.match(extensionPattern);
+  if (extensionMatch) {
+    let fileName = extensionMatch[1].trim();
+    // Clean trailing metadata
+    fileName = fileName.replace(/\s*[—–-]\s*(planilha|relatorio|apresentacao|contrato|manual|proposta|outro).*$/i, '').trim();
+    fileName = fileName.replace(/["\s]+$/g, '').trim();
+    return fileName;
+  }
+  
+  // Try card patterns (common in Bakery)
+  const cardMatch = cleaned.match(/\b(card[_-]?\d+[a-zA-Z0-9_-]*)\b/i);
+  if (cardMatch) {
+    return cardMatch[1];
+  }
+  
+  // Try quoted file names
+  const quotedMatch = cleaned.match(/["']([^"']+)["']/);
+  if (quotedMatch) {
+    const candidate = quotedMatch[1];
+    if (!EXCLUDED_FILE_NAMES.includes(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+  
+  // Try general token pattern
+  const tokenMatch = cleaned.match(/\b([a-zA-Z][a-zA-Z0-9._-]{3,}[a-zA-Z0-9])\b/);
+  if (tokenMatch) {
+    const candidate = tokenMatch[1];
+    if (!EXCLUDED_FILE_NAMES.includes(candidate.toLowerCase())) {
+      return candidate.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
+    }
+  }
+  
+  return null;
+}
+
+// =============================================
+// INTENT DETECTION
+// =============================================
+
 /**
  * Parse user query to detect intent
  */
 export function parseBakeryIntent(text: string): BakeryIntent {
   const raw = (text || '').trim();
   if (!raw) return { type: 'unknown' };
-
+  
+  const normalized = normalizeText(raw);
   const lower = raw.toLowerCase();
-
+  
   // =============================================
   // INTENT 1: List documents (Fast-Path)
   // =============================================
-  // Flexible filler pattern that can appear anywhere in the phrase
-  // Examples:
-  // - "Liste pra mim o nome dos docs"
-  // - "Traga, por favor, os nomes de todos os documentos"
-  // - "Quero os nomes dos documentos"
-  const fillerWords = /,?\s*(por favor|pf|pra mim|para mim|por gentileza),?\s*/gi;
-  const cleanedForList = raw.replace(fillerWords, ' ').replace(/\s+/g, ' ').trim();
-  
-  // Pattern 1: Explicit list request with document keywords (flexible order)
-  const wantsListExplicit = /\b(liste?|listar|traga|trazer|mostre|mostrar)\b.*\b(todos?|todas?)?\s*(os\s+)?(nomes?|docs?|docks?|documentos?|arquivos?)\b/i.test(cleanedForList);
-  
-  // Pattern 2: "liste eles/deles/os nomes" - pronoun references
-  const wantsListPronoun = /(liste?|listar)\s+(o\s+nome\s+)?(deles?|delas?|eles?|elas?|os|as)/i.test(cleanedForList);
-  
-  // Pattern 3: "mostre os nomes" or "me dê a lista"
-  const wantsListNames = /(mostre?|mostrar|traga|trazer|dê|de)\s+(os\s+)?(nomes?|lista)/i.test(cleanedForList);
-  
-  // Pattern 4: Short pronoun-only phrases like "e os nomes?" or "e os nomes deles?"
-  const shortPronounList = /^e?\s*(os|as)?\s*nomes?\s*(deles?|delas?)?\s*\??$/i.test(cleanedForList);
-  
-  // Pattern 5: Generic pronoun reference like "quero ver eles" or "me mostre eles"
-  const genericPronounList = /\b(quero|mostre?|liste?|traga)\s+(ver\s+)?(eles?|elas?|os|as)\b/i.test(cleanedForList);
-  
-  // Pattern 6: "quero os nomes" / "preciso dos nomes" / "me dê os nomes"
-  const wantsNamesSimple = /\b(quero|preciso|me\s+d[êea])\s+(d?os?\s+)?(nomes?|lista)\s+(d[oe]s?\s+)?(docs?|documentos?|arquivos?)?/i.test(cleanedForList);
-  
-  // Pattern 7: "nomes dos documentos" without explicit verb (as a request)
-  const implicitListRequest = /^(os\s+)?nomes?\s+(d[oe]s?\s+)?(todos?\s+)?(os\s+)?(docs?|documentos?|arquivos?)/i.test(cleanedForList);
-  
-  const wantsList = wantsListExplicit || wantsListPronoun || wantsListNames || shortPronounList || genericPronounList || wantsNamesSimple || implicitListRequest;
-  const wantsCsv = /csv/i.test(raw);
+  const wantsList = detectListIntent(normalized, lower);
   
   if (wantsList) {
-    // Extract number if specified
+    const wantsCsv = /csv/i.test(raw);
     const numberMatch = raw.match(/\b(\d{1,4})\b/);
     const limit = numberMatch ? Math.min(Number(numberMatch[1]), 1000) : 100;
     
@@ -80,87 +235,114 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   // INTENT 2: Count documents
   // =============================================
-  // Accept common misspelling "docks" as well.
-  const docToken = String.raw`(?:docs?|docks?|documentos?|arquivos?)`;
-  const wantsCount = new RegExp(String.raw`\b(quantos?|quantas?|total|contagem|contar)\b.*\b${docToken}\b`, 'i').test(raw) ||
-                     new RegExp(String.raw`\b${docToken}\b.*\b(quantos?|quantas?|total)\b`, 'i').test(raw) ||
-                     // "Quantos docs tem?" / "Quantos docs o X tem?"
-                     new RegExp(String.raw`\bquantos?\b.*\b${docToken}\b.*\btem\b`, 'i').test(raw);
-  
-  if (wantsCount) {
+  if (containsAny(normalized, COUNT_KEYWORDS) && containsAny(normalized, DOCUMENT_KEYWORDS)) {
     return { type: 'count_documents' };
   }
 
   // =============================================
   // INTENT 3: Read specific document
   // =============================================
-  // Detect explicit content requests
-  const wantsContent = /(traga|trazer|mostre|mostrar|abra|abrir|leia|ler)\s+(o\s+)?(conteu?do|inteiro|completo|documento)/i.test(raw);
-  const wantsSummary = /(resum|sumar|summary)/i.test(raw);
-  // IMPORTANT: avoid matching common list phrases like "todos os docs".
-  // We only treat as "full content" when the user explicitly asks for complete/integral/full.
-  const wantsFull = /\b(completo|inteiro|integral|full)\b/i.test(raw);
-  
-  // NEW: Detect when user is asking for a specific file with "traga", "mostre", "abra", etc.
-  // Patterns like: "traga este", "mostre esse", "abra este arquivo", "traga por favor"
-  const wantsSpecificFile = /\b(traga|trazer|mostre|mostrar|abra|abrir|leia|ler)\s+(este|esse|isso|ela|ele|pra mim|por favor|pf)?\s*(este|esse|isso|ela|ele|por favor|pf)?/i.test(raw);
+  const readIntent = detectReadIntent(raw, normalized, lower);
+  if (readIntent) {
+    return readIntent;
+  }
 
-  // Look for file name patterns
-  const filePatterns = [
-    // Explicit file with extension (most specific - prioritize)
-    /\b([a-zA-Z0-9][a-zA-Z0-9._\-\[\]\(\) ]{2,}\.(pdf|docx|pptx|xlsx|txt|md))\b/i,
-    // Card patterns (common in Bakery): card18_Urubatan, card_123
-    /\b(card[_-]?\d+[a-zA-Z0-9_-]*)\b/i,
-    // Quoted file names
-    /"([^"]+)"/,
-    /'([^']+)'/,
-    // General token pattern (letters, numbers, underscore, dash)
-    /\b([a-zA-Z][a-zA-Z0-9._-]{3,}[a-zA-Z0-9])\b/
+  // =============================================
+  // INTENT 4: Semantic search (topic-based)
+  // =============================================
+  const semanticPatterns = [
+    /\b(quais?|qual)\s+(docs?|documentos?|arquivos?)\s+(falam?|tratam?|mencionam?|discutem?)\s+(sobre|de|do|da)\s+(.+)/i,
+    /\b(docs?|documentos?|arquivos?)\s+(que\s+)?(falam?|tratam?|mencionam?|discutem?)\s+(sobre|de|do|da)\s+(.+)/i,
+    /\b(buscar?|procurar?|encontrar?)\s+(sobre|por)\s+(.+)/i,
+    /\b(fale?|conte?|explique?)\s+(sobre|de|do|da)\s+(.+)/i
   ];
 
-  let fileNameQuery: string | null = null;
-  
-  // Clean the raw input: remove instructional prefixes
-  let cleanedRaw = raw
-    // Remove common instructional phrases
-    .replace(/^(traga|mostre|abra|leia|busque|encontre)\s+(o\s+)?(conteúdo|conteudo)\s+(completo|inteiro|integral|full)\s+(de|do|da)\s+/i, '')
-    .replace(/^(traga|mostre|abra|leia|busque|encontre)\s+(pra mim|por favor|pf)?\s*/i, '')
-    .replace(/\s*"\s*to see the full content\.?$/i, '') // Remove trailing instruction from suggested text
-    .trim();
-  
-  // First, try to find file with extension (strongest signal)
-  const extensionMatch = cleanedRaw.match(/([a-zA-Z0-9\[\]][^\n]{2,}\.(pdf|docx|pptx|xlsx|txt|md))/i);
-  if (extensionMatch) {
-    // Clean up the match - take just the filename part
-    let candidate = extensionMatch[1].trim();
-    // Remove trailing metadata like " — planilha (02/03/2023)"
-    candidate = candidate.replace(/\s*[—–-]\s*(planilha|relatorio|apresentacao|contrato|manual|proposta|outro).*$/i, '').trim();
-    // Remove trailing quotes or punctuation
-    candidate = candidate.replace(/["\s]+$/g, '').trim();
-    fileNameQuery = candidate;
-  }
-  
-  // Fallback to other patterns if no extension match
-  if (!fileNameQuery) {
-    for (const pattern of filePatterns) {
-      const match = cleanedRaw.match(pattern);
-      if (match) {
-        const candidate = match[1];
-        // Exclude common Portuguese words that aren't file names
-        const excluded = ['documento', 'documentos', 'arquivo', 'arquivos', 'projeto', 'projetos', 
-                         'cliente', 'clientes', 'natura', 'sobre', 'todos', 'todas', 'mostre',
-                          'traga', 'lista', 'listar', 'resumo', 'conteudo', 'completo', 'este', 'esse'];
-        if (!excluded.includes(candidate.toLowerCase())) {
-          fileNameQuery = candidate.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
-          break;
-        }
+  for (const pattern of semanticPatterns) {
+    const match = raw.match(pattern);
+    if (match) {
+      const topic = match[match.length - 1]?.trim();
+      if (topic && topic.length > 2) {
+        return { type: 'semantic_search', topic };
       }
     }
   }
 
+  // Default: treat as semantic search if there's meaningful content
+  if (raw.length > 5) {
+    return { type: 'semantic_search', topic: raw };
+  }
+
+  return { type: 'unknown' };
+}
+
+/**
+ * Detect if user wants to list documents
+ */
+function detectListIntent(normalized: string, lower: string): boolean {
+  // Pattern 1: Verb + document/name keywords
+  const hasListVerb = containsAny(normalized, LIST_VERBS);
+  const hasDocKeyword = containsAny(normalized, DOCUMENT_KEYWORDS);
+  const hasNameKeyword = containsAny(normalized, NAME_KEYWORDS);
+  
+  if (hasListVerb && (hasDocKeyword || hasNameKeyword)) {
+    return true;
+  }
+  
+  // Pattern 2: "quero/preciso" + name/document keywords
+  if ((normalized.includes('quero') || normalized.includes('preciso')) && 
+      (hasNameKeyword || hasDocKeyword)) {
+    return true;
+  }
+  
+  // Pattern 3: Pronoun references (follow-up questions)
+  if (hasListVerb && containsAny(normalized, PRONOUN_REFERENCES)) {
+    return true;
+  }
+  
+  // Pattern 4: Starts with name keywords (implicit request)
+  if (startsWithAny(normalized, ['nomes', 'nome', 'lista', 'os nomes', 'os docs'])) {
+    return true;
+  }
+  
+  // Pattern 5: Short pronoun-only phrases like "e os nomes?"
+  if (/^e?\s*(os|as)?\s*nomes?\s*(deles?|delas?)?\s*\??$/i.test(normalized)) {
+    return true;
+  }
+  
+  // Pattern 6: "todos os docs/documentos" without explicit verb
+  if (containsAny(normalized, ALL_KEYWORDS) && hasDocKeyword) {
+    // Make sure it's not asking for content
+    if (!containsAny(normalized, CONTENT_KEYWORDS) && !containsAny(normalized, SUMMARY_KEYWORDS)) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+/**
+ * Detect if user wants to read a specific document
+ */
+function detectReadIntent(raw: string, normalized: string, lower: string): BakeryIntent | null {
+  const wantsContent = containsAny(normalized, CONTENT_KEYWORDS) || containsAny(normalized, READ_VERBS);
+  const wantsSummary = containsAny(normalized, SUMMARY_KEYWORDS);
+  const wantsFull = containsAny(normalized, ['completo', 'inteiro', 'integral', 'full']);
+  
+  // Try to extract file name
+  const fileNameQuery = extractFileName(raw);
+  
+  if (!fileNameQuery) {
+    return null;
+  }
+  
+  // Check if file has extension (strongest signal)
+  const hasExtension = FILE_EXTENSIONS.some(ext => 
+    fileNameQuery.toLowerCase().endsWith(`.${ext}`)
+  );
+  
   // Trigger read_document if:
   // 1. User explicitly asks for content/summary/full AND has a filename
-  // 2. User mentions a filename (with extension) and uses action verbs like "traga este"
+  // 2. User mentions a filename (with extension) and uses action verbs
   if ((wantsContent || wantsSummary || wantsFull) && fileNameQuery) {
     return {
       type: 'read_document',
@@ -170,8 +352,8 @@ export function parseBakeryIntent(text: string): BakeryIntent {
     };
   }
   
-  // NEW: If user has a file with extension AND an action verb, treat as read request
-  if (fileNameQuery && /\.(pdf|docx|pptx|xlsx|txt|md)/i.test(fileNameQuery) && wantsSpecificFile) {
+  // If user has a file with extension AND an action verb
+  if (fileNameQuery && hasExtension && containsAny(normalized, READ_VERBS)) {
     return {
       type: 'read_document',
       fileNameQuery,
@@ -179,41 +361,13 @@ export function parseBakeryIntent(text: string): BakeryIntent {
       wantsFull: true
     };
   }
-
-  // =============================================
-  // INTENT 4: Semantic search (topic-based)
-  // =============================================
-  const topicPatterns = [
-    /\b(quais?|qual)\s+(docs?|documentos?|arquivos?)\s+(falam?|tratam?|mencionam?|discutem?)\s+(sobre|de|do|da)\s+(.+)/i,
-    /\b(docs?|documentos?|arquivos?)\s+(que\s+)?(falam?|tratam?|mencionam?|discutem?)\s+(sobre|de|do|da)\s+(.+)/i,
-    /\b(buscar?|procurar?|encontrar?)\s+(sobre|por)\s+(.+)/i,
-    /\b(fale?|conte?|explique?)\s+(sobre|de|do|da)\s+(.+)/i
-  ];
-
-  for (const pattern of topicPatterns) {
-    const match = raw.match(pattern);
-    if (match) {
-      // Get the last captured group (the topic)
-      const topic = match[match.length - 1]?.trim();
-      if (topic && topic.length > 2) {
-        return {
-          type: 'semantic_search',
-          topic
-        };
-      }
-    }
-  }
-
-  // Default: treat as semantic search if there's meaningful content
-  if (raw.length > 5) {
-    return {
-      type: 'semantic_search',
-      topic: raw
-    };
-  }
-
-  return { type: 'unknown' };
+  
+  return null;
 }
+
+// =============================================
+// LEGACY & UTILITY FUNCTIONS
+// =============================================
 
 /**
  * Legacy function for backwards compatibility
