@@ -18,7 +18,7 @@ import {
   FolderOpen,
   Users
 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
@@ -1106,24 +1106,25 @@ export function BakeryKnowledgeSearch() {
 
         {/* Input Area */}
         <div className="px-6 py-4 border-t border-border bg-card">
-          <div className="flex gap-3 w-full">
+          <div className="flex gap-3 w-full items-end">
             <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
+              <Search className="absolute left-4 top-3 h-4 w-4 text-muted-foreground" />
+              <Textarea
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={selectedProject 
-                  ? `Ask about ${selectedProject}...` 
-                  : 'Ask about projects, documents, methodologies...'}
-                className="pl-11 pr-11 h-12 rounded-xl"
+                  ? `Ask about ${selectedProject}... (Shift+Enter for new line)` 
+                  : 'Ask about projects, documents... (Shift+Enter for new line)'}
+                className="pl-11 pr-11 min-h-[48px] max-h-[200px] py-3 rounded-xl resize-none overflow-y-auto"
                 disabled={isSearching || isTranscribing}
+                rows={1}
               />
               <Button
                 type="button"
                 variant={isRecording ? "destructive" : "ghost"}
                 size="icon"
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg"
+                className="absolute right-2 top-2 h-8 w-8 rounded-lg"
                 onClick={toggleRecording}
                 disabled={isSearching || isTranscribing}
                 title={isRecording ? "Stop recording" : "Voice input"}
@@ -1141,7 +1142,7 @@ export function BakeryKnowledgeSearch() {
               onClick={handleSearch} 
               disabled={!query.trim() || isSearching || isTranscribing}
               size="icon"
-              className="h-12 w-12 rounded-xl"
+              className="h-12 w-12 rounded-xl flex-shrink-0"
             >
               {isSearching ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -1150,6 +1151,9 @@ export function BakeryKnowledgeSearch() {
               )}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground mt-2 text-center">
+            Press <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">Enter</kbd> to send, <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">Shift+Enter</kbd> for new line
+          </p>
         </div>
       </div>
     </div>
