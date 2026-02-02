@@ -121,6 +121,9 @@ export function BakeryKnowledgeSearch() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+
+  // Keeps context for follow-up requests like "format it better" / "summarize it"
+  const [lastOpenedDocument, setLastOpenedDocument] = useState<GroupedDocument | null>(null);
   
   const [projectCatalog, setProjectCatalog] = useState<ProjectCatalogEntry[]>([]);
   const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(null);
@@ -293,6 +296,68 @@ export function BakeryKnowledgeSearch() {
 
     try {
       // =========================================================
+      // FOLLOW-UP SHORTCUT: "format better" / "summarize" WITHOUT filename
+      // =========================================================
+      const followUpText = currentQuery.trim();
+      const followUpLower = followUpText.toLowerCase();
+      const hasExplicitFileName = /\.(pdf|docx|pptx|xlsx|txt|md|csv)\b/i.test(followUpText);
+
+      const wantsBetterFormatting =
+        /(melhor\s+formatad|mais\s+formatad|bem\s+formatad|organiza(d|do|da)|organizar|formatar|estrutura(r|do|da)|arruma(r|do|da))/i.test(
+          followUpText
+        );
+      const wantsSummary = /(\bresum(a|e|ido|ida)\b|\bsumariz(a|e|ar)\b|\bsummary\b)/i.test(followUpText);
+      const refersToIt = /\b(ele|ela|isso|isto|esse|essa|este|esta|desse|dessa|deste|desta|aqui)\b/i.test(followUpLower);
+
+      if (lastOpenedDocument && !hasExplicitFileName && refersToIt && (wantsBetterFormatting || wantsSummary)) {
+        const contentSource = lastOpenedDocument.chunks
+          .slice()
+          .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+          .map((c) => c.text)
+          .join('\n\n');
+
+        const conversationHistory = messages.slice(-6).map((msg) => ({
+          role: msg.role,
+          content: msg.content.slice(0, 500),
+        }));
+
+        const instruction = wantsSummary
+          ? `Summarize the document "${lastOpenedDocument.document.file_name}". Answer in Portuguese (Brazil). Use Markdown with clear headings and bullet points. Include: (1) Executive summary, (2) Key points, (3) Key numbers/dates only if present, (4) Risks/open questions, (5) Suggested next steps.`
+          : `Rewrite and organize the document "${lastOpenedDocument.document.file_name}" into a clean, professional Markdown in Portuguese (Brazil). Preserve meaning, do not invent facts. Use: Title, Context, Main sections, Bullet points, and a short "Next steps" section at the end.`;
+
+        const { data: aiData, error: aiError } = await supabase.functions.invoke('bakery-chat', {
+          body: {
+            query: instruction,
+            documents: [
+              {
+                ...lastOpenedDocument,
+                chunks: [{ index: 0, text: contentSource }],
+              },
+            ],
+            conversationHistory,
+            resultsCount: 1,
+            globalStats: catalogStats,
+            activeProject: selectedProject,
+            guidedFlowState,
+          },
+        });
+
+        const assistantMessage: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content:
+            aiError
+              ? `### ${lastOpenedDocument.document.file_name}\n\n${contentSource}`
+              : (aiData?.response || `### ${lastOpenedDocument.document.file_name}\n\n${contentSource}`),
+          documents: [lastOpenedDocument],
+          stats: { totalChunks: lastOpenedDocument.chunks.length || 1, uniqueDocuments: 1 },
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+        return;
+      }
+
+      // =========================================================
       // PARSE INTENT: Detect user's intention
       // =========================================================
       const intent = parseBakeryIntent(currentQuery);
@@ -413,6 +478,9 @@ export function BakeryKnowledgeSearch() {
             chunks: [{ index: 0, text: fullContent }],
             totalRelevance: 1,
           };
+
+          // Save last opened doc for follow-ups ("format it", "summarize it")
+          setLastOpenedDocument(groupedDoc);
 
           // If user wants summary, use LLM
           if (intent.wantsSummary) {
