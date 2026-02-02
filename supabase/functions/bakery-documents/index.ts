@@ -285,9 +285,10 @@ serve(async (req) => {
       }
 
       // Buscar todos os chunks do documento para reconstruir o conteúdo completo
+      // Primeiro, buscar metadados do documento (sem o conteúdo dos chunks)
       let query = bakeryClient
         .from('stg_docs_embedded')
-        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, text_chunk, chunk_index, created_at, updated_at');
+        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, created_at, updated_at');
 
       if (itemId) {
         query = query.eq('item_id', itemId);
@@ -298,14 +299,14 @@ serve(async (req) => {
         }
       }
 
-      const { data: chunks, error } = await query.order('chunk_index', { ascending: true });
+      const { data: docs, error } = await query;
 
       if (error) {
         console.error('[bakery-documents] Erro ao ler documento:', error);
         throw error;
       }
 
-      if (!chunks || chunks.length === 0) {
+      if (!docs || docs.length === 0) {
         return new Response(
           JSON.stringify({ 
             success: false, 
@@ -316,55 +317,34 @@ serve(async (req) => {
         );
       }
 
-      // Agrupar chunks por item_id (pode haver múltiplos documentos com mesmo nome)
-      const documentGroups: Record<string, any> = {};
+      // Agrupar por item_id para remover duplicatas (pode haver múltiplos chunks por doc)
+      const uniqueDocs: Record<string, any> = {};
       
-      for (const chunk of chunks) {
-        const id = chunk.item_id;
-        if (!documentGroups[id]) {
-          documentGroups[id] = {
+      for (const doc of docs) {
+        const id = doc.item_id;
+        if (!uniqueDocs[id]) {
+          uniqueDocs[id] = {
             item_id: id,
-            file_name: chunk.file_name,
-            file_ext: chunk.file_ext,
-            path_full: chunk.path_full,
-            tipo_documento: chunk.tipo_documento,
-            escopo: chunk.escopo,
-            cliente_guess: chunk.cliente_guess,
-            projeto_guess: chunk.projeto_guess,
-            tags: chunk.tags,
-            is_template: chunk.is_template,
-            word_count: chunk.word_count,
-            created_at: chunk.created_at,
-            updated_at: chunk.updated_at,
-            chunks: []
+            file_name: doc.file_name,
+            file_ext: doc.file_ext,
+            path_full: doc.path_full,
+            tipo_documento: doc.tipo_documento,
+            escopo: doc.escopo,
+            cliente_guess: doc.cliente_guess,
+            projeto_guess: doc.projeto_guess,
+            tags: doc.tags,
+            is_template: doc.is_template,
+            word_count: doc.word_count,
+            created_at: doc.created_at,
+            updated_at: doc.updated_at,
+            // Nota: conteúdo completo não disponível via esta query
+            fullContent: null,
+            contentNote: 'Use bakery-search for semantic content retrieval'
           };
         }
-        documentGroups[id].chunks.push({
-          index: chunk.chunk_index,
-          text: chunk.text_chunk
-        });
       }
 
-      // Reconstruir conteúdo completo de cada documento
-      const documentsWithContent = Object.values(documentGroups).map((doc: any) => {
-        // Ordenar chunks pelo índice e concatenar
-        const sortedChunks = doc.chunks.sort((a: any, b: any) => (a.index || 0) - (b.index || 0));
-        const fullContent = sortedChunks.map((c: any) => c.text || '').join('\n\n');
-        
-        return {
-          ...doc,
-          fullContent,
-          chunkCount: sortedChunks.length
-        };
-      });
-
-      console.log('[bakery-documents] Documentos encontrados:', documentsWithContent.length);
-
-      // Se buscou por itemId específico, retornar apenas 1
-      // Se buscou por nome, pode haver vários (retornar o mais relevante ou todos)
-      const resultDocs = itemId 
-        ? documentsWithContent.slice(0, 1) 
-        : documentsWithContent.slice(0, 5); // Limitar a 5 documentos com mesmo nome
+      const resultDocs = Object.values(uniqueDocs).slice(0, itemId ? 1 : 5);
 
       return new Response(
         JSON.stringify({
