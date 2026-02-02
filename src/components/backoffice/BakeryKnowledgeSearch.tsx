@@ -122,8 +122,10 @@ export function BakeryKnowledgeSearch() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
-  // Keeps context for follow-up requests like "format it better" / "summarize it"
+  // Context for follow-up requests ("format it", "summarize it", "summarize them")
   const [lastOpenedDocument, setLastOpenedDocument] = useState<GroupedDocument | null>(null);
+  // Context for list follow-ups ("summarize the first two", "summarize them all")
+  const [lastListedDocuments, setLastListedDocuments] = useState<Array<{ file_name: string; tipo_documento?: string }>>([]);
   
   const [projectCatalog, setProjectCatalog] = useState<ProjectCatalogEntry[]>([]);
   const [catalogStats, setCatalogStats] = useState<CatalogStats | null>(null);
@@ -296,7 +298,7 @@ export function BakeryKnowledgeSearch() {
 
     try {
       // =========================================================
-      // FOLLOW-UP SHORTCUT: "format better" / "summarize" WITHOUT filename
+      // FOLLOW-UP SHORTCUT: Handle contextual references
       // =========================================================
       const followUpText = currentQuery.trim();
       const followUpLower = followUpText.toLowerCase();
@@ -307,9 +309,91 @@ export function BakeryKnowledgeSearch() {
           followUpText
         );
       const wantsSummary = /(\bresum(a|e|ido|ida)\b|\bsumariz(a|e|ar)\b|\bsummary\b)/i.test(followUpText);
-      const refersToIt = /\b(ele|ela|isso|isto|esse|essa|este|esta|desse|dessa|deste|desta|aqui)\b/i.test(followUpLower);
+      
+      // References to single item
+      const refersToSingle = /\b(ele|ela|isso|isto|esse|essa|este|esta|desse|dessa|deste|desta|aqui)\b/i.test(followUpLower);
+      // References to multiple items ("os dois", "eles", "todos", "ambos")
+      const refersToMultiple = /\b(eles|elas|os\s+dois|as\s+duas|ambos|ambas|todos|todas|esses|essas|estes|estas|deles|delas)\b/i.test(followUpLower);
+      // Extract specific count: "os dois primeiros", "os 3 primeiros"
+      const countMatch = followUpLower.match(/\b(os|as)\s+(\d+|dois|duas|três|tres|quatro|cinco)\s*(primeiro|primeira)?s?\b/i);
+      const specificCount = countMatch 
+        ? (countMatch[2] === 'dois' || countMatch[2] === 'duas' ? 2 
+          : countMatch[2] === 'três' || countMatch[2] === 'tres' ? 3
+          : countMatch[2] === 'quatro' ? 4
+          : countMatch[2] === 'cinco' ? 5
+          : parseInt(countMatch[2]) || null)
+        : null;
 
-      if (lastOpenedDocument && !hasExplicitFileName && refersToIt && (wantsBetterFormatting || wantsSummary)) {
+      // CASE A: Reference to multiple listed documents ("resuma os dois", "resuma eles")
+      if (!hasExplicitFileName && (refersToMultiple || specificCount) && wantsSummary && lastListedDocuments.length > 0) {
+        const docsToProcess = specificCount 
+          ? lastListedDocuments.slice(0, specificCount)
+          : lastListedDocuments.slice(0, 5); // Default max 5 docs
+
+        if (docsToProcess.length === 0) {
+          const assistantMessage: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: 'No documents found in the previous listing. Please list documents first.',
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          return;
+        }
+
+        // Fetch and summarize each document
+        const activeProj = selectedProject || '';
+        const summaries: string[] = [];
+        
+        for (const doc of docsToProcess) {
+          try {
+            const { data: readData } = await supabase.functions.invoke('bakery-documents', {
+              body: {
+                action: 'read_full',
+                projectFilter: activeProj,
+                fileName: doc.file_name.replace(/\.(pdf|docx|pptx|xlsx|txt|md|csv)$/i, ''),
+              }
+            });
+
+            const fullContent = readData?.document?.fullContent || readData?.fullContent || '';
+            if (fullContent) {
+              const { data: aiData } = await supabase.functions.invoke('bakery-chat', {
+                body: {
+                  query: `Provide a brief 2-3 sentence summary of this document. Answer in Portuguese (Brazil).`,
+                  documents: [{
+                    item_id: 'temp',
+                    document: { file_name: doc.file_name, file_ext: '', path_full: '', tipo_documento: doc.tipo_documento || '', escopo: '', cliente_guess: '', projeto_guess: '', tags: '', is_template: false },
+                    chunks: [{ index: 0, text: fullContent.slice(0, 8000) }],
+                    totalRelevance: 1,
+                  }],
+                  conversationHistory: [],
+                  resultsCount: 1,
+                  globalStats: catalogStats,
+                  activeProject: activeProj,
+                },
+              });
+              summaries.push(`### ${doc.file_name}\n${aiData?.response || 'Summary not available.'}`);
+            } else {
+              summaries.push(`### ${doc.file_name}\n*Content not available for summarization.*`);
+            }
+          } catch (err) {
+            summaries.push(`### ${doc.file_name}\n*Error loading document.*`);
+          }
+        }
+
+        const assistantMessage: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: summaries.join('\n\n---\n\n'),
+          stats: { totalChunks: docsToProcess.length, uniqueDocuments: docsToProcess.length },
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+        return;
+      }
+
+      // CASE B: Reference to single opened document ("resuma ele", "formate melhor")
+      if (lastOpenedDocument && !hasExplicitFileName && refersToSingle && (wantsBetterFormatting || wantsSummary)) {
         const contentSource = lastOpenedDocument.chunks
           .slice()
           .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
@@ -400,6 +484,9 @@ export function BakeryKnowledgeSearch() {
           tipo_documento: d.tipo_documento || d.document_type || '',
           created_at: d.created_at || '',
         }));
+
+        // Save for follow-up references ("resuma os dois", "resuma eles")
+        setLastListedDocuments(normalized);
 
         const content = intent.format === 'csv'
           ? toCsvRows(normalized)
