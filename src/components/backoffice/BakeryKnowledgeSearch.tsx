@@ -988,17 +988,6 @@ export function BakeryKnowledgeSearch() {
                   </div>
                 )}
                 
-                <div className="flex flex-wrap gap-2 justify-center">
-                  {['List all projects', 'Available templates', 'Summary of methodologies'].map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      onClick={() => setQuery(suggestion)}
-                      className="px-4 py-2 text-sm font-medium rounded-lg border border-border bg-card hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
               </div>
             ) : (
               messages.map((message) => (
