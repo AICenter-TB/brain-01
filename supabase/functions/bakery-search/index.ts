@@ -165,85 +165,123 @@ serve(async (req) => {
     }
 
     // ========================================
-    // PASSO 3: Busca Vetorial por Similaridade de Cosseno
+    // PASSO 3: BUSCA HÍBRIDA (Vetorial + Lexical em paralelo)
     // ========================================
-    console.log('[bakery-search] Executando busca vetorial em stg_chunks_embedded...');
+    // Arquitetura: sempre executar ambas buscas simultaneamente e mesclar resultados.
+    // Isso resolve o problema de embeddings incompletos ou threshold alto.
+    console.log('[bakery-search] Executando busca HÍBRIDA (vetorial + lexical em paralelo)...');
 
     // Converter embedding para string PostgreSQL
     const embeddingStr = `[${queryEmbedding.join(',')}]`;
 
-    // Busca vetorial usando operador <=> (cosine distance)
-    // Menor distância = maior similaridade
-    const { data: chunks, error: chunksError } = await bakeryClient.rpc(
-      'match_bakery_chunks',
-      {
-        query_embedding: embeddingStr,
-        match_threshold: 0.3, // Threshold de similaridade (1 - cosine_distance)
-        match_count: Math.min(matchCount, 100)
-      }
-    );
+    // Promise 1: Busca Vetorial
+    const vectorSearchPromise = (async () => {
+      try {
+        // Tenta RPC primeiro
+        const { data: rpcResults, error: rpcError } = await bakeryClient.rpc(
+          'match_bakery_chunks',
+          {
+            query_embedding: embeddingStr,
+            match_threshold: 0.25, // Threshold mais baixo para maior recall
+            match_count: Math.min(matchCount, 150)
+          }
+        );
 
-    // Se a função RPC não existir, fazer query direta
-    let searchResults = chunks;
-    
-    if (chunksError) {
-      console.log('[bakery-search] RPC não disponível, usando query direta...', chunksError.message);
-      
-      // Query direta na tabela de chunks COM filtro de item_ids se disponível
-      let directQuery = bakeryClient
-        .from('stg_chunks_embedded')
-        .select(`
-          id,
-          item_id,
-          chunk_index,
-          text_chunk,
-          clean_text,
-          content,
-          word_count,
-          metadata
-        `)
-        .not('embedding', 'is', null);
-      
-      // Aplicar filtro de item_ids se temos projeto/cliente selecionado
-      if (targetItemIds && targetItemIds.length > 0) {
-        directQuery = directQuery.in('item_id', targetItemIds);
-      }
-      
-      const { data: directChunks, error: directError } = await directQuery.limit(matchCount * 2);
+        if (!rpcError && rpcResults) {
+          let filtered = rpcResults;
+          if (targetItemIds && targetItemIds.length > 0) {
+            filtered = rpcResults.filter((chunk: any) => targetItemIds!.includes(chunk.item_id));
+          }
+          console.log('[bakery-search] Vetorial (RPC) retornou:', filtered.length);
+          return filtered.map((r: any) => ({ ...r, source: 'vector', score: r.similarity || 0.5 }));
+        }
 
-      if (directError) {
-        console.error('[bakery-search] Erro na query direta:', directError);
-        
-        // Fallback: buscar direto nos documentos
-        return await fallbackDocumentSearch(bakeryClient, sanitizedQuery, matchCount, corsHeaders, projectFilter, clientFilter);
-      }
+        // Fallback: query direta sem RPC
+        console.log('[bakery-search] RPC não disponível, tentando query direta...');
+        let directQuery = bakeryClient
+          .from('stg_chunks_embedded')
+          .select('id,item_id,chunk_index,text_chunk,clean_text,content,word_count,metadata')
+          .not('embedding', 'is', null);
 
-      searchResults = directChunks;
-    } else if (targetItemIds && targetItemIds.length > 0 && searchResults) {
-      // Se RPC funcionou mas temos filtro, filtrar resultados
-      searchResults = searchResults.filter((chunk: any) => targetItemIds!.includes(chunk.item_id));
-      console.log('[bakery-search] Resultados filtrados por projeto:', searchResults.length);
-    }
+        if (targetItemIds && targetItemIds.length > 0) {
+          directQuery = directQuery.in('item_id', targetItemIds);
+        }
+
+        const { data: directChunks, error: directError } = await directQuery.limit(matchCount * 2);
+        if (directError) {
+          console.error('[bakery-search] Erro query direta vetorial:', directError.message);
+          return [];
+        }
+        console.log('[bakery-search] Vetorial (query direta) retornou:', directChunks?.length || 0);
+        return (directChunks || []).map((r: any) => ({ ...r, source: 'vector', score: 0.4 }));
+      } catch (err) {
+        console.error('[bakery-search] Erro vetorial:', err);
+        return [];
+      }
+    })();
+
+    // Promise 2: Busca Lexical (keyword)
+    const lexicalSearchPromise = (async () => {
+      try {
+        const lexicalResults = await fallbackChunkKeywordSearch({
+          client: bakeryClient,
+          query: sanitizedQuery,
+          limit: Math.min(matchCount, 150),
+          targetItemIds,
+        });
+        console.log('[bakery-search] Lexical retornou:', lexicalResults.length);
+        return lexicalResults.map((r: any) => ({ ...r, source: 'lexical', score: 0.3 }));
+      } catch (err) {
+        console.error('[bakery-search] Erro lexical:', err);
+        return [];
+      }
+    })();
+
+    // Executar em paralelo
+    const [vectorResults, lexicalResults] = await Promise.all([vectorSearchPromise, lexicalSearchPromise]);
 
     // ========================================
-    // PASSO 3.5: Fallback de busca lexical (quando não há chunks relevantes)
+    // PASSO 3.5: Merge + Re-rank
     // ========================================
-    // Problema observado: em alguns projetos (ex.: Natura), a busca vetorial pode retornar 0
-    // resultados (threshold alto, RPC ausente, embeddings incompletos, etc.).
-    // Para não “morrer” com lista vazia, fazemos uma busca por palavras (ilike) nos chunks,
-    // respeitando o filtro de projeto/cliente via item_ids.
-    if (!searchResults || searchResults.length === 0) {
-      console.log('[bakery-search] 0 resultados na busca vetorial. Tentando fallback lexical...');
-      const lexical = await fallbackChunkKeywordSearch({
-        client: bakeryClient,
-        query: sanitizedQuery,
-        limit: Math.min(matchCount, 100),
-        targetItemIds,
-      });
+    // Combinar resultados, deduplicar por id, priorizar vetorial
+    const seenIds = new Set<string>();
+    const mergedResults: any[] = [];
 
-      searchResults = lexical;
-      console.log('[bakery-search] Fallback lexical retornou:', searchResults?.length || 0);
+    // Primeiro: adicionar resultados vetoriais (maior prioridade)
+    for (const item of vectorResults) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        mergedResults.push(item);
+      }
     }
+
+    // Segundo: adicionar resultados lexicais não duplicados
+    for (const item of lexicalResults) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        mergedResults.push(item);
+      } else {
+        // Boost: se aparece em ambos, aumentar score
+        const existing = mergedResults.find(m => m.id === item.id);
+        if (existing) {
+          existing.score = Math.min((existing.score || 0) + 0.2, 1.0);
+          existing.source = 'hybrid';
+        }
+      }
+    }
+
+    // Ordenar por score (maior primeiro)
+    mergedResults.sort((a, b) => (b.score || 0) - (a.score || 0));
+
+    // Limitar ao matchCount solicitado
+    const searchResults = mergedResults.slice(0, matchCount);
+
+    console.log('[bakery-search] Híbrido final:', {
+      vectorCount: vectorResults.length,
+      lexicalCount: lexicalResults.length,
+      mergedCount: mergedResults.length,
+      finalCount: searchResults.length
+    });
 
     // ========================================
     // PASSO 4: Enriquecer com Metadados do Documento Pai
