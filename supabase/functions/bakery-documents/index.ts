@@ -28,7 +28,7 @@ const corsHeaders = {
 };
 
 interface DocumentListParams {
-  action: 'list' | 'recent' | 'stats' | 'read' | 'date_ranges' | 'by_date';
+  action: 'list' | 'recent' | 'stats' | 'read' | 'read_full' | 'date_ranges' | 'by_date' | 'semantic';
   projectFilter?: string | null;
   clientFilter?: string | null;
   typeFilter?: string | null;
@@ -37,12 +37,14 @@ interface DocumentListParams {
   page?: number;
   pageSize?: number;
   limit?: number;
-  // Para action: 'read'
+  // Para action: 'read' ou 'read_full'
   fileName?: string;
   itemId?: string;
   // Para action: 'by_date'
   dateRange?: 'last_30' | 'last_90' | 'last_180' | 'last_365' | 'year' | 'all';
   year?: number;
+  // Para action: 'semantic' - busca por assunto nos chunks
+  semanticQuery?: string;
 }
 
 serve(async (req) => {
@@ -272,10 +274,10 @@ serve(async (req) => {
     }
 
     // ========================================
-    // ACTION: READ - Ler conteúdo de um documento específico
+    // ACTION: READ - Ler metadados de um documento específico
     // ========================================
     if (action === 'read') {
-      console.log('[bakery-documents] Lendo documento:', { fileName, itemId, projectFilter });
+      console.log('[bakery-documents] Lendo documento (metadados):', { fileName, itemId, projectFilter });
       
       if (!fileName && !itemId) {
         return new Response(
@@ -284,11 +286,9 @@ serve(async (req) => {
         );
       }
 
-      // Buscar todos os chunks do documento para reconstruir o conteúdo completo
-      // Primeiro, buscar metadados do documento (sem o conteúdo dos chunks)
       let query = bakeryClient
         .from('stg_docs_embedded')
-         .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, created_at');
+        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, created_at');
 
       if (itemId) {
         query = query.eq('item_id', itemId);
@@ -317,7 +317,6 @@ serve(async (req) => {
         );
       }
 
-      // Agrupar por item_id para remover duplicatas (pode haver múltiplos chunks por doc)
       const uniqueDocs: Record<string, any> = {};
       
       for (const doc of docs) {
@@ -337,9 +336,8 @@ serve(async (req) => {
             word_count: doc.word_count,
             created_at: doc.created_at,
             updated_at: null,
-            // Nota: conteúdo completo não disponível via esta query
             fullContent: null,
-            contentNote: 'Use bakery-search for semantic content retrieval'
+            contentNote: 'Use action: read_full for complete content'
           };
         }
       }
@@ -353,6 +351,119 @@ serve(async (req) => {
           documents: resultDocs,
           count: resultDocs.length,
           searchCriteria: { fileName, itemId, projectFilter }
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // ========================================
+    // ACTION: READ_FULL - Reconstruir conteúdo completo via chunks
+    // ========================================
+    if (action === 'read_full') {
+      console.log('[bakery-documents] Lendo documento completo:', { fileName, itemId, projectFilter });
+      
+      if (!fileName && !itemId) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'fileName ou itemId é obrigatório para action: read_full' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Passo 1: Buscar metadados do documento
+      let docQuery = bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, is_template, word_count, created_at');
+
+      if (itemId) {
+        docQuery = docQuery.eq('item_id', itemId);
+      } else if (fileName) {
+        docQuery = docQuery.ilike('file_name', `%${fileName}%`);
+        if (projectFilter) {
+          docQuery = docQuery.ilike('projeto_guess', `%${projectFilter}%`);
+        }
+      }
+
+      const { data: docs, error: docError } = await docQuery.limit(1);
+
+      if (docError) {
+        console.error('[bakery-documents] Erro ao buscar documento:', docError);
+        throw docError;
+      }
+
+      if (!docs || docs.length === 0) {
+        return new Response(
+          JSON.stringify({ 
+            success: false, 
+            error: `Documento não encontrado: ${fileName || itemId}`,
+            documentFound: false
+          }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const doc = docs[0];
+      const targetItemId = doc.item_id;
+
+      // Passo 2: Buscar todos os chunks do documento ordenados por chunk_index
+      const { data: chunks, error: chunksError } = await bakeryClient
+        .from('stg_chunks_embedded')
+        .select('chunk_index, text_chunk, clean_text, content, word_count')
+        .eq('item_id', targetItemId)
+        .order('chunk_index', { ascending: true });
+
+      if (chunksError) {
+        console.error('[bakery-documents] Erro ao buscar chunks:', chunksError);
+        // Fallback: retornar apenas metadados
+        return new Response(
+          JSON.stringify({
+            success: true,
+            action: 'read_full',
+            document: {
+              ...doc,
+              fullContent: null,
+              chunks: [],
+              contentNote: 'Chunks not available - check stg_chunks_embedded table'
+            }
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Passo 3: Reconstruir o conteúdo completo juntando os chunks
+      const reconstructedContent = (chunks || [])
+        .map(c => c.text_chunk || c.clean_text || c.content || '')
+        .join('\n\n');
+
+      const totalChunkWords = (chunks || []).reduce((sum, c) => sum + (c.word_count || 0), 0);
+
+      console.log('[bakery-documents] Documento reconstruído:', {
+        file_name: doc.file_name,
+        chunksCount: chunks?.length || 0,
+        reconstructedLength: reconstructedContent.length,
+        totalChunkWords
+      });
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          action: 'read_full',
+          document: {
+            item_id: doc.item_id,
+            file_name: doc.file_name,
+            file_ext: doc.file_ext,
+            path_full: doc.path_full,
+            tipo_documento: doc.tipo_documento,
+            escopo: doc.escopo,
+            cliente_guess: doc.cliente_guess,
+            projeto_guess: doc.projeto_guess,
+            tags: doc.tags,
+            is_template: doc.is_template,
+            word_count: doc.word_count,
+            created_at: doc.created_at,
+            fullContent: reconstructedContent,
+            chunksCount: chunks?.length || 0,
+            reconstructedWordCount: totalChunkWords
+          }
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );

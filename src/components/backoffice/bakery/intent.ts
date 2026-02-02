@@ -1,53 +1,180 @@
+/**
+ * Intent detection module for Bakery Knowledge Base
+ * 
+ * Detects user intent to route queries to the optimal flow:
+ * 1. Fast-Path Listing - Direct SQL for document names/counts
+ * 2. Document Reading - Reconstruct content from chunks
+ * 3. Semantic Search - Vector similarity for topic-based queries
+ */
+
+export type BakeryIntent =
+  | { type: 'list_documents'; limit: number; format: 'comma' | 'csv' }
+  | { type: 'read_document'; fileNameQuery: string; wantsSummary: boolean; wantsFull: boolean }
+  | { type: 'count_documents' }
+  | { type: 'semantic_search'; topic: string }
+  | { type: 'unknown' };
+
+// Legacy export for backwards compatibility
 export type BakeryReadIntent = {
   type: 'read_document';
   fileNameQuery: string;
   wantsSummary: boolean;
 };
 
-// Extract a likely file name from free-form user text.
-// We intentionally keep it heuristic and conservative to avoid false positives.
-export function parseBakeryReadIntent(text: string): BakeryReadIntent | null {
+/**
+ * Parse user query to detect intent
+ */
+export function parseBakeryIntent(text: string): BakeryIntent {
   const raw = (text || '').trim();
-  if (!raw) return null;
+  if (!raw) return { type: 'unknown' };
 
   const lower = raw.toLowerCase();
 
-  const wantsContent =
-    /(traga|trazer|mostre|mostrar|abra|abrir|conteu?do|inteiro|completo)/i.test(raw);
+  // =============================================
+  // INTENT 1: List documents (Fast-Path)
+  // =============================================
+  const wantsList = /(liste?|listar|traga|trazer|mostre|mostrar)\s+(todos?|todas?|os|as)?\s*(nomes?|docs?|documentos?|arquivos?)/i.test(raw);
+  const wantsCsv = /csv/i.test(raw);
+  
+  if (wantsList) {
+    // Extract number if specified
+    const numberMatch = raw.match(/\b(\d{1,4})\b/);
+    const limit = numberMatch ? Math.min(Number(numberMatch[1]), 1000) : 100;
+    
+    return {
+      type: 'list_documents',
+      limit,
+      format: wantsCsv ? 'csv' : 'comma'
+    };
+  }
+
+  // =============================================
+  // INTENT 2: Count documents
+  // =============================================
+  const wantsCount = /\b(quantos?|quantas?|total|contagem|contar)\b.*\b(docs?|documentos?|arquivos?)\b/i.test(raw) ||
+                     /\b(docs?|documentos?|arquivos?)\b.*\b(quantos?|quantas?|total)\b/i.test(raw);
+  
+  if (wantsCount) {
+    return { type: 'count_documents' };
+  }
+
+  // =============================================
+  // INTENT 3: Read specific document
+  // =============================================
+  const wantsContent = /(traga|trazer|mostre|mostrar|abra|abrir|leia|ler)\s+(o\s+)?(conteu?do|inteiro|completo|documento)/i.test(raw);
   const wantsSummary = /(resum|sumar|summary)/i.test(raw);
+  const wantsFull = /(completo|inteiro|todo|full|integral)/i.test(raw);
 
-  // Common patterns from users: "card18_Urubatan", "card18_Urubatan.pdf", "Procure ...: card18_Urubatan"
-  // Accept: letters, numbers, underscore, dash, dot.
-  const explicitTokenMatch = raw.match(/\b([a-zA-Z0-9][a-zA-Z0-9._-]{2,})\b/);
-  const candidateFromExplicit = explicitTokenMatch?.[1] ?? null;
+  // Look for file name patterns
+  const filePatterns = [
+    // Explicit file with extension
+    /\b([a-zA-Z0-9][a-zA-Z0-9._-]{2,}\.(pdf|docx|pptx|xlsx|txt|md))\b/i,
+    // Card patterns (common in Bakery): card18_Urubatan, card_123
+    /\b(card[_-]?\d+[a-zA-Z0-9_-]*)\b/i,
+    // Quoted file names
+    /"([^"]+)"/,
+    /'([^']+)'/,
+    // General token pattern (letters, numbers, underscore, dash)
+    /\b([a-zA-Z][a-zA-Z0-9._-]{3,}[a-zA-Z0-9])\b/
+  ];
 
-  // If the user didn't express "bring/open/read" intent, do not assume it's a read request.
-  if (!wantsContent && !wantsSummary) return null;
+  let fileNameQuery: string | null = null;
+  
+  for (const pattern of filePatterns) {
+    const match = raw.match(pattern);
+    if (match) {
+      const candidate = match[1];
+      // Exclude common Portuguese words that aren't file names
+      const excluded = ['documento', 'documentos', 'arquivo', 'arquivos', 'projeto', 'projetos', 
+                       'cliente', 'clientes', 'natura', 'sobre', 'todos', 'todas', 'mostre',
+                       'traga', 'lista', 'resumo', 'conteudo', 'completo'];
+      if (!excluded.includes(candidate.toLowerCase())) {
+        fileNameQuery = candidate.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
+        break;
+      }
+    }
+  }
 
-  // Prefer a candidate that looks like a file name or a unique document token.
-  const maybeFile =
-    raw.match(/\b([a-zA-Z0-9][a-zA-Z0-9._-]{2,}\.(pdf|docx|pptx|xlsx|txt|md))\b/i)?.[1] ||
-    candidateFromExplicit;
+  if ((wantsContent || wantsSummary || wantsFull) && fileNameQuery) {
+    return {
+      type: 'read_document',
+      fileNameQuery,
+      wantsSummary: wantsSummary || /resumido/i.test(lower),
+      wantsFull: wantsFull || wantsContent
+    };
+  }
 
-  if (!maybeFile) return null;
+  // =============================================
+  // INTENT 4: Semantic search (topic-based)
+  // =============================================
+  const topicPatterns = [
+    /\b(quais?|qual)\s+(docs?|documentos?|arquivos?)\s+(falam?|tratam?|mencionam?|discutem?)\s+(sobre|de|do|da)\s+(.+)/i,
+    /\b(docs?|documentos?|arquivos?)\s+(que\s+)?(falam?|tratam?|mencionam?|discutem?)\s+(sobre|de|do|da)\s+(.+)/i,
+    /\b(buscar?|procurar?|encontrar?)\s+(sobre|por)\s+(.+)/i,
+    /\b(fale?|conte?|explique?)\s+(sobre|de|do|da)\s+(.+)/i
+  ];
 
-  // Guard against super generic tokens that show up in normal sentences.
-  const tooGeneric = ['documento', 'doc', 'docs', 'pdf', 'md', 'projeto', 'natura'];
-  if (tooGeneric.includes(maybeFile.toLowerCase())) return null;
+  for (const pattern of topicPatterns) {
+    const match = raw.match(pattern);
+    if (match) {
+      // Get the last captured group (the topic)
+      const topic = match[match.length - 1]?.trim();
+      if (topic && topic.length > 2) {
+        return {
+          type: 'semantic_search',
+          topic
+        };
+      }
+    }
+  }
 
-  // Strip trailing punctuation
-  const fileNameQuery = maybeFile.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
+  // Default: treat as semantic search if there's meaningful content
+  if (raw.length > 5) {
+    return {
+      type: 'semantic_search',
+      topic: raw
+    };
+  }
 
-  return {
-    type: 'read_document',
-    fileNameQuery,
-    wantsSummary: wantsSummary || /resumido/i.test(lower),
-  };
+  return { type: 'unknown' };
 }
 
+/**
+ * Legacy function for backwards compatibility
+ */
+export function parseBakeryReadIntent(text: string): BakeryReadIntent | null {
+  const intent = parseBakeryIntent(text);
+  
+  if (intent.type === 'read_document') {
+    return {
+      type: 'read_document',
+      fileNameQuery: intent.fileNameQuery,
+      wantsSummary: intent.wantsSummary
+    };
+  }
+  
+  return null;
+}
+
+/**
+ * Normalize file token for matching
+ */
 export function normalizeFileToken(token: string): string {
   return (token || '')
     .trim()
     .toLowerCase()
     .replace(/\.(pdf|docx|pptx|xlsx|txt|md)$/i, '');
+}
+
+/**
+ * Check if query mentions a specific project
+ */
+export function detectProjectMention(query: string, projectNames: string[]): string | null {
+  const lowerQuery = query.toLowerCase();
+  for (const name of projectNames) {
+    if (lowerQuery.includes(name.toLowerCase())) {
+      return name;
+    }
+  }
+  return null;
 }
