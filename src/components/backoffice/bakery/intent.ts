@@ -86,16 +86,21 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   // INTENT 3: Read specific document
   // =============================================
+  // Detect explicit content requests
   const wantsContent = /(traga|trazer|mostre|mostrar|abra|abrir|leia|ler)\s+(o\s+)?(conteu?do|inteiro|completo|documento)/i.test(raw);
   const wantsSummary = /(resum|sumar|summary)/i.test(raw);
   // IMPORTANT: avoid matching common list phrases like "todos os docs".
   // We only treat as "full content" when the user explicitly asks for complete/integral/full.
   const wantsFull = /\b(completo|inteiro|integral|full)\b/i.test(raw);
+  
+  // NEW: Detect when user is asking for a specific file with "traga", "mostre", "abra", etc.
+  // Patterns like: "traga este", "mostre esse", "abra este arquivo", "traga por favor"
+  const wantsSpecificFile = /\b(traga|trazer|mostre|mostrar|abra|abrir|leia|ler)\s+(este|esse|isso|ela|ele|pra mim|por favor|pf)?\s*(este|esse|isso|ela|ele|por favor|pf)?/i.test(raw);
 
   // Look for file name patterns
   const filePatterns = [
-    // Explicit file with extension
-    /\b([a-zA-Z0-9][a-zA-Z0-9._-]{2,}\.(pdf|docx|pptx|xlsx|txt|md))\b/i,
+    // Explicit file with extension (most specific - prioritize)
+    /\b([a-zA-Z0-9][a-zA-Z0-9._\-\[\]\(\) ]{2,}\.(pdf|docx|pptx|xlsx|txt|md))\b/i,
     // Card patterns (common in Bakery): card18_Urubatan, card_123
     /\b(card[_-]?\d+[a-zA-Z0-9_-]*)\b/i,
     // Quoted file names
@@ -107,27 +112,53 @@ export function parseBakeryIntent(text: string): BakeryIntent {
 
   let fileNameQuery: string | null = null;
   
-  for (const pattern of filePatterns) {
-    const match = raw.match(pattern);
-    if (match) {
-      const candidate = match[1];
-      // Exclude common Portuguese words that aren't file names
-      const excluded = ['documento', 'documentos', 'arquivo', 'arquivos', 'projeto', 'projetos', 
-                       'cliente', 'clientes', 'natura', 'sobre', 'todos', 'todas', 'mostre',
-                        'traga', 'lista', 'listar', 'resumo', 'conteudo', 'completo'];
-      if (!excluded.includes(candidate.toLowerCase())) {
-        fileNameQuery = candidate.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
-        break;
+  // First, try to find file with extension (strongest signal)
+  const extensionMatch = raw.match(/([a-zA-Z0-9][^\n]{2,}\.(pdf|docx|pptx|xlsx|txt|md))/i);
+  if (extensionMatch) {
+    // Clean up the match - take just the filename part
+    let candidate = extensionMatch[1].trim();
+    // Remove trailing metadata like " — planilha (02/03/2023)"
+    candidate = candidate.replace(/\s*[—–-]\s*(planilha|relatorio|apresentacao|contrato|manual|proposta|outro).*$/i, '').trim();
+    fileNameQuery = candidate;
+  }
+  
+  // Fallback to other patterns if no extension match
+  if (!fileNameQuery) {
+    for (const pattern of filePatterns) {
+      const match = raw.match(pattern);
+      if (match) {
+        const candidate = match[1];
+        // Exclude common Portuguese words that aren't file names
+        const excluded = ['documento', 'documentos', 'arquivo', 'arquivos', 'projeto', 'projetos', 
+                         'cliente', 'clientes', 'natura', 'sobre', 'todos', 'todas', 'mostre',
+                          'traga', 'lista', 'listar', 'resumo', 'conteudo', 'completo', 'este', 'esse'];
+        if (!excluded.includes(candidate.toLowerCase())) {
+          fileNameQuery = candidate.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
+          break;
+        }
       }
     }
   }
 
+  // Trigger read_document if:
+  // 1. User explicitly asks for content/summary/full AND has a filename
+  // 2. User mentions a filename (with extension) and uses action verbs like "traga este"
   if ((wantsContent || wantsSummary || wantsFull) && fileNameQuery) {
     return {
       type: 'read_document',
       fileNameQuery,
       wantsSummary: wantsSummary || /resumido/i.test(lower),
       wantsFull: wantsFull || wantsContent
+    };
+  }
+  
+  // NEW: If user has a file with extension AND an action verb, treat as read request
+  if (fileNameQuery && /\.(pdf|docx|pptx|xlsx|txt|md)/i.test(fileNameQuery) && wantsSpecificFile) {
+    return {
+      type: 'read_document',
+      fileNameQuery,
+      wantsSummary: false,
+      wantsFull: true
     };
   }
 
