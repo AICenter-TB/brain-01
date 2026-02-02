@@ -63,7 +63,9 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   const wantsContent = /(traga|trazer|mostre|mostrar|abra|abrir|leia|ler)\s+(o\s+)?(conteu?do|inteiro|completo|documento)/i.test(raw);
   const wantsSummary = /(resum|sumar|summary)/i.test(raw);
-  const wantsFull = /(completo|inteiro|todo|full|integral)/i.test(raw);
+  // IMPORTANT: avoid matching common list phrases like "todos os docs".
+  // We only treat as "full content" when the user explicitly asks for complete/integral/full.
+  const wantsFull = /\b(completo|inteiro|integral|full)\b/i.test(raw);
 
   // Look for file name patterns
   const filePatterns = [
@@ -87,7 +89,7 @@ export function parseBakeryIntent(text: string): BakeryIntent {
       // Exclude common Portuguese words that aren't file names
       const excluded = ['documento', 'documentos', 'arquivo', 'arquivos', 'projeto', 'projetos', 
                        'cliente', 'clientes', 'natura', 'sobre', 'todos', 'todas', 'mostre',
-                       'traga', 'lista', 'resumo', 'conteudo', 'completo'];
+                        'traga', 'lista', 'listar', 'resumo', 'conteudo', 'completo'];
       if (!excluded.includes(candidate.toLowerCase())) {
         fileNameQuery = candidate.replace(/[\]\[(){}<>,;:!?"']+$/g, '');
         break;
