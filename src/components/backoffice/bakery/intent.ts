@@ -33,28 +33,36 @@ export function parseBakeryIntent(text: string): BakeryIntent {
   // =============================================
   // INTENT 1: List documents (Fast-Path)
   // =============================================
-  // Allow common filler words between the verb and the target keyword.
+  // Flexible filler pattern that can appear anywhere in the phrase
   // Examples:
   // - "Liste pra mim o nome dos docs"
-  // - "Mostre por favor os documentos"
-  const filler = String.raw`(?:\s+(?:pra|para)\s+mim|\s+por\s+favor|\s+pf|\s+por\s+gentileza|\s+me)?`;
-
-  // Pattern 1: Explicit list request with document keywords
-  const wantsListExplicit = new RegExp(
-    String.raw`\b(liste?|listar|traga|trazer|mostre|mostrar)${filler}\s+(todos?|todas?|os|as)?\s*(nomes?|nome|docs?|docks?|documentos?|arquivos?)\b`,
-    'i'
-  ).test(raw);
-  // Pattern 2: "liste eles/deles/os nomes" - pronoun references
-  const wantsListPronoun = /(liste?|listar)\s+(o\s+nome\s+)?(deles?|delas?|eles?|elas?|os|as)/i.test(raw);
-  // Pattern 3: "mostre os nomes" or "me dê a lista"
-  const wantsListNames = /(mostre?|mostrar|traga|trazer|dê|de)\s+(os\s+)?(nomes?|lista)/i.test(raw);
-  // Pattern 4: Short pronoun-only phrases like "e os nomes?" or "e os nomes deles?"
-  // These are follow-up questions referencing a previous context.
-  const shortPronounList = /^e?\s*(os|as)?\s*nomes?\s*(deles?|delas?)?\s*\??$/i.test(raw);
-  // Pattern 5: Generic pronoun reference like "quero ver eles" or "me mostre eles"
-  const genericPronounList = /\b(quero|mostre?|liste?|traga)\s+(ver\s+)?(eles?|elas?|os|as)\b/i.test(raw);
+  // - "Traga, por favor, os nomes de todos os documentos"
+  // - "Quero os nomes dos documentos"
+  const fillerWords = /,?\s*(por favor|pf|pra mim|para mim|por gentileza),?\s*/gi;
+  const cleanedForList = raw.replace(fillerWords, ' ').replace(/\s+/g, ' ').trim();
   
-  const wantsList = wantsListExplicit || wantsListPronoun || wantsListNames || shortPronounList || genericPronounList;
+  // Pattern 1: Explicit list request with document keywords (flexible order)
+  const wantsListExplicit = /\b(liste?|listar|traga|trazer|mostre|mostrar)\b.*\b(todos?|todas?)?\s*(os\s+)?(nomes?|docs?|docks?|documentos?|arquivos?)\b/i.test(cleanedForList);
+  
+  // Pattern 2: "liste eles/deles/os nomes" - pronoun references
+  const wantsListPronoun = /(liste?|listar)\s+(o\s+nome\s+)?(deles?|delas?|eles?|elas?|os|as)/i.test(cleanedForList);
+  
+  // Pattern 3: "mostre os nomes" or "me dê a lista"
+  const wantsListNames = /(mostre?|mostrar|traga|trazer|dê|de)\s+(os\s+)?(nomes?|lista)/i.test(cleanedForList);
+  
+  // Pattern 4: Short pronoun-only phrases like "e os nomes?" or "e os nomes deles?"
+  const shortPronounList = /^e?\s*(os|as)?\s*nomes?\s*(deles?|delas?)?\s*\??$/i.test(cleanedForList);
+  
+  // Pattern 5: Generic pronoun reference like "quero ver eles" or "me mostre eles"
+  const genericPronounList = /\b(quero|mostre?|liste?|traga)\s+(ver\s+)?(eles?|elas?|os|as)\b/i.test(cleanedForList);
+  
+  // Pattern 6: "quero os nomes" / "preciso dos nomes" / "me dê os nomes"
+  const wantsNamesSimple = /\b(quero|preciso|me\s+d[êea])\s+(d?os?\s+)?(nomes?|lista)\s+(d[oe]s?\s+)?(docs?|documentos?|arquivos?)?/i.test(cleanedForList);
+  
+  // Pattern 7: "nomes dos documentos" without explicit verb (as a request)
+  const implicitListRequest = /^(os\s+)?nomes?\s+(d[oe]s?\s+)?(todos?\s+)?(os\s+)?(docs?|documentos?|arquivos?)/i.test(cleanedForList);
+  
+  const wantsList = wantsListExplicit || wantsListPronoun || wantsListNames || shortPronounList || genericPronounList || wantsNamesSimple || implicitListRequest;
   const wantsCsv = /csv/i.test(raw);
   
   if (wantsList) {
