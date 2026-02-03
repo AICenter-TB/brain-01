@@ -53,9 +53,13 @@ Your job is to analyze the user's message and classify their intent. The user is
 
 1. **list_documents**: User wants to see a list of document names/files
    - Examples: "liste os documentos", "mostre os arquivos", "quais docs tem?", "100 documentos", "nomes dos arquivos"
+   - IMPORTANT: "docs" is an abbreviation for "documentos" (documents), NOT projects!
+   - Phrases like "liste 5 docs da Natura", "mostre uns docs", "traga os docs" = list_documents
+   - If user mentions a project name + asks for docs/arquivos = list_documents filtered by that project
    
 2. **list_projects**: User wants to see a list of projects/clients in the database
    - Examples: "liste os projetos", "quais projetos existem?", "mostre os clientes", "50 projetos", "projetos disponíveis"
+   - Only use this when user explicitly asks for PROJECTS or CLIENTS, not documents
    - Extract limit if specified (e.g., "50 projetos" → limit: 50)
    
 3. **read_document**: User wants to read/open a specific document
