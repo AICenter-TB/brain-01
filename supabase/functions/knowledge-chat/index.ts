@@ -54,6 +54,14 @@ function detectIntent(query: string): Intent {
     return { type: 'list_projects', confidence: 0.95, params: { countOnly: 'true' } };
   }
   
+  // Count documents for specific CLIENT - "A Vale tem quantos docs?", "Quantos da Natura?"
+  // This pattern catches "X tem quantos docs" where X is a client name
+  const clientCountMatch = q.match(/(?:^a?\s*)?(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson)[\s,]*(?:tem\s+)?quantos?|quantos?\s+(?:docs?|documentos?|arquivos?)\s+(?:da?|do?|tem)\s+(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson)/i);
+  if (clientCountMatch) {
+    const clientName = clientCountMatch[1] || clientCountMatch[2];
+    return { type: 'count', confidence: 0.95, params: { clientFilter: clientName } };
+  }
+  
   // Semantic search patterns - requires RAG (including "resuma", "insights", "fale sobre")
   // These should trigger search, NOT read_document
   if (/(falam?|mencionam?|tratam?|discutem?|abordam?|fale|conte|explique|insights?|principais?|resuma.*sobre|resuma.*insights)\s+(sobre|de|a respeito|os|as)/i.test(q)) {
@@ -71,7 +79,8 @@ function detectIntent(query: string): Intent {
   }
   
   // Simple count patterns - "quantos documentos tem", "total de docs" (no semantic terms)
-  if (/^quantos?\s+(?:documento|doc|arquivo)|contagem|total\s+de\s+(?:documento|doc)|número\s+de\s+(?:documento|doc)|quantidad/i.test(q)) {
+  // Removed ^ anchor to match anywhere in the string
+  if (/quantos?\s+(?:documento|doc|arquivo)|contagem|total\s+de\s+(?:documento|doc)|número\s+de\s+(?:documento|doc)|quantidad/i.test(q)) {
     return { type: 'count', confidence: 0.95 };
   }
   
@@ -538,9 +547,9 @@ Deno.serve(async (req) => {
     const intent = detectIntent(message);
     console.log('[knowledge-chat] Detected intent:', intent.type, 'confidence:', intent.confidence);
 
-    // Extract parameters
+    // Extract parameters (prefer intent params over extraction)
     const projectFilter = extractProjectFilter(message) || activeProject || null;
-    const clientFilter = extractClientFilter(message);
+    const clientFilter = intent.params?.clientFilter || extractClientFilter(message);
     const yearFilter = extractYearFilter(message);
     const limit = extractLimit(message);
     const documentName = extractDocumentName(message);
