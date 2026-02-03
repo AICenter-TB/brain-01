@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Users, Calendar, TrendingUp, Plus, Bot, Database, Settings } from "lucide-react";
@@ -12,44 +12,10 @@ import { PredictiveDashboard } from "@/components/PredictiveDashboard";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { entityApi } from "@/lib/secureClient";
-import { BakeryKnowledgeSearch } from "@/components/backoffice/BakeryKnowledgeSearch";
-import { supabase } from "@/integrations/supabase/client";
 
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
   const { canAccessAdminPanel } = useSystemPermissions();
-
-  // Prefetch do catálogo da Knowledge Base assim que o Backoffice carrega.
-  // Isso evita esperar o usuário abrir a aba "Knowledge Base" para começar a baixar os projetos.
-  useEffect(() => {
-    let cancelled = false;
-
-    const prefetchCatalog = async () => {
-      try {
-        const cached = sessionStorage.getItem('bakery_catalog_cache_v1');
-        if (cached) return;
-
-        const { data, error } = await supabase.functions.invoke('bakery-catalog', { body: {} });
-        if (cancelled) return;
-        if (error) throw error;
-
-        if (data?.success) {
-          sessionStorage.setItem('bakery_catalog_cache_v1', JSON.stringify({
-            data,
-            cachedAt: new Date().toISOString(),
-          }));
-        }
-      } catch {
-        // Silent: não bloquear o Backoffice se o prefetch falhar
-      }
-    };
-
-    prefetchCatalog();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Fetch dashboard data via Entity API
   const { data: dashboardData, isLoading } = useQuery({
@@ -171,9 +137,8 @@ export default function DashboardBackOffice() {
 
         {/* Tabs for different dashboard views */}
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full max-w-lg mx-auto grid-cols-3">
+          <TabsList className="grid w-full max-w-md mx-auto grid-cols-2">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="knowledge">Knowledge Base</TabsTrigger>
             <TabsTrigger value="predictive">Predictive</TabsTrigger>
           </TabsList>
 
@@ -412,10 +377,6 @@ export default function DashboardBackOffice() {
                 ))}
               </div>
             </div>
-          </TabsContent>
-
-          <TabsContent value="knowledge" className="space-y-6">
-            <BakeryKnowledgeSearch />
           </TabsContent>
 
           <TabsContent value="predictive">
