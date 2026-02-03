@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Users, Calendar, TrendingUp, Plus, Bot, Database, Settings } from "lucide-react";
+import { FileText, Users, Calendar, TrendingUp, Plus, Bot, Database, Settings, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PredictiveDashboard } from "@/components/PredictiveDashboard";
+import { KnowledgeChat } from "@/components/backoffice/KnowledgeChat";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { entityApi } from "@/lib/secureClient";
@@ -137,8 +138,12 @@ export default function DashboardBackOffice() {
 
         {/* Tabs for different dashboard views */}
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full max-w-md mx-auto grid-cols-2">
+          <TabsList className="grid w-full max-w-lg mx-auto grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="knowledge" className="flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" />
+              Knowledge
+            </TabsTrigger>
             <TabsTrigger value="predictive">Predictive</TabsTrigger>
           </TabsList>
 
@@ -377,6 +382,10 @@ export default function DashboardBackOffice() {
                 ))}
               </div>
             </div>
+          </TabsContent>
+
+          <TabsContent value="knowledge">
+            <KnowledgeChat />
           </TabsContent>
 
           <TabsContent value="predictive">
