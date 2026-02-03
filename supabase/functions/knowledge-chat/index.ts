@@ -34,7 +34,18 @@ interface DocumentSource {
 function detectIntent(query: string): Intent {
   const q = query.toLowerCase().trim();
   
-  // Count patterns
+  // List projects patterns (check BEFORE count to catch "quais são os projetos")
+  if (/quais\s+(são\s+)?(os\s+)?projeto|projetos\s+(que\s+)?tem|projetos\s+disponíveis|liste.*projeto|mostre.*projeto/i.test(q)) {
+    return { type: 'list_projects', confidence: 0.95 };
+  }
+  
+  // Semantic count/search patterns - requires RAG
+  // "quantos documentos falam sobre", "quantos mencionam", "o que falam sobre"
+  if (/(falam?|mencionam?|tratam?|discutem?|abordam?)\s+(sobre|de|a respeito)/i.test(q)) {
+    return { type: 'search', confidence: 0.85 }; // Use search for semantic queries
+  }
+  
+  // Simple count patterns - "quantos documentos tem", "total de docs" (no semantic terms)
   if (/^quantos?|contagem|total de|número de|quantidad/i.test(q)) {
     return { type: 'count', confidence: 0.95 };
   }
@@ -42,11 +53,6 @@ function detectIntent(query: string): Intent {
   // List documents patterns
   if (/^liste|mostre.*doc|traga.*doc|quais doc|exiba.*arquivo|listar doc/i.test(q)) {
     return { type: 'list_documents', confidence: 0.9 };
-  }
-  
-  // List projects patterns
-  if (/^liste.*projeto|quais projeto|projetos disponíveis|mostre.*projeto/i.test(q)) {
-    return { type: 'list_projects', confidence: 0.9 };
   }
   
   // Read/explain document patterns
@@ -59,20 +65,34 @@ function detectIntent(query: string): Intent {
 }
 
 // ============================================================================
+// HELPER: Clean query from punctuation
+// ============================================================================
+
+function cleanQueryForFilter(text: string): string {
+  // Remove punctuation marks that shouldn't be part of filters
+  return text.replace(/[?!.,;:'"]+/g, '').trim();
+}
+
+// ============================================================================
 // PARAMETER EXTRACTION
 // ============================================================================
 
 function extractProjectFilter(query: string): string | null {
-  // Match patterns like "projeto Vale", "do projeto X", "projeto: X"
+  const cleanQuery = cleanQueryForFilter(query);
+  
+  // Match patterns like "projeto Vale", "do projeto X", "projeto: X", "da Vale"
   const patterns = [
-    /projeto\s+["']?([^"'\s,]+)["']?/i,
-    /do\s+projeto\s+["']?([^"'\s,]+)["']?/i,
-    /projeto:\s*["']?([^"'\s,]+)["']?/i,
+    /projeto\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s-]+?)["']?(?:\s|$)/i,
+    /do\s+projeto\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s-]+?)["']?(?:\s|$)/i,
+    /d[ao]\s+["']?([a-záàâãéèêíïóôõöúçñ0-9-]+)["']?(?:\s+de\s+|\s|$)/i,
   ];
   
   for (const pattern of patterns) {
-    const match = query.match(pattern);
-    if (match) return match[1];
+    const match = cleanQuery.match(pattern);
+    if (match && match[1].length > 1) {
+      // Clean the extracted project name
+      return match[1].trim();
+    }
   }
   return null;
 }
@@ -169,39 +189,57 @@ async function executeListDocuments(
 }
 
 async function executeListProjects(bakeryClient: any, limit: number): Promise<any[]> {
+  console.log('[knowledge-chat] Listing projects, limit:', limit);
+  
   // Try view first, fallback to direct query
   try {
     const { data, error } = await bakeryClient
       .from('vw_project_catalog')
       .select('*')
+      .order('doc_count', { ascending: false })
       .limit(limit);
     
-    if (!error && data?.length > 0) return data;
+    if (!error && data?.length > 0) {
+      console.log('[knowledge-chat] Found projects from view:', data.length);
+      return data;
+    }
+    
+    if (error) {
+      console.log('[knowledge-chat] vw_project_catalog error:', error.message);
+    }
   } catch (e) {
     console.log('[knowledge-chat] vw_project_catalog not available, using fallback');
   }
   
-  // Fallback: aggregate from stg_docs_embedded
+  // Fallback: aggregate from stg_docs_embedded with LIMIT to avoid timeout
+  console.log('[knowledge-chat] Using fallback aggregation');
   const { data, error } = await bakeryClient
     .from('stg_docs_embedded')
     .select('projeto_guess, cliente_guess')
-    .not('projeto_guess', 'is', null);
+    .not('projeto_guess', 'is', null)
+    .limit(5000); // Limit to prevent timeout
   
-  if (error) throw error;
+  if (error) {
+    console.error('[knowledge-chat] Fallback error:', error);
+    throw error;
+  }
   
   // Aggregate by project
-  const projectMap = new Map<string, { project: string; client: string; count: number }>();
+  const projectMap = new Map<string, { project: string; client: string; doc_count: number }>();
   for (const doc of data || []) {
     const key = doc.projeto_guess;
     if (!key) continue;
-    const existing = projectMap.get(key) || { project: key, client: doc.cliente_guess || '', count: 0 };
-    existing.count++;
+    const existing = projectMap.get(key) || { project: key, client: doc.cliente_guess || '', doc_count: 0 };
+    existing.doc_count++;
     projectMap.set(key, existing);
   }
   
-  return Array.from(projectMap.values())
-    .sort((a, b) => b.count - a.count)
+  const result = Array.from(projectMap.values())
+    .sort((a, b) => b.doc_count - a.doc_count)
     .slice(0, limit);
+  
+  console.log('[knowledge-chat] Aggregated projects:', result.length);
+  return result;
 }
 
 async function executeReadDocument(
@@ -243,6 +281,8 @@ async function executeHybridSearch(
   projectFilter: string | null,
   openaiKey: string
 ): Promise<any[]> {
+  console.log('[knowledge-chat] Starting hybrid search for:', query.substring(0, 50));
+  
   // 1. Generate embedding for query
   const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
     method: 'POST',
@@ -257,23 +297,26 @@ async function executeHybridSearch(
   });
   
   if (!embeddingResponse.ok) {
+    console.error('[knowledge-chat] Embedding failed:', embeddingResponse.status);
     throw new Error(`Embedding failed: ${embeddingResponse.status}`);
   }
   
   const embeddingData = await embeddingResponse.json();
   const embedding = embeddingData.data[0].embedding;
+  console.log('[knowledge-chat] Embedding generated');
   
-  // 2. Try hybrid search RPC
+  // 2. Try hybrid search RPC with timeout protection
   try {
+    console.log('[knowledge-chat] Trying hybrid_search_chunks RPC');
     const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
       query_embedding: embedding,
       query_text: query,
-      match_threshold: 0.15,
-      match_count: 30,
+      match_threshold: 0.20, // Slightly higher threshold for speed
+      match_count: 20, // Reduced for speed
     });
     
     if (!error && data?.length > 0) {
-      // Optionally filter by project
+      console.log('[knowledge-chat] Hybrid search returned:', data.length, 'results');
       if (projectFilter) {
         return data.filter((r: any) => 
           r.projeto_guess?.toLowerCase().includes(projectFilter.toLowerCase())
@@ -281,19 +324,24 @@ async function executeHybridSearch(
       }
       return data;
     }
+    if (error) {
+      console.log('[knowledge-chat] hybrid_search_chunks error:', error.message);
+    }
   } catch (e) {
-    console.log('[knowledge-chat] hybrid_search_chunks not available, using fallback');
+    console.log('[knowledge-chat] hybrid_search_chunks exception:', e);
   }
   
   // 3. Fallback: simple vector search via match_bakery_chunks
   try {
+    console.log('[knowledge-chat] Trying match_bakery_chunks fallback');
     const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
       query_embedding: embedding,
-      match_threshold: 0.15,
-      match_count: 30,
+      match_threshold: 0.20,
+      match_count: 20,
     });
     
     if (!error && data?.length > 0) {
+      console.log('[knowledge-chat] match_bakery_chunks returned:', data.length, 'results');
       if (projectFilter) {
         return data.filter((r: any) => 
           r.projeto_guess?.toLowerCase().includes(projectFilter.toLowerCase())
@@ -301,19 +349,35 @@ async function executeHybridSearch(
       }
       return data;
     }
+    if (error) {
+      console.log('[knowledge-chat] match_bakery_chunks error:', error.message);
+    }
   } catch (e) {
-    console.log('[knowledge-chat] match_bakery_chunks not available');
+    console.log('[knowledge-chat] match_bakery_chunks exception:', e);
   }
   
-  // 4. Final fallback: text search
-  let textQuery = bakeryClient
-    .from('stg_chunks_embedded')
-    .select('id, item_id, chunk_index, text_chunk, clean_text')
-    .or(`text_chunk.ilike.%${query}%,clean_text.ilike.%${query}%`)
-    .limit(30);
+  // 4. Final fallback: simple text search (faster, less accurate)
+  console.log('[knowledge-chat] Using text search fallback');
+  const keywords = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
+  const searchTerm = keywords.join(' ');
   
-  const { data: textResults } = await textQuery;
-  return textResults || [];
+  try {
+    const { data: textResults, error } = await bakeryClient
+      .from('stg_chunks_embedded')
+      .select('id, item_id, chunk_index, text_chunk, clean_text')
+      .or(`text_chunk.ilike.%${searchTerm}%,clean_text.ilike.%${searchTerm}%`)
+      .limit(20);
+    
+    if (error) {
+      console.log('[knowledge-chat] Text search error:', error.message);
+    }
+    
+    console.log('[knowledge-chat] Text search returned:', textResults?.length || 0, 'results');
+    return textResults || [];
+  } catch (e) {
+    console.log('[knowledge-chat] Text search exception:', e);
+    return [];
+  }
 }
 
 // ============================================================================
