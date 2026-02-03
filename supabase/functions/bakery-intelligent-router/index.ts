@@ -262,6 +262,31 @@ async function executeAction(
     case 'summarize_document': {
       const rawFileName = parameters.fileName;
 
+      /**
+       * Remove diacritics to make filename matching tolerant to accents.
+       * Postgres ILIKE is accent-sensitive unless unaccent is enabled, so we normalize on the app side.
+       */
+      const removeDiacritics = (value: string): string => {
+        try {
+          // NFD splits diacritics into combining marks (safe for accent stripping)
+          return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        } catch {
+          return value;
+        }
+      };
+
+      /**
+       * Sanitize a candidate string to be safely embedded into Postgrest OR filters.
+       * We keep it simple: remove commas (separator), percent (wildcard injection), and trim.
+       */
+      const sanitizeForIlike = (value: string): string =>
+        (value || '')
+          .replace(/[%]/g, ' ')
+          .replace(/[,]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 200);
+
       // Normalize filename to be resilient to user formatting issues.
       // Users often paste names with leading/trailing spaces, quotes, punctuation, or Markdown emphasis.
       const normalizeFileName = (value: string): string => {
@@ -299,6 +324,15 @@ async function executeAction(
         .replace(/\.(pdf|docx|pptx|xlsx|txt|md|csv)$/i, '')
         .trim();
 
+      const baseNameNoAccents = removeDiacritics(baseName);
+
+      const fileNameCandidates = Array.from(
+        new Set([
+          sanitizeForIlike(baseName),
+          sanitizeForIlike(baseNameNoAccents),
+        ].filter(Boolean))
+      );
+
       if (!baseName) {
         return {
           success: false,
@@ -311,7 +345,16 @@ async function executeAction(
       let docQuery = bakeryClient
         .from('stg_docs_embedded')
         .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, word_count, created_at')
-        .ilike('file_name', `%${baseName}%`);
+
+      // Match by multiple candidates (with and without accents)
+      if (fileNameCandidates.length === 1) {
+        docQuery = docQuery.ilike('file_name', `%${fileNameCandidates[0]}%`);
+      } else {
+        const orClause = fileNameCandidates
+          .map((c) => `file_name.ilike.%${c}%`)
+          .join(',');
+        docQuery = docQuery.or(orClause);
+      }
 
       if (activeProject) {
         docQuery = docQuery.ilike('projeto_guess', `%${activeProject}%`);
@@ -320,10 +363,44 @@ async function executeAction(
       const { data: docs, error: docError } = await docQuery.limit(5);
 
       if (docError || !docs || docs.length === 0) {
-        return { 
-          success: false, 
-          data: `Documento "${fileName}" não encontrado.`,
-          action: intentType
+        // Diagnostic: check if the document exists in the Bakery base but outside the active project.
+        // This prevents confusing “found in search, not found in read” situations.
+        let diagnosticMessage = `Documento "${fileName}" não encontrado`;
+        if (activeProject) {
+          diagnosticMessage += ` no projeto "${activeProject}".`;
+
+          let anywhereQuery = bakeryClient
+            .from('stg_docs_embedded')
+            .select('file_name, projeto_guess, cliente_guess')
+            .limit(3);
+
+          if (fileNameCandidates.length === 1) {
+            anywhereQuery = anywhereQuery.ilike('file_name', `%${fileNameCandidates[0]}%`);
+          } else {
+            const orClause = fileNameCandidates
+              .map((c) => `file_name.ilike.%${c}%`)
+              .join(',');
+            anywhereQuery = anywhereQuery.or(orClause);
+          }
+
+          const { data: anywhereHits } = await anywhereQuery;
+
+          if (anywhereHits && anywhereHits.length > 0) {
+            const hints = anywhereHits
+              .map((d: any) => `- ${d.file_name} (Projeto: ${d.projeto_guess || 'N/A'}, Cliente: ${d.cliente_guess || 'N/A'})`)
+              .join('\n');
+            diagnosticMessage += `\n\nEu encontrei documentos com nome parecido em OUTROS projetos (não necessariamente "${activeProject}"):\n${hints}\n\nSugestão: copie e cole o nome EXATO do arquivo que aparece na lista de documentos do projeto.`;
+          } else {
+            diagnosticMessage += `\n\nSugestões:\n- Talvez o nome esteja com acentuação diferente (ex.: "Sustentavel" vs "Sustentável")\n- Tente pedir: "liste 10 documentos da ${activeProject} que contenham Bolsa de Valor" e copie o nome exato\n- Ou envie um trecho do nome (ex.: "Desenvolvimento Sustent")`;
+          }
+        } else {
+          diagnosticMessage += '.';
+        }
+
+        return {
+          success: false,
+          data: diagnosticMessage,
+          action: intentType,
         };
       }
 
