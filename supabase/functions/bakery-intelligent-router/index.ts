@@ -181,15 +181,29 @@ async function executeAction(
   switch (intentType) {
     case 'list_documents': {
       const limit = parameters.limit || 100;
+      
+      // First, get the total count for this project (without limit)
+      let countQuery = bakeryClient
+        .from('vw_project_documents')
+        .select('item_id', { count: 'exact', head: true });
+      
+      if (activeProject) {
+        countQuery = countQuery.ilike('projeto', `%${activeProject}%`);
+      }
+      
+      const { count: projectDocCount } = await countQuery;
+      
+      // Now get the limited document list
       let query = bakeryClient
         .from('vw_project_documents')
         .select('item_id, file_name, tipo_documento, cliente, projeto, data_formatada, ano, mes, total_chunks')
-        .order('file_name', { ascending: true })
-        .limit(limit);
-
+        .order('file_name', { ascending: true });
+      
       if (activeProject) {
         query = query.ilike('projeto', `%${activeProject}%`);
       }
+      
+      query = query.limit(limit);
 
       const { data, error } = await query;
       
@@ -197,10 +211,18 @@ async function executeAction(
         console.error('[router] List error:', error);
         return { success: false, data: error.message, action: 'list_documents' };
       }
+      
+      console.log('[router] List documents: found', projectDocCount, 'total,', data?.length, 'returned (limit:', limit, ')');
 
       return { 
         success: true, 
-        data: { documents: data, count: data?.length || 0 },
+        data: { 
+          documents: data, 
+          count: data?.length || 0,
+          totalProjectDocuments: projectDocCount || 0,
+          requestedLimit: limit,
+          projectFilter: activeProject
+        },
         action: 'list_documents'
       };
     }
@@ -574,11 +596,25 @@ async function generateResponse(
 
   if (action === 'list_documents' && success) {
     const docs = data.documents || [];
+    const totalProjectDocs = data.totalProjectDocuments || docs.length;
+    const projectFilter = data.projectFilter;
+    
     const docList = docs.slice(0, 100).map((d: any, i: number) => 
       `${i + 1}. ${d.file_name} (${d.tipo_documento || 'geral'})`
     ).join('\n');
     
-    contextForLLM = `## Documentos Encontrados (${docs.length} total)
+    // Clarify the count to prevent LLM confusion
+    const countInfo = projectFilter 
+      ? `O projeto **${projectFilter}** possui **${totalProjectDocs} documentos** no total.`
+      : `Encontrados **${totalProjectDocs} documentos** na base.`;
+    
+    contextForLLM = `## Listagem de Documentos
+
+${countInfo}
+
+${docs.length < totalProjectDocs 
+  ? `Mostrando ${docs.length} documentos (de ${totalProjectDocs} disponíveis):`
+  : `Todos os ${docs.length} documentos:`}
 
 ${docList}`;
   } else if (action === 'list_projects' && success) {
@@ -664,10 +700,12 @@ Se o usuário perguntar sobre algo que não está no contexto, diga claramente: 
 5. Cite os nomes dos documentos quando relevante
 6. **Se não encontrar a informação, diga claramente - NUNCA invente**
 7. Quando listar projetos, use APENAS os projetos do contexto abaixo
+8. **CONTAGEM DE DOCUMENTOS**: Use APENAS os números fornecidos no CONTEXTO ESPECÍFICO abaixo. IGNORE qualquer "total geral" se o usuário perguntar sobre um projeto específico.
 
 ## CONTEXTO ATUAL
 ${activeProject ? `**Projeto Selecionado:** ${activeProject}` : 'Nenhum projeto selecionado'}
-${globalStats?.totalDocuments ? `**Total de documentos na base:** ${globalStats.totalDocuments}` : ''}
+${!activeProject && globalStats?.totalDocuments ? `**Total geral de documentos na base (todos os projetos):** ${globalStats.totalDocuments}` : ''}
+${activeProject && globalStats?.selectedProjectStats?.documentCount ? `**Total de documentos do projeto ${activeProject}:** ${globalStats.selectedProjectStats.documentCount}` : ''}
 
 ${contextForLLM}`;
 
