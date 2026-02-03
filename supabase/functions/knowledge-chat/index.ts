@@ -39,6 +39,14 @@ function detectIntent(query: string): Intent {
     return { type: 'search', confidence: 0.5, params: { isGreeting: 'true' } };
   }
   
+  // Follow-up questions about quantity - "somente 10?", "só esses?", "tem mais?", "todos?"
+  // These should trigger showing more projects
+  const qClean = q.replace(/[?!]+$/, '').trim(); // Remove trailing ? and !
+  if (/^(?:somente|apenas|só|soó|so)\s*\d+$|^(?:tem|há|existe)\s*mais|^(?:só|apenas)\s*(?:esses?|isso)$|^(?:são\s+)?(?:só|apenas|somente)\s+(?:esses?|isso)$|^(?:e\s+)?(?:os\s+)?outros$|^todos$|^mais\s+projetos?|^(?:mostre?|liste?|exiba?)\s*(?:mais|todos)/i.test(qClean)) {
+    console.log('[knowledge-chat] Detected follow-up: showAll=true');
+    return { type: 'list_projects', confidence: 0.95, params: { showAll: 'true' } };
+  }
+  
   // List documents with specific project (BEFORE list_projects)
   if (/(?:liste|mostre|traga|exiba).*(?:documento|doc|arquivo).*(?:d[ao]\s+projeto|projeto)/i.test(q)) {
     return { type: 'list_documents', confidence: 0.95 };
@@ -466,19 +474,20 @@ async function generateResponse(
 ): Promise<string> {
   const systemPrompt = `Você é um assistente da base de conhecimento "The Bakery".
 
-## REGRA ABSOLUTA: ANTI-ALUCINAÇÃO
-• NUNCA invente dados que não estejam no CONTEXTO abaixo
-• Se não encontrar a informação: "Não encontrei isso na base."
-• SEMPRE cite o documento fonte: [Nome-do-Arquivo.pdf]
-• Números e estatísticas: use APENAS os fornecidos
+## REGRA ABSOLUTA: USE O CONTEXTO
+• O CONTEXTO abaixo contém os dados REAIS da base de documentos
+• Se o contexto mostrar uma lista ou contagem, APRESENTE esses dados ao usuário
+• Se a pergunta for um follow-up ("somente 10?", "tem mais?"), use os dados do contexto
+• NUNCA diga "não encontrei" se houver dados no contexto abaixo
+• NUNCA invente dados que não estejam no CONTEXTO
 
 ## FORMATAÇÃO
 • Responda em Português (Brasil)
 • Use Markdown: títulos, listas, negrito para destaques
-• Para resumos: Resumo Executivo → Pontos-Chave → Fontes
+• Para listas de projetos/documentos: formate de forma legível
 • Seja conciso mas completo
 
-## CONTEXTO ATUAL
+## CONTEXTO ATUAL (DADOS REAIS DO BANCO)
 ${context}`;
 
   const messages = [
@@ -592,7 +601,9 @@ Deno.serve(async (req) => {
       }
 
       case 'list_projects': {
-        const projects = await executeListProjects(bakeryClient, intent.params?.countOnly ? 100 : limit);
+        // If showAll or countOnly, fetch more projects
+        const fetchLimit = (intent.params?.showAll || intent.params?.countOnly) ? 100 : limit;
+        const projects = await executeListProjects(bakeryClient, fetchLimit);
         if (projects.length === 0) {
           context = 'Nenhum projeto encontrado na base.';
         } else {
@@ -603,12 +614,31 @@ Deno.serve(async (req) => {
             projects.slice(0, 5).forEach((p, i) => {
               context += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
             });
+          } else if (intent.params?.showAll) {
+            // Show ALL projects when user asks "tem mais?", "somente 10?"
+            // Return directly without LLM processing to avoid truncation
+            let directResponse = `Sim! Temos **${projects.length} projetos** na base. Aqui está a lista completa:\n\n`;
+            projects.forEach((p, i) => {
+              directResponse += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
+            });
+            return new Response(
+              JSON.stringify({
+                response: directResponse,
+                sources: [],
+                intent: 'list_projects',
+                confidence: 0.95,
+              }),
+              { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
           } else {
-            context = `Projetos encontrados (${projects.length}):\n\n`;
+            context = `Aqui estão os projetos disponíveis:\n\n`;
             projects.forEach((p, i) => {
               context += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
               if (p.client || p.cliente) context += `   Cliente: ${p.client || p.cliente}\n`;
             });
+            if (projects.length >= limit) {
+              context += `\n*Mostrando os top ${limit}. Pergunte "mostre todos os projetos" para ver mais.*`;
+            }
           }
         }
         break;
