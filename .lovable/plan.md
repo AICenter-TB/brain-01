@@ -1,307 +1,345 @@
 
-# Plano: Catálogo de Projetos com Arquitetura Híbrida
+# Plano: Knowledge Chat Fluído - Produção
 
-## Contexto e Limitações
+## Análise do Estado Atual
 
-### Cenário Atual
-- **Nosso Supabase (Braim):** `dmlbkuaohfxhresubrgo` - temos controle total
-- **Supabase Externo (Bakery):** `iihemzdmqzerxrpgasdj` - acesso apenas via `service_role_key` nas Edge Functions
-- **Limitação Crítica:** Não podemos criar RPCs, Views ou Triggers no banco do Bakery diretamente
+### O que já existe (e funciona bem)
+1. **Infraestrutura no Bakery** (banco externo):
+   - Índices HNSW para busca vetorial (~10x mais rápido que IVFFlat)
+   - Índices GIN Trigram para busca fuzzy
+   - Função RPC `hybrid_search_chunks` com RRF (Reciprocal Rank Fusion)
+   - Função RPC `match_bakery_chunks` (fallback simples)
+   - Views: `vw_project_catalog` e `vw_project_documents`
 
-### Problema Identificado
-1. A função RPC `match_bakery_chunks` não existe no Bakery
-2. O fallback atual busca chunks aleatórios sem ordenação por similaridade
-3. Sem busca vetorial funcional, o sistema retorna dados irrelevantes
-4. A IA não consegue responder perguntas específicas sobre projetos
+2. **Edge Functions Existentes**:
+   - `bakery-intelligent-router` (~988 linhas) - **muito complexo**, com muitos fallbacks
+   - `bakery-search` (~815 linhas) - HyDE + Busca Híbrida + Re-ranking
+   - `bakery-documents` (~819 linhas) - Listagem, leitura, diagnóstico
+
+3. **Secrets Configurados**:
+   - `BAKERY_SUPABASE_URL` ✅
+   - `BAKERY_SUPABASE_SERVICE_KEY` ✅
+   - `OPENAI_API_KEY` ✅
+
+### Problema Principal
+O `bakery-intelligent-router` tem:
+- 4+ camadas de fallback que confundem a lógica
+- Código duplicado com `bakery-search`
+- Complexidade excessiva para manter e debugar
+- Latência alta devido a múltiplas estratégias encadeadas
 
 ---
 
-## Solução em 2 Partes
+## Nova Arquitetura: Simplificação Radical
 
-### PARTE A: Scripts SQL para Execução Manual no Bakery (Opcional, mas Recomendado)
+### Princípio: "Uma função, um propósito"
 
-Você executa esses scripts diretamente no SQL Editor do projeto Bakery para habilitar busca vetorial real.
-
-#### Script 1: Função RPC para Busca Vetorial
-
-```sql
--- =====================================================
--- EXECUTAR NO SUPABASE DO BAKERY (iihemzdmqzerxrpgasdj)
--- Acesse: https://supabase.com/dashboard/project/iihemzdmqzerxrpgasdj/sql/new
--- =====================================================
-
--- Criar extensão pgvector se não existir
-CREATE EXTENSION IF NOT EXISTS vector;
-
--- Função de busca por similaridade de cosseno
-CREATE OR REPLACE FUNCTION match_bakery_chunks(
-  query_embedding vector(1536),
-  match_threshold float DEFAULT 0.3,
-  match_count int DEFAULT 50
-)
-RETURNS TABLE (
-  id bigint,
-  item_id text,
-  chunk_index int,
-  text_chunk text,
-  clean_text text,
-  content text,
-  word_count int,
-  metadata jsonb,
-  similarity float
-)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = 'public'
-AS $$
-BEGIN
-  RETURN QUERY
-  SELECT
-    c.id,
-    c.item_id,
-    c.chunk_index,
-    c.text_chunk,
-    c.clean_text,
-    c.content,
-    c.word_count,
-    c.metadata,
-    (1 - (c.embedding <=> query_embedding))::float as similarity
-  FROM stg_chunks_embedded c
-  WHERE c.embedding IS NOT NULL
-    AND (1 - (c.embedding <=> query_embedding)) > match_threshold
-  ORDER BY c.embedding <=> query_embedding
-  LIMIT match_count;
-END;
-$$;
-```
-
-#### Script 2: View Materializada de Catálogo de Projetos (Opcional)
-
-```sql
--- =====================================================
--- VIEW PARA CATÁLOGO DE PROJETOS
--- Atualizar periodicamente com: REFRESH MATERIALIZED VIEW vw_project_catalog;
--- =====================================================
-
-CREATE MATERIALIZED VIEW IF NOT EXISTS vw_project_catalog AS
-SELECT 
-  projeto_guess as project_name,
-  cliente_guess as client_name,
-  COUNT(*) as document_count,
-  SUM(word_count) as total_words,
-  array_agg(DISTINCT tipo_documento) FILTER (WHERE tipo_documento IS NOT NULL) as document_types,
-  MIN(created_at) as first_document,
-  MAX(created_at) as last_document
-FROM stg_docs_embedded
-WHERE projeto_guess IS NOT NULL 
-  AND projeto_guess != ''
-GROUP BY projeto_guess, cliente_guess
-ORDER BY document_count DESC;
-
--- Criar índice para buscas rápidas
-CREATE INDEX IF NOT EXISTS idx_project_catalog_project ON vw_project_catalog(project_name);
-CREATE INDEX IF NOT EXISTS idx_project_catalog_client ON vw_project_catalog(client_name);
-```
-
-#### Script 3: Índice HNSW para Performance (Opcional)
-
-```sql
--- =====================================================
--- ÍNDICE PARA BUSCA VETORIAL RÁPIDA
--- Isso acelera significativamente as buscas por similaridade
--- =====================================================
-
--- Criar índice HNSW para busca vetorial
-CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw 
-ON stg_chunks_embedded 
-USING hnsw (embedding vector_cosine_ops)
-WITH (m = 16, ef_construction = 64);
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│  FRONTEND (KnowledgeChat.tsx)                                       │
+│  • Chat simples com histórico local                                 │
+│  • Citações de documentos clicáveis                                 │
+│  • Loading state elegante                                           │
+└────────────────────────────┬────────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  EDGE FUNCTION: knowledge-chat (NOVA - ~300 linhas)                 │
+│  ─────────────────────────────────────────────────────────────────  │
+│                                                                     │
+│  FASE 1: Intent Heurístico (sem LLM)                               │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ Regex/keywords para detectar:                                │   │
+│  │ • "quantos" / "contagem" → count                             │   │
+│  │ • "liste" / "mostre documentos" → list_documents             │   │
+│  │ • "projetos disponíveis" → list_projects                     │   │
+│  │ • "leia" / "abra" / "conteúdo de" → read_document            │   │
+│  │ • Fallback → search (RAG completo)                           │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+│  FASE 2: Execução (SQL direto ou RAG)                              │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ Fast-Path (SQL direto):                                      │   │
+│  │ • count: SELECT COUNT(*) FROM vw_project_documents           │   │
+│  │ • list_documents: SELECT * FROM vw_project_documents LIMIT N │   │
+│  │ • list_projects: SELECT * FROM vw_project_catalog            │   │
+│  │                                                              │   │
+│  │ Full-Path (RAG):                                             │   │
+│  │ • search: HyDE → Embedding → hybrid_search_chunks            │   │
+│  │ • read_document: JOIN chunks por item_id                     │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+│  FASE 3: Resposta Natural (gpt-4o)                                 │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ • Formatar contexto para o LLM                               │   │
+│  │ • Aplicar regras anti-alucinação                             │   │
+│  │ • Gerar resposta conversacional                              │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+└────────────────────────────┬────────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  BANCO EXTERNO: The Bakery (PostgreSQL + pgvector)                  │
+│  • stg_docs_embedded (5.500+ documentos)                            │
+│  • stg_chunks_embedded (52.000+ chunks)                             │
+│  • vw_project_catalog, vw_project_documents (views)                 │
+│  • hybrid_search_chunks (RPC)                                       │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-### PARTE B: Edge Functions (Implementação no Nosso Supabase)
+## Fluxo por Tipo de Pergunta
 
-#### 1. Nova Edge Function: `bakery-catalog`
-
-Função dedicada para listar todos os projetos disponíveis de forma rápida e estruturada.
-
-**Objetivo:** Fornecer um "mapa" da base de conhecimento para:
-- Mostrar sidebar com projetos no frontend
-- Permitir filtros por projeto/cliente
-- Responder perguntas de contagem (quantos projetos temos?)
-
+### 1. Contagem (Fast-Path)
 ```text
-FLUXO bakery-catalog:
-┌─────────────────────────────────────────────────────┐
-│  1. Query em stg_docs_embedded                      │
-│     → SELECT projeto_guess, cliente_guess,          │
-│       COUNT(*), SUM(word_count)                     │
-│       GROUP BY projeto_guess, cliente_guess         │
-│                                                     │
-│  2. Se existir vw_project_catalog (view):           │
-│     → Usar view (muito mais rápido)                 │
-│                                                     │
-│  3. Retornar JSON estruturado:                      │
-│     {                                               │
-│       projects: [                                   │
-│         { name: "Heineken", client: "Heineken",     │
-│           documentCount: 45, wordCount: 125000 }    │
-│       ],                                            │
-│       totalDocuments: 5572,                         │
-│       totalProjects: 14,                            │
-│       totalClients: 14                              │
-│     }                                               │
-└─────────────────────────────────────────────────────┘
+Usuário: "Quantos docs tem o projeto Vale?"
+
+→ Intent: count (regex: "quantos")
+→ SQL: SELECT COUNT(*) FROM vw_project_documents WHERE projeto ILIKE '%Vale%'
+→ Resultado: 45
+→ LLM formata: "O projeto Vale possui 45 documentos na base."
+→ Custo: ~$0.01 (sem embedding, LLM mínimo)
 ```
 
-#### 2. Modificar `bakery-search` para Aceitar Filtros
+### 2. Listagem (Fast-Path)
+```text
+Usuário: "Liste 10 documentos de 2025"
 
-Adicionar suporte a filtros de projeto/cliente para busca focada:
-
-```typescript
-// Novos parâmetros aceitos
-{
-  query: "resumo executivo",
-  projectFilter: "Heineken",     // NOVO: filtrar apenas docs deste projeto
-  clientFilter: "Heineken",      // NOVO: opcional
-  matchCount: 50,
-  includeGlobalStats: true
-}
-
-// Lógica de filtro
-if (projectFilter || clientFilter) {
-  // 1. Buscar item_ids dos documentos filtrados
-  const filteredDocs = await bakeryClient
-    .from('stg_docs_embedded')
-    .select('item_id')
-    .ilike('projeto_guess', `%${projectFilter}%`);
-  
-  // 2. Restringir busca de chunks a esses item_ids
-  const targetItemIds = filteredDocs.map(d => d.item_id);
-  // Query apenas nesses documentos
-}
+→ Intent: list_documents (regex: "liste")
+→ SQL: SELECT file_name, tipo_documento FROM stg_docs_embedded 
+       WHERE created_at >= '2025-01-01' LIMIT 10
+→ LLM formata lista em Markdown
+→ Custo: ~$0.01
 ```
 
-#### 3. Atualizar `bakery-chat` para Contexto de Projeto
-
-Otimizar o prompt quando há um projeto selecionado:
-
+### 3. Busca Semântica (RAG Completo)
 ```text
-## CONTEXTO ESPECÍFICO DO PROJETO: Heineken
+Usuário: "O que os documentos falam sobre sustentabilidade?"
 
-Você está respondendo perguntas sobre o projeto "Heineken".
-Todos os documentos abaixo são relacionados a este projeto específico.
-
-[Documentos do projeto Heineken apenas]
+→ Intent: search (fallback)
+→ HyDE: Gera documento hipotético (gpt-4o-mini)
+→ Embedding: text-embedding-3-small
+→ RPC: hybrid_search_chunks (vetorial + léxico + RRF)
+→ Resultado: 15 chunks de 5 documentos
+→ LLM: Gera resposta com citações [Documento.pdf]
+→ Custo: ~$0.04
 ```
 
-#### 4. Frontend: Sidebar de Projetos + Seletor
-
+### 4. Leitura de Documento
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│  📚 Knowledge Base Search                    [The Bakery RAG]  │
-├──────────────────┬──────────────────────────────────────────────┤
-│                  │                                              │
-│  📁 PROJECTS     │   💬 Chat Area                              │
-│  ─────────────── │                                              │
-│  ▼ Filter:       │   User: Quantos projetos temos?             │
-│  ┌────────────┐  │                                              │
-│  │ All        ▼│  │   Bot: A base contém **14 projetos**:       │
-│  └────────────┘  │   - Heineken (45 docs)                       │
-│                  │   - Fleury (32 docs)                         │
-│  ○ Heineken (45) │   - J&J (28 docs)                            │
-│  ○ Fleury (32)   │   ...                                        │
-│  ○ J&J (28)      │                                              │
-│  ○ Jacobs UK (15)│   User: Me fale sobre o Heineken             │
-│  ○ Hub Minas (12)│                                              │
-│  ...             │   Bot: [Resposta focada apenas em docs       │
-│                  │         do projeto Heineken]                 │
-│  ────────────────│                                              │
-│  📊 Total: 5572  │                                              │
-│                  │                                              │
-└──────────────────┴──────────────────────────────────────────────┘
-```
+Usuário: "Explique o documento Sustentabilidade-Vale.pdf"
 
----
-
-## Fluxo de Conversação Inteligente
-
-```text
-┌────────────────────────────────────────────────────────────────┐
-│                   ORQUESTRAÇÃO INTELIGENTE                     │
-├────────────────────────────────────────────────────────────────┤
-│                                                                │
-│  INÍCIO                                                        │
-│  └─> Frontend carrega catálogo (bakery-catalog)                │
-│      └─> Exibe sidebar com projetos                            │
-│                                                                │
-│  PERGUNTA GENÉRICA ("quantos projetos temos?")                │
-│  └─> Detecta que é pergunta de contagem                        │
-│      └─> Usa dados do catálogo (não precisa buscar chunks)     │
-│          └─> Responde instantaneamente                         │
-│                                                                │
-│  PERGUNTA COM PROJETO ("resumo do Heineken")                  │
-│  └─> Detecta menção de projeto                                 │
-│      └─> Define projectFilter = "Heineken"                     │
-│          └─> bakery-search filtra apenas docs Heineken         │
-│              └─> bakery-chat recebe contexto focado            │
-│                  └─> Resposta precisa e relevante              │
-│                                                                │
-│  FOLLOW-UP ("e o orçamento?")                                 │
-│  └─> Mantém projectFilter = "Heineken" (estado ativo)          │
-│      └─> Busca refinada no mesmo projeto                       │
-│          └─> Resposta contextualizada                          │
-│                                                                │
-│  TROCA DE PROJETO (clica em "Fleury" na sidebar)              │
-│  └─> Atualiza projectFilter = "Fleury"                         │
-│      └─> Mensagem: "Agora buscando em: Fleury"                 │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
+→ Intent: read_document (regex: "explique", "leia", "abra")
+→ SQL: SELECT item_id FROM stg_docs_embedded WHERE file_name ILIKE '%Sustentabilidade%'
+→ SQL: SELECT text_chunk FROM stg_chunks_embedded WHERE item_id = X ORDER BY chunk_index
+→ Reconstrução do documento completo
+→ LLM: Gera resumo estruturado
+→ Custo: ~$0.06 (documento grande)
 ```
 
 ---
 
 ## Arquivos a Criar/Modificar
 
-| Arquivo | Ação | Descrição |
-|---------|------|-----------|
-| `supabase/functions/bakery-catalog/index.ts` | **Criar** | Nova função para listar projetos/clientes |
-| `supabase/functions/bakery-search/index.ts` | **Modificar** | Adicionar filtros de projeto/cliente + fallback melhorado |
-| `supabase/functions/bakery-chat/index.ts` | **Modificar** | Otimizar prompt para contexto de projeto específico |
-| `supabase/config.toml` | **Modificar** | Registrar nova função bakery-catalog |
-| `src/components/backoffice/BakeryKnowledgeSearch.tsx` | **Modificar** | Adicionar sidebar de projetos + seletor |
+| Arquivo | Ação | Linhas Est. |
+|---------|------|-------------|
+| `supabase/functions/knowledge-chat/index.ts` | **CRIAR** | ~300 |
+| `src/components/backoffice/KnowledgeChat.tsx` | **CRIAR** | ~200 |
+| `src/pages/DashboardBackOffice.tsx` | **MODIFICAR** | +30 |
+| `supabase/config.toml` | **MODIFICAR** | +3 |
+
+### Funções a Manter (diagnóstico/utilitárias)
+- `bakery-documents` - Útil para testes e diagnóstico
+- `bakery-search` - Pode ser chamada pelo knowledge-chat
+- `create-embedding` - Utilitária compartilhada
+
+### Funções a Descontinuar (após validação)
+- `bakery-intelligent-router` - Substituída por `knowledge-chat`
+- `bakery-chat` - Redundante
+- `bakery-catalog` - Lógica incorporada em `knowledge-chat`
 
 ---
 
-## Benefícios da Solução
+## Detalhes Técnicos
 
-1. **Funciona 100% via Edge Functions** - Não depende de criar nada no banco do Bakery
-2. **Scripts SQL opcionais** - Se executados, melhoram significativamente a performance
-3. **Busca focada** - Filtrar por projeto reduz ruído e melhora relevância
-4. **UX melhorada** - Usuário vê projetos disponíveis e pode navegar
-5. **Follow-ups inteligentes** - Contexto mantido entre perguntas
-6. **Escalável** - Funciona bem mesmo com milhares de documentos
+### 1. Intent Heurístico (sem LLM)
+
+```typescript
+function detectIntent(query: string): Intent {
+  const q = query.toLowerCase().trim();
+  
+  // Contagem
+  if (/^quantos?|contagem|total de|número de/.test(q)) {
+    return { type: 'count', confidence: 0.95 };
+  }
+  
+  // Listagem de documentos
+  if (/^liste|mostre.*doc|traga.*doc|quais doc|exiba.*arquivo/.test(q)) {
+    return { type: 'list_documents', confidence: 0.9 };
+  }
+  
+  // Listagem de projetos
+  if (/^liste.*projeto|quais projeto|projetos disponíveis/.test(q)) {
+    return { type: 'list_projects', confidence: 0.9 };
+  }
+  
+  // Leitura/resumo de documento específico
+  if (/leia|abra|conteúdo de|explique.*documento|resuma|resumo de/.test(q)) {
+    return { type: 'read_document', confidence: 0.85 };
+  }
+  
+  // Fallback: busca semântica
+  return { type: 'search', confidence: 0.7 };
+}
+```
+
+### 2. Orçamento de Tokens (Context Window: 128k)
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│  SISTEMA (5.000 tokens)                                             │
+│  • Prompt de sistema com regras anti-alucinação                     │
+│  • Metadados do projeto ativo                                       │
+└─────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  HISTÓRICO (6.000 tokens máx)                                       │
+│  • Últimos 6 turnos (user + assistant)                              │
+│  • Truncar mensagens > 1.000 tokens                                 │
+└─────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  CONTEXTO RAG (25.000 tokens máx)                                   │
+│  • Top 10-15 chunks por relevância                                  │
+│  • Metadados do documento pai                                       │
+└─────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  OUTPUT (4.000 tokens máx)                                          │
+│  • Respostas típicas: 500-2.000 tokens                              │
+└─────────────────────────────────────────────────────────────────────┘
+
+TOTAL USADO: ~40.000 tokens (31% do limite)
+MARGEM: ~88.000 tokens livres
+```
+
+### 3. Prompt Anti-Alucinação
+
+```text
+Você é um assistente da base de conhecimento "The Bakery".
+
+## REGRA ABSOLUTA: ANTI-ALUCINAÇÃO
+• NUNCA invente dados que não estejam no CONTEXTO abaixo
+• Se não encontrar a informação: "Não encontrei isso na base."
+• SEMPRE cite o documento fonte: [Nome-do-Arquivo.pdf]
+• Números e estatísticas: use APENAS os fornecidos
+
+## FORMATAÇÃO
+• Responda em Português (Brasil)
+• Use Markdown: títulos, listas, negrito
+• Para resumos: Resumo Executivo → Pontos-Chave → Fontes
+
+## CONTEXTO ATUAL
+Projeto Selecionado: {activeProject || "Nenhum"}
+Total de Documentos: {docCount}
+
+---
+DADOS RECUPERADOS:
+{contextFromDatabase}
+---
+```
+
+### 4. Interface do Chat (KnowledgeChat.tsx)
+
+```typescript
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  sources?: DocumentSource[];  // Citações
+  timestamp: Date;
+}
+
+interface DocumentSource {
+  fileName: string;
+  project: string;
+  similarity?: number;
+}
+```
+
+Features do componente:
+- Histórico local (useState, máx 50 mensagens)
+- Loading com skeleton/dots animation
+- Citações clicáveis (abre modal de documento)
+- Suporte a Markdown (FormattedText)
+- Scroll automático para última mensagem
+- Input com submit via Enter
+
+---
+
+## Custo Estimado por Tipo de Operação
+
+| Operação | Chamadas LLM | Custo Aprox. | Latência |
+|----------|--------------|--------------|----------|
+| Contagem | 1 (gpt-4o) | ~$0.008 | 1-2s |
+| Listagem | 1 (gpt-4o) | ~$0.01 | 1-2s |
+| Leitura (doc pequeno) | 1 (gpt-4o) | ~$0.02 | 2-3s |
+| Leitura (doc grande) | 1 (gpt-4o) | ~$0.06 | 3-5s |
+| Busca RAG | 2 (mini + 4o) | ~$0.04 | 3-4s |
+
+**Média por mensagem**: ~$0.03 (3 centavos USD)
 
 ---
 
 ## Ordem de Implementação
 
-1. **Criar `bakery-catalog`** - Função simples para listar projetos
-2. **Atualizar `bakery-search`** - Adicionar filtros de projeto
-3. **Atualizar `bakery-chat`** - Otimizar prompts
-4. **Atualizar Frontend** - Sidebar + seletor de projeto
-5. **Testar end-to-end**
-6. **(Opcional)** Executar scripts SQL no Bakery para busca vetorial real
+### Passo 1: Criar Edge Function `knowledge-chat`
+- Intent heurístico (sem LLM)
+- Fast-path para count/list
+- Integração com `hybrid_search_chunks`
+- Geração de resposta (gpt-4o)
+
+### Passo 2: Criar componente `KnowledgeChat.tsx`
+- Interface de chat limpa
+- Histórico local
+- Loading states
+- Citações de documentos
+
+### Passo 3: Integrar no BackOffice
+- Nova aba "Knowledge Base"
+- Import do componente
+
+### Passo 4: Testar end-to-end
+- Contagem: "quantos docs tem o projeto X?"
+- Listagem: "liste 10 documentos de 2025"
+- Busca: "o que falam sobre tecnologia?"
+- Leitura: "explique o documento Y"
+
+### Passo 5: Remover funções legadas
+- Após validação completa
+- `bakery-intelligent-router` → DELETE
+- `bakery-chat` → DELETE
 
 ---
 
-## Scripts SQL - Resumo para Você Executar
+## Garantias de Fluidez
 
-Quando estiver pronto, acesse:
-**https://supabase.com/dashboard/project/iihemzdmqzerxrpgasdj/sql/new**
+| Requisito | Solução |
+|-----------|---------|
+| Chat mantém contexto | Últimos 6 turnos no histórico |
+| Não parece search engine | LLM formata respostas naturais |
+| Follow-ups funcionam | "E só de 2025?" → reusa filtros |
+| Contagem precisa | SQL direto, sem LLM inventar números |
+| Anti-alucinação | Prompt rigoroso + dados do contexto apenas |
 
-E execute os 3 scripts na ordem:
-1. `match_bakery_chunks` - Habilita busca vetorial real
-2. `vw_project_catalog` - Acelera listagem de projetos
-3. `idx_chunks_embedding_hnsw` - Acelera buscas por similaridade
+---
+
+## Resultado Final Esperado
+
+O usuário poderá:
+- ✅ Perguntar "quantos docs tem o projeto Vale?" → Resposta rápida e precisa
+- ✅ Pedir "liste documentos de 2025" → Lista formatada
+- ✅ Buscar "o que falam sobre tecnologia?" → RAG com citações
+- ✅ Solicitar "explique o documento X" → Resumo estruturado
+- ✅ Fazer follow-ups naturais → Contexto mantido
+
+**Sensação**: "Estou conversando com um ChatGPT que conhece meus documentos."
