@@ -34,8 +34,13 @@ interface DocumentSource {
 function detectIntent(query: string): Intent {
   const q = query.toLowerCase().trim();
   
+  // List documents with specific project (BEFORE list_projects)
+  if (/(?:liste|mostre|traga|exiba).*(?:documento|doc|arquivo).*(?:d[ao]\s+projeto|projeto)/i.test(q)) {
+    return { type: 'list_documents', confidence: 0.95 };
+  }
+  
   // List projects patterns (check BEFORE count to catch "quais são os projetos")
-  if (/quais\s+(são\s+)?(os\s+)?projeto|projetos\s+(que\s+)?tem|projetos\s+disponíveis|liste.*projeto|mostre.*projeto/i.test(q)) {
+  if (/quais\s+(são\s+)?(os\s+)?projeto|projetos\s+(que\s+)?tem|projetos\s+disponíveis|liste.*projeto[s]?(?!\s+\w)|mostre.*projeto[s]?$/i.test(q)) {
     return { type: 'list_projects', confidence: 0.95 };
   }
   
@@ -80,17 +85,40 @@ function cleanQueryForFilter(text: string): string {
 function extractProjectFilter(query: string): string | null {
   const cleanQuery = cleanQueryForFilter(query);
   
-  // Match patterns like "projeto Vale", "do projeto X", "projeto: X", "da Vale"
+  // Exclude "cliente" as a project name
+  const excludeWords = ['cliente', 'projeto', 'documento', 'documentos', 'arquivo', 'arquivos'];
+  
+  // Match patterns like "projeto Vale", "do projeto X", "projeto: X"
   const patterns = [
-    /projeto\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s-]+?)["']?(?:\s|$)/i,
-    /do\s+projeto\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s-]+?)["']?(?:\s|$)/i,
-    /d[ao]\s+["']?([a-záàâãéèêíïóôõöúçñ0-9-]+)["']?(?:\s+de\s+|\s|$)/i,
+    /projeto\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s&-]+?)["']?(?:\s|$)/i,
+    /do\s+projeto\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s&-]+?)["']?(?:\s|$)/i,
   ];
   
   for (const pattern of patterns) {
     const match = cleanQuery.match(pattern);
     if (match && match[1].length > 1) {
-      // Clean the extracted project name
+      const name = match[1].trim();
+      if (!excludeWords.includes(name.toLowerCase())) {
+        return name;
+      }
+    }
+  }
+  return null;
+}
+
+function extractClientFilter(query: string): string | null {
+  const cleanQuery = cleanQueryForFilter(query);
+  
+  // Match patterns like "cliente Natura", "do cliente X"
+  const patterns = [
+    /cliente\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s&-]+?)["']?(?:\s|$)/i,
+    /do\s+cliente\s+["']?([a-záàâãéèêíïóôõöúçñ0-9\s&-]+?)["']?(?:\s|$)/i,
+    /d[ao]\s+["']?(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|ucb\s*pharma|johnson)["']?/i,
+  ];
+  
+  for (const pattern of patterns) {
+    const match = cleanQuery.match(pattern);
+    if (match && match[1].length > 1) {
       return match[1].trim();
     }
   }
@@ -138,12 +166,17 @@ function extractDocumentName(query: string): string | null {
 
 async function executeCount(
   bakeryClient: any,
-  projectFilter: string | null
-): Promise<{ count: number; project: string | null }> {
+  projectFilter: string | null,
+  clientFilter: string | null
+): Promise<{ count: number; project: string | null; client: string | null }> {
   let query = bakeryClient.from('stg_docs_embedded').select('*', { count: 'exact', head: true });
   
   if (projectFilter) {
     query = query.ilike('projeto_guess', `%${projectFilter}%`);
+  }
+  
+  if (clientFilter) {
+    query = query.ilike('cliente_guess', `%${clientFilter}%`);
   }
   
   const { count, error } = await query;
@@ -153,12 +186,13 @@ async function executeCount(
     throw error;
   }
   
-  return { count: count || 0, project: projectFilter };
+  return { count: count || 0, project: projectFilter, client: clientFilter };
 }
 
 async function executeListDocuments(
   bakeryClient: any,
   projectFilter: string | null,
+  clientFilter: string | null,
   yearFilter: number | null,
   limit: number
 ): Promise<any[]> {
@@ -170,6 +204,10 @@ async function executeListDocuments(
   
   if (projectFilter) {
     query = query.ilike('projeto_guess', `%${projectFilter}%`);
+  }
+  
+  if (clientFilter) {
+    query = query.ilike('cliente_guess', `%${clientFilter}%`);
   }
   
   if (yearFilter) {
@@ -476,11 +514,12 @@ Deno.serve(async (req) => {
 
     // Extract parameters
     const projectFilter = extractProjectFilter(message) || activeProject || null;
+    const clientFilter = extractClientFilter(message);
     const yearFilter = extractYearFilter(message);
     const limit = extractLimit(message);
     const documentName = extractDocumentName(message);
 
-    console.log('[knowledge-chat] Filters:', { projectFilter, yearFilter, limit, documentName });
+    console.log('[knowledge-chat] Filters:', { projectFilter, clientFilter, yearFilter, limit, documentName });
 
     let context = '';
     let sources: DocumentSource[] = [];
@@ -488,13 +527,16 @@ Deno.serve(async (req) => {
     // Execute based on intent
     switch (intent.type) {
       case 'count': {
-        const result = await executeCount(bakeryClient, projectFilter);
-        context = `Total de documentos${projectFilter ? ` do projeto "${projectFilter}"` : ''}: ${result.count}`;
+        const result = await executeCount(bakeryClient, projectFilter, clientFilter);
+        let countContext = `Total de documentos`;
+        if (result.client) countContext += ` do cliente "${result.client}"`;
+        if (result.project) countContext += ` do projeto "${result.project}"`;
+        context = `${countContext}: ${result.count}`;
         break;
       }
 
       case 'list_documents': {
-        const docs = await executeListDocuments(bakeryClient, projectFilter, yearFilter, limit);
+        const docs = await executeListDocuments(bakeryClient, projectFilter, clientFilter, yearFilter, limit);
         if (docs.length === 0) {
           context = 'Nenhum documento encontrado com os filtros especificados.';
         } else {
