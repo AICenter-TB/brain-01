@@ -1,0 +1,569 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+// ============================================================================
+// TYPES
+// ============================================================================
+
+interface Intent {
+  type: 'count' | 'list_documents' | 'list_projects' | 'read_document' | 'search';
+  confidence: number;
+  params?: Record<string, string>;
+}
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+interface DocumentSource {
+  fileName: string;
+  project: string;
+  client?: string;
+  similarity?: number;
+}
+
+// ============================================================================
+// INTENT DETECTION (Heuristic - No LLM)
+// ============================================================================
+
+function detectIntent(query: string): Intent {
+  const q = query.toLowerCase().trim();
+  
+  // Count patterns
+  if (/^quantos?|contagem|total de|número de|quantidad/i.test(q)) {
+    return { type: 'count', confidence: 0.95 };
+  }
+  
+  // List documents patterns
+  if (/^liste|mostre.*doc|traga.*doc|quais doc|exiba.*arquivo|listar doc/i.test(q)) {
+    return { type: 'list_documents', confidence: 0.9 };
+  }
+  
+  // List projects patterns
+  if (/^liste.*projeto|quais projeto|projetos disponíveis|mostre.*projeto/i.test(q)) {
+    return { type: 'list_projects', confidence: 0.9 };
+  }
+  
+  // Read/explain document patterns
+  if (/leia|abra|conteúdo de|explique.*documento|resuma|resumo de|detalhe/i.test(q)) {
+    return { type: 'read_document', confidence: 0.85 };
+  }
+  
+  // Fallback: semantic search
+  return { type: 'search', confidence: 0.7 };
+}
+
+// ============================================================================
+// PARAMETER EXTRACTION
+// ============================================================================
+
+function extractProjectFilter(query: string): string | null {
+  // Match patterns like "projeto Vale", "do projeto X", "projeto: X"
+  const patterns = [
+    /projeto\s+["']?([^"'\s,]+)["']?/i,
+    /do\s+projeto\s+["']?([^"'\s,]+)["']?/i,
+    /projeto:\s*["']?([^"'\s,]+)["']?/i,
+  ];
+  
+  for (const pattern of patterns) {
+    const match = query.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+function extractYearFilter(query: string): number | null {
+  // Match patterns like "de 2025", "2024", "ano 2023"
+  const match = query.match(/(?:de\s+|ano\s+)?(\d{4})/);
+  if (match) {
+    const year = parseInt(match[1]);
+    if (year >= 2000 && year <= 2100) return year;
+  }
+  return null;
+}
+
+function extractLimit(query: string): number {
+  // Match patterns like "liste 10", "traga 20", "top 5"
+  const match = query.match(/(?:liste|traga|mostre|top)\s+(\d+)/i);
+  if (match) {
+    const limit = parseInt(match[1]);
+    return Math.min(Math.max(limit, 1), 100);
+  }
+  return 10; // Default
+}
+
+function extractDocumentName(query: string): string | null {
+  // Match patterns like "documento X.pdf", "arquivo Y", "o documento Z"
+  const patterns = [
+    /documento\s+["']?([^"']+\.pdf)["']?/i,
+    /arquivo\s+["']?([^"']+)["']?/i,
+    /(?:leia|abra|explique|resuma)\s+(?:o\s+)?["']?([^"'\n]+?)["']?(?:\s|$)/i,
+  ];
+  
+  for (const pattern of patterns) {
+    const match = query.match(pattern);
+    if (match && match[1].length > 2) return match[1].trim();
+  }
+  return null;
+}
+
+// ============================================================================
+// DATABASE OPERATIONS
+// ============================================================================
+
+async function executeCount(
+  bakeryClient: any,
+  projectFilter: string | null
+): Promise<{ count: number; project: string | null }> {
+  let query = bakeryClient.from('stg_docs_embedded').select('*', { count: 'exact', head: true });
+  
+  if (projectFilter) {
+    query = query.ilike('projeto_guess', `%${projectFilter}%`);
+  }
+  
+  const { count, error } = await query;
+  
+  if (error) {
+    console.error('[knowledge-chat] Count error:', error);
+    throw error;
+  }
+  
+  return { count: count || 0, project: projectFilter };
+}
+
+async function executeListDocuments(
+  bakeryClient: any,
+  projectFilter: string | null,
+  yearFilter: number | null,
+  limit: number
+): Promise<any[]> {
+  let query = bakeryClient
+    .from('stg_docs_embedded')
+    .select('item_id, file_name, tipo_documento, projeto_guess, cliente_guess, created_at, word_count')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  
+  if (projectFilter) {
+    query = query.ilike('projeto_guess', `%${projectFilter}%`);
+  }
+  
+  if (yearFilter) {
+    const startDate = `${yearFilter}-01-01`;
+    const endDate = `${yearFilter + 1}-01-01`;
+    query = query.gte('created_at', startDate).lt('created_at', endDate);
+  }
+  
+  const { data, error } = await query;
+  
+  if (error) {
+    console.error('[knowledge-chat] List documents error:', error);
+    throw error;
+  }
+  
+  return data || [];
+}
+
+async function executeListProjects(bakeryClient: any, limit: number): Promise<any[]> {
+  // Try view first, fallback to direct query
+  try {
+    const { data, error } = await bakeryClient
+      .from('vw_project_catalog')
+      .select('*')
+      .limit(limit);
+    
+    if (!error && data?.length > 0) return data;
+  } catch (e) {
+    console.log('[knowledge-chat] vw_project_catalog not available, using fallback');
+  }
+  
+  // Fallback: aggregate from stg_docs_embedded
+  const { data, error } = await bakeryClient
+    .from('stg_docs_embedded')
+    .select('projeto_guess, cliente_guess')
+    .not('projeto_guess', 'is', null);
+  
+  if (error) throw error;
+  
+  // Aggregate by project
+  const projectMap = new Map<string, { project: string; client: string; count: number }>();
+  for (const doc of data || []) {
+    const key = doc.projeto_guess;
+    if (!key) continue;
+    const existing = projectMap.get(key) || { project: key, client: doc.cliente_guess || '', count: 0 };
+    existing.count++;
+    projectMap.set(key, existing);
+  }
+  
+  return Array.from(projectMap.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+}
+
+async function executeReadDocument(
+  bakeryClient: any,
+  documentName: string
+): Promise<{ document: any; chunks: any[] } | null> {
+  // Find document by name
+  const { data: docs, error: docError } = await bakeryClient
+    .from('stg_docs_embedded')
+    .select('item_id, file_name, tipo_documento, projeto_guess, cliente_guess, word_count')
+    .ilike('file_name', `%${documentName}%`)
+    .limit(1);
+  
+  if (docError || !docs?.length) {
+    console.log('[knowledge-chat] Document not found:', documentName);
+    return null;
+  }
+  
+  const doc = docs[0];
+  
+  // Get all chunks for this document
+  const { data: chunks, error: chunkError } = await bakeryClient
+    .from('stg_chunks_embedded')
+    .select('chunk_index, text_chunk, clean_text, word_count')
+    .eq('item_id', doc.item_id)
+    .order('chunk_index', { ascending: true });
+  
+  if (chunkError) {
+    console.error('[knowledge-chat] Chunks error:', chunkError);
+    throw chunkError;
+  }
+  
+  return { document: doc, chunks: chunks || [] };
+}
+
+async function executeHybridSearch(
+  bakeryClient: any,
+  query: string,
+  projectFilter: string | null,
+  openaiKey: string
+): Promise<any[]> {
+  // 1. Generate embedding for query
+  const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${openaiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'text-embedding-3-small',
+      input: query,
+    }),
+  });
+  
+  if (!embeddingResponse.ok) {
+    throw new Error(`Embedding failed: ${embeddingResponse.status}`);
+  }
+  
+  const embeddingData = await embeddingResponse.json();
+  const embedding = embeddingData.data[0].embedding;
+  
+  // 2. Try hybrid search RPC
+  try {
+    const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
+      query_embedding: embedding,
+      query_text: query,
+      match_threshold: 0.15,
+      match_count: 30,
+    });
+    
+    if (!error && data?.length > 0) {
+      // Optionally filter by project
+      if (projectFilter) {
+        return data.filter((r: any) => 
+          r.projeto_guess?.toLowerCase().includes(projectFilter.toLowerCase())
+        );
+      }
+      return data;
+    }
+  } catch (e) {
+    console.log('[knowledge-chat] hybrid_search_chunks not available, using fallback');
+  }
+  
+  // 3. Fallback: simple vector search via match_bakery_chunks
+  try {
+    const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
+      query_embedding: embedding,
+      match_threshold: 0.15,
+      match_count: 30,
+    });
+    
+    if (!error && data?.length > 0) {
+      if (projectFilter) {
+        return data.filter((r: any) => 
+          r.projeto_guess?.toLowerCase().includes(projectFilter.toLowerCase())
+        );
+      }
+      return data;
+    }
+  } catch (e) {
+    console.log('[knowledge-chat] match_bakery_chunks not available');
+  }
+  
+  // 4. Final fallback: text search
+  let textQuery = bakeryClient
+    .from('stg_chunks_embedded')
+    .select('id, item_id, chunk_index, text_chunk, clean_text')
+    .or(`text_chunk.ilike.%${query}%,clean_text.ilike.%${query}%`)
+    .limit(30);
+  
+  const { data: textResults } = await textQuery;
+  return textResults || [];
+}
+
+// ============================================================================
+// LLM RESPONSE GENERATION
+// ============================================================================
+
+async function generateResponse(
+  openaiKey: string,
+  userMessage: string,
+  context: string,
+  history: ChatMessage[],
+  sources: DocumentSource[]
+): Promise<string> {
+  const systemPrompt = `Você é um assistente da base de conhecimento "The Bakery".
+
+## REGRA ABSOLUTA: ANTI-ALUCINAÇÃO
+• NUNCA invente dados que não estejam no CONTEXTO abaixo
+• Se não encontrar a informação: "Não encontrei isso na base."
+• SEMPRE cite o documento fonte: [Nome-do-Arquivo.pdf]
+• Números e estatísticas: use APENAS os fornecidos
+
+## FORMATAÇÃO
+• Responda em Português (Brasil)
+• Use Markdown: títulos, listas, negrito para destaques
+• Para resumos: Resumo Executivo → Pontos-Chave → Fontes
+• Seja conciso mas completo
+
+## CONTEXTO ATUAL
+${context}`;
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...history.slice(-6).map(m => ({ role: m.role, content: m.content })),
+    { role: 'user', content: userMessage },
+  ];
+
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${openaiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o',
+      messages,
+      temperature: 0.3,
+      max_tokens: 2000,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`OpenAI error: ${response.status} - ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.choices[0]?.message?.content || 'Não foi possível gerar uma resposta.';
+}
+
+// ============================================================================
+// MAIN HANDLER
+// ============================================================================
+
+Deno.serve(async (req) => {
+  // CORS
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const { message, history = [], activeProject } = await req.json();
+    
+    if (!message) {
+      return new Response(
+        JSON.stringify({ error: 'Message is required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    console.log('[knowledge-chat] Received message:', message.substring(0, 100));
+
+    // Initialize clients
+    const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
+    const bakeryKey = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY');
+    const openaiKey = Deno.env.get('OPENAI_API_KEY');
+
+    if (!bakeryUrl || !bakeryKey || !openaiKey) {
+      throw new Error('Missing required environment variables');
+    }
+
+    const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+    // Detect intent
+    const intent = detectIntent(message);
+    console.log('[knowledge-chat] Detected intent:', intent.type, 'confidence:', intent.confidence);
+
+    // Extract parameters
+    const projectFilter = extractProjectFilter(message) || activeProject || null;
+    const yearFilter = extractYearFilter(message);
+    const limit = extractLimit(message);
+    const documentName = extractDocumentName(message);
+
+    console.log('[knowledge-chat] Filters:', { projectFilter, yearFilter, limit, documentName });
+
+    let context = '';
+    let sources: DocumentSource[] = [];
+
+    // Execute based on intent
+    switch (intent.type) {
+      case 'count': {
+        const result = await executeCount(bakeryClient, projectFilter);
+        context = `Total de documentos${projectFilter ? ` do projeto "${projectFilter}"` : ''}: ${result.count}`;
+        break;
+      }
+
+      case 'list_documents': {
+        const docs = await executeListDocuments(bakeryClient, projectFilter, yearFilter, limit);
+        if (docs.length === 0) {
+          context = 'Nenhum documento encontrado com os filtros especificados.';
+        } else {
+          context = `Documentos encontrados (${docs.length}):\n\n`;
+          docs.forEach((doc, i) => {
+            context += `${i + 1}. **${doc.file_name}**\n`;
+            context += `   - Projeto: ${doc.projeto_guess || 'N/A'}\n`;
+            context += `   - Tipo: ${doc.tipo_documento || 'N/A'}\n`;
+            context += `   - Data: ${doc.created_at?.split('T')[0] || 'N/A'}\n\n`;
+            sources.push({
+              fileName: doc.file_name,
+              project: doc.projeto_guess || '',
+              client: doc.cliente_guess,
+            });
+          });
+        }
+        break;
+      }
+
+      case 'list_projects': {
+        const projects = await executeListProjects(bakeryClient, limit);
+        if (projects.length === 0) {
+          context = 'Nenhum projeto encontrado na base.';
+        } else {
+          context = `Projetos encontrados (${projects.length}):\n\n`;
+          projects.forEach((p, i) => {
+            context += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
+            if (p.client || p.cliente) context += `   Cliente: ${p.client || p.cliente}\n`;
+          });
+        }
+        break;
+      }
+
+      case 'read_document': {
+        if (!documentName) {
+          context = 'Por favor, especifique o nome do documento que deseja ler.';
+        } else {
+          const result = await executeReadDocument(bakeryClient, documentName);
+          if (!result) {
+            context = `Documento "${documentName}" não encontrado na base.`;
+          } else {
+            const { document, chunks } = result;
+            const fullText = chunks.map(c => c.text_chunk || c.clean_text).join('\n\n');
+            // Truncate if too long
+            const truncatedText = fullText.length > 15000 ? fullText.substring(0, 15000) + '...[truncado]' : fullText;
+            
+            context = `## Documento: ${document.file_name}\n`;
+            context += `- Projeto: ${document.projeto_guess || 'N/A'}\n`;
+            context += `- Cliente: ${document.cliente_guess || 'N/A'}\n`;
+            context += `- Tipo: ${document.tipo_documento || 'N/A'}\n`;
+            context += `- Palavras: ${document.word_count || chunks.reduce((sum, c) => sum + (c.word_count || 0), 0)}\n\n`;
+            context += `### Conteúdo:\n${truncatedText}`;
+            
+            sources.push({
+              fileName: document.file_name,
+              project: document.projeto_guess || '',
+              client: document.cliente_guess,
+            });
+          }
+        }
+        break;
+      }
+
+      case 'search':
+      default: {
+        const results = await executeHybridSearch(bakeryClient, message, projectFilter, openaiKey);
+        
+        if (results.length === 0) {
+          context = 'Não encontrei informações relevantes na base para essa consulta.';
+        } else {
+          // Group by document
+          const docMap = new Map<string, { doc: any; chunks: any[] }>();
+          for (const r of results) {
+            const key = r.item_id || r.id;
+            if (!docMap.has(key)) {
+              docMap.set(key, { doc: r, chunks: [] });
+            }
+            docMap.get(key)!.chunks.push(r);
+          }
+          
+          context = `Encontrei ${results.length} trechos relevantes em ${docMap.size} documentos:\n\n`;
+          
+          let docIndex = 1;
+          for (const [, { doc, chunks }] of docMap) {
+            const docName = doc.file_name || `Documento ${docIndex}`;
+            context += `### [${docName}]\n`;
+            context += `Projeto: ${doc.projeto_guess || 'N/A'} | Relevância: ${Math.round((doc.similarity || 0.5) * 100)}%\n\n`;
+            
+            // Add top chunks from this doc
+            const topChunks = chunks.slice(0, 3);
+            topChunks.forEach(chunk => {
+              const text = (chunk.text_chunk || chunk.clean_text || '').substring(0, 500);
+              context += `> ${text}...\n\n`;
+            });
+            
+            sources.push({
+              fileName: docName,
+              project: doc.projeto_guess || '',
+              client: doc.cliente_guess,
+              similarity: doc.similarity,
+            });
+            
+            docIndex++;
+            if (docIndex > 5) break; // Limit to 5 docs in context
+          }
+        }
+        break;
+      }
+    }
+
+    // Generate natural response with LLM
+    const response = await generateResponse(openaiKey, message, context, history, sources);
+
+    console.log('[knowledge-chat] Response generated, sources:', sources.length);
+
+    return new Response(
+      JSON.stringify({
+        response,
+        sources,
+        intent: intent.type,
+        confidence: intent.confidence,
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+
+  } catch (error) {
+    console.error('[knowledge-chat] Error:', error);
+    return new Response(
+      JSON.stringify({ 
+        error: error.message || 'Internal server error',
+        response: 'Desculpe, ocorreu um erro ao processar sua solicitação. Por favor, tente novamente.'
+      }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+});
