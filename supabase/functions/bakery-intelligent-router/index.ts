@@ -371,102 +371,177 @@ async function executeAction(
       const searchQuery = parameters.searchQuery || '';
       const projectName = parameters.projectName || activeProject;
       
-      console.log('[router] Searching for:', searchQuery, 'in project:', projectName);
+      console.log('[router] Semantic search for:', searchQuery, 'in project:', projectName);
       
-      // First, try to find documents matching the project/search query
-      let docQuery = bakeryClient
-        .from('stg_docs_embedded')
-        .select('item_id, file_name, tipo_documento, cliente_guess, projeto_guess, word_count, escopo, tags')
-        .limit(10);
-      
-      // Filter by project if specified
-      if (projectName) {
-        docQuery = docQuery.or(`projeto_guess.ilike.%${projectName}%,file_name.ilike.%${projectName}%`);
-      }
-      
-      const { data: matchingDocs, error: docError } = await docQuery;
-      
-      if (docError) {
-        console.error('[router] Document search error:', docError);
-      }
-      
-      // If we found matching documents, get their content
       let results: any[] = [];
+      let matchingDocs: any[] = [];
       
-      if (matchingDocs && matchingDocs.length > 0) {
-        // Get chunks from the first few matching documents
-        const itemIds = matchingDocs.slice(0, 5).map((d: any) => d.item_id);
+      // ==========================
+      // STEP 1: Try Hybrid Search (Vector + Text) via RPC
+      // ==========================
+      try {
+        // Generate embedding for the search query
+        const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openAIKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'text-embedding-3-small',
+            input: searchQuery,
+          }),
+        });
         
-        const { data: chunks, error: chunksError } = await bakeryClient
-          .from('stg_chunks_embedded')
-          .select('id, item_id, chunk_index, text_chunk, clean_text, content')
-          .in('item_id', itemIds)
-          .order('chunk_index', { ascending: true })
-          .limit(30);
-        
-        if (!chunksError && chunks) {
-          // Group chunks by document and include metadata
-          results = chunks.map((chunk: any) => {
-            const doc = matchingDocs.find((d: any) => d.item_id === chunk.item_id);
-            return {
-              ...chunk,
-              file_name: doc?.file_name,
-              projeto: doc?.projeto_guess,
-              tipo_documento: doc?.tipo_documento
-            };
-          });
+        if (embeddingResponse.ok) {
+          const embeddingData = await embeddingResponse.json();
+          const queryEmbedding = embeddingData.data?.[0]?.embedding;
+          
+          if (queryEmbedding) {
+            console.log('[router] Generated embedding, calling hybrid_search_chunks');
+            
+            // Call the hybrid search RPC function
+            const { data: hybridResults, error: hybridError } = await bakeryClient.rpc(
+              'hybrid_search_chunks',
+              {
+                query_embedding: queryEmbedding,
+                query_text: searchQuery,
+                match_threshold: 0.2,
+                match_count: 30,
+                k_constant: 60
+              }
+            );
+            
+            if (hybridError) {
+              console.error('[router] Hybrid search error:', hybridError.message);
+            } else if (hybridResults && hybridResults.length > 0) {
+              console.log('[router] Hybrid search found', hybridResults.length, 'chunks');
+              
+              // Filter by project if specified
+              let filteredResults = hybridResults;
+              if (projectName) {
+                // Get unique item_ids
+                const itemIds = [...new Set(hybridResults.map((r: any) => r.item_id))];
+                
+                // Fetch document metadata to filter by project
+                const { data: docs } = await bakeryClient
+                  .from('stg_docs_embedded')
+                  .select('item_id, file_name, projeto_guess, tipo_documento, cliente_guess')
+                  .in('item_id', itemIds);
+                
+                if (docs) {
+                  // Filter to only docs matching the project
+                  const projectDocs = docs.filter((d: any) => 
+                    d.projeto_guess?.toLowerCase().includes(projectName.toLowerCase())
+                  );
+                  
+                  const projectItemIds = new Set(projectDocs.map((d: any) => d.item_id));
+                  
+                  filteredResults = hybridResults.filter((r: any) => projectItemIds.has(r.item_id));
+                  matchingDocs = projectDocs;
+                  
+                  console.log('[router] Filtered to', filteredResults.length, 'chunks from project', projectName);
+                }
+              }
+              
+              // Enrich results with document metadata
+              if (filteredResults.length > 0) {
+                const uniqueItemIds = [...new Set(filteredResults.map((r: any) => r.item_id))];
+                
+                const { data: docs } = await bakeryClient
+                  .from('stg_docs_embedded')
+                  .select('item_id, file_name, projeto_guess, tipo_documento, cliente_guess')
+                  .in('item_id', uniqueItemIds);
+                
+                results = filteredResults.map((chunk: any) => {
+                  const doc = docs?.find((d: any) => d.item_id === chunk.item_id);
+                  return {
+                    ...chunk,
+                    file_name: doc?.file_name,
+                    projeto: doc?.projeto_guess,
+                    tipo_documento: doc?.tipo_documento,
+                    cliente: doc?.cliente_guess,
+                    similarity: chunk.vector_similarity || chunk.rrf_score
+                  };
+                });
+                
+                matchingDocs = docs || [];
+              }
+            }
+          }
         }
+      } catch (embeddingErr) {
+        console.error('[router] Embedding generation error:', embeddingErr);
       }
       
-      // If no results from document matching, try text search in chunks
+      // ==========================
+      // STEP 2: Fallback - Text-based search in chunks
+      // ==========================
       if (results.length === 0) {
-        console.log('[router] No doc matches, trying text search in chunks');
+        console.log('[router] Hybrid search returned no results, trying text fallback');
         
         const searchTerms = searchQuery.split(/\s+/).filter(t => t.length > 2);
         
         if (searchTerms.length > 0) {
-          // Try ilike search for more flexible matching
+          // Build OR conditions for each search term
+          const orConditions = searchTerms.map(term => `clean_text.ilike.%${term}%`).join(',');
+          
           let chunkQuery = bakeryClient
             .from('stg_chunks_embedded')
             .select('id, item_id, chunk_index, text_chunk, clean_text')
-            .limit(20);
-          
-          // Build OR conditions for each search term
-          const orConditions = searchTerms.map(term => `clean_text.ilike.%${term}%`).join(',');
-          chunkQuery = chunkQuery.or(orConditions);
+            .or(orConditions)
+            .limit(30);
           
           const { data: textResults, error: textError } = await chunkQuery;
           
-          if (!textError && textResults) {
+          if (!textError && textResults && textResults.length > 0) {
+            console.log('[router] Text fallback found', textResults.length, 'chunks');
+            
             // Enrich with document metadata
             const uniqueItemIds = [...new Set(textResults.map((r: any) => r.item_id))];
             
             const { data: docs } = await bakeryClient
               .from('stg_docs_embedded')
-              .select('item_id, file_name, projeto_guess, tipo_documento')
+              .select('item_id, file_name, projeto_guess, tipo_documento, cliente_guess')
               .in('item_id', uniqueItemIds);
             
-            results = textResults.map((chunk: any) => {
-              const doc = docs?.find((d: any) => d.item_id === chunk.item_id);
-              return {
-                ...chunk,
-                file_name: doc?.file_name,
-                projeto: doc?.projeto_guess,
-                tipo_documento: doc?.tipo_documento
-              };
-            });
+            // Filter by project if specified
+            let filteredDocs = docs || [];
+            if (projectName && docs) {
+              filteredDocs = docs.filter((d: any) => 
+                d.projeto_guess?.toLowerCase().includes(projectName.toLowerCase())
+              );
+            }
+            
+            const validItemIds = new Set(filteredDocs.map((d: any) => d.item_id));
+            
+            results = textResults
+              .filter((chunk: any) => !projectName || validItemIds.has(chunk.item_id))
+              .map((chunk: any) => {
+                const doc = filteredDocs.find((d: any) => d.item_id === chunk.item_id);
+                return {
+                  ...chunk,
+                  file_name: doc?.file_name,
+                  projeto: doc?.projeto_guess,
+                  tipo_documento: doc?.tipo_documento,
+                  cliente: doc?.cliente_guess
+                };
+              });
+            
+            matchingDocs = filteredDocs;
           }
         }
       }
       
-      console.log('[router] Search found', results.length, 'results');
+      console.log('[router] Final search results:', results.length, 'chunks from', matchingDocs.length, 'documents');
 
       return { 
         success: true, 
         data: { 
           results, 
           searchQuery,
-          matchingDocs: matchingDocs || []
+          matchingDocs,
+          projectFilter: projectName
         },
         action: 'search'
       };
@@ -538,16 +613,30 @@ ${truncatedContent}${content.length > 25000 ? '\n\n[... conteúdo truncado ...]'
 ${activeProject ? `**Projeto selecionado:** ${activeProject}` : ''}`;
   } else if (action === 'search' && success) {
     const results = data.results || [];
+    const matchingDocs = data.matchingDocs || [];
+    
+    // List unique documents found
+    const uniqueDocs = matchingDocs.length > 0 
+      ? matchingDocs 
+      : [...new Map(results.map((r: any) => [r.item_id, r])).values()];
+    
+    const docList = uniqueDocs.slice(0, 15).map((d: any, i: number) => 
+      `${i + 1}. **${d.file_name}** (${d.tipo_documento || 'geral'}) - ${d.projeto || d.projeto_guess || 'N/A'}`
+    ).join('\n');
+    
     const formattedResults = results.slice(0, 10).map((r: any, i: number) => 
-      `### Resultado ${i + 1}
-${r.text_chunk || r.clean_text || ''}`
+      `### Trecho ${i + 1} - ${r.file_name || 'Documento'}
+${(r.text_chunk || r.clean_text || '').slice(0, 800)}${(r.text_chunk || r.clean_text || '').length > 800 ? '...' : ''}`
     ).join('\n\n');
     
-    contextForLLM = `## Resultados da Busca: "${data.searchQuery}"
+    contextForLLM = `## Busca: "${data.searchQuery}"
+${data.projectFilter ? `**Filtro de Projeto:** ${data.projectFilter}` : ''}
 
-Encontrados ${results.length} fragmentos relevantes.
+### Documentos Relevantes Encontrados (${uniqueDocs.length}):
+${docList || 'Nenhum documento encontrado.'}
 
-${formattedResults}`;
+### Trechos de Conteúdo:
+${formattedResults || 'Nenhum trecho de conteúdo encontrado.'}`;
   } else if (!success) {
     contextForLLM = `## Erro na Operação
 
