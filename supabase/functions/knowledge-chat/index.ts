@@ -34,6 +34,11 @@ interface DocumentSource {
 function detectIntent(query: string): Intent {
   const q = query.toLowerCase().trim();
   
+  // Greeting / conversational patterns - use search with context
+  if (/^(oi|olá|ei|e aí|tudo bem|bom dia|boa tarde|boa noite|hello|hi)\b/i.test(q)) {
+    return { type: 'search', confidence: 0.5, params: { isGreeting: 'true' } };
+  }
+  
   // List documents with specific project (BEFORE list_projects)
   if (/(?:liste|mostre|traga|exiba).*(?:documento|doc|arquivo).*(?:d[ao]\s+projeto|projeto)/i.test(q)) {
     return { type: 'list_documents', confidence: 0.95 };
@@ -44,14 +49,29 @@ function detectIntent(query: string): Intent {
     return { type: 'list_projects', confidence: 0.95 };
   }
   
-  // Semantic count/search patterns - requires RAG
-  // "quantos documentos falam sobre", "quantos mencionam", "o que falam sobre"
-  if (/(falam?|mencionam?|tratam?|discutem?|abordam?)\s+(sobre|de|a respeito)/i.test(q)) {
-    return { type: 'search', confidence: 0.85 }; // Use search for semantic queries
+  // Count PROJECTS specifically (before general count)
+  if (/quantos?\s+(projetos?|clients?|clientes?)\s*(tem|existem?|há|são)?/i.test(q)) {
+    return { type: 'list_projects', confidence: 0.95, params: { countOnly: 'true' } };
+  }
+  
+  // Semantic search patterns - requires RAG (including "resuma", "insights", "fale sobre")
+  // These should trigger search, NOT read_document
+  if (/(falam?|mencionam?|tratam?|discutem?|abordam?|fale|conte|explique|insights?|principais?|resuma.*sobre|resuma.*insights)\s+(sobre|de|a respeito|os|as)/i.test(q)) {
+    return { type: 'search', confidence: 0.85 };
+  }
+  
+  // "O que você sabe sobre X", "Me fale sobre X" - semantic search
+  if (/(?:o\s+que\s+(?:você\s+)?sabe|me\s+(?:fale|conte|diga)|fale\s+sobre|sobre\s+o\s+que)/i.test(q)) {
+    return { type: 'search', confidence: 0.85 };
+  }
+  
+  // "Resuma" followed by topic (not document name) - semantic search
+  if (/resuma\s+(?:os|as|o|a)?\s*(?:principais?|melhores?|insights?|pontos?|informações)/i.test(q)) {
+    return { type: 'search', confidence: 0.85 };
   }
   
   // Simple count patterns - "quantos documentos tem", "total de docs" (no semantic terms)
-  if (/^quantos?|contagem|total de|número de|quantidad/i.test(q)) {
+  if (/^quantos?\s+(?:documento|doc|arquivo)|contagem|total\s+de\s+(?:documento|doc)|número\s+de\s+(?:documento|doc)|quantidad/i.test(q)) {
     return { type: 'count', confidence: 0.95 };
   }
   
@@ -60,12 +80,18 @@ function detectIntent(query: string): Intent {
     return { type: 'list_documents', confidence: 0.9 };
   }
   
-  // Read/explain document patterns
-  if (/leia|abra|conteúdo de|explique.*documento|resuma|resumo de|detalhe/i.test(q)) {
+  // Read/explain SPECIFIC document patterns (with file name or "o documento X")
+  // Only match when there's a clear document reference
+  if (/(?:leia|abra|conteúdo\s+d[eo])\s+(?:o\s+)?(?:documento|arquivo|doc)/i.test(q)) {
     return { type: 'read_document', confidence: 0.85 };
   }
   
-  // Fallback: semantic search
+  // "Resuma o documento X" - read document
+  if (/resuma?\s+(?:o\s+)?(?:documento|arquivo|doc)\s+/i.test(q)) {
+    return { type: 'read_document', confidence: 0.85 };
+  }
+  
+  // Fallback: semantic search for any question-like query
   return { type: 'search', confidence: 0.7 };
 }
 
@@ -557,15 +583,24 @@ Deno.serve(async (req) => {
       }
 
       case 'list_projects': {
-        const projects = await executeListProjects(bakeryClient, limit);
+        const projects = await executeListProjects(bakeryClient, intent.params?.countOnly ? 100 : limit);
         if (projects.length === 0) {
           context = 'Nenhum projeto encontrado na base.';
         } else {
-          context = `Projetos encontrados (${projects.length}):\n\n`;
-          projects.forEach((p, i) => {
-            context += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
-            if (p.client || p.cliente) context += `   Cliente: ${p.client || p.cliente}\n`;
-          });
+          // If user just asked for count, provide summary
+          if (intent.params?.countOnly) {
+            context = `Existem **${projects.length} projetos** na base de conhecimento.\n\n`;
+            context += `Os projetos com mais documentos são:\n`;
+            projects.slice(0, 5).forEach((p, i) => {
+              context += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
+            });
+          } else {
+            context = `Projetos encontrados (${projects.length}):\n\n`;
+            projects.forEach((p, i) => {
+              context += `${i + 1}. **${p.project || p.projeto}** - ${p.count || p.doc_count || '?'} documentos\n`;
+              if (p.client || p.cliente) context += `   Cliente: ${p.client || p.cliente}\n`;
+            });
+          }
         }
         break;
       }
@@ -602,6 +637,12 @@ Deno.serve(async (req) => {
 
       case 'search':
       default: {
+        // Handle greeting without full search
+        if (intent.params?.isGreeting) {
+          context = 'O usuário está cumprimentando. Responda de forma amigável e pergunte como pode ajudar com a base de conhecimento.';
+          break;
+        }
+        
         const results = await executeHybridSearch(bakeryClient, message, projectFilter, openaiKey);
         
         if (results.length === 0) {
