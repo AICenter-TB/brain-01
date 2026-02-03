@@ -238,7 +238,30 @@ async function executeAction(
 
     case 'read_document':
     case 'summarize_document': {
-      const fileName = parameters.fileName;
+      const rawFileName = parameters.fileName;
+
+      // Normalize filename to be resilient to user formatting issues.
+      // Users often paste names with leading/trailing spaces, quotes, punctuation, or Markdown emphasis.
+      const normalizeFileName = (value: string): string => {
+        // Normalize unicode + trim (also removes trailing spaces that caused strict matching issues)
+        let s = value.normalize('NFKC').trim();
+
+        // Remove surrounding quotes/backticks
+        s = s.replace(/^[\s"'`]+|[\s"'`]+$/g, '');
+
+        // Remove common Markdown wrappers (e.g., _file.pdf_, **file.pdf**)
+        s = s.replace(/^[*_~]+|[*_~]+$/g, '');
+
+        // Remove trailing punctuation users add after the name
+        s = s.replace(/[\s\.,;:!\?]+$/g, '');
+
+        // Collapse multiple whitespace
+        s = s.replace(/\s+/g, ' ');
+
+        return s;
+      };
+
+      const fileName = rawFileName ? normalizeFileName(rawFileName) : rawFileName;
       
       if (!fileName || fileName === 'CONTEXT_REFERENCE') {
         return { 
@@ -248,11 +271,25 @@ async function executeAction(
         };
       }
 
+      // Use a fuzzy base name (without extension) for tolerant matching.
+      // Example: "Gates 1 a 4 - Natura Startups.pdf" => "Gates 1 a 4 - Natura Startups"
+      const baseName = fileName
+        .replace(/\.(pdf|docx|pptx|xlsx|txt|md|csv)$/i, '')
+        .trim();
+
+      if (!baseName) {
+        return {
+          success: false,
+          data: 'Não consegui identificar o nome do documento (o nome ficou vazio após normalização). Tente colar o nome completo do arquivo novamente.',
+          action: intentType,
+        };
+      }
+
       // Step 1: Find document metadata
       let docQuery = bakeryClient
         .from('stg_docs_embedded')
         .select('item_id, file_name, file_ext, path_full, tipo_documento, escopo, cliente_guess, projeto_guess, tags, word_count, created_at')
-        .ilike('file_name', `%${fileName.replace(/\.(pdf|docx|pptx|xlsx|txt|md|csv)$/i, '')}%`);
+        .ilike('file_name', `%${baseName}%`);
 
       if (activeProject) {
         docQuery = docQuery.ilike('projeto_guess', `%${activeProject}%`);
