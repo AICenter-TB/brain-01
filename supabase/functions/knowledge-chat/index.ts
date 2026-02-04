@@ -233,7 +233,28 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
   }
   
   // ============================================================================
-  // DOCUMENT LIST PATTERNS
+  // SEMANTIC SEARCH PATTERNS - Must come BEFORE simple list patterns!
+  // These patterns indicate the user wants content-based filtering, not just listing
+  // ============================================================================
+  
+  // Detect content filter: "que falam sobre X", "sobre Y", "relacionados a Z"
+  const hasContentFilter = /(?:que\s+)?(?:falam?|mencionam?|tratam?|discutem?|abordam?|contenham?|relacionad[oa]s?|sobre|a respeito de|referente[s]?\s+a)/i.test(q);
+  
+  if (hasContentFilter) {
+    console.log('[knowledge-chat] Detected content filter in query, using semantic search');
+    return { type: 'search', confidence: 0.95 };
+  }
+  
+  if (/(fale|conte|explique|insights?|análise)\s+(sobre|de|a respeito)/i.test(q)) {
+    return { type: 'search', confidence: 0.85 };
+  }
+  
+  if (/(?:o\s+que\s+(?:você\s+)?sabe|me\s+(?:fale|conte|diga)|fale\s+sobre)/i.test(q)) {
+    return { type: 'search', confidence: 0.85 };
+  }
+  
+  // ============================================================================
+  // DOCUMENT LIST PATTERNS - Only for simple listing without content filters
   // ============================================================================
   
   if (/^liste|mostre.*doc|traga.*doc|quais doc|exiba.*arquivo|listar doc/i.test(q)) {
@@ -250,18 +271,6 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
   
   if (/resuma?\s+(?:o\s+)?(?:documento|arquivo|doc)\s+/i.test(q)) {
     return { type: 'read_document', confidence: 0.85 };
-  }
-  
-  // ============================================================================
-  // SEMANTIC SEARCH PATTERNS
-  // ============================================================================
-  
-  if (/(falam?|mencionam?|tratam?|discutem?|abordam?|fale|conte|explique|insights?)\s+(sobre|de|a respeito)/i.test(q)) {
-    return { type: 'search', confidence: 0.85 };
-  }
-  
-  if (/(?:o\s+que\s+(?:você\s+)?sabe|me\s+(?:fale|conte|diga)|fale\s+sobre)/i.test(q)) {
-    return { type: 'search', confidence: 0.85 };
   }
   
   // Default to search
