@@ -38,7 +38,11 @@ serve(async (req) => {
   }
 
   try {
-    console.log('[bakery-catalog] Iniciando listagem de projetos...');
+    const body = await req.json().catch(() => ({}));
+    const action = body.action || 'catalog';
+    const limit = body.limit || 100;
+    
+    console.log('[bakery-catalog] Action:', action, 'Limit:', limit);
 
     // Validar variáveis de ambiente
     const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
@@ -56,10 +60,74 @@ serve(async (req) => {
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
     // ========================================
-    // Usar stg_docs_embedded (tem as colunas projeto_guess e cliente_guess)
+    // ACTION: list_projects - Otimizado via vw_project_catalog
     // ========================================
-    let projects: ProjectCatalogEntry[] = [];
+    if (action === 'list_projects') {
+      console.log('[bakery-catalog] Usando vw_project_catalog para listagem rápida');
+      
+      const { data, error } = await bakeryClient
+        .from('vw_project_catalog')
+        .select('project, client, doc_count, total_words')
+        .order('doc_count', { ascending: false })
+        .limit(limit);
+      
+      if (error) {
+        console.log('[bakery-catalog] vw_project_catalog error, usando fallback:', error.message);
+        // Fallback to direct query
+        return await fallbackProjectList(bakeryClient, limit, corsHeaders);
+      }
+      
+      console.log('[bakery-catalog] Retornando', data?.length, 'projetos via view');
+      
+      return new Response(
+        JSON.stringify({ 
+          success: true,
+          projects: data || [] 
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    // ========================================
+    // ACTION: list_clients - Lista clientes únicos
+    // ========================================
+    if (action === 'list_clients') {
+      const { data, error } = await bakeryClient
+        .from('vw_project_catalog')
+        .select('client, doc_count')
+        .not('client', 'is', null)
+        .order('doc_count', { ascending: false })
+        .limit(limit);
+      
+      if (error) {
+        return new Response(
+          JSON.stringify({ success: false, error: error.message }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // Aggregate by client
+      const clientMap = new Map<string, number>();
+      for (const row of data || []) {
+        if (row.client) {
+          const existing = clientMap.get(row.client) || 0;
+          clientMap.set(row.client, existing + (row.doc_count || 0));
+        }
+      }
+      
+      const clients = Array.from(clientMap.entries())
+        .map(([name, count]) => ({ name, doc_count: count }))
+        .sort((a, b) => b.doc_count - a.doc_count);
+      
+      return new Response(
+        JSON.stringify({ success: true, clients }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
+    // ========================================
+    // DEFAULT ACTION: catalog - Full catalog with stats
+    // ========================================
     console.log('[bakery-catalog] Executando query paginada em stg_docs_embedded...');
     
     // Paginação para evitar limite de 1000 rows do Supabase
@@ -120,7 +188,7 @@ serve(async (req) => {
     }
 
     // Converter para array e ordenar por quantidade de documentos
-    projects = Object.entries(projectMap)
+    const projects = Object.entries(projectMap)
       .map(([name, data]) => ({
         name,
         client: data.client,
@@ -130,9 +198,7 @@ serve(async (req) => {
       }))
       .sort((a, b) => b.documentCount - a.documentCount);
 
-    // ========================================
-    // PASSO 3: Calcular estatísticas gerais
-    // ========================================
+    // Calcular estatísticas gerais
     const { count: totalDocuments } = await bakeryClient
       .from('stg_docs_embedded')
       .select('*', { count: 'exact', head: true });
@@ -179,3 +245,46 @@ serve(async (req) => {
     );
   }
 });
+
+// Fallback function when vw_project_catalog is not available
+async function fallbackProjectList(bakeryClient: any, limit: number, corsHeaders: Record<string, string>) {
+  console.log('[bakery-catalog] Fallback: agregando de stg_docs_embedded');
+  
+  const allDocs: any[] = [];
+  const pageSize = 1000;
+  let offset = 0;
+  
+  while (offset < 10000) {
+    const { data, error } = await bakeryClient
+      .from('stg_docs_embedded')
+      .select('projeto_guess, cliente_guess')
+      .range(offset, offset + pageSize - 1);
+    
+    if (error || !data?.length) break;
+    allDocs.push(...data);
+    if (data.length < pageSize) break;
+    offset += pageSize;
+  }
+  
+  const projectMap = new Map<string, { project: string; client: string; doc_count: number }>();
+  
+  for (const doc of allDocs) {
+    const key = (doc.cliente_guess || doc.projeto_guess || '__unclassified__').trim();
+    const existing = projectMap.get(key) || { 
+      project: key === '__unclassified__' ? 'Sem Classificação' : key, 
+      client: doc.cliente_guess || '', 
+      doc_count: 0 
+    };
+    existing.doc_count++;
+    projectMap.set(key, existing);
+  }
+  
+  const projects = Array.from(projectMap.values())
+    .sort((a, b) => b.doc_count - a.doc_count)
+    .slice(0, limit);
+  
+  return new Response(
+    JSON.stringify({ success: true, projects }),
+    { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+  );
+}
