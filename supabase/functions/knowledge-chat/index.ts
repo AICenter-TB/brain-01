@@ -300,55 +300,88 @@ async function executeListDocuments(
 async function executeListProjects(bakeryClient: any, limit: number): Promise<any[]> {
   console.log('[knowledge-chat] Listing projects, limit:', limit);
   
-  // Try view first, fallback to direct query
+  // Strategy: Use stg_docs_embedded (document-level, not chunks) for accurate counts
+  // Supabase has a default 1000 row limit, so we need to paginate
+  
   try {
-    const { data, error } = await bakeryClient
-      .from('vw_project_catalog')
-      .select('*')
-      .order('doc_count', { ascending: false })
-      .limit(limit);
+    // First, get total count
+    const { count: totalCount, error: countError } = await bakeryClient
+      .from('stg_docs_embedded')
+      .select('*', { count: 'exact', head: true });
     
-    if (!error && data?.length > 0) {
-      console.log('[knowledge-chat] Found projects from view:', data.length);
-      return data;
+    console.log('[knowledge-chat] Total documents in stg_docs_embedded:', totalCount);
+    
+    // Paginate to fetch all documents
+    const allDocs: any[] = [];
+    const pageSize = 1000;
+    let offset = 0;
+    
+    while (true) {
+      const { data, error } = await bakeryClient
+        .from('stg_docs_embedded')
+        .select('projeto_guess, cliente_guess')
+        .range(offset, offset + pageSize - 1);
+      
+      if (error) {
+        console.error('[knowledge-chat] Pagination error at offset', offset, ':', error);
+        break;
+      }
+      
+      if (!data || data.length === 0) break;
+      
+      allDocs.push(...data);
+      console.log('[knowledge-chat] Fetched batch:', data.length, 'total so far:', allDocs.length);
+      
+      // If we got less than pageSize, we're done
+      if (data.length < pageSize) break;
+      
+      offset += pageSize;
+      
+      // Safety limit - don't fetch more than 20k
+      if (offset >= 20000) break;
     }
     
-    if (error) {
-      console.log('[knowledge-chat] vw_project_catalog error:', error.message);
+    console.log('[knowledge-chat] Total docs fetched for aggregation:', allDocs.length);
+    
+    // Aggregate by cliente_guess (primary) OR projeto_guess (fallback)
+    const projectMap = new Map<string, { project: string; client: string; doc_count: number }>();
+    
+    for (const doc of allDocs) {
+      const client = (doc.cliente_guess || '').trim();
+      const project = (doc.projeto_guess || '').trim();
+      
+      // Determine the best key to use
+      let key = client || project;
+      
+      // If both are empty, group as unclassified
+      if (!key) {
+        key = '__unclassified__';
+      }
+      
+      const existing = projectMap.get(key) || { 
+        project: key === '__unclassified__' ? 'Documentos Gerais (Sem Projeto)' : (project || client), 
+        client: client || project, 
+        doc_count: 0 
+      };
+      existing.doc_count++;
+      projectMap.set(key, existing);
     }
+    
+    // Convert to array and sort by doc_count
+    const result = Array.from(projectMap.values())
+      .sort((a, b) => b.doc_count - a.doc_count)
+      .slice(0, limit);
+    
+    // Calculate total
+    const totalDocs = result.reduce((sum, p) => sum + p.doc_count, 0);
+    console.log('[knowledge-chat] Aggregated projects:', result.length, 'total docs aggregated:', totalDocs);
+    
+    return result;
+    
   } catch (e) {
-    console.log('[knowledge-chat] vw_project_catalog not available, using fallback');
+    console.error('[knowledge-chat] executeListProjects exception:', e);
+    return [];
   }
-  
-  // Fallback: aggregate from stg_docs_embedded with LIMIT to avoid timeout
-  console.log('[knowledge-chat] Using fallback aggregation');
-  const { data, error } = await bakeryClient
-    .from('stg_docs_embedded')
-    .select('projeto_guess, cliente_guess')
-    .not('projeto_guess', 'is', null)
-    .limit(5000); // Limit to prevent timeout
-  
-  if (error) {
-    console.error('[knowledge-chat] Fallback error:', error);
-    throw error;
-  }
-  
-  // Aggregate by project
-  const projectMap = new Map<string, { project: string; client: string; doc_count: number }>();
-  for (const doc of data || []) {
-    const key = doc.projeto_guess;
-    if (!key) continue;
-    const existing = projectMap.get(key) || { project: key, client: doc.cliente_guess || '', doc_count: 0 };
-    existing.doc_count++;
-    projectMap.set(key, existing);
-  }
-  
-  const result = Array.from(projectMap.values())
-    .sort((a, b) => b.doc_count - a.doc_count)
-    .slice(0, limit);
-  
-  console.log('[knowledge-chat] Aggregated projects:', result.length);
-  return result;
 }
 
 async function executeReadDocument(
