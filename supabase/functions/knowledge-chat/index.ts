@@ -31,25 +31,57 @@ interface DocumentSource {
 // INTENT DETECTION (Heuristic - No LLM)
 // ============================================================================
 
-function detectIntent(query: string): Intent {
+function detectIntent(query: string, history: ChatMessage[] = []): Intent {
   const q = query.toLowerCase().trim();
+  const qClean = q.replace(/[?!.,]+$/, '').trim(); // Remove trailing punctuation
   
-  // Greeting / conversational patterns - use search with context
+  // Greeting / conversational patterns
   if (/^(oi|olá|ei|e aí|tudo bem|bom dia|boa tarde|boa noite|hello|hi)\b/i.test(q)) {
     return { type: 'search', confidence: 0.5, params: { isGreeting: 'true' } };
   }
   
+  // ============================================================================
+  // CONVERSATIONAL CONTEXT - Check history to understand follow-ups
+  // ============================================================================
+  const lastAssistantMsg = history.filter(m => m.role === 'assistant').slice(-1)[0]?.content || '';
+  const lastUserMsg = history.filter(m => m.role === 'user').slice(-1)[0]?.content || '';
+  
+  // Detect if user is asking about a PROJECT/CLIENT mentioned in the previous context
+  // "liste esses aqui Oxiteno", "mostre os da Vale", "docs do Heineken"
+  const projectListMatch = qClean.match(/(?:liste|mostre|traga|exiba|veja)?\s*(?:os\s+)?(?:esses?|aqui|da?o?s?)\s*(?:docs?|documentos?|arquivos?)?\s*(?:da?o?s?)?\s*(oxiteno|natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson|fleury|mondelez|renner|syngenta|neoenergia|nexa|tecnored|santander|ifood|unilever)/i);
+  if (projectListMatch) {
+    console.log('[knowledge-chat] Detected project list request:', projectListMatch[1]);
+    return { type: 'list_documents', confidence: 0.95, params: { clientFilter: projectListMatch[1] } };
+  }
+  
+  // Also match "docs da Oxiteno" directly
+  const docsOfClientMatch = qClean.match(/(?:docs?|documentos?|arquivos?)\s+(?:da?o?s?)\s*(oxiteno|natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson|fleury|mondelez|renner|syngenta|neoenergia|nexa|tecnored|santander|ifood|unilever)/i);
+  if (docsOfClientMatch) {
+    console.log('[knowledge-chat] Detected docs of client:', docsOfClientMatch[1]);
+    return { type: 'list_documents', confidence: 0.95, params: { clientFilter: docsOfClientMatch[1] } };
+  }
+  
   // Follow-up questions about quantity - "somente 10?", "só esses?", "tem mais?", "todos?"
-  // These should trigger showing more projects
-  const qClean = q.replace(/[?!]+$/, '').trim(); // Remove trailing ? and !
   if (/^(?:somente|apenas|só|soó|so)\s*\d+$|^(?:tem|há|existe)\s*mais|^(?:só|apenas)\s*(?:esses?|isso)$|^(?:são\s+)?(?:só|apenas|somente)\s+(?:esses?|isso)$|^(?:e\s+)?(?:os\s+)?outros$|^todos$|^mais\s+projetos?|^(?:mostre?|liste?|exiba?)\s*(?:mais|todos)/i.test(qClean)) {
     console.log('[knowledge-chat] Detected follow-up: showAll=true');
     return { type: 'list_projects', confidence: 0.95, params: { showAll: 'true' } };
   }
   
+  // Detect "total", "somando" - user is questioning the count/total
+  if (/(?:somando|total|soma)\s+(?:tudo|todos?|é|seria|dá)|^na\s+verdade\s+são\s+mais|^são\s+mais\s+de/i.test(qClean)) {
+    console.log('[knowledge-chat] Detected total count question');
+    return { type: 'count', confidence: 0.95 };
+  }
+  
   // List documents with specific project (BEFORE list_projects)
   if (/(?:liste|mostre|traga|exiba).*(?:documento|doc|arquivo).*(?:d[ao]\s+projeto|projeto)/i.test(q)) {
     return { type: 'list_documents', confidence: 0.95 };
+  }
+  
+  // "liste todos projetos" - should return all
+  if (/liste\s+(?:todos?\s+)?(?:os\s+)?projetos?|todos?\s+(?:os\s+)?projetos?/i.test(q)) {
+    console.log('[knowledge-chat] Detected list ALL projects');
+    return { type: 'list_projects', confidence: 0.95, params: { showAll: 'true' } };
   }
   
   // List projects patterns (check BEFORE count to catch "quais são os projetos")
@@ -63,31 +95,28 @@ function detectIntent(query: string): Intent {
   }
   
   // Count documents for specific CLIENT - "A Vale tem quantos docs?", "Quantos da Natura?"
-  // This pattern catches "X tem quantos docs" where X is a client name
   const clientCountMatch = q.match(/(?:^a?\s*)?(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson)[\s,]*(?:tem\s+)?quantos?|quantos?\s+(?:docs?|documentos?|arquivos?)\s+(?:da?|do?|tem)\s+(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson)/i);
   if (clientCountMatch) {
     const clientName = clientCountMatch[1] || clientCountMatch[2];
     return { type: 'count', confidence: 0.95, params: { clientFilter: clientName } };
   }
   
-  // Semantic search patterns - requires RAG (including "resuma", "insights", "fale sobre")
-  // These should trigger search, NOT read_document
+  // Semantic search patterns - requires RAG
   if (/(falam?|mencionam?|tratam?|discutem?|abordam?|fale|conte|explique|insights?|principais?|resuma.*sobre|resuma.*insights)\s+(sobre|de|a respeito|os|as)/i.test(q)) {
     return { type: 'search', confidence: 0.85 };
   }
   
-  // "O que você sabe sobre X", "Me fale sobre X" - semantic search
+  // "O que você sabe sobre X", "Me fale sobre X"
   if (/(?:o\s+que\s+(?:você\s+)?sabe|me\s+(?:fale|conte|diga)|fale\s+sobre|sobre\s+o\s+que)/i.test(q)) {
     return { type: 'search', confidence: 0.85 };
   }
   
-  // "Resuma" followed by topic (not document name) - semantic search
+  // "Resuma" followed by topic (not document name)
   if (/resuma\s+(?:os|as|o|a)?\s*(?:principais?|melhores?|insights?|pontos?|informações)/i.test(q)) {
     return { type: 'search', confidence: 0.85 };
   }
   
-  // Simple count patterns - "quantos documentos tem", "total de docs" (no semantic terms)
-  // Removed ^ anchor to match anywhere in the string
+  // Simple count patterns
   if (/quantos?\s+(?:documento|doc|arquivo)|contagem|total\s+de\s+(?:documento|doc)|número\s+de\s+(?:documento|doc)|quantidad/i.test(q)) {
     return { type: 'count', confidence: 0.95 };
   }
@@ -97,8 +126,7 @@ function detectIntent(query: string): Intent {
     return { type: 'list_documents', confidence: 0.9 };
   }
   
-  // Read/explain SPECIFIC document patterns (with file name or "o documento X")
-  // Only match when there's a clear document reference
+  // Read/explain SPECIFIC document patterns
   if (/(?:leia|abra|conteúdo\s+d[eo])\s+(?:o\s+)?(?:documento|arquivo|doc)/i.test(q)) {
     return { type: 'read_document', confidence: 0.85 };
   }
@@ -108,7 +136,7 @@ function detectIntent(query: string): Intent {
     return { type: 'read_document', confidence: 0.85 };
   }
   
-  // Fallback: semantic search for any question-like query
+  // Fallback: semantic search
   return { type: 'search', confidence: 0.7 };
 }
 
@@ -474,20 +502,29 @@ async function generateResponse(
 ): Promise<string> {
   const systemPrompt = `Você é um assistente da base de conhecimento "The Bakery".
 
-## REGRA ABSOLUTA: USE O CONTEXTO
-• O CONTEXTO abaixo contém os dados REAIS da base de documentos
-• Se o contexto mostrar uma lista ou contagem, APRESENTE esses dados ao usuário
-• Se a pergunta for um follow-up ("somente 10?", "tem mais?"), use os dados do contexto
-• NUNCA diga "não encontrei" se houver dados no contexto abaixo
-• NUNCA invente dados que não estejam no CONTEXTO
+## REGRAS ABSOLUTAS (CRÍTICAS)
+
+### 1. NUNCA INVENTE DADOS
+• PROIBIDO inventar nomes de documentos, projetos ou arquivos
+• PROIBIDO criar listas genéricas como "Documento 1", "Documento 2", etc.
+• Se não houver dados específicos no CONTEXTO, diga: "Os nomes específicos dos documentos não estão disponíveis no momento."
+
+### 2. USE APENAS O CONTEXTO FORNECIDO
+• O CONTEXTO abaixo contém os dados REAIS do banco
+• Se houver uma lista de documentos no contexto, mostre ELA (não invente outra)
+• Se houver uma contagem no contexto, use ESSE número exato
+
+### 3. SEJA HONESTO
+• Se o usuário questionar uma informação ("na verdade são mais de 5000"), use os dados do contexto para confirmar ou corrigir
+• Se você não tem a informação específica, diga claramente
 
 ## FORMATAÇÃO
 • Responda em Português (Brasil)
-• Use Markdown: títulos, listas, negrito para destaques
-• Para listas de projetos/documentos: formate de forma legível
+• Use Markdown: títulos, listas, negrito
 • Seja conciso mas completo
+• Para listas: mostre os dados EXATOS do contexto
 
-## CONTEXTO ATUAL (DADOS REAIS DO BANCO)
+## CONTEXTO ATUAL (DADOS REAIS DO BANCO - USE SOMENTE ESTES)
 ${context}`;
 
   const messages = [
@@ -552,15 +589,18 @@ Deno.serve(async (req) => {
 
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
-    // Detect intent
-    const intent = detectIntent(message);
-    console.log('[knowledge-chat] Detected intent:', intent.type, 'confidence:', intent.confidence);
+    // Detect intent (pass history for context-aware detection)
+    const intent = detectIntent(message, history);
+    console.log('[knowledge-chat] Detected intent:', intent.type, 'confidence:', intent.confidence, 'params:', intent.params);
 
     // Extract parameters (prefer intent params over extraction)
     const projectFilter = extractProjectFilter(message) || activeProject || null;
+    // Use clientFilter from intent params first, then from extraction
     const clientFilter = intent.params?.clientFilter || extractClientFilter(message);
     const yearFilter = extractYearFilter(message);
-    const limit = extractLimit(message);
+    // Use higher limit when listing documents for a specific client
+    const baseLimit = extractLimit(message);
+    const limit = (intent.type === 'list_documents' && clientFilter) ? 100 : baseLimit;
     const documentName = extractDocumentName(message);
 
     console.log('[knowledge-chat] Filters:', { projectFilter, clientFilter, yearFilter, limit, documentName });
@@ -580,11 +620,17 @@ Deno.serve(async (req) => {
       }
 
       case 'list_documents': {
-        const docs = await executeListDocuments(bakeryClient, projectFilter, clientFilter, yearFilter, limit);
+        // Use clientFilter as projectFilter when searching by client name
+        const effectiveFilter = clientFilter || projectFilter;
+        const docs = await executeListDocuments(bakeryClient, null, effectiveFilter, yearFilter, limit);
+        
         if (docs.length === 0) {
-          context = 'Nenhum documento encontrado com os filtros especificados.';
+          context = clientFilter 
+            ? `Nenhum documento encontrado para o cliente/projeto "${clientFilter}".`
+            : 'Nenhum documento encontrado com os filtros especificados.';
         } else {
-          context = `Documentos encontrados (${docs.length}):\n\n`;
+          const filterName = clientFilter || projectFilter || 'todos';
+          context = `## Documentos de "${filterName}" (${docs.length} encontrados):\n\n`;
           docs.forEach((doc, i) => {
             context += `${i + 1}. **${doc.file_name}**\n`;
             context += `   - Projeto: ${doc.projeto_guess || 'N/A'}\n`;
@@ -596,6 +642,7 @@ Deno.serve(async (req) => {
               client: doc.cliente_guess,
             });
           });
+          context += `\n**Estes são os nomes reais dos documentos na base.**`;
         }
         break;
       }
