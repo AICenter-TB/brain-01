@@ -56,30 +56,52 @@ async function getKnownClients(bakeryClient: any): Promise<string[]> {
       .from('vw_project_catalog')
       .select('client')
       .not('client', 'is', null)
-      .limit(100);
+      .order('doc_count', { ascending: false })
+      .limit(200);
     
     if (!error && data?.length) {
-      cachedClients = data
-        .map((d: any) => d.client?.toLowerCase().trim())
-        .filter((c: string) => c && c !== 'sem cliente' && c.length > 2);
-      console.log('[knowledge-chat] Loaded', cachedClients.length, 'clients from DB');
+      // Build a set of unique normalized client names
+      const clientSet = new Set<string>();
+      
+      for (const d of data) {
+        const rawName = d.client?.trim();
+        if (!rawName || rawName.toLowerCase() === 'sem cliente' || rawName.length < 2) continue;
+        
+        // Add lowercase version for matching
+        clientSet.add(rawName.toLowerCase());
+        
+        // Add common variations for special characters
+        const normalized = rawName
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, ''); // Remove diacritics
+        
+        if (normalized !== rawName.toLowerCase()) {
+          clientSet.add(normalized);
+        }
+      }
+      
+      cachedClients = Array.from(clientSet);
+      console.log('[knowledge-chat] Loaded', cachedClients.length, 'client variations from DB');
       return cachedClients;
     }
   } catch (e) {
-    console.log('[knowledge-chat] Failed to load clients, using fallback');
+    console.log('[knowledge-chat] Failed to load clients from DB, using fallback:', e);
   }
   
-  // Fallback to static list
+  // Fallback to static list (expanded)
   cachedClients = [
     'natura', 'heineken', 'vale', 'suzano', 'nuclea', 'hbsa', 
-    "l'oréal", 'loreal', 'suvinil', 'holcim', 'foresea', 
-    'ucb pharma', 'johnson', 'fleury', 'mondelez', 'renner', 
+    "l'oréal", 'loreal', "l'oreal", 'suvinil', 'holcim', 'foresea', 
+    'ucb pharma', 'johnson', 'johnson & johnson', 'fleury', 'mondelez', 'mondelēz', 'renner', 
     'syngenta', 'neoenergia', 'nexa', 'tecnored', 'santander', 
     'ifood', 'unilever', 'oxiteno', 'grupo emtel', 'pepsico',
-    'mercedes', 'volvo', 'telefonica', 'vivo', 'itau', 'bradesco',
-    'ambev', 'coca-cola', 'nestle', 'danone', 'bayer', 'kimberly',
+    'mercedes', 'volvo', 'telefonica', 'vivo', 'itau', 'itaú', 'bradesco',
+    'ambev', 'coca-cola', 'nestle', 'nestlé', 'danone', 'bayer', 'kimberly',
     'reckitt', 'akzonobel', 'diageo', 'beam suntory', 'sebrae',
-    'mrs logistica', 'mrs logística', 'bosch', 'porto seguro'
+    'mrs logistica', 'mrs logística', 'mrs', 'bosch', 'porto seguro',
+    'thyssenkrupp', 'servier', 'sanofi', 'opty', 'oncoclinicas', 'upl',
+    'up brasil', 'globalbev', 'jacobs uk', 'ithra cs', 'pizolato'
   ];
   return cachedClients;
 }
