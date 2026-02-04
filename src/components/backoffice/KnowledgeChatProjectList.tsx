@@ -77,9 +77,9 @@ export function KnowledgeChatProjectList({
 
   return (
     <>
-      <div className="flex flex-col h-full border-r border-border/50 bg-muted/30">
-        {/* Header */}
-        <div className="p-3 border-b border-border/50">
+      <div className="flex flex-col h-full overflow-hidden">
+        {/* Header - altura fixa */}
+        <div className="flex-shrink-0 p-3 border-b border-border/50">
           <div className="flex items-center gap-2 mb-3">
             <Building2 className="h-4 w-4 text-primary" />
             <h3 className="font-semibold text-sm">Projects</h3>
@@ -100,10 +100,10 @@ export function KnowledgeChatProjectList({
           </div>
         </div>
 
-        {/* Clear Filter */}
+        {/* Clear Filter - altura fixa */}
         {selectedProject && (
-          <div className="p-2 border-b border-border/50">
-            <Button 
+          <div className="flex-shrink-0 p-2 border-b border-border/50">
+            <Button
               variant="ghost" 
               size="sm" 
               className="w-full justify-start text-xs h-8 text-muted-foreground hover:text-foreground"
@@ -115,8 +115,8 @@ export function KnowledgeChatProjectList({
           </div>
         )}
 
-        {/* Project List */}
-        <ScrollArea className="flex-1">
+        {/* Project List - área com scroll */}
+        <ScrollArea className="flex-1 min-h-0">
           <div className="p-2 space-y-1">
             {isLoading ? (
               <>
