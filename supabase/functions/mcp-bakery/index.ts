@@ -295,9 +295,15 @@ async function handleMCPRequest(request: Request): Promise<Response> {
     
     switch (method) {
       case "initialize":
+        // Aceitar a versão do cliente para compatibilidade
+        const clientVersion = params?.protocolVersion || "2024-11-05";
         result = {
-          protocolVersion: "2024-11-05",
-          capabilities: { tools: {} },
+          protocolVersion: clientVersion,
+          capabilities: { 
+            tools: { listChanged: true },
+            resources: {},
+            prompts: {},
+          },
           serverInfo: { name: "bakery-database", version: "1.0.0" },
         };
         break;
