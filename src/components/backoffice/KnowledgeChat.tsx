@@ -233,13 +233,13 @@ export function KnowledgeChat() {
     <div
       className={
         showProjectList
-          ? "grid h-[calc(100vh-12rem)] grid-cols-[18rem_1fr] gap-0"
-          : "grid h-[calc(100vh-12rem)] grid-cols-1"
+          ? "grid h-[calc(100vh-12rem)] grid-cols-[18rem_1fr] gap-0 overflow-hidden"
+          : "grid h-[calc(100vh-12rem)] grid-cols-1 overflow-hidden"
       }
     >
-      {/* Project Sidebar */}
+      {/* Project Sidebar - altura fixa com scroll interno */}
       {showProjectList && (
-        <aside className="min-w-0 border-r border-border/50 bg-muted/30">
+        <aside className="min-w-0 h-full overflow-hidden border-r border-border/50 bg-muted/30">
           <KnowledgeChatProjectList
             selectedProject={selectedProject}
             onSelectProject={setSelectedProject}
