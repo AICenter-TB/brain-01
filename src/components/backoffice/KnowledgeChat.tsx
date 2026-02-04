@@ -248,8 +248,8 @@ export function KnowledgeChat() {
       )}
 
       {/* Chat Area */}
-      <Card className="min-w-0 flex flex-col border-border/50">
-        <CardHeader className="pb-3 border-b border-border/50">
+      <Card className="min-w-0 flex flex-col border-border/50 h-full overflow-hidden">
+        <CardHeader className="pb-3 border-b border-border/50 flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -279,9 +279,10 @@ export function KnowledgeChat() {
           </div>
         </CardHeader>
 
-        <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
-          {/* Messages Area */}
-          <ScrollArea ref={scrollRef} className="flex-1 p-4">
+        <CardContent className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
+          {/* Messages Area - min-h-0 is critical for flex children to shrink */}
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <ScrollArea ref={scrollRef} className="h-full p-4">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
                 <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
@@ -408,7 +409,8 @@ export function KnowledgeChat() {
                 <div ref={messagesEndRef} />
               </div>
             )}
-          </ScrollArea>
+            </ScrollArea>
+          </div>
 
           {/* Input Area */}
           <div className="p-4 border-t border-border/50">
