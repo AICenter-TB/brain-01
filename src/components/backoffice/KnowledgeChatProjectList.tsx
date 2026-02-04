@@ -139,7 +139,7 @@ export function KnowledgeChatProjectList({
               filteredProjects.map((project) => (
                 <div
                   key={project.project}
-                  className={`flex w-full items-center justify-between gap-2 p-2 rounded-md cursor-pointer transition-colors ${
+                  className={`grid w-full grid-cols-[1fr_auto] items-center gap-2 p-2 rounded-md cursor-pointer transition-colors ${
                     selectedProject === project.project
                       ? 'bg-primary/10 border border-primary/30'
                       : 'hover:bg-muted/50'
@@ -148,7 +148,7 @@ export function KnowledgeChatProjectList({
                     onSelectProject(selectedProject === project.project ? null : project.project)
                   }
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <div className="flex min-w-0 items-start gap-2">
                     <Folder className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium truncate">{project.project}</p>
@@ -160,7 +160,7 @@ export function KnowledgeChatProjectList({
                     </div>
                   </div>
 
-                  <div className="ml-2 flex items-center gap-1 flex-shrink-0">
+                  <div className="flex items-center justify-end gap-1">
                     <Badge variant="outline" className="text-[10px] h-5 tabular-nums">
                       {typeof project.doc_count === 'number' ? project.doc_count : 0}
                     </Badge>
