@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+// v2.1 - Updated to ensure badge and eye icon always visible
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';

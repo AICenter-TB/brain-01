@@ -213,11 +213,6 @@ export default function KnowledgeManagement() {
 
       recorder.start(250);
       setIsRecording(true);
-      
-      toast({
-        title: "Recording",
-        description: "Click again to stop recording",
-      });
 
     } catch (error) {
       console.error('Error starting recording:', error);
@@ -251,10 +246,6 @@ export default function KnowledgeManagement() {
 
         if (data.text && data.text.trim()) {
           setChatMessage(prev => prev ? `${prev} ${data.text}` : data.text);
-          toast({
-            title: "Transcription complete",
-            description: "Text added to message field",
-          });
         }
 
         setIsTranscribing(false);
