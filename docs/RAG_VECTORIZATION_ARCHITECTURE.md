@@ -427,34 +427,63 @@ Use `stg_docs_embedded` para metadados completos.
 
 ### Estratégia de Roteamento de Dados
 
-| Operação | Tabela | Motivo |
-|----------|--------|--------|
-| Contagem de documentos | `stg_docs_embedded` | Tem `projeto_guess`, `cliente_guess` |
-| Listagem de projetos | `stg_docs_embedded` + paginação | Tem metadados completos |
-| Inventário de documentos | `stg_docs_embedded` | Tem todos os campos |
-| Busca semântica/RAG | `stg_chunks_embedded` | Tem embeddings |
-| Leitura de conteúdo | `stg_chunks_embedded` JOIN `stg_docs_embedded` | Chunks + metadados |
+| Operação | Tabela/View | Motivo |
+|----------|-------------|--------|
+| Contagem de documentos | `vw_project_catalog` | Pré-agregado por projeto |
+| Listagem de projetos | `vw_project_catalog` | Contém `doc_count`, `client` |
+| Inventário de documentos | `vw_project_documents` | Metadados formatados |
+| Busca semântica/RAG | `stg_chunks_embedded` → enriquecer com `stg_docs_embedded` | Chunks + metadados |
+| Leitura de conteúdo | `stg_chunks_embedded` JOIN `stg_docs_embedded` | Chunks + metadados pai |
 
-### ⚠️ Views Inexistentes (Ghost References)
+### ✅ Views Disponíveis (Confirmado 2026-02-04)
 
-Estas views **NÃO EXISTEM** - **NÃO** as referencie:
-- ❌ `vw_project_catalog`
-- ❌ `vw_project_documents`
-
-**Sempre usar consultas diretas às tabelas base.**
+| View | Colunas Principais | Uso |
+|------|-------------------|-----|
+| `vw_project_catalog` | `project`, `client`, `doc_count`, `total_words`, `last_update` | Listagem agregada de projetos |
+| `vw_project_documents` | `item_id`, `file_name`, `tipo_documento`, `cliente`, `projeto`, `word_count`, `created_at`, `data_formatada` | Inventário de documentos |
 
 ### Funções RPC Disponíveis
 
-| Função | Propósito |
-|--------|-----------|
-| `hybrid_search_chunks` | Busca híbrida (vetorial + textual) com RRF scoring |
-| `match_bakery_chunks` | Busca vetorial simples |
+| Função | Parâmetros | Propósito |
+|--------|------------|-----------|
+| `hybrid_search_chunks` | `query_embedding`, `query_text`, `match_threshold`, `match_count` | Busca híbrida (vetorial + textual) com RRF scoring |
+| `match_bakery_chunks` | `query_embedding`, `match_threshold`, `match_count` | Busca vetorial simples |
+
+### 🔑 Padrão de Enriquecimento de Chunks (CRÍTICO)
+
+A tabela `stg_chunks_embedded` **NÃO** possui metadados como `cliente_guess` ou `projeto_guess`. 
+Após busca semântica, é **OBRIGATÓRIO** enriquecer os chunks com dados do documento pai:
+
+```typescript
+// 1. Buscar chunks via RPC
+const chunks = await bakeryClient.rpc('hybrid_search_chunks', {...});
+
+// 2. Extrair item_ids únicos
+const itemIds = [...new Set(chunks.map(c => c.item_id))];
+
+// 3. Buscar metadados dos documentos pai
+const { data: parentDocs } = await bakeryClient
+  .from('stg_docs_embedded')
+  .select('item_id, file_name, cliente_guess, projeto_guess, tipo_documento')
+  .in('item_id', itemIds);
+
+// 4. Criar mapa de enriquecimento
+const metaMap = new Map(parentDocs.map(d => [d.item_id, d]));
+
+// 5. Enriquecer chunks
+const enrichedChunks = chunks.map(c => ({
+  ...c,
+  file_name: metaMap.get(c.item_id)?.file_name,
+  cliente_guess: metaMap.get(c.item_id)?.cliente_guess,
+  projeto_guess: metaMap.get(c.item_id)?.projeto_guess,
+}));
+```
 
 ### Edge Functions do Bakery
 
 | Função | Propósito |
 |--------|-----------|
-| `knowledge-chat` | Chat conversacional com RAG sobre a base Bakery |
+| `knowledge-chat` | Chat conversacional com RAG sobre a base Bakery (enriquece chunks automaticamente) |
 | `bakery-catalog` | Listagem de projetos/clientes |
 | `bakery-documents` | Operações CRUD e diagnósticos |
 | `bakery-search` | Busca vetorial híbrida (RRF) |
@@ -463,8 +492,8 @@ Estas views **NÃO EXISTEM** - **NÃO** as referencie:
 
 ## 🔮 Próximos Passos (Sugestões)
 
-1. **Chunking de documentos longos**: Dividir PDFs grandes em chunks menores
-2. **Re-ranking**: Usar modelo de re-rank para melhorar precisão
-3. **Hybrid Search**: Combinar busca vetorial + full-text search
-4. **Cache de embeddings**: Evitar re-vetorização de conteúdo não alterado
-5. **Batch processing**: Vetorizar múltiplos documentos em paralelo
+1. ✅ **Chunk Enrichment**: Implementado - enriquecimento automático com metadados pai
+2. ✅ **Hybrid Search**: Implementado - RRF (Reciprocal Rank Fusion)
+3. **Re-ranking**: Usar modelo de re-rank (Cohere/Jina) para melhorar precisão
+4. **Cache de embeddings**: Redis/Upstash para queries frequentes
+5. **Streaming responses**: Server-Sent Events para respostas longas

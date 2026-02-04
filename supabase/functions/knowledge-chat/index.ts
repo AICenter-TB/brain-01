@@ -27,27 +27,74 @@ interface DocumentSource {
   similarity?: number;
 }
 
+interface EnrichedChunk {
+  id: string;
+  item_id: string;
+  chunk_index: number;
+  text_chunk: string;
+  clean_text?: string;
+  word_count?: number;
+  similarity?: number;
+  // Enriched from parent document
+  file_name?: string;
+  cliente_guess?: string;
+  projeto_guess?: string;
+  tipo_documento?: string;
+}
+
 // ============================================================================
-// KNOWN CLIENTS (Centralized list)
+// KNOWN CLIENTS (Dynamic - loaded from DB on first use)
 // ============================================================================
 
-const KNOWN_CLIENTS = [
-  'natura', 'heineken', 'vale', 'suzano', 'nuclea', 'hbsa', 
-  "l'oréal", 'loreal', 'suvinil', 'holcim', 'foresea', 
-  'ucb pharma', 'johnson', 'fleury', 'mondelez', 'renner', 
-  'syngenta', 'neoenergia', 'nexa', 'tecnored', 'santander', 
-  'ifood', 'unilever', 'oxiteno', 'grupo emtel', 'pepsico',
-  'mercedes', 'volvo', 'telefonica', 'vivo', 'itau', 'bradesco',
-  'ambev', 'coca-cola', 'nestle', 'danone', 'bayer'
-];
+let cachedClients: string[] | null = null;
 
-const KNOWN_CLIENTS_REGEX = KNOWN_CLIENTS.map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+async function getKnownClients(bakeryClient: any): Promise<string[]> {
+  if (cachedClients) return cachedClients;
+  
+  try {
+    const { data, error } = await bakeryClient
+      .from('vw_project_catalog')
+      .select('client')
+      .not('client', 'is', null)
+      .limit(100);
+    
+    if (!error && data?.length) {
+      cachedClients = data
+        .map((d: any) => d.client?.toLowerCase().trim())
+        .filter((c: string) => c && c !== 'sem cliente' && c.length > 2);
+      console.log('[knowledge-chat] Loaded', cachedClients.length, 'clients from DB');
+      return cachedClients;
+    }
+  } catch (e) {
+    console.log('[knowledge-chat] Failed to load clients, using fallback');
+  }
+  
+  // Fallback to static list
+  cachedClients = [
+    'natura', 'heineken', 'vale', 'suzano', 'nuclea', 'hbsa', 
+    "l'oréal", 'loreal', 'suvinil', 'holcim', 'foresea', 
+    'ucb pharma', 'johnson', 'fleury', 'mondelez', 'renner', 
+    'syngenta', 'neoenergia', 'nexa', 'tecnored', 'santander', 
+    'ifood', 'unilever', 'oxiteno', 'grupo emtel', 'pepsico',
+    'mercedes', 'volvo', 'telefonica', 'vivo', 'itau', 'bradesco',
+    'ambev', 'coca-cola', 'nestle', 'danone', 'bayer', 'kimberly',
+    'reckitt', 'akzonobel', 'diageo', 'beam suntory', 'sebrae',
+    'mrs logistica', 'mrs logística', 'bosch', 'porto seguro'
+  ];
+  return cachedClients;
+}
+
+function buildClientsRegex(clients: string[]): string {
+  return clients
+    .map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+}
 
 // ============================================================================
 // INTENT DETECTION (Heuristic - No LLM)
 // ============================================================================
 
-function detectIntent(query: string, history: ChatMessage[] = []): Intent {
+function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: string): Intent {
   const q = query.toLowerCase().trim();
   const qClean = q.replace(/[?!.,]+$/, '').trim();
   
@@ -61,14 +108,14 @@ function detectIntent(query: string, history: ChatMessage[] = []): Intent {
   // ============================================================================
   
   // Pattern: "liste docs da [Cliente]", "mostre documentos do [Cliente]"
-  const listDocsMatch = qClean.match(new RegExp(`(?:liste|mostre|traga|exiba)\\s*(?:os\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?o?s?)\\s*(${KNOWN_CLIENTS_REGEX})`, 'i'));
+  const listDocsMatch = qClean.match(new RegExp(`(?:liste|mostre|traga|exiba)\\s*(?:os\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?o?s?)\\s*(${clientsRegex})`, 'i'));
   if (listDocsMatch) {
     console.log('[knowledge-chat] Detected list docs for client:', listDocsMatch[1]);
     return { type: 'list_documents', confidence: 0.95, params: { clientFilter: listDocsMatch[1] } };
   }
   
   // Pattern: "docs da [Cliente]"
-  const docsOfMatch = qClean.match(new RegExp(`(?:docs?|documentos?|arquivos?)\\s+(?:da?o?s?)\\s*(${KNOWN_CLIENTS_REGEX})`, 'i'));
+  const docsOfMatch = qClean.match(new RegExp(`(?:docs?|documentos?|arquivos?)\\s+(?:da?o?s?)\\s*(${clientsRegex})`, 'i'));
   if (docsOfMatch) {
     console.log('[knowledge-chat] Detected docs of client:', docsOfMatch[1]);
     return { type: 'list_documents', confidence: 0.95, params: { clientFilter: docsOfMatch[1] } };
@@ -76,18 +123,12 @@ function detectIntent(query: string, history: ChatMessage[] = []): Intent {
   
   // Pattern: "quantos docs a [Cliente] tem"
   const clientCountPatterns = [
-    // "Liste pra mim quantos documentos a Vale tem"
-    new RegExp(`(?:liste|mostre|traga).*quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})\\s+tem`, 'i'),
-    // "quantos documentos a Vale tem"
-    new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})\\s+tem`, 'i'),
-    // "quantos docs da Vale"
-    new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${KNOWN_CLIENTS_REGEX})`, 'i'),
-    // "[Cliente] tem quantos docs"
-    new RegExp(`(?:^a?\\s*)?(${KNOWN_CLIENTS_REGEX})[\\s,]*tem\\s+quantos?`, 'i'),
-    // "total de docs da [Cliente]"
-    new RegExp(`total\\s+(?:de\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${KNOWN_CLIENTS_REGEX})`, 'i'),
-    // "quantos a [Cliente] tem" (simplified)
-    new RegExp(`quantos?\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})\\s+tem`, 'i'),
+    new RegExp(`(?:liste|mostre|traga).*quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
+    new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
+    new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${clientsRegex})`, 'i'),
+    new RegExp(`(?:^a?\\s*)?(${clientsRegex})[\\s,]*tem\\s+quantos?`, 'i'),
+    new RegExp(`total\\s+(?:de\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${clientsRegex})`, 'i'),
+    new RegExp(`quantos?\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
   ];
   
   for (const pattern of clientCountPatterns) {
@@ -102,23 +143,18 @@ function detectIntent(query: string, history: ChatMessage[] = []): Intent {
   // PROJECT LISTING PATTERNS
   // ============================================================================
   
-  // "liste todos projetos", "todos os projetos", "mostre todos"
   if (/(?:liste|mostre|traga|exiba)\s+(?:todos?\s+)?(?:os\s+)?projetos?|todos?\s+(?:os\s+)?projetos?/i.test(q)) {
     return { type: 'list_projects', confidence: 0.95, params: { showAll: 'true' } };
   }
   
-  // "quais são os projetos", "projetos disponíveis"
   if (/quais\s+(são\s+)?(os\s+)?projeto|projetos\s+(que\s+)?tem|projetos\s+disponíveis/i.test(q)) {
     return { type: 'list_projects', confidence: 0.95 };
   }
   
-  // "quantos projetos temos" - return count
   if (/quantos?\s+(projetos?|clientes?)|(?:nós\s+)?temos\s+quantos?\s+projetos?/i.test(q)) {
-    console.log('[knowledge-chat] Detected project count request');
     return { type: 'list_projects', confidence: 0.95, params: { countOnly: 'true' } };
   }
   
-  // Follow-up: "tem mais?", "todos?", "só esses?"
   if (/^(?:somente|apenas|só)\s*\d+|^(?:tem|há)\s*mais|^(?:só|apenas)\s*(?:esses?|isso)|^todos$|^mais\s+projetos?/i.test(qClean)) {
     return { type: 'list_projects', confidence: 0.95, params: { showAll: 'true' } };
   }
@@ -190,17 +226,13 @@ function extractLimit(query: string): number {
   if (match) {
     return Math.min(Math.max(parseInt(match[1]), 1), 100);
   }
-  return 20; // Default
+  return 20;
 }
 
 // ============================================================================
 // DATABASE OPERATIONS (Using Optimized Views)
 // ============================================================================
 
-/**
- * List projects using vw_project_catalog (pre-aggregated view)
- * Columns: project, client, doc_count, total_words, last_update
- */
 async function executeListProjects(bakeryClient: any, limit: number): Promise<any[]> {
   console.log('[knowledge-chat] Querying vw_project_catalog (optimized view)');
   
@@ -212,7 +244,6 @@ async function executeListProjects(bakeryClient: any, limit: number): Promise<an
   
   if (error) {
     console.error('[knowledge-chat] vw_project_catalog error:', error);
-    // Fallback to stg_docs_embedded if view fails
     return executeListProjectsFallback(bakeryClient, limit);
   }
   
@@ -220,7 +251,6 @@ async function executeListProjects(bakeryClient: any, limit: number): Promise<an
   return data || [];
 }
 
-// Fallback function if view is unavailable
 async function executeListProjectsFallback(bakeryClient: any, limit: number): Promise<any[]> {
   console.log('[knowledge-chat] Using fallback aggregation on stg_docs_embedded');
   
@@ -258,17 +288,12 @@ async function executeListProjectsFallback(bakeryClient: any, limit: number): Pr
     .slice(0, limit);
 }
 
-/**
- * Count documents (optionally filtered by client)
- * Uses vw_project_catalog for client-specific counts, stg_docs_embedded for global
- */
 async function executeCount(
   bakeryClient: any,
   clientFilter: string | null
 ): Promise<{ count: number; client: string | null }> {
   
   if (clientFilter) {
-    // Use vw_project_catalog for client-specific count (faster)
     console.log('[knowledge-chat] Counting via vw_project_catalog for:', clientFilter);
     
     const { data, error } = await bakeryClient
@@ -284,7 +309,6 @@ async function executeCount(
     console.log('[knowledge-chat] vw_project_catalog client lookup failed, using fallback');
   }
   
-  // Global count or fallback
   console.log('[knowledge-chat] Counting via stg_docs_embedded');
   const { count, error } = await bakeryClient
     .from('stg_docs_embedded')
@@ -299,10 +323,6 @@ async function executeCount(
   return { count: count || 0, client: clientFilter };
 }
 
-/**
- * List documents using vw_project_documents (optimized view)
- * Columns: item_id, file_name, tipo_documento, cliente, projeto, word_count, created_at, data_formatada, ano, mes
- */
 async function executeListDocuments(
   bakeryClient: any,
   clientFilter: string | null,
@@ -324,7 +344,6 @@ async function executeListDocuments(
   
   if (error) {
     console.error('[knowledge-chat] vw_project_documents error:', error);
-    // Fallback to stg_docs_embedded
     return executeListDocumentsFallback(bakeryClient, clientFilter, limit);
   }
   
@@ -332,7 +351,6 @@ async function executeListDocuments(
   return data || [];
 }
 
-// Fallback if view is unavailable
 async function executeListDocumentsFallback(
   bakeryClient: any,
   clientFilter: string | null,
@@ -358,14 +376,10 @@ async function executeListDocumentsFallback(
   }));
 }
 
-/**
- * Read document content (from stg_chunks_embedded)
- */
 async function executeReadDocument(
   bakeryClient: any,
   documentName: string
 ): Promise<{ document: any; chunks: any[] } | null> {
-  // Find document
   const { data: docs, error: docError } = await bakeryClient
     .from('vw_project_documents')
     .select('item_id, file_name, tipo_documento, projeto, cliente, word_count')
@@ -373,13 +387,35 @@ async function executeReadDocument(
     .limit(1);
   
   if (docError || !docs?.length) {
-    console.log('[knowledge-chat] Document not found:', documentName);
-    return null;
+    // Fallback to stg_docs_embedded
+    const { data: fallbackDocs, error: fallbackError } = await bakeryClient
+      .from('stg_docs_embedded')
+      .select('item_id, file_name, tipo_documento, projeto_guess, cliente_guess, word_count')
+      .ilike('file_name', `%${documentName}%`)
+      .limit(1);
+    
+    if (fallbackError || !fallbackDocs?.length) {
+      console.log('[knowledge-chat] Document not found:', documentName);
+      return null;
+    }
+    
+    const doc = {
+      ...fallbackDocs[0],
+      projeto: fallbackDocs[0].projeto_guess,
+      cliente: fallbackDocs[0].cliente_guess,
+    };
+    
+    const { data: chunks } = await bakeryClient
+      .from('stg_chunks_embedded')
+      .select('chunk_index, text_chunk, clean_text, word_count')
+      .eq('item_id', doc.item_id)
+      .order('chunk_index', { ascending: true });
+    
+    return { document: doc, chunks: chunks || [] };
   }
   
   const doc = docs[0];
   
-  // Get chunks
   const { data: chunks, error: chunkError } = await bakeryClient
     .from('stg_chunks_embedded')
     .select('chunk_index, text_chunk, clean_text, word_count')
@@ -394,17 +430,18 @@ async function executeReadDocument(
   return { document: doc, chunks: chunks || [] };
 }
 
-/**
- * Semantic/Hybrid search using stg_chunks_embedded + RPC
- */
+// ============================================================================
+// HYBRID SEARCH WITH CHUNK ENRICHMENT (CRITICAL FIX)
+// ============================================================================
+
 async function executeHybridSearch(
   bakeryClient: any,
   query: string,
   openaiKey: string
-): Promise<any[]> {
+): Promise<EnrichedChunk[]> {
   console.log('[knowledge-chat] Starting hybrid search:', query.substring(0, 50));
   
-  // Generate embedding
+  // Step 1: Generate embedding
   const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
     method: 'POST',
     headers: {
@@ -424,47 +461,110 @@ async function executeHybridSearch(
   const embeddingData = await embeddingResponse.json();
   const embedding = embeddingData.data[0].embedding;
   
-  // Try hybrid search
+  let rawChunks: any[] = [];
+  
+  // Step 2: Try hybrid search RPC
   try {
     const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
       query_embedding: embedding,
       query_text: query,
-      match_threshold: 0.20,
-      match_count: 20,
+      match_threshold: 0.18, // Slightly lower for better recall
+      match_count: 30, // Get more, filter later
     });
     
     if (!error && data?.length) {
       console.log('[knowledge-chat] Hybrid search returned:', data.length);
-      return data;
+      rawChunks = data;
     }
   } catch (e) {
-    console.log('[knowledge-chat] Hybrid search failed, trying fallback');
+    console.log('[knowledge-chat] Hybrid search failed, trying vector search');
   }
   
-  // Fallback to vector search
-  try {
-    const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
-      query_embedding: embedding,
-      match_threshold: 0.20,
-      match_count: 20,
-    });
-    
-    if (!error && data?.length) {
-      return data;
+  // Step 3: Fallback to vector search
+  if (rawChunks.length === 0) {
+    try {
+      const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
+        query_embedding: embedding,
+        match_threshold: 0.18,
+        match_count: 30,
+      });
+      
+      if (!error && data?.length) {
+        console.log('[knowledge-chat] Vector search returned:', data.length);
+        rawChunks = data;
+      }
+    } catch (e) {
+      console.log('[knowledge-chat] Vector search failed');
     }
-  } catch (e) {
-    console.log('[knowledge-chat] Vector search failed');
   }
   
-  // Text search fallback
-  const keywords = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3).join(' ');
-  const { data } = await bakeryClient
-    .from('stg_chunks_embedded')
-    .select('id, item_id, chunk_index, text_chunk, clean_text')
-    .or(`text_chunk.ilike.%${keywords}%,clean_text.ilike.%${keywords}%`)
-    .limit(20);
+  // Step 4: Final fallback - direct query with text filter
+  if (rawChunks.length === 0) {
+    const keywords = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
+    if (keywords.length > 0) {
+      const searchTerm = keywords.join(' ');
+      const { data } = await bakeryClient
+        .from('stg_chunks_embedded')
+        .select('id, item_id, chunk_index, text_chunk, clean_text, word_count')
+        .or(`text_chunk.ilike.%${searchTerm}%,clean_text.ilike.%${searchTerm}%`)
+        .limit(30);
+      
+      if (data?.length) {
+        console.log('[knowledge-chat] Text search returned:', data.length);
+        rawChunks = data;
+      }
+    }
+  }
   
-  return data || [];
+  if (rawChunks.length === 0) {
+    return [];
+  }
+  
+  // Step 5: CRITICAL - Enrich chunks with parent document metadata
+  const uniqueItemIds = [...new Set(rawChunks.map(c => c.item_id))];
+  console.log('[knowledge-chat] Enriching', rawChunks.length, 'chunks from', uniqueItemIds.length, 'documents');
+  
+  // Fetch parent document metadata
+  const { data: parentDocs, error: parentError } = await bakeryClient
+    .from('stg_docs_embedded')
+    .select('item_id, file_name, cliente_guess, projeto_guess, tipo_documento')
+    .in('item_id', uniqueItemIds);
+  
+  if (parentError) {
+    console.error('[knowledge-chat] Parent docs fetch error:', parentError);
+  }
+  
+  // Create lookup map
+  const docMetadataMap = new Map<string, any>();
+  if (parentDocs) {
+    for (const doc of parentDocs) {
+      docMetadataMap.set(doc.item_id, doc);
+    }
+  }
+  
+  // Enrich chunks
+  const enrichedChunks: EnrichedChunk[] = rawChunks.map(chunk => {
+    const parentMeta = docMetadataMap.get(chunk.item_id) || {};
+    return {
+      id: chunk.id,
+      item_id: chunk.item_id,
+      chunk_index: chunk.chunk_index,
+      text_chunk: chunk.text_chunk,
+      clean_text: chunk.clean_text,
+      word_count: chunk.word_count,
+      similarity: chunk.similarity || chunk.vector_similarity || chunk.rrf_score,
+      // Enriched metadata
+      file_name: parentMeta.file_name || `Documento ${chunk.item_id?.substring(0, 8)}`,
+      cliente_guess: parentMeta.cliente_guess || '',
+      projeto_guess: parentMeta.projeto_guess || '',
+      tipo_documento: parentMeta.tipo_documento || '',
+    };
+  });
+  
+  // Sort by similarity descending, take top 15
+  return enrichedChunks
+    .sort((a, b) => (b.similarity || 0) - (a.similarity || 0))
+    .slice(0, 15);
 }
 
 // ============================================================================
@@ -558,8 +658,12 @@ Deno.serve(async (req) => {
 
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
+    // Load clients dynamically
+    const knownClients = await getKnownClients(bakeryClient);
+    const clientsRegex = buildClientsRegex(knownClients);
+
     // Detect intent
-    const intent = detectIntent(message, history);
+    const intent = detectIntent(message, history, clientsRegex);
     console.log('[knowledge-chat] Intent:', intent.type, intent.params);
 
     // Extract parameters
@@ -608,14 +712,12 @@ Deno.serve(async (req) => {
       }
 
       case 'list_projects': {
-        // For countOnly or showAll, fetch ALL projects
         const fetchLimit = (intent.params?.countOnly || intent.params?.showAll) ? 100 : limit;
         const projects = await executeListProjects(bakeryClient, fetchLimit);
         
         if (projects.length === 0) {
           context = 'Nenhum projeto encontrado.';
         } else if (intent.params?.countOnly) {
-          // Return directly for accurate count
           let directResponse = `Temos **${projects.length} projetos** na base.\n\nTop 5 com mais documentos:\n`;
           projects.slice(0, 5).forEach((p, i) => {
             directResponse += `${i + 1}. **${p.project}** - ${p.doc_count} docs\n`;
@@ -625,7 +727,6 @@ Deno.serve(async (req) => {
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           );
         } else if (intent.params?.showAll) {
-          // Return directly without LLM for full list
           let directResponse = `A base tem **${projects.length} projetos**:\n\n`;
           projects.forEach((p, i) => {
             directResponse += `${i + 1}. **${p.project}** - ${p.doc_count} docs\n`;
@@ -660,6 +761,7 @@ Deno.serve(async (req) => {
             
             context = `## ${document.file_name}\n`;
             context += `- Projeto: ${document.projeto || 'N/A'}\n`;
+            context += `- Cliente: ${document.cliente || 'N/A'}\n`;
             context += `- Tipo: ${document.tipo_documento || 'N/A'}\n\n`;
             context += `### Conteúdo:\n${truncated}`;
             
@@ -676,42 +778,52 @@ Deno.serve(async (req) => {
       case 'search':
       default: {
         if (intent.params?.isGreeting) {
-          context = 'O usuário está cumprimentando. Responda de forma amigável.';
+          context = 'O usuário está cumprimentando. Responda de forma amigável e pergunte como pode ajudar.';
           break;
         }
         
-        const results = await executeHybridSearch(bakeryClient, message, openaiKey);
+        const enrichedChunks = await executeHybridSearch(bakeryClient, message, openaiKey);
         
-        if (results.length === 0) {
-          context = 'Não encontrei informações relevantes.';
+        if (enrichedChunks.length === 0) {
+          context = 'Não encontrei informações relevantes na base de conhecimento.';
         } else {
-          const docMap = new Map<string, { doc: any; chunks: any[] }>();
-          for (const r of results) {
-            const key = r.item_id || r.id;
-            if (!docMap.has(key)) docMap.set(key, { doc: r, chunks: [] });
-            docMap.get(key)!.chunks.push(r);
+          // Group by document
+          const docGroups = new Map<string, EnrichedChunk[]>();
+          for (const chunk of enrichedChunks) {
+            const key = chunk.item_id;
+            if (!docGroups.has(key)) docGroups.set(key, []);
+            docGroups.get(key)!.push(chunk);
           }
           
-          context = `Encontrei ${results.length} trechos em ${docMap.size} documentos:\n\n`;
+          context = `Encontrei ${enrichedChunks.length} trechos relevantes em ${docGroups.size} documentos:\n\n`;
           
-          let i = 1;
-          for (const [, { doc, chunks }] of docMap) {
-            if (i > 5) break;
-            const docName = doc.file_name || `Documento ${i}`;
-            context += `### ${docName}\n`;
-            context += `Projeto: ${doc.projeto_guess || 'N/A'}\n\n`;
+          let docIndex = 1;
+          for (const [itemId, chunks] of docGroups) {
+            if (docIndex > 5) break; // Limit to 5 docs for context
             
-            chunks.slice(0, 2).forEach(c => {
-              const text = (c.text_chunk || c.clean_text || '').substring(0, 400);
-              context += `> ${text}...\n\n`;
+            const firstChunk = chunks[0];
+            const docName = firstChunk.file_name || `Documento ${docIndex}`;
+            const project = firstChunk.projeto_guess || 'N/A';
+            const client = firstChunk.cliente_guess || 'N/A';
+            
+            context += `### ${docName}\n`;
+            context += `📁 Projeto: ${project} | 👤 Cliente: ${client}\n\n`;
+            
+            // Include top 2 chunks per document
+            chunks.slice(0, 2).forEach(chunk => {
+              const text = (chunk.text_chunk || chunk.clean_text || '').substring(0, 500);
+              const similarity = chunk.similarity ? ` (${Math.round(chunk.similarity * 100)}%)` : '';
+              context += `> ${text}...${similarity}\n\n`;
             });
             
             sources.push({
               fileName: docName,
-              project: doc.projeto_guess || '',
-              similarity: doc.similarity,
+              project: project,
+              client: client,
+              similarity: firstChunk.similarity,
             });
-            i++;
+            
+            docIndex++;
           }
         }
         break;
