@@ -57,7 +57,7 @@ export function KnowledgeChatProjectList({
       }
     } catch (err) {
       console.error('Failed to load projects:', err);
-      setError('Falha ao carregar projetos');
+      setError('Failed to load projects');
     } finally {
       setIsLoading(false);
     }
@@ -81,7 +81,7 @@ export function KnowledgeChatProjectList({
         <div className="p-3 border-b border-border/50">
           <div className="flex items-center gap-2 mb-3">
             <Building2 className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold text-sm">Projetos</h3>
+            <h3 className="font-semibold text-sm">Projects</h3>
             <Badge variant="secondary" className="ml-auto text-xs">
               {projects.length}
             </Badge>
@@ -91,7 +91,7 @@ export function KnowledgeChatProjectList({
           <div className="relative">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              placeholder="Buscar..."
+              placeholder="Search..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="h-8 pl-7 text-xs"
@@ -109,7 +109,7 @@ export function KnowledgeChatProjectList({
               onClick={() => onSelectProject(null)}
             >
               <X className="h-3.5 w-3.5 mr-2" />
-              Limpar filtro
+              Clear filter
             </Button>
           </div>
         )}
@@ -127,12 +127,12 @@ export function KnowledgeChatProjectList({
               <div className="text-sm text-muted-foreground text-center py-4">
                 {error}
                 <Button variant="link" size="sm" onClick={loadProjects} className="block mx-auto mt-2">
-                  Tentar novamente
+                  Try again
                 </Button>
               </div>
             ) : filteredProjects.length === 0 ? (
               <div className="text-sm text-muted-foreground text-center py-4">
-                Nenhum projeto encontrado
+                No projects found
               </div>
             ) : (
               filteredProjects.map((project) => (
@@ -165,7 +165,7 @@ export function KnowledgeChatProjectList({
                       size="icon"
                       className="h-6 w-6"
                       onClick={(e) => handleOpenDocuments(e, project)}
-                      title="Ver documentos"
+                      title="View documents"
                     >
                       <Eye className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
                     </Button>
