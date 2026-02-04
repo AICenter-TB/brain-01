@@ -56,11 +56,11 @@ serve(async (req) => {
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
     // ========================================
-    // Agregação direta em stg_docs_embedded (sem usar views)
+    // Usar stg_docs_minimalista_embedded (tabela leve, sem embeddings)
     // ========================================
     let projects: ProjectCatalogEntry[] = [];
 
-    console.log('[bakery-catalog] Executando query paginada em stg_docs_embedded...');
+    console.log('[bakery-catalog] Executando query paginada em stg_docs_minimalista_embedded...');
     
     // Paginação para evitar limite de 1000 rows do Supabase
     const allDocs: any[] = [];
@@ -69,7 +69,7 @@ serve(async (req) => {
     
     while (true) {
       const { data: batch, error: batchError } = await bakeryClient
-        .from('stg_docs_embedded')
+        .from('stg_docs_minimalista_embedded')
         .select('projeto_guess, cliente_guess, tipo_documento, word_count')
         .range(offset, offset + pageSize - 1);
       
@@ -134,7 +134,7 @@ serve(async (req) => {
     // PASSO 3: Calcular estatísticas gerais
     // ========================================
     const { count: totalDocuments } = await bakeryClient
-      .from('stg_docs_embedded')
+      .from('stg_docs_minimalista_embedded')
       .select('*', { count: 'exact', head: true });
 
     const { count: totalChunks } = await bakeryClient
