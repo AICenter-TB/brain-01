@@ -363,46 +363,101 @@ const results = await searchSimilarProjects("inovação educacional", 5);
 
 O projeto Brain também integra com uma **base de conhecimento externa** chamada "The Bakery" (projeto Supabase: `iihemzdmqzerxrpgasdj`).
 
-### Tabelas Existentes
+### ✅ Schema Verificado (2026-02-04)
 
-| Tabela | Propósito | Embeddings |
-|--------|-----------|------------|
-| `stg_docs_embedded` | Documentos completos com embeddings para RAG | ✅ Sim |
-| `stg_chunks_embedded` | Chunks/fragmentos de documentos para busca precisa | ✅ Sim |
-| `stg_docs_minimalista_embedded` | **Metadados leves** (sem embeddings) para listagens rápidas | ❌ Não |
+#### Tabela: `stg_docs_embedded` (~6,582 registros)
+**USAR PARA: Contagens, Listagens, Metadados de Documentos**
 
-### Uso Correto das Tabelas
+| Coluna | Tipo | Descrição |
+|--------|------|-----------|
+| `item_id` | text | ID primário do documento (SharePoint) |
+| `file_name` | text | Nome original do arquivo |
+| `file_ext` | text | Extensão (.pdf, .pptx, etc.) |
+| `path_full` | text | Caminho completo no SharePoint |
+| `path_lv1`, `path_lv2`, `path_lv3` | text | Níveis de caminho (nullable) |
+| `tipo_documento` | text | Tipo (apresentacao, planilha, etc.) |
+| `escopo` | text | Escopo (case, template, etc.) |
+| `cliente_guess` | text | **Nome do cliente inferido** |
+| `projeto_guess` | text | **Nome do projeto inferido** |
+| `tags` | text[] | Tags (nullable) |
+| `is_template` | boolean | É template (nullable) |
+| `word_count` | int | Contagem de palavras (nullable) |
+| `created_at` | timestamp | Data de criação (nullable) |
 
-```
-Listagem/Catálogo → stg_docs_minimalista_embedded (leve, rápido)
-Busca RAG/Semântica → stg_chunks_embedded + hybrid_search_chunks
-Leitura Completa → stg_docs_embedded (JOIN com chunks)
-```
+#### Tabela: `stg_chunks_embedded` (~57,260 registros)
+**USAR PARA: RAG/Busca Semântica, Recuperação de Conteúdo**
 
-### ⚠️ IMPORTANTE: Views Inexistentes
+| Coluna | Tipo | Descrição |
+|--------|------|-----------|
+| `id` | int | ID do chunk |
+| `item_id` | text | ID do documento pai |
+| `drive_id` | text | ID do drive |
+| `chunk_id` | uuid | Identificador único do chunk |
+| `chunk_index` | int | Ordem do chunk no documento |
+| `char_start` | int | Posição inicial do caractere |
+| `char_end` | int | Posição final do caractere |
+| `text_chunk` | text | Chunk de texto original |
+| `clean_text` | text | Texto limpo (sem formatação) |
+| `content` | text | Conteúdo completo (pode ser null) |
+| `word_count` | int | Palavras no chunk |
+| `token_count_approx` | int | Contagem aproximada de tokens |
+| `metadata` | jsonb | Metadados extras |
+| `embedding` | vector(1536) | Embedding OpenAI |
+| `embedding_json` | jsonb | Embedding em formato JSON |
+| `embed_model` | text | Modelo usado |
+| `embed_run_id` | text | ID da execução do embedding |
+| `embedded_at` | timestamp | Data do embedding |
+| `created_at` | timestamp | Data de criação |
 
-As seguintes views **NÃO EXISTEM** no banco externo e **NÃO devem ser referenciadas**:
+#### Tabela: `stg_docs_minimalista_embedded` (~6,582 registros)
+**USAR PARA: OPERAÇÕES LEVES APENAS (campos limitados)**
 
-- ❌ `vw_project_catalog` - Nunca foi criada
-- ❌ `vw_project_documents` - Nunca foi criada
+| Coluna | Tipo | Descrição |
+|--------|------|-----------|
+| `id` | int | ID |
+| `item_id` | text | ID do documento |
+| `file_name` | text | Nome do arquivo |
+| `projeto` | text | **Nome do projeto (NÃO projeto_guess!)** |
+| `created_at` | timestamp | Data |
+| `embed_text` | text | Resumo do texto embedado |
+| `embedding` | vector | Embedding |
 
-**Usar sempre consultas diretas às tabelas base.**
+⚠️ **ATENÇÃO**: `stg_docs_minimalista_embedded` **NÃO TEM** as colunas `cliente_guess` ou `projeto_guess`!
+Use `stg_docs_embedded` para metadados completos.
+
+### Estratégia de Roteamento de Dados
+
+| Operação | Tabela | Motivo |
+|----------|--------|--------|
+| Contagem de documentos | `stg_docs_embedded` | Tem `projeto_guess`, `cliente_guess` |
+| Listagem de projetos | `stg_docs_embedded` + paginação | Tem metadados completos |
+| Inventário de documentos | `stg_docs_embedded` | Tem todos os campos |
+| Busca semântica/RAG | `stg_chunks_embedded` | Tem embeddings |
+| Leitura de conteúdo | `stg_chunks_embedded` JOIN `stg_docs_embedded` | Chunks + metadados |
+
+### ⚠️ Views Inexistentes (Ghost References)
+
+Estas views **NÃO EXISTEM** - **NÃO** as referencie:
+- ❌ `vw_project_catalog`
+- ❌ `vw_project_documents`
+
+**Sempre usar consultas diretas às tabelas base.**
+
+### Funções RPC Disponíveis
+
+| Função | Propósito |
+|--------|-----------|
+| `hybrid_search_chunks` | Busca híbrida (vetorial + textual) com RRF scoring |
+| `match_bakery_chunks` | Busca vetorial simples |
 
 ### Edge Functions do Bakery
 
 | Função | Propósito |
 |--------|-----------|
 | `knowledge-chat` | Chat conversacional com RAG sobre a base Bakery |
-| `bakery-catalog` | Listagem de projetos/clientes (usa `stg_docs_minimalista_embedded`) |
+| `bakery-catalog` | Listagem de projetos/clientes |
 | `bakery-documents` | Operações CRUD e diagnósticos |
 | `bakery-search` | Busca vetorial híbrida (RRF) |
-
-### Funções RPC no Banco Externo
-
-| Função | Propósito |
-|--------|-----------|
-| `hybrid_search_chunks` | Busca híbrida (vetorial + textual) com RRF scoring |
-| `match_bakery_chunks` | Busca vetorial simples |
 
 ---
 

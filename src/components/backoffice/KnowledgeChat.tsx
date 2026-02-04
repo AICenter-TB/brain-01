@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, FileText, Loader2, Sparkles } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Send, Bot, User, FileText, Loader2, Sparkles, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FormattedText } from '@/components/FormattedText';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 
 interface ChatMessage {
   id: string;
@@ -31,8 +32,12 @@ export function KnowledgeChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -45,6 +50,99 @@ export function KnowledgeChat() {
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Audio recording functions
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        }
+      });
+
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm'
+      });
+
+      chunksRef.current = [];
+      mediaRecorderRef.current = mediaRecorder;
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        await transcribeAudio(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start(250);
+      setIsRecording(true);
+      toast.info('Gravando áudio...', { duration: 2000 });
+
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      toast.error('Não foi possível acessar o microfone. Verifique as permissões.');
+    }
+  }, []);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      setIsTranscribing(true);
+    }
+  }, [isRecording]);
+
+  const transcribeAudio = async (audioBlob: Blob) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64Audio = (reader.result as string).split(',')[1];
+
+        const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+          body: { audio: base64Audio }
+        });
+
+        if (error) throw error;
+
+        if (data.text && data.text.trim()) {
+          setInput(prev => prev ? `${prev} ${data.text}` : data.text);
+          toast.success('Áudio transcrito!');
+          inputRef.current?.focus();
+        } else {
+          toast.warning('Não foi possível transcrever o áudio. Tente falar mais claramente.');
+        }
+
+        setIsTranscribing(false);
+      };
+
+      reader.onerror = () => {
+        throw new Error('Erro ao processar áudio');
+      };
+
+      reader.readAsDataURL(audioBlob);
+
+    } catch (error: any) {
+      console.error('Error transcribing audio:', error);
+      toast.error(error.message || 'Erro ao transcrever áudio');
+      setIsTranscribing(false);
+    }
+  };
+
+  const handleToggleRecording = useCallback(() => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  }, [isRecording, stopRecording, startRecording]);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -266,15 +364,36 @@ export function KnowledgeChat() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Digite sua pergunta..."
+              placeholder={isRecording ? "Gravando... Clique em STOP para finalizar" : "Digite sua pergunta ou use o microfone..."}
               className="min-h-[48px] max-h-[200px] resize-none"
-              disabled={isLoading}
+              disabled={isLoading || isRecording}
             />
+            
+            {/* Microphone Button */}
+            <Button
+              type="button"
+              variant={isRecording ? "destructive" : "outline"}
+              size="icon"
+              className="h-12 w-12 flex-shrink-0"
+              onClick={handleToggleRecording}
+              disabled={isLoading || isTranscribing}
+              title={isRecording ? "Parar gravação" : "Gravar áudio"}
+            >
+              {isTranscribing ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : isRecording ? (
+                <MicOff className="h-5 w-5" />
+              ) : (
+                <Mic className="h-5 w-5" />
+              )}
+            </Button>
+            
+            {/* Send Button */}
             <Button
               type="submit"
               size="icon"
               className="h-12 w-12 flex-shrink-0"
-              disabled={!input.trim() || isLoading}
+              disabled={!input.trim() || isLoading || isRecording}
             >
               {isLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -284,7 +403,12 @@ export function KnowledgeChat() {
             </Button>
           </form>
           <p className="text-xs text-muted-foreground mt-2 text-center">
-            Pressione Enter para enviar, Shift+Enter para nova linha
+            {isRecording 
+              ? "🔴 Gravando... Clique no botão para parar"
+              : isTranscribing 
+                ? "Transcrevendo áudio..."
+                : "Pressione Enter para enviar, Shift+Enter para nova linha, ou use o microfone 🎤"
+            }
           </p>
         </div>
       </CardContent>
