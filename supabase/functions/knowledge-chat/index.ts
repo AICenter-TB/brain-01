@@ -131,11 +131,12 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
     new RegExp(`total\\s+(?:de\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${clientsRegex})`, 'i'),
     new RegExp(`quantos?\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
     // Referential patterns (using pronouns like "desses", "esses", "deles")
+    new RegExp(`quantos?\\s+(?:desses?|esses?|deles?|delas?)\\s+(?:são|é|tem|pertencem?)\\s+(?:da?|do?|à|ao?)\\s*(?:projeto|cliente)?\\s*(${clientsRegex})`, 'i'),
     new RegExp(`quantos?\\s+(?:desses?|esses?|deles?|delas?)\\s+(?:são|é|tem|pertencem?)\\s+(?:da?|do?|à|ao?)\\s*(${clientsRegex})`, 'i'),
-    new RegExp(`quantos?\\s+(?:da?|do?|à|ao?)\\s*(${clientsRegex})`, 'i'),
-    new RegExp(`(?:da?|do?)\\s*(${clientsRegex})\\s+(?:tem|são|possui)\\s+quantos?`, 'i'),
-    // Simple: "e da vale?", "da natura?"
-    new RegExp(`^(?:e\\s+)?(?:da?|do?|à|ao?)\\s*(${clientsRegex})\\??$`, 'i'),
+    new RegExp(`quantos?\\s+(?:da?|do?|à|ao?)\\s*(?:projeto|cliente)?\\s*(${clientsRegex})`, 'i'),
+    new RegExp(`(?:da?|do?)\\s*(?:projeto|cliente)?\\s*(${clientsRegex})\\s+(?:tem|são|possui)\\s+quantos?`, 'i'),
+    // Simple: "e da vale?", "da natura?", "do projeto X?"
+    new RegExp(`^(?:e\\s+)?(?:da?|do?|à|ao?)\\s*(?:projeto|cliente)?\\s*(${clientsRegex})\\??$`, 'i'),
   ];
   
   for (const pattern of clientCountPatterns) {
