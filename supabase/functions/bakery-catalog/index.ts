@@ -142,12 +142,12 @@ serve(async (req) => {
       console.log('[bakery-catalog] Listando documentos do projeto:', projectFilter);
       
       // Busca paginada para superar limite de 1000 rows do Supabase
+      // SEM LIMITE ARTIFICIAL - RAG bases podem ter milhares de documentos
       const allDocuments: any[] = [];
       const pageSize = 1000;
       let offset = 0;
-      const maxDocs = limit || 5000; // Safety limit
       
-      while (allDocuments.length < maxDocs) {
+      while (true) {
         // Tenta usar a view otimizada primeiro
         const { data, error } = await bakeryClient
           .from('vw_project_documents')
@@ -163,7 +163,7 @@ serve(async (req) => {
           const fallbackDocs: any[] = [];
           let fallbackOffset = 0;
           
-          while (fallbackDocs.length < maxDocs) {
+          while (true) {
             const { data: fallbackData, error: fallbackError } = await bakeryClient
               .from('stg_docs_embedded')
               .select('item_id, file_name, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
