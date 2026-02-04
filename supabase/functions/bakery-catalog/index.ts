@@ -127,6 +127,7 @@ serve(async (req) => {
 
     // ========================================
     // ACTION: list_project_documents - Lista documentos de um projeto específico
+    // Utiliza paginação para buscar TODOS os documentos (sem limite de 1000 rows)
     // ========================================
     if (action === 'list_project_documents') {
       const projectFilter = body.project;
@@ -140,52 +141,78 @@ serve(async (req) => {
       
       console.log('[bakery-catalog] Listando documentos do projeto:', projectFilter);
       
-      // Tenta usar a view otimizada primeiro
-      const { data, error } = await bakeryClient
-        .from('vw_project_documents')
-        .select('item_id, file_name, tipo_documento, cliente, projeto, word_count, data_formatada')
-        .or(`projeto.ilike.%${projectFilter}%,cliente.ilike.%${projectFilter}%`)
-        .order('file_name', { ascending: true })
-        .limit(limit);
+      // Busca paginada para superar limite de 1000 rows do Supabase
+      const allDocuments: any[] = [];
+      const pageSize = 1000;
+      let offset = 0;
+      const maxDocs = limit || 5000; // Safety limit
       
-      if (error) {
-        console.log('[bakery-catalog] vw_project_documents error, usando fallback:', error.message);
-        
-        // Fallback para stg_docs_embedded
-        const { data: fallbackData, error: fallbackError } = await bakeryClient
-          .from('stg_docs_embedded')
-          .select('item_id, file_name, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
-          .or(`projeto_guess.ilike.%${projectFilter}%,cliente_guess.ilike.%${projectFilter}%`)
+      while (allDocuments.length < maxDocs) {
+        // Tenta usar a view otimizada primeiro
+        const { data, error } = await bakeryClient
+          .from('vw_project_documents')
+          .select('item_id, file_name, tipo_documento, cliente, projeto, word_count, data_formatada')
+          .or(`projeto.ilike.%${projectFilter}%,cliente.ilike.%${projectFilter}%`)
           .order('file_name', { ascending: true })
-          .limit(limit);
+          .range(offset, offset + pageSize - 1);
         
-        if (fallbackError) {
+        if (error) {
+          console.log('[bakery-catalog] vw_project_documents error, usando fallback:', error.message);
+          
+          // Fallback para stg_docs_embedded com paginação
+          const fallbackDocs: any[] = [];
+          let fallbackOffset = 0;
+          
+          while (fallbackDocs.length < maxDocs) {
+            const { data: fallbackData, error: fallbackError } = await bakeryClient
+              .from('stg_docs_embedded')
+              .select('item_id, file_name, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
+              .or(`projeto_guess.ilike.%${projectFilter}%,cliente_guess.ilike.%${projectFilter}%`)
+              .order('file_name', { ascending: true })
+              .range(fallbackOffset, fallbackOffset + pageSize - 1);
+            
+            if (fallbackError) {
+              return new Response(
+                JSON.stringify({ success: false, error: fallbackError.message }),
+                { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+              );
+            }
+            
+            if (!fallbackData || fallbackData.length === 0) break;
+            fallbackDocs.push(...fallbackData);
+            if (fallbackData.length < pageSize) break;
+            fallbackOffset += pageSize;
+          }
+          
+          const documents = fallbackDocs.map(doc => ({
+            item_id: doc.item_id,
+            file_name: doc.file_name,
+            tipo_documento: doc.tipo_documento,
+            cliente: doc.cliente_guess,
+            projeto: doc.projeto_guess,
+            word_count: doc.word_count,
+            data_formatada: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : null,
+          }));
+          
+          console.log('[bakery-catalog] Retornando', documents.length, 'documentos via fallback');
+          
           return new Response(
-            JSON.stringify({ success: false, error: fallbackError.message }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            JSON.stringify({ success: true, documents, total: documents.length }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           );
         }
         
-        const documents = (fallbackData || []).map(doc => ({
-          item_id: doc.item_id,
-          file_name: doc.file_name,
-          tipo_documento: doc.tipo_documento,
-          cliente: doc.cliente_guess,
-          projeto: doc.projeto_guess,
-          word_count: doc.word_count,
-          data_formatada: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : null,
-        }));
-        
-        return new Response(
-          JSON.stringify({ success: true, documents }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        if (!data || data.length === 0) break;
+        allDocuments.push(...data);
+        console.log('[bakery-catalog] Batch:', data.length, 'Total:', allDocuments.length);
+        if (data.length < pageSize) break;
+        offset += pageSize;
       }
       
-      console.log('[bakery-catalog] Retornando', data?.length, 'documentos do projeto');
+      console.log('[bakery-catalog] Retornando', allDocuments.length, 'documentos do projeto');
       
       return new Response(
-        JSON.stringify({ success: true, documents: data || [] }),
+        JSON.stringify({ success: true, documents: allDocuments, total: allDocuments.length }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
