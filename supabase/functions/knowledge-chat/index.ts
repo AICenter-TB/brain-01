@@ -94,10 +94,23 @@ function detectIntent(query: string, history: ChatMessage[] = []): Intent {
     return { type: 'list_projects', confidence: 0.95, params: { countOnly: 'true' } };
   }
   
-  // Count documents for specific CLIENT - "A Vale tem quantos docs?", "Quantos da Natura?"
-  const clientCountMatch = q.match(/(?:^a?\s*)?(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson)[\s,]*(?:tem\s+)?quantos?|quantos?\s+(?:docs?|documentos?|arquivos?)\s+(?:da?|do?|tem)\s+(natura|heineken|vale|suzano|nuclea|hbsa|l'oréal|loreal|suvinil|holcim|foresea|ucb\s*pharma|johnson)/i);
+  // Count documents for specific CLIENT - "A Vale tem quantos docs?", "Quantos da Natura?", "quantos documentos a Vale tem"
+  // Lista extensa de clientes conhecidos
+  const knownClients = 'natura|heineken|vale|suzano|nuclea|hbsa|l\'oréal|loreal|suvinil|holcim|foresea|ucb\\s*pharma|johnson|fleury|mondelez|renner|syngenta|neoenergia|nexa|tecnored|santander|ifood|unilever|oxiteno';
+  
+  // Padrão 1: "A Vale tem quantos docs?"
+  const clientPattern1 = new RegExp(`(?:^a?\\s*)?(${knownClients})[\\s,]*(?:tem\\s+)?quantos?`, 'i');
+  // Padrão 2: "Quantos docs da Natura?"
+  const clientPattern2 = new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?|tem)\\s+(${knownClients})`, 'i');
+  // Padrão 3: "quantos documentos a Vale tem" - NOVO
+  const clientPattern3 = new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${knownClients})\\s+tem`, 'i');
+  // Padrão 4: "liste quantos docs a Vale tem"
+  const clientPattern4 = new RegExp(`(?:liste|mostre|traga).*quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${knownClients})`, 'i');
+  
+  const clientCountMatch = q.match(clientPattern1) || q.match(clientPattern2) || q.match(clientPattern3) || q.match(clientPattern4);
   if (clientCountMatch) {
-    const clientName = clientCountMatch[1] || clientCountMatch[2];
+    const clientName = clientCountMatch[1];
+    console.log('[knowledge-chat] Detected client count request for:', clientName);
     return { type: 'count', confidence: 0.95, params: { clientFilter: clientName } };
   }
   
