@@ -66,7 +66,7 @@ export function ProjectDocumentsModal({
       }
     } catch (err) {
       console.error('Failed to load documents:', err);
-      setError('Falha ao carregar documentos');
+      setError('Failed to load documents');
     } finally {
       setIsLoading(false);
     }
@@ -102,10 +102,10 @@ export function ProjectDocumentsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
-            Documentos: {projectName}
+            Documents: {projectName}
           </DialogTitle>
           {clientName && clientName !== projectName && (
-            <p className="text-sm text-muted-foreground">Cliente: {clientName}</p>
+            <p className="text-sm text-muted-foreground">Client: {clientName}</p>
           )}
         </DialogHeader>
 
@@ -113,7 +113,7 @@ export function ProjectDocumentsModal({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar documento..."
+            placeholder="Search document..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-9"
@@ -124,7 +124,7 @@ export function ProjectDocumentsModal({
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <span className="flex items-center gap-1">
             <Hash className="h-3.5 w-3.5" />
-            {filteredDocuments.length} documento{filteredDocuments.length !== 1 ? 's' : ''}
+            {filteredDocuments.length} document{filteredDocuments.length !== 1 ? 's' : ''}
           </span>
         </div>
 
@@ -143,7 +143,7 @@ export function ProjectDocumentsModal({
           ) : filteredDocuments.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p>Nenhum documento encontrado</p>
+              <p>No documents found</p>
             </div>
           ) : (
             <div className="space-y-2 pb-4">
@@ -177,7 +177,7 @@ export function ProjectDocumentsModal({
                           </span>
                         )}
                         {doc.word_count > 0 && (
-                          <span>{doc.word_count.toLocaleString()} palavras</span>
+                          <span>{doc.word_count.toLocaleString()} words</span>
                         )}
                       </div>
                     </div>

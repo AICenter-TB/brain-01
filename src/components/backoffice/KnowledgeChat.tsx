@@ -96,7 +96,7 @@ export function KnowledgeChat() {
 
     } catch (error) {
       console.error('Error starting recording:', error);
-      toast.error('Não foi possível acessar o microfone. Verifique as permissões.');
+      toast.error('Could not access microphone. Please check permissions.');
     }
   }, []);
 
@@ -129,14 +129,14 @@ export function KnowledgeChat() {
       };
 
       reader.onerror = () => {
-        throw new Error('Erro ao processar áudio');
+        throw new Error('Error processing audio');
       };
 
       reader.readAsDataURL(audioBlob);
 
     } catch (error: any) {
       console.error('Error transcribing audio:', error);
-      toast.error(error.message || 'Erro ao transcrever áudio');
+      toast.error(error.message || 'Error transcribing audio');
       setIsTranscribing(false);
     }
   };
@@ -206,13 +206,13 @@ export function KnowledgeChat() {
 
     } catch (error) {
       console.error('Chat error:', error);
-      toast.error('Erro ao processar mensagem. Tente novamente.');
+      toast.error('Error processing message. Please try again.');
       
       // Add error message
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Desculpe, ocorreu um erro ao processar sua solicitação. Por favor, tente novamente.',
+        content: 'Sorry, an error occurred while processing your request. Please try again.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -251,7 +251,7 @@ export function KnowledgeChat() {
                 Knowledge Base Chat
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Converse naturalmente com sua base de documentos
+                Naturally chat with your document knowledge base
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -267,7 +267,7 @@ export function KnowledgeChat() {
                 onClick={() => setShowProjectList(!showProjectList)}
                 className="h-8"
               >
-                {showProjectList ? 'Ocultar projetos' : 'Mostrar projetos'}
+                {showProjectList ? 'Hide projects' : 'Show projects'}
               </Button>
             </div>
           </div>
@@ -283,20 +283,20 @@ export function KnowledgeChat() {
                 </div>
                 <div className="space-y-2 max-w-md">
                   <h3 className="font-semibold text-foreground">
-                    Olá! Como posso ajudar?
+                    Hello! How can I help you?
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     {selectedProject 
-                      ? `Pesquisando em: ${selectedProject}` 
-                      : 'Pergunte sobre documentos, projetos, ou busque informações específicas na base.'
+                      ? `Searching in: ${selectedProject}` 
+                      : 'Ask about documents, projects, or search for specific information in the knowledge base.'
                     }
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 justify-center mt-4">
                   {[
-                    'Quantos documentos tem na base?',
-                    'Liste projetos disponíveis',
-                    'O que falam sobre inovação?',
+                    'How many documents are in the base?',
+                    'List available projects',
+                    'What do they say about innovation?',
                   ].map((suggestion) => (
                     <Button
                       key={suggestion}
@@ -346,7 +346,7 @@ export function KnowledgeChat() {
                       {/* Sources */}
                       {message.sources && message.sources.length > 0 && (
                         <div className="mt-3 pt-3 border-t border-border/50">
-                          <p className="text-xs text-muted-foreground mb-2">Fontes:</p>
+                          <p className="text-xs text-muted-foreground mb-2">Sources:</p>
                           <div className="flex flex-wrap gap-1.5">
                             {message.sources.slice(0, 5).map((source, i) => (
                               <Badge
@@ -365,7 +365,7 @@ export function KnowledgeChat() {
                             ))}
                             {message.sources.length > 5 && (
                               <Badge variant="outline" className="text-xs">
-                                +{message.sources.length - 5} mais
+                                +{message.sources.length - 5} more
                               </Badge>
                             )}
                           </div>
@@ -391,7 +391,7 @@ export function KnowledgeChat() {
                       <div className="flex items-center gap-2">
                         <Loader2 className="h-4 w-4 animate-spin text-primary" />
                         <span className="text-sm text-muted-foreground">
-                          {selectedProject ? `Pesquisando em ${selectedProject}...` : 'Pesquisando...'}
+                          {selectedProject ? `Searching in ${selectedProject}...` : 'Searching...'}
                         </span>
                       </div>
                     </div>
@@ -412,7 +412,7 @@ export function KnowledgeChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={isRecording ? "Gravando... Clique em STOP para finalizar" : "Digite sua pergunta ou use o microfone..."}
+                placeholder={isRecording ? "Recording... Click STOP to finish" : "Type your question or use the microphone..."}
                 className="min-h-[48px] max-h-[200px] resize-none"
                 disabled={isLoading || isRecording}
               />
@@ -425,7 +425,7 @@ export function KnowledgeChat() {
                 className="h-12 w-12 flex-shrink-0"
                 onClick={handleToggleRecording}
                 disabled={isLoading || isTranscribing}
-                title={isRecording ? "Parar gravação" : "Gravar áudio"}
+                title={isRecording ? "Stop recording" : "Record audio"}
               >
                 {isTranscribing ? (
                   <Loader2 className="h-5 w-5 animate-spin" />
@@ -452,10 +452,10 @@ export function KnowledgeChat() {
             </form>
             <p className="text-xs text-muted-foreground mt-2 text-center">
               {isRecording 
-                ? "🔴 Gravando... Clique no botão para parar"
+                ? "🔴 Recording... Click the button to stop"
                 : isTranscribing 
-                  ? "Transcrevendo áudio..."
-                  : "Pressione Enter para enviar, Shift+Enter para nova linha, ou use o microfone 🎤"
+                  ? "Transcribing audio..."
+                  : "Press Enter to send, Shift+Enter for new line, or use the microphone 🎤"
               }
             </p>
           </div>
