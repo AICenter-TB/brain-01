@@ -952,7 +952,13 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { message, history = [], projectFilter = null } = await req.json();
+    const { 
+      message, 
+      history = [], 
+      projectFilter = null,
+      documentIds = null,  // NEW: Array of specific item_ids to search within
+      documentNames = null // NEW: Array of document names for context
+    } = await req.json();
     
     if (!message) {
       return new Response(
@@ -961,7 +967,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    console.log('[knowledge-chat] Message:', message.substring(0, 100), '| Project Filter:', projectFilter);
+    const hasDocumentFocus = documentIds && Array.isArray(documentIds) && documentIds.length > 0;
+    console.log('[knowledge-chat] Message:', message.substring(0, 100), '| Project Filter:', projectFilter, '| Document IDs:', hasDocumentFocus ? documentIds.length : 0);
 
     // Initialize clients
     const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
@@ -973,6 +980,94 @@ Deno.serve(async (req) => {
     }
 
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
+
+    // =====================================================================
+    // FOCUSED DOCUMENT SEARCH - When user selects specific documents
+    // =====================================================================
+    if (hasDocumentFocus) {
+      console.log('[knowledge-chat] Using FOCUSED DOCUMENT SEARCH for', documentIds.length, 'documents');
+      
+      // Fetch all chunks from the selected documents
+      const { data: focusedChunks, error: focusedError } = await bakeryClient
+        .from('stg_chunks_embedded')
+        .select('id, item_id, chunk_index, text_chunk, clean_text, word_count')
+        .in('item_id', documentIds)
+        .order('item_id')
+        .order('chunk_index');
+      
+      if (focusedError) {
+        console.error('[knowledge-chat] Focused chunks fetch error:', focusedError);
+        throw new Error('Failed to fetch document content');
+      }
+      
+      console.log('[knowledge-chat] Fetched', focusedChunks?.length || 0, 'chunks from selected documents');
+      
+      // Enrich with document metadata
+      const { data: parentDocs } = await bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id, file_name, cliente_guess, projeto_guess, tipo_documento')
+        .in('item_id', documentIds);
+      
+      const docMetaMap = new Map<string, any>();
+      if (parentDocs) {
+        for (const doc of parentDocs) {
+          docMetaMap.set(doc.item_id, doc);
+        }
+      }
+      
+      // Build comprehensive context from selected documents
+      let documentContext = `## DOCUMENTOS SELECIONADOS PELO USUÁRIO (${documentIds.length} documentos)\n\n`;
+      
+      // Group chunks by document
+      const chunksByDoc = new Map<string, any[]>();
+      for (const chunk of focusedChunks || []) {
+        if (!chunksByDoc.has(chunk.item_id)) {
+          chunksByDoc.set(chunk.item_id, []);
+        }
+        chunksByDoc.get(chunk.item_id)!.push(chunk);
+      }
+      
+      // Build context per document
+      const docSources: DocumentSource[] = [];
+      for (const [itemId, chunks] of chunksByDoc) {
+        const meta = docMetaMap.get(itemId);
+        const fileName = meta?.file_name || `Documento ${itemId.substring(0, 8)}`;
+        const project = meta?.projeto_guess || '';
+        const client = meta?.cliente_guess || '';
+        
+        documentContext += `### Documento: "${fileName}"\n`;
+        if (project) documentContext += `Projeto: ${project}\n`;
+        if (client) documentContext += `Cliente: ${client}\n`;
+        documentContext += `\n`;
+        
+        // Add chunk content
+        for (const chunk of chunks) {
+          const text = chunk.clean_text || chunk.text_chunk || '';
+          if (text.trim()) {
+            documentContext += text + '\n\n';
+          }
+        }
+        documentContext += '---\n\n';
+        
+        docSources.push({ fileName, project, client });
+      }
+      
+      // Generate response using LLM
+      const response = await generateResponse(openaiKey, message, documentContext, history);
+      
+      return new Response(
+        JSON.stringify({ 
+          response, 
+          sources: docSources, 
+          intent: 'focused_search',
+          documentsUsed: documentIds.length
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    // =====================================================================
+    // END FOCUSED DOCUMENT SEARCH
+    // =====================================================================
 
     // Load clients dynamically
     const knownClients = await getKnownClients(bakeryClient);

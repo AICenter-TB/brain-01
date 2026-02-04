@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
-// v2.1 - Updated to ensure badge and eye icon always visible
+// v2.2 - Added document selection support for chat context
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Folder, Search, X, Building2, Eye } from 'lucide-react';
-import { ProjectDocumentsModal } from './ProjectDocumentsModal';
+import { ProjectDocumentsModal, SelectedDocument } from './ProjectDocumentsModal';
 
 interface Project {
   project: string;
@@ -17,13 +17,15 @@ interface Project {
 interface KnowledgeChatProjectListProps {
   selectedProject: string | null;
   onSelectProject: (project: string | null) => void;
+  onSelectDocuments?: (docs: SelectedDocument[]) => void;
 }
 
 const BAKERY_FUNCTION_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/bakery-catalog';
 
 export function KnowledgeChatProjectList({ 
   selectedProject, 
-  onSelectProject 
+  onSelectProject,
+  onSelectDocuments,
 }: KnowledgeChatProjectListProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -188,6 +190,7 @@ export function KnowledgeChatProjectList({
           onOpenChange={setModalOpen}
           projectName={modalProject.project}
           clientName={modalProject.client}
+          onSelectDocuments={onSelectDocuments}
         />
       )}
     </>
