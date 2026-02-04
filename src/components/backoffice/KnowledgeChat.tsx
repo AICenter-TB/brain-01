@@ -230,19 +230,25 @@ export function KnowledgeChat() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] gap-0">
+    <div
+      className={
+        showProjectList
+          ? "grid h-[calc(100vh-12rem)] grid-cols-[18rem_1fr] gap-0"
+          : "grid h-[calc(100vh-12rem)] grid-cols-1"
+      }
+    >
       {/* Project Sidebar */}
       {showProjectList && (
-        <div className="w-64 flex-shrink-0">
+        <aside className="min-w-0 border-r border-border/50 bg-muted/30">
           <KnowledgeChatProjectList
             selectedProject={selectedProject}
             onSelectProject={setSelectedProject}
           />
-        </div>
+        </aside>
       )}
 
       {/* Chat Area */}
-      <Card className="flex-1 flex flex-col border-border/50">
+      <Card className="min-w-0 flex flex-col border-border/50">
         <CardHeader className="pb-3 border-b border-border/50">
           <div className="flex items-center justify-between">
             <div>
