@@ -121,14 +121,21 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
     return { type: 'list_documents', confidence: 0.95, params: { clientFilter: docsOfMatch[1] } };
   }
   
-  // Pattern: "quantos docs a [Cliente] tem"
+  // Pattern: "quantos docs a [Cliente] tem" or referential "quantos desses são da [Cliente]"
   const clientCountPatterns = [
+    // Direct patterns
     new RegExp(`(?:liste|mostre|traga).*quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
     new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
     new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${clientsRegex})`, 'i'),
     new RegExp(`(?:^a?\\s*)?(${clientsRegex})[\\s,]*tem\\s+quantos?`, 'i'),
     new RegExp(`total\\s+(?:de\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${clientsRegex})`, 'i'),
     new RegExp(`quantos?\\s+(?:a|o)\\s+(${clientsRegex})\\s+tem`, 'i'),
+    // Referential patterns (using pronouns like "desses", "esses", "deles")
+    new RegExp(`quantos?\\s+(?:desses?|esses?|deles?|delas?)\\s+(?:são|é|tem|pertencem?)\\s+(?:da?|do?|à|ao?)\\s*(${clientsRegex})`, 'i'),
+    new RegExp(`quantos?\\s+(?:da?|do?|à|ao?)\\s*(${clientsRegex})`, 'i'),
+    new RegExp(`(?:da?|do?)\\s*(${clientsRegex})\\s+(?:tem|são|possui)\\s+quantos?`, 'i'),
+    // Simple: "e da vale?", "da natura?"
+    new RegExp(`^(?:e\\s+)?(?:da?|do?|à|ao?)\\s*(${clientsRegex})\\??$`, 'i'),
   ];
   
   for (const pattern of clientCountPatterns) {
