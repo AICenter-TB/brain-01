@@ -359,6 +359,53 @@ const results = await searchSimilarProjects("inovação educacional", 5);
 
 ---
 
+## 🗄️ Base Externa "The Bakery" (Knowledge Base)
+
+O projeto Brain também integra com uma **base de conhecimento externa** chamada "The Bakery" (projeto Supabase: `iihemzdmqzerxrpgasdj`).
+
+### Tabelas Existentes
+
+| Tabela | Propósito | Embeddings |
+|--------|-----------|------------|
+| `stg_docs_embedded` | Documentos completos com embeddings para RAG | ✅ Sim |
+| `stg_chunks_embedded` | Chunks/fragmentos de documentos para busca precisa | ✅ Sim |
+| `stg_docs_minimalista_embedded` | **Metadados leves** (sem embeddings) para listagens rápidas | ❌ Não |
+
+### Uso Correto das Tabelas
+
+```
+Listagem/Catálogo → stg_docs_minimalista_embedded (leve, rápido)
+Busca RAG/Semântica → stg_chunks_embedded + hybrid_search_chunks
+Leitura Completa → stg_docs_embedded (JOIN com chunks)
+```
+
+### ⚠️ IMPORTANTE: Views Inexistentes
+
+As seguintes views **NÃO EXISTEM** no banco externo e **NÃO devem ser referenciadas**:
+
+- ❌ `vw_project_catalog` - Nunca foi criada
+- ❌ `vw_project_documents` - Nunca foi criada
+
+**Usar sempre consultas diretas às tabelas base.**
+
+### Edge Functions do Bakery
+
+| Função | Propósito |
+|--------|-----------|
+| `knowledge-chat` | Chat conversacional com RAG sobre a base Bakery |
+| `bakery-catalog` | Listagem de projetos/clientes (usa `stg_docs_minimalista_embedded`) |
+| `bakery-documents` | Operações CRUD e diagnósticos |
+| `bakery-search` | Busca vetorial híbrida (RRF) |
+
+### Funções RPC no Banco Externo
+
+| Função | Propósito |
+|--------|-----------|
+| `hybrid_search_chunks` | Busca híbrida (vetorial + textual) com RRF scoring |
+| `match_bakery_chunks` | Busca vetorial simples |
+
+---
+
 ## 🔮 Próximos Passos (Sugestões)
 
 1. **Chunking de documentos longos**: Dividir PDFs grandes em chunks menores
