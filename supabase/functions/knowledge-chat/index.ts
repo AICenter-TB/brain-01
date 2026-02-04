@@ -537,7 +537,46 @@ async function executeHybridSearch(
     }
   }
   
-  // Step 3: Fallback to standard hybrid search if no project filter or previous failed
+  // Track if we need to search with project-specific filtering
+  let needsProjectFiltering = projectFilter && rawChunks.length === 0;
+  
+  // Step 3: If project filter failed, try direct text search on project documents FIRST
+  if (needsProjectFiltering) {
+    console.log('[knowledge-chat] Trying direct text search for project:', projectFilter);
+    try {
+      // First get all item_ids for this project
+      const { data: projectDocs } = await bakeryClient
+        .from('stg_docs_embedded')
+        .select('item_id')
+        .or(`projeto_guess.ilike.%${projectFilter}%,cliente_guess.ilike.%${projectFilter}%`);
+      
+      if (projectDocs?.length) {
+        const projectItemIds = projectDocs.map((d: any) => d.item_id);
+        console.log('[knowledge-chat] Found', projectItemIds.length, 'docs for project filter');
+        
+        // Now search chunks from these documents
+        const keywords = query.split(/\s+/).filter(w => w.length > 3).slice(0, 5);
+        const searchTerm = keywords.join(' | ');
+        
+        // Try text search within project documents
+        const { data: projectChunks, error: chunkErr } = await bakeryClient
+          .from('stg_chunks_embedded')
+          .select('id, item_id, chunk_index, text_chunk, clean_text, word_count')
+          .in('item_id', projectItemIds.slice(0, 100))
+          .limit(50);
+        
+        if (!chunkErr && projectChunks?.length) {
+          console.log('[knowledge-chat] Direct project chunks returned:', projectChunks.length);
+          rawChunks = projectChunks;
+          needsProjectFiltering = false; // Already filtered
+        }
+      }
+    } catch (e) {
+      console.log('[knowledge-chat] Direct project search failed:', e);
+    }
+  }
+  
+  // Step 4: Fallback to standard hybrid search if still empty
   if (rawChunks.length === 0) {
     try {
       const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
@@ -556,7 +595,7 @@ async function executeHybridSearch(
     }
   }
   
-  // Step 4: Fallback to vector search
+  // Step 5: Fallback to vector search
   if (rawChunks.length === 0) {
     try {
       const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
@@ -574,7 +613,7 @@ async function executeHybridSearch(
     }
   }
   
-  // Step 5: Final fallback - direct query with text filter
+  // Step 6: Final fallback - direct query with text filter
   if (rawChunks.length === 0) {
     const keywords = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
     if (keywords.length > 0) {
@@ -595,6 +634,7 @@ async function executeHybridSearch(
   }
   
   if (rawChunks.length === 0) {
+    console.log('[knowledge-chat] No chunks found for query');
     return [];
   }
   
@@ -643,32 +683,47 @@ async function executeHybridSearch(
     
     let filtered = enrichedChunks;
     // If we had a filter but fell back to global search, enforce the filter client-side
-    if (projectFilter) {
+    if (projectFilter && needsProjectFiltering !== false) {
       const pf = projectFilter.toLowerCase();
       filtered = enrichedChunks.filter(c =>
         (c.projeto_guess || '').toLowerCase().includes(pf) ||
         (c.cliente_guess || '').toLowerCase().includes(pf)
       );
+      
+      // If filtering returns nothing, log and return what we have from project search
+      if (filtered.length === 0) {
+        console.log('[knowledge-chat] Client-side filter returned 0 results, using all enriched chunks');
+        // Keep all chunks - the earlier steps already tried to get project-specific data
+        filtered = enrichedChunks;
+      }
     }
 
+    console.log('[knowledge-chat] Returning', filtered.length, 'enriched chunks');
     return filtered
       .sort((a, b) => (b.similarity || 0) - (a.similarity || 0))
-      .slice(0, 30); // Aumentado para mais contexto
+      .slice(0, 50); // Aumentado para mais contexto
   }
   
   // Already enriched from hybrid_search_by_project
   let enriched = rawChunks as EnrichedChunk[];
   if (projectFilter) {
     const pf = projectFilter.toLowerCase();
-    enriched = enriched.filter(c =>
+    const filtered = enriched.filter(c =>
       (c.projeto_guess || '').toLowerCase().includes(pf) ||
       (c.cliente_guess || '').toLowerCase().includes(pf)
     );
+    // Only use filtered if we actually got results
+    if (filtered.length > 0) {
+      enriched = filtered;
+    } else {
+      console.log('[knowledge-chat] Project filter matched 0 chunks, using all enriched data');
+    }
   }
 
+  console.log('[knowledge-chat] Returning', enriched.length, 'enriched chunks (already enriched)');
   return enriched
     .sort((a: EnrichedChunk, b: EnrichedChunk) => (b.similarity || 0) - (a.similarity || 0))
-    .slice(0, 30); // Aumentado para mais contexto
+    .slice(0, 50); // Aumentado para mais contexto
 }
 
 async function getProjectDocCount(bakeryClient: any, projectOrClient: string): Promise<number | null> {
