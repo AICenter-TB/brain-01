@@ -463,15 +463,16 @@ async function executeReadDocument(
 }
 
 // ============================================================================
-// HYBRID SEARCH WITH CHUNK ENRICHMENT (CRITICAL FIX)
+// HYBRID SEARCH WITH PROJECT FILTER (Using hybrid_search_by_project)
 // ============================================================================
 
 async function executeHybridSearch(
   bakeryClient: any,
   query: string,
-  openaiKey: string
+  openaiKey: string,
+  projectFilter: string | null = null
 ): Promise<EnrichedChunk[]> {
-  console.log('[knowledge-chat] Starting hybrid search:', query.substring(0, 50));
+  console.log('[knowledge-chat] Starting hybrid search:', query.substring(0, 50), 'Project filter:', projectFilter);
   
   // Step 1: Generate embedding
   const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
@@ -495,24 +496,65 @@ async function executeHybridSearch(
   
   let rawChunks: any[] = [];
   
-  // Step 2: Try hybrid search RPC
-  try {
-    const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
-      query_embedding: embedding,
-      query_text: query,
-      match_threshold: 0.18, // Slightly lower for better recall
-      match_count: 30, // Get more, filter later
-    });
-    
-    if (!error && data?.length) {
-      console.log('[knowledge-chat] Hybrid search returned:', data.length);
-      rawChunks = data;
+  // Step 2: Try new hybrid_search_by_project if project filter is set
+  if (projectFilter) {
+    try {
+      console.log('[knowledge-chat] Using hybrid_search_by_project with filter:', projectFilter);
+      const { data, error } = await bakeryClient.rpc('hybrid_search_by_project', {
+        query_embedding: embedding,
+        query_text: query,
+        project_filter: projectFilter,
+        client_filter: null, // Can add client filter separately if needed
+        match_threshold: 0.15,
+        match_count: 30,
+        k_constant: 60,
+      });
+      
+      if (!error && data?.length) {
+        console.log('[knowledge-chat] hybrid_search_by_project returned:', data.length, 'chunks');
+        // Map the response to our expected format
+        rawChunks = data.map((chunk: any) => ({
+          id: chunk.chunk_id,
+          item_id: chunk.item_id,
+          chunk_index: chunk.chunk_index,
+          text_chunk: chunk.text_chunk,
+          clean_text: chunk.clean_text,
+          content: chunk.content,
+          word_count: chunk.word_count,
+          similarity: chunk.rrf_score || chunk.vector_similarity,
+          file_name: chunk.doc_title,
+          cliente_guess: chunk.client_name,
+          projeto_guess: chunk.project_name,
+          tipo_documento: chunk.doc_type,
+        }));
+      } else if (error) {
+        console.log('[knowledge-chat] hybrid_search_by_project error:', error.message);
+      }
+    } catch (e) {
+      console.log('[knowledge-chat] hybrid_search_by_project failed:', e);
     }
-  } catch (e) {
-    console.log('[knowledge-chat] Hybrid search failed, trying vector search');
   }
   
-  // Step 3: Fallback to vector search
+  // Step 3: Fallback to standard hybrid search if no project filter or previous failed
+  if (rawChunks.length === 0) {
+    try {
+      const { data, error } = await bakeryClient.rpc('hybrid_search_chunks', {
+        query_embedding: embedding,
+        query_text: query,
+        match_threshold: 0.18,
+        match_count: 30,
+      });
+      
+      if (!error && data?.length) {
+        console.log('[knowledge-chat] hybrid_search_chunks returned:', data.length);
+        rawChunks = data;
+      }
+    } catch (e) {
+      console.log('[knowledge-chat] Hybrid search failed, trying vector search');
+    }
+  }
+  
+  // Step 4: Fallback to vector search
   if (rawChunks.length === 0) {
     try {
       const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
@@ -530,16 +572,18 @@ async function executeHybridSearch(
     }
   }
   
-  // Step 4: Final fallback - direct query with text filter
+  // Step 5: Final fallback - direct query with text filter
   if (rawChunks.length === 0) {
     const keywords = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
     if (keywords.length > 0) {
       const searchTerm = keywords.join(' ');
-      const { data } = await bakeryClient
+      let dbQuery = bakeryClient
         .from('stg_chunks_embedded')
         .select('id, item_id, chunk_index, text_chunk, clean_text, word_count')
         .or(`text_chunk.ilike.%${searchTerm}%,clean_text.ilike.%${searchTerm}%`)
         .limit(30);
+      
+      const { data } = await dbQuery;
       
       if (data?.length) {
         console.log('[knowledge-chat] Text search returned:', data.length);
@@ -552,50 +596,57 @@ async function executeHybridSearch(
     return [];
   }
   
-  // Step 5: CRITICAL - Enrich chunks with parent document metadata
-  const uniqueItemIds = [...new Set(rawChunks.map(c => c.item_id))];
-  console.log('[knowledge-chat] Enriching', rawChunks.length, 'chunks from', uniqueItemIds.length, 'documents');
+  // Step 6: Enrich chunks with parent document metadata (if not already enriched)
+  const needsEnrichment = !rawChunks[0].file_name;
   
-  // Fetch parent document metadata
-  const { data: parentDocs, error: parentError } = await bakeryClient
-    .from('stg_docs_embedded')
-    .select('item_id, file_name, cliente_guess, projeto_guess, tipo_documento')
-    .in('item_id', uniqueItemIds);
-  
-  if (parentError) {
-    console.error('[knowledge-chat] Parent docs fetch error:', parentError);
-  }
-  
-  // Create lookup map
-  const docMetadataMap = new Map<string, any>();
-  if (parentDocs) {
-    for (const doc of parentDocs) {
-      docMetadataMap.set(doc.item_id, doc);
+  if (needsEnrichment) {
+    const uniqueItemIds = [...new Set(rawChunks.map(c => c.item_id))];
+    console.log('[knowledge-chat] Enriching', rawChunks.length, 'chunks from', uniqueItemIds.length, 'documents');
+    
+    // Fetch parent document metadata
+    const { data: parentDocs, error: parentError } = await bakeryClient
+      .from('stg_docs_embedded')
+      .select('item_id, file_name, cliente_guess, projeto_guess, tipo_documento')
+      .in('item_id', uniqueItemIds);
+    
+    if (parentError) {
+      console.error('[knowledge-chat] Parent docs fetch error:', parentError);
     }
+    
+    // Create lookup map
+    const docMetadataMap = new Map<string, any>();
+    if (parentDocs) {
+      for (const doc of parentDocs) {
+        docMetadataMap.set(doc.item_id, doc);
+      }
+    }
+    
+    // Enrich chunks
+    const enrichedChunks: EnrichedChunk[] = rawChunks.map(chunk => {
+      const parentMeta = docMetadataMap.get(chunk.item_id) || {};
+      return {
+        id: chunk.id,
+        item_id: chunk.item_id,
+        chunk_index: chunk.chunk_index,
+        text_chunk: chunk.text_chunk,
+        clean_text: chunk.clean_text,
+        word_count: chunk.word_count,
+        similarity: chunk.similarity || chunk.vector_similarity || chunk.rrf_score,
+        file_name: parentMeta.file_name || `Documento ${chunk.item_id?.substring(0, 8)}`,
+        cliente_guess: parentMeta.cliente_guess || '',
+        projeto_guess: parentMeta.projeto_guess || '',
+        tipo_documento: parentMeta.tipo_documento || '',
+      };
+    });
+    
+    return enrichedChunks
+      .sort((a, b) => (b.similarity || 0) - (a.similarity || 0))
+      .slice(0, 15);
   }
   
-  // Enrich chunks
-  const enrichedChunks: EnrichedChunk[] = rawChunks.map(chunk => {
-    const parentMeta = docMetadataMap.get(chunk.item_id) || {};
-    return {
-      id: chunk.id,
-      item_id: chunk.item_id,
-      chunk_index: chunk.chunk_index,
-      text_chunk: chunk.text_chunk,
-      clean_text: chunk.clean_text,
-      word_count: chunk.word_count,
-      similarity: chunk.similarity || chunk.vector_similarity || chunk.rrf_score,
-      // Enriched metadata
-      file_name: parentMeta.file_name || `Documento ${chunk.item_id?.substring(0, 8)}`,
-      cliente_guess: parentMeta.cliente_guess || '',
-      projeto_guess: parentMeta.projeto_guess || '',
-      tipo_documento: parentMeta.tipo_documento || '',
-    };
-  });
-  
-  // Sort by similarity descending, take top 15
-  return enrichedChunks
-    .sort((a, b) => (b.similarity || 0) - (a.similarity || 0))
+  // Already enriched from hybrid_search_by_project
+  return rawChunks
+    .sort((a: EnrichedChunk, b: EnrichedChunk) => (b.similarity || 0) - (a.similarity || 0))
     .slice(0, 15);
 }
 
@@ -668,7 +719,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { message, history = [] } = await req.json();
+    const { message, history = [], projectFilter = null } = await req.json();
     
     if (!message) {
       return new Response(
@@ -677,7 +728,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    console.log('[knowledge-chat] Message:', message.substring(0, 100));
+    console.log('[knowledge-chat] Message:', message.substring(0, 100), '| Project Filter:', projectFilter);
 
     // Initialize clients
     const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
@@ -698,8 +749,8 @@ Deno.serve(async (req) => {
     const intent = detectIntent(message, history, clientsRegex);
     console.log('[knowledge-chat] Intent:', intent.type, intent.params);
 
-    // Extract parameters
-    const clientFilter = intent.params?.clientFilter || null;
+    // Extract parameters - use projectFilter from request if no client filter detected
+    const clientFilter = intent.params?.clientFilter || projectFilter || null;
     const limit = intent.params?.showAll ? 100 : extractLimit(message);
     const documentName = extractDocumentName(message);
 
@@ -814,7 +865,8 @@ Deno.serve(async (req) => {
           break;
         }
         
-        const enrichedChunks = await executeHybridSearch(bakeryClient, message, openaiKey);
+        // Pass projectFilter to hybrid search
+        const enrichedChunks = await executeHybridSearch(bakeryClient, message, openaiKey, clientFilter);
         
         if (enrichedChunks.length === 0) {
           context = 'Não encontrei informações relevantes na base de conhecimento.';
