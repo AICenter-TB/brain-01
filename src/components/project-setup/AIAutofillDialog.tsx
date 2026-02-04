@@ -93,9 +93,9 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
 
     setIsLoading(true);
 
-    // Timeout de 35 segundos no frontend (5s a mais que o backend)
+    // Timeout de 5 minutos (300 segundos) no frontend
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Request timed out. Please try again.")), 35000);
+      setTimeout(() => reject(new Error("Request timed out. Please try again.")), 300000);
     });
 
     try {

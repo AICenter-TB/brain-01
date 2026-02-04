@@ -46,9 +46,9 @@ Guidelines:
 - Objectives should follow SMART criteria
 - Priorities should be clear and impactful`;
 
-    // AbortController para timeout de 30 segundos
+    // AbortController para timeout de 5 minutos (300 segundos)
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    const timeoutId = setTimeout(() => controller.abort(), 300000);
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
