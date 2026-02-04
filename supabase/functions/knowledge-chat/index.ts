@@ -256,9 +256,10 @@ function extractDocumentName(query: string): string | null {
 function extractLimit(query: string): number {
   const match = query.match(/(?:liste|traga|mostre|top)\s+(\d+)/i);
   if (match) {
-    return Math.min(Math.max(parseInt(match[1]), 1), 100);
+    // SEM LIMITE ARTIFICIAL - retorna exatamente o que o usuário pediu
+    return Math.max(parseInt(match[1]), 1);
   }
-  return 20;
+  return 50; // Default mais generoso
 }
 
 // ============================================================================
@@ -505,10 +506,10 @@ async function executeHybridSearch(
         query_text: query,
         project_filter: projectFilter,
         client_filter: null, // Can add client filter separately if needed
-        // Keep this conservative to avoid statement timeouts on large projects
+        // Aumentado para capturar mais contexto em projetos grandes
         match_threshold: 0.18,
-        match_count: 15,
-        k_constant: 30,
+        match_count: 50,
+        k_constant: 60,
       });
       
       if (!error && data?.length) {
@@ -543,7 +544,7 @@ async function executeHybridSearch(
         query_embedding: embedding,
         query_text: query,
         match_threshold: 0.18,
-        match_count: 30,
+        match_count: 50,
       });
       
       if (!error && data?.length) {
@@ -561,7 +562,7 @@ async function executeHybridSearch(
       const { data, error } = await bakeryClient.rpc('match_bakery_chunks', {
         query_embedding: embedding,
         match_threshold: 0.18,
-        match_count: 30,
+        match_count: 50,
       });
       
       if (!error && data?.length) {
@@ -652,7 +653,7 @@ async function executeHybridSearch(
 
     return filtered
       .sort((a, b) => (b.similarity || 0) - (a.similarity || 0))
-      .slice(0, 15);
+      .slice(0, 30); // Aumentado para mais contexto
   }
   
   // Already enriched from hybrid_search_by_project
@@ -667,7 +668,7 @@ async function executeHybridSearch(
 
   return enriched
     .sort((a: EnrichedChunk, b: EnrichedChunk) => (b.similarity || 0) - (a.similarity || 0))
-    .slice(0, 15);
+    .slice(0, 30); // Aumentado para mais contexto
 }
 
 async function getProjectDocCount(bakeryClient: any, projectOrClient: string): Promise<number | null> {
@@ -781,7 +782,7 @@ Deno.serve(async (req) => {
 
     // Extract parameters - use projectFilter from request if no client filter detected
     const clientFilter = intent.params?.clientFilter || projectFilter || null;
-    const limit = intent.params?.showAll ? 100 : extractLimit(message);
+    const limit = extractLimit(message); // Sem limite artificial
     const documentName = extractDocumentName(message);
 
     // ==========================================================================
@@ -947,7 +948,7 @@ Deno.serve(async (req) => {
           
           let docIndex = 1;
           for (const [itemId, chunks] of docGroups) {
-            if (docIndex > 5) break; // Limit to 5 docs for context
+            if (docIndex > 10) break; // Aumentado para ler mais documentos
             
             const firstChunk = chunks[0];
             const docName = firstChunk.file_name || `Documento ${docIndex}`;
