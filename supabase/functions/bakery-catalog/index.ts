@@ -41,8 +41,8 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = body.action || 'catalog';
     // SEM LIMITES ARTIFICIAIS - RAG bases podem ter milhares de projetos/documentos
-    
-    console.log('[bakery-catalog] Action:', action, 'Limit:', limit);
+
+    console.log('[bakery-catalog] Action:', action);
 
     // Validar variáveis de ambiente
     const bakeryUrl = Deno.env.get('BAKERY_SUPABASE_URL');
@@ -73,7 +73,7 @@ serve(async (req) => {
       if (error) {
         console.log('[bakery-catalog] vw_project_catalog error, usando fallback:', error.message);
         // Fallback to direct query
-        return await fallbackProjectList(bakeryClient, limit, corsHeaders);
+        return await fallbackProjectList(bakeryClient, corsHeaders);
       }
       
       console.log('[bakery-catalog] Retornando', data?.length, 'projetos via view');
@@ -337,7 +337,7 @@ serve(async (req) => {
 });
 
 // Fallback function when vw_project_catalog is not available
-async function fallbackProjectList(bakeryClient: any, limit: number, corsHeaders: Record<string, string>) {
+async function fallbackProjectList(bakeryClient: any, corsHeaders: Record<string, string>) {
   console.log('[bakery-catalog] Fallback: agregando de stg_docs_embedded');
   
   const allDocs: any[] = [];
