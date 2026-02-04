@@ -505,9 +505,10 @@ async function executeHybridSearch(
         query_text: query,
         project_filter: projectFilter,
         client_filter: null, // Can add client filter separately if needed
-        match_threshold: 0.15,
-        match_count: 30,
-        k_constant: 60,
+        // Keep this conservative to avoid statement timeouts on large projects
+        match_threshold: 0.18,
+        match_count: 15,
+        k_constant: 30,
       });
       
       if (!error && data?.length) {
@@ -639,15 +640,44 @@ async function executeHybridSearch(
       };
     });
     
-    return enrichedChunks
+    let filtered = enrichedChunks;
+    // If we had a filter but fell back to global search, enforce the filter client-side
+    if (projectFilter) {
+      const pf = projectFilter.toLowerCase();
+      filtered = enrichedChunks.filter(c =>
+        (c.projeto_guess || '').toLowerCase().includes(pf) ||
+        (c.cliente_guess || '').toLowerCase().includes(pf)
+      );
+    }
+
+    return filtered
       .sort((a, b) => (b.similarity || 0) - (a.similarity || 0))
       .slice(0, 15);
   }
   
   // Already enriched from hybrid_search_by_project
-  return rawChunks
+  let enriched = rawChunks as EnrichedChunk[];
+  if (projectFilter) {
+    const pf = projectFilter.toLowerCase();
+    enriched = enriched.filter(c =>
+      (c.projeto_guess || '').toLowerCase().includes(pf) ||
+      (c.cliente_guess || '').toLowerCase().includes(pf)
+    );
+  }
+
+  return enriched
     .sort((a: EnrichedChunk, b: EnrichedChunk) => (b.similarity || 0) - (a.similarity || 0))
     .slice(0, 15);
+}
+
+async function getProjectDocCount(bakeryClient: any, projectOrClient: string): Promise<number | null> {
+  const { data, error } = await bakeryClient
+    .from('vw_project_catalog')
+    .select('doc_count')
+    .or(`project.ilike.%${projectOrClient}%,client.ilike.%${projectOrClient}%`);
+
+  if (error || !data?.length) return null;
+  return data.reduce((sum: number, row: any) => sum + (row.doc_count || 0), 0);
 }
 
 // ============================================================================
@@ -753,6 +783,34 @@ Deno.serve(async (req) => {
     const clientFilter = intent.params?.clientFilter || projectFilter || null;
     const limit = intent.params?.showAll ? 100 : extractLimit(message);
     const documentName = extractDocumentName(message);
+
+    // ==========================================================================
+    // META FOLLOW-UPS (avoid LLM + avoid contradictory answers)
+    // ==========================================================================
+    const msgLower = message.toLowerCase();
+    const isAskingSearchScope = /pesquisou\s+em\s+quantos\s+documentos|em\s+quantos\s+documentos\s+você\s+pesquisou/i.test(msgLower);
+    if (isAskingSearchScope && clientFilter) {
+      const docCount = await getProjectDocCount(bakeryClient, clientFilter);
+      const directResponse = docCount
+        ? `Usei o filtro **${clientFilter}** e o inventário desse recorte tem **${docCount} documentos**.\n\nNa resposta anterior eu trouxe apenas os **documentos mais relevantes** (busca híbrida), não uma varredura exaustiva de todos.`
+        : `Usei o filtro **${clientFilter}**. Eu retorno os **documentos mais relevantes** (busca híbrida), não uma varredura exaustiva.`;
+
+      return new Response(
+        JSON.stringify({ response: directResponse, sources: [], intent: 'meta_scope' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const isConfirmingExhaustive = /(somente|só).*(certeza|confirm|mesmo)|pesquise\s+novamente/i.test(msgLower);
+    if (isConfirmingExhaustive && clientFilter) {
+      const docCount = await getProjectDocCount(bakeryClient, clientFilter);
+      const directResponse = `A busca que eu faço aqui é **por relevância** (RAG/busca híbrida) — então ela pode trazer *os mais prováveis* sem garantir que seja **exaustivo**.\n\n${docCount ? `O inventário do filtro **${clientFilter}** tem **${docCount} documentos**.` : `Filtro atual: **${clientFilter}**.`}\n\nSe você quiser uma saída determinística, peça: **"Liste os documentos do projeto ${clientFilter}"** (aí eu trago a lista do inventário) e depois você pode me pedir para **abrir** um documento específico.`;
+
+      return new Response(
+        JSON.stringify({ response: directResponse, sources: [], intent: 'meta_confirm' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     let context = '';
     let sources: DocumentSource[] = [];
@@ -879,7 +937,13 @@ Deno.serve(async (req) => {
             docGroups.get(key)!.push(chunk);
           }
           
-          context = `Encontrei ${enrichedChunks.length} trechos relevantes em ${docGroups.size} documentos:\n\n`;
+          let inventoryLine = '';
+          if (clientFilter) {
+            const docCount = await getProjectDocCount(bakeryClient, clientFilter);
+            if (docCount) inventoryLine = `Inventário do filtro "${clientFilter}": **${docCount} documentos**.\n\n`;
+          }
+
+          context = `${inventoryLine}Encontrei ${enrichedChunks.length} trechos relevantes em ${docGroups.size} documentos:\n\n`;
           
           let docIndex = 1;
           for (const [itemId, chunks] of docGroups) {

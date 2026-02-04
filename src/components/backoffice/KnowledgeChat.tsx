@@ -93,7 +93,6 @@ export function KnowledgeChat() {
 
       mediaRecorder.start(250);
       setIsRecording(true);
-      toast.info('Gravando áudio...', { duration: 2000 });
 
     } catch (error) {
       console.error('Error starting recording:', error);
@@ -123,10 +122,7 @@ export function KnowledgeChat() {
 
         if (data.text && data.text.trim()) {
           setInput(prev => prev ? `${prev} ${data.text}` : data.text);
-          toast.success('Áudio transcrito!');
           inputRef.current?.focus();
-        } else {
-          toast.warning('Não foi possível transcrever o áudio. Tente falar mais claramente.');
         }
 
         setIsTranscribing(false);
