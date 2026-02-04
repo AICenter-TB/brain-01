@@ -1,4 +1,5 @@
-const CACHE_NAME = 'brain-v3';
+// Bump cache name to force clients to pick up latest UI changes
+const CACHE_NAME = 'brain-v4';
 const urlsToCache = [
   '/favicon.png',
   '/social-banner.png'

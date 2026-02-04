@@ -139,27 +139,30 @@ export function KnowledgeChatProjectList({
               filteredProjects.map((project) => (
                 <div
                   key={project.project}
-                  className={`flex items-start gap-2 p-2 rounded-md cursor-pointer transition-colors ${
-                    selectedProject === project.project 
-                      ? 'bg-primary/10 border border-primary/30' 
+                  className={`flex w-full items-center justify-between gap-2 p-2 rounded-md cursor-pointer transition-colors ${
+                    selectedProject === project.project
+                      ? 'bg-primary/10 border border-primary/30'
                       : 'hover:bg-muted/50'
                   }`}
-                  onClick={() => onSelectProject(
-                    selectedProject === project.project ? null : project.project
-                  )}
+                  onClick={() =>
+                    onSelectProject(selectedProject === project.project ? null : project.project)
+                  }
                 >
-                  <Folder className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium truncate">{project.project}</p>
-                    {project.client && project.client !== project.project && (
-                      <p className="text-[10px] text-muted-foreground truncate">
-                        {project.client}
-                      </p>
-                    )}
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <Folder className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium truncate">{project.project}</p>
+                      {project.client && project.client !== project.project && (
+                        <p className="text-[10px] text-muted-foreground truncate">
+                          {project.client}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <Badge variant="outline" className="text-[10px] h-5">
-                      {project.doc_count}
+
+                  <div className="ml-2 flex items-center gap-1 flex-shrink-0">
+                    <Badge variant="outline" className="text-[10px] h-5 tabular-nums">
+                      {typeof project.doc_count === 'number' ? project.doc_count : 0}
                     </Badge>
                     <Button
                       variant="ghost"
