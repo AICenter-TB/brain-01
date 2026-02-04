@@ -240,8 +240,8 @@ async function executeCount(
   projectFilter: string | null,
   clientFilter: string | null
 ): Promise<{ count: number; project: string | null; client: string | null }> {
-  // Use stg_docs_minimalista_embedded (leve, sem embeddings) para contagens
-  let query = bakeryClient.from('stg_docs_minimalista_embedded').select('*', { count: 'exact', head: true });
+  // Use stg_docs_embedded (tem as colunas projeto_guess e cliente_guess)
+  let query = bakeryClient.from('stg_docs_embedded').select('*', { count: 'exact', head: true });
   
   if (projectFilter) {
     query = query.ilike('projeto_guess', `%${projectFilter}%`);
@@ -268,9 +268,9 @@ async function executeListDocuments(
   yearFilter: number | null,
   limit: number
 ): Promise<any[]> {
-  // Use stg_docs_minimalista_embedded (tabela leve para listagem)
+  // Use stg_docs_embedded (tem as colunas completas)
   let query = bakeryClient
-    .from('stg_docs_minimalista_embedded')
+    .from('stg_docs_embedded')
     .select('item_id, file_name, file_ext, tipo_documento, projeto_guess, cliente_guess, escopo, word_count, path_full')
     .order('file_name', { ascending: true })
     .limit(limit);
@@ -283,8 +283,6 @@ async function executeListDocuments(
     query = query.ilike('cliente_guess', `%${clientFilter}%`);
   }
   
-  // Note: stg_docs_minimalista_embedded may not have created_at, skip year filter
-  
   const { data, error } = await query;
   
   if (error) {
@@ -296,18 +294,18 @@ async function executeListDocuments(
 }
 
 async function executeListProjects(bakeryClient: any, limit: number): Promise<any[]> {
-  console.log('[knowledge-chat] Listing projects with stg_docs_minimalista_embedded, limit:', limit);
+  console.log('[knowledge-chat] Listing projects with stg_docs_embedded, limit:', limit);
   
-  // Use stg_docs_minimalista_embedded (tabela leve sem embeddings) para listagem rápida
+  // Use stg_docs_embedded (tem as colunas projeto_guess e cliente_guess)
   // Supabase tem limite de 1000 rows, então paginar
   
   try {
     // First, get total count
     const { count: totalCount, error: countError } = await bakeryClient
-      .from('stg_docs_minimalista_embedded')
+      .from('stg_docs_embedded')
       .select('*', { count: 'exact', head: true });
     
-    console.log('[knowledge-chat] Total documents in stg_docs_minimalista_embedded:', totalCount);
+    console.log('[knowledge-chat] Total documents in stg_docs_embedded:', totalCount);
     
     // Paginate to fetch all documents
     const allDocs: any[] = [];
@@ -316,7 +314,7 @@ async function executeListProjects(bakeryClient: any, limit: number): Promise<an
     
     while (true) {
       const { data, error } = await bakeryClient
-        .from('stg_docs_minimalista_embedded')
+        .from('stg_docs_embedded')
         .select('projeto_guess, cliente_guess')
         .range(offset, offset + pageSize - 1);
       
