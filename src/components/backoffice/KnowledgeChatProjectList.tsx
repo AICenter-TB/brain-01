@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Folder, Search, X, Building2 } from 'lucide-react';
+import { Folder, Search, X, Building2, Eye } from 'lucide-react';
+import { ProjectDocumentsModal } from './ProjectDocumentsModal';
 
 interface Project {
   project: string;
@@ -27,6 +28,10 @@ export function KnowledgeChatProjectList({
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState<string | null>(null);
+  
+  // Modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalProject, setModalProject] = useState<Project | null>(null);
 
   useEffect(() => {
     loadProjects();
@@ -63,79 +68,85 @@ export function KnowledgeChatProjectList({
     p.client?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const handleOpenDocuments = (e: React.MouseEvent, project: Project) => {
+    e.stopPropagation();
+    setModalProject(project);
+    setModalOpen(true);
+  };
+
   return (
-    <div className="flex flex-col h-full border-r border-border/50 bg-muted/30">
-      {/* Header */}
-      <div className="p-3 border-b border-border/50">
-        <div className="flex items-center gap-2 mb-3">
-          <Building2 className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold text-sm">Projetos</h3>
-          <Badge variant="secondary" className="ml-auto text-xs">
-            {projects.length}
-          </Badge>
+    <>
+      <div className="flex flex-col h-full border-r border-border/50 bg-muted/30">
+        {/* Header */}
+        <div className="p-3 border-b border-border/50">
+          <div className="flex items-center gap-2 mb-3">
+            <Building2 className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold text-sm">Projetos</h3>
+            <Badge variant="secondary" className="ml-auto text-xs">
+              {projects.length}
+            </Badge>
+          </div>
+          
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Buscar..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="h-8 pl-7 text-xs"
+            />
+          </div>
         </div>
-        
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Buscar..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 pl-7 text-xs"
-          />
-        </div>
-      </div>
 
-      {/* Clear Filter */}
-      {selectedProject && (
-        <div className="p-2 border-b border-border/50">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="w-full justify-start text-xs h-8 text-muted-foreground hover:text-foreground"
-            onClick={() => onSelectProject(null)}
-          >
-            <X className="h-3.5 w-3.5 mr-2" />
-            Limpar filtro
-          </Button>
-        </div>
-      )}
+        {/* Clear Filter */}
+        {selectedProject && (
+          <div className="p-2 border-b border-border/50">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="w-full justify-start text-xs h-8 text-muted-foreground hover:text-foreground"
+              onClick={() => onSelectProject(null)}
+            >
+              <X className="h-3.5 w-3.5 mr-2" />
+              Limpar filtro
+            </Button>
+          </div>
+        )}
 
-      {/* Project List */}
-      <ScrollArea className="flex-1">
-        <div className="p-2 space-y-1">
-          {isLoading ? (
-            <>
-              {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </>
-          ) : error ? (
-            <div className="text-sm text-muted-foreground text-center py-4">
-              {error}
-              <Button variant="link" size="sm" onClick={loadProjects} className="block mx-auto mt-2">
-                Tentar novamente
-              </Button>
-            </div>
-          ) : filteredProjects.length === 0 ? (
-            <div className="text-sm text-muted-foreground text-center py-4">
-              Nenhum projeto encontrado
-            </div>
-          ) : (
-            filteredProjects.map((project) => (
-              <Button
-                key={project.project}
-                variant={selectedProject === project.project ? "secondary" : "ghost"}
-                size="sm"
-                className={`w-full justify-start text-left h-auto py-2 px-2 ${
-                  selectedProject === project.project ? 'bg-primary/10 border border-primary/30' : ''
-                }`}
-                onClick={() => onSelectProject(
-                  selectedProject === project.project ? null : project.project
-                )}
-              >
-                <div className="flex items-start gap-2 w-full min-w-0">
+        {/* Project List */}
+        <ScrollArea className="flex-1">
+          <div className="p-2 space-y-1">
+            {isLoading ? (
+              <>
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </>
+            ) : error ? (
+              <div className="text-sm text-muted-foreground text-center py-4">
+                {error}
+                <Button variant="link" size="sm" onClick={loadProjects} className="block mx-auto mt-2">
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : filteredProjects.length === 0 ? (
+              <div className="text-sm text-muted-foreground text-center py-4">
+                Nenhum projeto encontrado
+              </div>
+            ) : (
+              filteredProjects.map((project) => (
+                <div
+                  key={project.project}
+                  className={`flex items-start gap-2 p-2 rounded-md cursor-pointer transition-colors ${
+                    selectedProject === project.project 
+                      ? 'bg-primary/10 border border-primary/30' 
+                      : 'hover:bg-muted/50'
+                  }`}
+                  onClick={() => onSelectProject(
+                    selectedProject === project.project ? null : project.project
+                  )}
+                >
                   <Folder className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium truncate">{project.project}</p>
@@ -145,15 +156,36 @@ export function KnowledgeChatProjectList({
                       </p>
                     )}
                   </div>
-                  <Badge variant="outline" className="text-[10px] h-5 flex-shrink-0">
-                    {project.doc_count}
-                  </Badge>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Badge variant="outline" className="text-[10px] h-5">
+                      {project.doc_count}
+                    </Badge>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={(e) => handleOpenDocuments(e, project)}
+                      title="Ver documentos"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                    </Button>
+                  </div>
                 </div>
-              </Button>
-            ))
-          )}
-        </div>
-      </ScrollArea>
-    </div>
+              ))
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+
+      {/* Documents Modal */}
+      {modalProject && (
+        <ProjectDocumentsModal
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          projectName={modalProject.project}
+          clientName={modalProject.client}
+        />
+      )}
+    </>
   );
 }

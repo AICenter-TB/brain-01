@@ -126,6 +126,71 @@ serve(async (req) => {
     }
 
     // ========================================
+    // ACTION: list_project_documents - Lista documentos de um projeto específico
+    // ========================================
+    if (action === 'list_project_documents') {
+      const projectFilter = body.project;
+      
+      if (!projectFilter) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Parâmetro "project" é obrigatório' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      console.log('[bakery-catalog] Listando documentos do projeto:', projectFilter);
+      
+      // Tenta usar a view otimizada primeiro
+      const { data, error } = await bakeryClient
+        .from('vw_project_documents')
+        .select('item_id, file_name, tipo_documento, cliente, projeto, word_count, data_formatada')
+        .or(`projeto.ilike.%${projectFilter}%,cliente.ilike.%${projectFilter}%`)
+        .order('file_name', { ascending: true })
+        .limit(limit);
+      
+      if (error) {
+        console.log('[bakery-catalog] vw_project_documents error, usando fallback:', error.message);
+        
+        // Fallback para stg_docs_embedded
+        const { data: fallbackData, error: fallbackError } = await bakeryClient
+          .from('stg_docs_embedded')
+          .select('item_id, file_name, tipo_documento, cliente_guess, projeto_guess, word_count, created_at')
+          .or(`projeto_guess.ilike.%${projectFilter}%,cliente_guess.ilike.%${projectFilter}%`)
+          .order('file_name', { ascending: true })
+          .limit(limit);
+        
+        if (fallbackError) {
+          return new Response(
+            JSON.stringify({ success: false, error: fallbackError.message }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+        
+        const documents = (fallbackData || []).map(doc => ({
+          item_id: doc.item_id,
+          file_name: doc.file_name,
+          tipo_documento: doc.tipo_documento,
+          cliente: doc.cliente_guess,
+          projeto: doc.projeto_guess,
+          word_count: doc.word_count,
+          data_formatada: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : null,
+        }));
+        
+        return new Response(
+          JSON.stringify({ success: true, documents }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      console.log('[bakery-catalog] Retornando', data?.length, 'documentos do projeto');
+      
+      return new Response(
+        JSON.stringify({ success: true, documents: data || [] }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // ========================================
     // DEFAULT ACTION: catalog - Full catalog with stats
     // ========================================
     console.log('[bakery-catalog] Executando query paginada em stg_docs_embedded...');
