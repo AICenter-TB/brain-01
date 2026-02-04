@@ -76,10 +76,18 @@ function detectIntent(query: string, history: ChatMessage[] = []): Intent {
   
   // Pattern: "quantos docs a [Cliente] tem"
   const clientCountPatterns = [
-    new RegExp(`(?:^a?\\s*)?(${KNOWN_CLIENTS_REGEX})[\\s,]*(?:tem\\s+)?quantos?`, 'i'),
-    new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?|tem)\\s+(${KNOWN_CLIENTS_REGEX})`, 'i'),
+    // "Liste pra mim quantos documentos a Vale tem"
+    new RegExp(`(?:liste|mostre|traga).*quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})\\s+tem`, 'i'),
+    // "quantos documentos a Vale tem"
     new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})\\s+tem`, 'i'),
-    new RegExp(`(?:liste|mostre|traga).*quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})`, 'i'),
+    // "quantos docs da Vale"
+    new RegExp(`quantos?\\s+(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${KNOWN_CLIENTS_REGEX})`, 'i'),
+    // "[Cliente] tem quantos docs"
+    new RegExp(`(?:^a?\\s*)?(${KNOWN_CLIENTS_REGEX})[\\s,]*tem\\s+quantos?`, 'i'),
+    // "total de docs da [Cliente]"
+    new RegExp(`total\\s+(?:de\\s+)?(?:docs?|documentos?|arquivos?)\\s+(?:da?|do?)\\s+(${KNOWN_CLIENTS_REGEX})`, 'i'),
+    // "quantos a [Cliente] tem" (simplified)
+    new RegExp(`quantos?\\s+(?:a|o)\\s+(${KNOWN_CLIENTS_REGEX})\\s+tem`, 'i'),
   ];
   
   for (const pattern of clientCountPatterns) {
