@@ -92,7 +92,7 @@ export default function DashboardBackOffice() {
   const agentUsageData = useMemo(() => {
     if (!agentDocuments.length) return [];
 
-    const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const monthCounts: { [key: string]: number } = {};
 
     agentDocuments.forEach((doc: any) => {
