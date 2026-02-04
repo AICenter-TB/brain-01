@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { FileText, Search, Calendar, FileType, Hash, AlertCircle, Loader2 } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { FileText, Search, Calendar, FileType, Hash, AlertCircle, Loader2, X } from 'lucide-react';
 
 interface Document {
   item_id: string;
@@ -25,6 +27,36 @@ interface ProjectDocumentsModalProps {
 
 const BAKERY_FUNCTION_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/bakery-catalog';
 
+// Helper to parse date from filename or formatted date
+function parseDateFromDocument(doc: Document): Date | null {
+  const fileName = doc.file_name || '';
+  const dataFormatada = doc.data_formatada || '';
+  
+  // Try to parse from data_formatada first (format: "DD MMM YYYY" or similar)
+  if (dataFormatada) {
+    const parsed = new Date(dataFormatada);
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
+  
+  // Try DD.MM.YY or DD.MM.YYYY from filename
+  const dotMatch = fileName.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+  if (dotMatch) {
+    const day = parseInt(dotMatch[1], 10);
+    const month = parseInt(dotMatch[2], 10) - 1;
+    let year = parseInt(dotMatch[3], 10);
+    if (year < 100) year += 2000;
+    return new Date(year, month, day);
+  }
+  
+  // Try YYYY-MM-DD from filename
+  const isoMatch = fileName.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3]));
+  }
+  
+  return null;
+}
+
 export function ProjectDocumentsModal({
   open,
   onOpenChange,
@@ -36,6 +68,10 @@ export function ProjectDocumentsModal({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Date range filter
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
     if (open && projectName) {
@@ -44,6 +80,8 @@ export function ProjectDocumentsModal({
       // Reset state when modal closes
       setDocuments([]);
       setSearchTerm('');
+      setStartDate('');
+      setEndDate('');
       setError(null);
     }
   }, [open, projectName]);
@@ -89,10 +127,41 @@ export function ProjectDocumentsModal({
     }
   };
 
-  const filteredDocuments = documents.filter((doc) =>
-    doc.file_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doc.tipo_documento?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Filter documents by search term and date range
+  const filteredDocuments = useMemo(() => {
+    return documents.filter((doc) => {
+      // Text filter
+      const matchesText = 
+        doc.file_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        doc.tipo_documento?.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      if (!matchesText) return false;
+      
+      // Date range filter
+      if (startDate || endDate) {
+        const docDate = parseDateFromDocument(doc);
+        if (!docDate) return true; // Include docs without parseable dates
+        
+        if (startDate) {
+          const start = new Date(startDate);
+          if (docDate < start) return false;
+        }
+        
+        if (endDate) {
+          const end = new Date(endDate);
+          end.setHours(23, 59, 59, 999); // Include entire end day
+          if (docDate > end) return false;
+        }
+      }
+      
+      return true;
+    });
+  }, [documents, searchTerm, startDate, endDate]);
+
+  const clearDateFilters = () => {
+    setStartDate('');
+    setEndDate('');
+  };
 
   const getFileExtension = (fileName: string) => {
     if (!fileName) return 'DOC';
@@ -128,20 +197,62 @@ export function ProjectDocumentsModal({
         </DialogHeader>
 
         <div className="flex-1 flex flex-col min-h-0 px-6 py-4 gap-4">
-          {/* Search */}
-          <div className="relative flex-shrink-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search documents..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9"
-            />
+          {/* Filters Section */}
+          <div className="flex flex-col gap-3 flex-shrink-0">
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search documents..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            
+            {/* Date Range Filter */}
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex-1 min-w-[140px]">
+                <Label htmlFor="start-date" className="text-xs text-muted-foreground mb-1 block">
+                  From
+                </Label>
+                <Input
+                  id="start-date"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="flex-1 min-w-[140px]">
+                <Label htmlFor="end-date" className="text-xs text-muted-foreground mb-1 block">
+                  To
+                </Label>
+                <Input
+                  id="end-date"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+              {(startDate || endDate) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearDateFilters}
+                  className="h-9 px-2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4 mr-1" />
+                  Clear
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Stats */}
-          <div className="flex items-center gap-4 text-sm text-muted-foreground flex-shrink-0">
-            <span className="flex items-center gap-1">
+          <div className="flex items-center gap-4 text-sm text-muted-foreground flex-shrink-0 border-t pt-3">
+            <span className="flex items-center gap-1.5">
               <Hash className="h-3.5 w-3.5" />
               {isLoading ? (
                 <span className="flex items-center gap-1">
@@ -150,14 +261,21 @@ export function ProjectDocumentsModal({
                 </span>
               ) : (
                 <>
-                  {searchTerm ? (
-                    <>{filteredDocuments.length} of {totalCount} documents</>
+                  <span className="font-medium text-foreground">{filteredDocuments.length}</span>
+                  {(searchTerm || startDate || endDate) && filteredDocuments.length !== totalCount ? (
+                    <span>of {totalCount} documents (filtered)</span>
                   ) : (
-                    <>{totalCount} document{totalCount !== 1 ? 's' : ''}</>
+                    <span>document{totalCount !== 1 ? 's' : ''}</span>
                   )}
                 </>
               )}
             </span>
+            {(startDate || endDate) && (
+              <span className="flex items-center gap-1 text-xs">
+                <Calendar className="h-3 w-3" />
+                {startDate && endDate ? `${startDate} to ${endDate}` : startDate ? `From ${startDate}` : `Until ${endDate}`}
+              </span>
+            )}
           </div>
 
           {/* Document List - Fixed height ScrollArea */}
