@@ -126,6 +126,39 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
   }
   
   // ============================================================================
+  // TEMPORAL QUERIES - último, mais recente, primeiro documento
+  // ============================================================================
+  
+  // Pattern: "último documento", "documento mais recente", "primeiro documento de 2025"
+  const temporalPatterns = [
+    /(?:qual|identifi[cq]ue?|ache?|encontre?|mostre?)?\s*(?:o\s+)?(?:último|mais\s+recente|primeiro)\s+(?:documento|doc|arquivo)/i,
+    /(?:documento|doc|arquivo)\s+(?:mais\s+)?(?:recente|antigo|último|primeiro)/i,
+    /(?:último|primeiro)\s+(?:documento|doc|arquivo)\s+(?:de\s+)?(\d{4})/i,
+  ];
+  
+  for (const pattern of temporalPatterns) {
+    if (pattern.test(q)) {
+      console.log('[knowledge-chat] Detected temporal document query');
+      // Check if there's a year filter
+      const yearMatch = q.match(/(?:de|em|do ano|ano)\s*(\d{4})/i);
+      const yearFilter = yearMatch ? yearMatch[1] : null;
+      
+      // Check for "último" vs "primeiro"
+      const isLatest = /último|recente/i.test(q);
+      
+      return { 
+        type: 'list_documents', 
+        confidence: 0.95, 
+        params: { 
+          temporal: isLatest ? 'latest' : 'oldest',
+          yearFilter: yearFilter || undefined,
+          limit: '10' // Get top 10 to find the right one
+        } 
+      };
+    }
+  }
+  
+  // ============================================================================
   // CLIENT/PROJECT SPECIFIC PATTERNS
   // ============================================================================
   
@@ -359,54 +392,148 @@ async function executeCount(
 async function executeListDocuments(
   bakeryClient: any,
   clientFilter: string | null,
-  limit: number
+  limit: number,
+  temporalOrder: 'latest' | 'oldest' | null = null,
+  yearFilter: string | null = null
 ): Promise<any[]> {
-  console.log('[knowledge-chat] Querying vw_project_documents for:', clientFilter || 'all');
+  console.log('[knowledge-chat] Querying vw_project_documents for:', clientFilter || 'all', 
+    '| temporal:', temporalOrder, '| year:', yearFilter);
+  
+  // Determine sort order based on temporal query
+  const ascending = temporalOrder === 'oldest';
   
   let query = bakeryClient
     .from('vw_project_documents')
     .select('item_id, file_name, tipo_documento, cliente, projeto, word_count, created_at, data_formatada')
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending })
     .limit(limit);
   
   if (clientFilter) {
     query = query.or(`cliente.ilike.%${clientFilter}%,projeto.ilike.%${clientFilter}%`);
   }
   
+  // Add year filter if specified
+  if (yearFilter) {
+    // Filter by created_at year or file_name containing year
+    query = query.or(`file_name.ilike.%${yearFilter}%,data_formatada.ilike.%${yearFilter}%`);
+  }
+  
   const { data, error } = await query;
   
   if (error) {
     console.error('[knowledge-chat] vw_project_documents error:', error);
-    return executeListDocumentsFallback(bakeryClient, clientFilter, limit);
+    return executeListDocumentsFallback(bakeryClient, clientFilter, limit, temporalOrder, yearFilter);
   }
   
   console.log('[knowledge-chat] vw_project_documents returned:', data?.length, 'documents');
+  
+  // If temporal query and we have data, try to parse dates from file names for better sorting
+  if (temporalOrder && data?.length) {
+    return sortByParsedDate(data, temporalOrder === 'oldest');
+  }
+  
   return data || [];
+}
+
+// Helper function to parse dates from file names and sort accurately
+function sortByParsedDate(docs: any[], ascending: boolean): any[] {
+  const parseDateFromFileName = (fileName: string): Date | null => {
+    // Try various date patterns in file names
+    
+    // Pattern: YYYY-MM-DD (ISO format in file name)
+    const isoMatch = fileName.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      return new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3]));
+    }
+    
+    // Pattern: DD.MM.YY or DD.MM.YYYY (European format)
+    const euroMatch = fileName.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+    if (euroMatch) {
+      let year = parseInt(euroMatch[3]);
+      if (year < 100) year += 2000; // Convert YY to YYYY
+      return new Date(year, parseInt(euroMatch[2]) - 1, parseInt(euroMatch[1]));
+    }
+    
+    // Pattern: DD-MM-YYYY or DD/MM/YYYY
+    const brMatch = fileName.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (brMatch) {
+      return new Date(parseInt(brMatch[3]), parseInt(brMatch[2]) - 1, parseInt(brMatch[1]));
+    }
+    
+    // Pattern: YYYYMMDD
+    const compactMatch = fileName.match(/(\d{4})(\d{2})(\d{2})/);
+    if (compactMatch) {
+      return new Date(parseInt(compactMatch[1]), parseInt(compactMatch[2]) - 1, parseInt(compactMatch[3]));
+    }
+    
+    return null;
+  };
+  
+  // Parse dates and add to docs
+  const docsWithDates = docs.map(doc => {
+    const parsedDate = parseDateFromFileName(doc.file_name || '');
+    const createdAt = doc.created_at ? new Date(doc.created_at) : null;
+    
+    // Use parsed date from filename if available, otherwise use created_at
+    const effectiveDate = parsedDate || createdAt || new Date(0);
+    
+    return {
+      ...doc,
+      _parsedDate: effectiveDate,
+      _dateSource: parsedDate ? 'filename' : 'created_at'
+    };
+  });
+  
+  // Sort by parsed date
+  docsWithDates.sort((a, b) => {
+    const diff = a._parsedDate.getTime() - b._parsedDate.getTime();
+    return ascending ? diff : -diff;
+  });
+  
+  console.log('[knowledge-chat] Sorted by parsed date. Top result:', 
+    docsWithDates[0]?.file_name, 
+    '| Date:', docsWithDates[0]?._parsedDate?.toISOString()
+  );
+  
+  return docsWithDates;
 }
 
 async function executeListDocumentsFallback(
   bakeryClient: any,
   clientFilter: string | null,
-  limit: number
+  limit: number,
+  temporalOrder: 'latest' | 'oldest' | null = null,
+  yearFilter: string | null = null
 ): Promise<any[]> {
   let query = bakeryClient
     .from('stg_docs_embedded')
     .select('item_id, file_name, file_ext, tipo_documento, projeto_guess, cliente_guess, word_count')
-    .order('file_name', { ascending: true })
+    .order('file_name', { ascending: temporalOrder !== 'latest' })
     .limit(limit);
   
   if (clientFilter) {
     query = query.or(`cliente_guess.ilike.%${clientFilter}%,projeto_guess.ilike.%${clientFilter}%`);
   }
   
+  if (yearFilter) {
+    query = query.ilike('file_name', `%${yearFilter}%`);
+  }
+  
   const { data, error } = await query;
   if (error) throw error;
   
-  return (data || []).map(d => ({
+  const docs = (data || []).map(d => ({
     ...d,
     cliente: d.cliente_guess,
     projeto: d.projeto_guess,
   }));
+  
+  // Apply parsed date sorting if temporal query
+  if (temporalOrder && docs.length) {
+    return sortByParsedDate(docs, temporalOrder === 'oldest');
+  }
+  
+  return docs;
 }
 
 async function executeReadDocument(
@@ -759,7 +886,18 @@ async function generateResponse(
 - PROIBIDO inventar nomes de documentos ou projetos
 - Se não tem a info, diga claramente
 
-### 3. FORMATAÇÃO
+### 3. DATAS E ORDENAÇÃO TEMPORAL
+- Quando o usuário perguntar sobre "último", "mais recente", "primeiro", compare AS DATAS REAIS
+- Formatos de data comuns nos nomes de arquivos:
+  - "21.03.25" = 21 de março de 2025
+  - "2025-02-11" = 11 de fevereiro de 2025
+  - "YYYY-MM-DD" = ano-mês-dia (formato ISO)
+  - "DD.MM.YY" = dia.mês.ano (formato brasileiro)
+- Para identificar o documento MAIS RECENTE: compare o ANO, depois o MÊS, depois o DIA
+- Exemplo: "21.03.25" (março) é MAIS RECENTE que "2025-02-11" (fevereiro)
+- Se houver campo "Data" na listagem, use esse valor para comparação
+
+### 4. FORMATAÇÃO
 - Responda em Português (Brasil)
 - Use Markdown: listas, negrito
 - Seja conciso
@@ -884,7 +1022,12 @@ Deno.serve(async (req) => {
       }
 
       case 'list_documents': {
-        const docs = await executeListDocuments(bakeryClient, clientFilter, limit);
+        // Extract temporal parameters
+        const temporalOrder = intent.params?.temporal as 'latest' | 'oldest' | null || null;
+        const yearFilter = intent.params?.yearFilter || null;
+        const docLimit = intent.params?.limit ? parseInt(intent.params.limit) : limit;
+        
+        const docs = await executeListDocuments(bakeryClient, clientFilter, docLimit, temporalOrder, yearFilter);
         
         if (docs.length === 0) {
           context = clientFilter 
@@ -892,18 +1035,39 @@ Deno.serve(async (req) => {
             : 'Nenhum documento encontrado.';
         } else {
           const filterLabel = clientFilter || 'Base Completa';
-          context = `## Documentos de "${filterLabel}" (${docs.length} encontrados):\n\n`;
+          const temporalLabel = temporalOrder === 'latest' ? ' (mais recentes primeiro)' : 
+                                temporalOrder === 'oldest' ? ' (mais antigos primeiro)' : '';
+          const yearLabel = yearFilter ? ` de ${yearFilter}` : '';
+          
+          context = `## Documentos de "${filterLabel}"${yearLabel}${temporalLabel} (${docs.length} encontrados):\n\n`;
+          
+          // For temporal queries, highlight the parsed date
           docs.forEach((doc, i) => {
+            const dateInfo = doc._parsedDate 
+              ? `**${doc._parsedDate.toLocaleDateString('pt-BR')}** (${doc._dateSource === 'filename' ? 'do nome' : 'created_at'})`
+              : doc.data_formatada || doc.created_at?.split('T')[0] || 'N/A';
+            
             context += `${i + 1}. **${doc.file_name}**\n`;
             context += `   - Projeto: ${doc.projeto || 'N/A'}\n`;
             context += `   - Tipo: ${doc.tipo_documento || 'N/A'}\n`;
-            context += `   - Data: ${doc.data_formatada || doc.created_at?.split('T')[0] || 'N/A'}\n\n`;
+            context += `   - Data: ${dateInfo}\n\n`;
             sources.push({
               fileName: doc.file_name,
               project: doc.projeto || '',
               client: doc.cliente,
             });
           });
+          
+          // If temporal query, add explicit answer for the user
+          if (temporalOrder) {
+            const targetDoc = docs[0];
+            const targetLabel = temporalOrder === 'latest' ? 'mais recente' : 'mais antigo';
+            context += `\n---\n**RESPOSTA DIRETA**: O documento ${targetLabel} é **${targetDoc.file_name}**`;
+            if (targetDoc._parsedDate) {
+              context += ` (data: ${targetDoc._parsedDate.toLocaleDateString('pt-BR')})`;
+            }
+            context += '.\n';
+          }
         }
         break;
       }
