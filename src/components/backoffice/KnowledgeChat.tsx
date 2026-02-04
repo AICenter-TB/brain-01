@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, FileText, Loader2, Sparkles, Mic, MicOff, Filter } from 'lucide-react';
+import { Send, Bot, User, FileText, Loader2, Sparkles, Mic, MicOff, Filter, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FormattedText } from '@/components/FormattedText';
 import { KnowledgeChatProjectList } from './KnowledgeChatProjectList';
+import { SelectedDocument } from './ProjectDocumentsModal';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -18,6 +19,7 @@ interface ChatMessage {
   sources?: DocumentSource[];
   timestamp: Date;
   intent?: string;
+  selectedDocuments?: SelectedDocument[];
 }
 
 interface DocumentSource {
@@ -37,6 +39,7 @@ export function KnowledgeChat() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [showProjectList, setShowProjectList] = useState(true);
+  const [selectedDocuments, setSelectedDocuments] = useState<SelectedDocument[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -149,18 +152,32 @@ export function KnowledgeChat() {
     }
   }, [isRecording, stopRecording, startRecording]);
 
+  // Handle document selection from modal
+  const handleSelectDocuments = useCallback((docs: SelectedDocument[]) => {
+    setSelectedDocuments(docs);
+    toast.success(`${docs.length} document${docs.length !== 1 ? 's' : ''} selected for chat context`);
+  }, []);
+
+  const clearSelectedDocuments = useCallback(() => {
+    setSelectedDocuments([]);
+  }, []);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     
     const trimmedInput = input.trim();
     if (!trimmedInput || isLoading) return;
 
-    // Add user message
+    // Capture current selected docs for this message
+    const docsForThisMessage = [...selectedDocuments];
+
+    // Add user message with selected documents
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
       content: trimmedInput,
       timestamp: new Date(),
+      selectedDocuments: docsForThisMessage.length > 0 ? docsForThisMessage : undefined,
     };
     
     setMessages(prev => [...prev, userMessage]);
@@ -175,14 +192,23 @@ export function KnowledgeChat() {
         content: m.content,
       }));
 
+      // Build request payload
+      const payload: Record<string, unknown> = {
+        message: trimmedInput,
+        history,
+        projectFilter: selectedProject,
+      };
+
+      // If we have selected documents, include their IDs for focused search
+      if (docsForThisMessage.length > 0) {
+        payload.documentIds = docsForThisMessage.map(d => d.item_id);
+        payload.documentNames = docsForThisMessage.map(d => d.file_name);
+      }
+
       const response = await fetch(FUNCTION_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: trimmedInput,
-          history,
-          projectFilter: selectedProject,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await response.json();
@@ -203,6 +229,11 @@ export function KnowledgeChat() {
 
       setMessages(prev => [...prev, assistantMessage]);
       scrollToBottom();
+
+      // Clear selected documents after successful query
+      if (docsForThisMessage.length > 0) {
+        setSelectedDocuments([]);
+      }
 
     } catch (error) {
       console.error('Chat error:', error);
@@ -243,6 +274,7 @@ export function KnowledgeChat() {
           <KnowledgeChatProjectList
             selectedProject={selectedProject}
             onSelectProject={setSelectedProject}
+            onSelectDocuments={handleSelectDocuments}
           />
         </aside>
       )}
@@ -260,11 +292,23 @@ export function KnowledgeChat() {
                 Naturally chat with your document knowledge base
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {selectedProject && (
                 <Badge variant="secondary" className="text-xs">
                   <Filter className="h-3 w-3 mr-1" />
                   {selectedProject}
+                </Badge>
+              )}
+              {selectedDocuments.length > 0 && (
+                <Badge variant="default" className="text-xs gap-1">
+                  <FileText className="h-3 w-3" />
+                  {selectedDocuments.length} doc{selectedDocuments.length !== 1 ? 's' : ''} selected
+                  <button
+                    onClick={clearSelectedDocuments}
+                    className="ml-1 hover:text-destructive"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
                 </Badge>
               )}
               <Button
@@ -414,13 +458,52 @@ export function KnowledgeChat() {
 
           {/* Input Area */}
           <div className="p-4 border-t border-border/50">
+            {/* Selected Documents Preview */}
+            {selectedDocuments.length > 0 && (
+              <div className="mb-3 p-3 rounded-lg border border-primary/30 bg-primary/5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-primary">
+                    Focused on {selectedDocuments.length} document{selectedDocuments.length !== 1 ? 's' : ''}:
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearSelectedDocuments}
+                    className="h-6 px-2 text-xs"
+                  >
+                    <X className="h-3 w-3 mr-1" />
+                    Clear
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedDocuments.slice(0, 6).map((doc, i) => (
+                    <Badge key={doc.item_id || i} variant="secondary" className="text-xs max-w-[180px]">
+                      <FileText className="h-3 w-3 mr-1 flex-shrink-0" />
+                      <span className="truncate">{doc.file_name}</span>
+                    </Badge>
+                  ))}
+                  {selectedDocuments.length > 6 && (
+                    <Badge variant="outline" className="text-xs">
+                      +{selectedDocuments.length - 6} more
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            )}
+            
             <form onSubmit={handleSubmit} className="flex gap-2">
               <Textarea
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={isRecording ? "Recording... Click STOP to finish" : "Type your question or use the microphone..."}
+                placeholder={
+                  isRecording 
+                    ? "Recording... Click STOP to finish" 
+                    : selectedDocuments.length > 0
+                      ? `Ask about these ${selectedDocuments.length} documents...`
+                      : "Type your question or use the microphone..."
+                }
                 className="min-h-[48px] max-h-[200px] resize-none"
                 disabled={isLoading || isRecording}
               />
@@ -463,7 +546,9 @@ export function KnowledgeChat() {
                 ? "🔴 Recording... Click the button to stop"
                 : isTranscribing 
                   ? "Transcribing audio..."
-                  : "Press Enter to send, Shift+Enter for new line, or use the microphone 🎤"
+                  : selectedDocuments.length > 0
+                    ? "Your question will be answered using ONLY the selected documents"
+                    : "Press Enter to send, Shift+Enter for new line, or use the microphone 🎤"
               }
             </p>
           </div>

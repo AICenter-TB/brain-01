@@ -1,12 +1,20 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { FileText, Search, Calendar, FileType, Hash, AlertCircle, Loader2, X } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FileText, Search, Calendar, FileType, Hash, AlertCircle, Loader2, X, MessageSquare, CheckSquare } from 'lucide-react';
+
+export interface SelectedDocument {
+  item_id: string;
+  file_name: string;
+  tipo_documento: string;
+  word_count: number;
+}
 
 interface Document {
   item_id: string;
@@ -23,6 +31,7 @@ interface ProjectDocumentsModalProps {
   onOpenChange: (open: boolean) => void;
   projectName: string;
   clientName: string;
+  onSelectDocuments?: (docs: SelectedDocument[]) => void;
 }
 
 const BAKERY_FUNCTION_URL = 'https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/bakery-catalog';
@@ -100,6 +109,7 @@ export function ProjectDocumentsModal({
   onOpenChange,
   projectName,
   clientName,
+  onSelectDocuments,
 }: ProjectDocumentsModalProps) {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -110,6 +120,9 @@ export function ProjectDocumentsModal({
   // Date range filter
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  
+  // Document selection
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (open && projectName) {
@@ -121,8 +134,46 @@ export function ProjectDocumentsModal({
       setStartDate('');
       setEndDate('');
       setError(null);
+      setSelectedIds(new Set());
     }
   }, [open, projectName]);
+
+  const toggleDocumentSelection = (itemId: string) => {
+    setSelectedIds(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(itemId)) {
+        newSet.delete(itemId);
+      } else {
+        newSet.add(itemId);
+      }
+      return newSet;
+    });
+  };
+
+  const selectAllVisible = () => {
+    const allIds = filteredDocuments.map(d => d.item_id);
+    setSelectedIds(new Set(allIds));
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const handleUseInChat = () => {
+    if (!onSelectDocuments || selectedIds.size === 0) return;
+    
+    const selectedDocs: SelectedDocument[] = documents
+      .filter(d => selectedIds.has(d.item_id))
+      .map(d => ({
+        item_id: d.item_id,
+        file_name: d.file_name,
+        tipo_documento: d.tipo_documento,
+        word_count: d.word_count,
+      }));
+    
+    onSelectDocuments(selectedDocs);
+    onOpenChange(false);
+  };
 
   const loadDocuments = async () => {
     setIsLoading(true);
@@ -291,8 +342,8 @@ export function ProjectDocumentsModal({
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="flex items-center gap-4 text-sm text-muted-foreground flex-shrink-0 border-t pt-3">
+          {/* Stats & Selection Controls */}
+          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground flex-shrink-0 border-t pt-3">
             <span className="flex items-center gap-1.5">
               <Hash className="h-3.5 w-3.5" />
               {isLoading ? (
@@ -311,6 +362,38 @@ export function ProjectDocumentsModal({
                 </>
               )}
             </span>
+            
+            {/* Selection controls */}
+            {onSelectDocuments && !isLoading && filteredDocuments.length > 0 && (
+              <div className="flex items-center gap-2">
+                {selectedIds.size > 0 && (
+                  <Badge variant="default" className="text-xs">
+                    {selectedIds.size} selected
+                  </Badge>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={selectAllVisible}
+                  className="h-7 text-xs px-2"
+                >
+                  <CheckSquare className="h-3 w-3 mr-1" />
+                  Select all
+                </Button>
+                {selectedIds.size > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearSelection}
+                    className="h-7 text-xs px-2"
+                  >
+                    <X className="h-3 w-3 mr-1" />
+                    Clear
+                  </Button>
+                )}
+              </div>
+            )}
+            
             {(startDate || endDate) && (
               <span className="flex items-center gap-1 text-xs">
                 <Calendar className="h-3 w-3" />
@@ -350,11 +433,28 @@ export function ProjectDocumentsModal({
                 <div className="space-y-2 pb-4">
                   {filteredDocuments.map((doc, index) => {
                     const ext = getFileExtension(doc.file_name);
+                    const isSelected = selectedIds.has(doc.item_id);
                     return (
                       <div
                         key={doc.item_id || `doc-${index}`}
-                        className="flex items-start gap-3 p-3 rounded-lg border border-border/50 bg-muted/30 hover:bg-muted/50 transition-colors"
+                        className={`flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
+                          isSelected 
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-border/50 bg-muted/30 hover:bg-muted/50'
+                        }`}
+                        onClick={() => onSelectDocuments && toggleDocumentSelection(doc.item_id)}
                       >
+                        {/* Checkbox for selection */}
+                        {onSelectDocuments && (
+                          <div className="flex-shrink-0 pt-0.5">
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => toggleDocumentSelection(doc.item_id)}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </div>
+                        )}
+                        
                         <div className="flex-shrink-0">
                           <Badge className={`text-[10px] font-mono ${getExtensionColor(ext || 'DOC')}`}>
                             {ext}
@@ -390,6 +490,21 @@ export function ProjectDocumentsModal({
             </ScrollArea>
           </div>
         </div>
+
+        {/* Footer with Use in Chat button */}
+        {onSelectDocuments && selectedIds.size > 0 && (
+          <DialogFooter className="px-6 py-4 border-t">
+            <div className="flex items-center justify-between w-full">
+              <span className="text-sm text-muted-foreground">
+                {selectedIds.size} document{selectedIds.size !== 1 ? 's' : ''} selected
+              </span>
+              <Button onClick={handleUseInChat} className="gap-2">
+                <MessageSquare className="h-4 w-4" />
+                Use in Chat
+              </Button>
+            </div>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
