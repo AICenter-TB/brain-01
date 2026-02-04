@@ -56,90 +56,79 @@ serve(async (req) => {
     const bakeryClient = createClient(bakeryUrl, bakeryKey);
 
     // ========================================
-    // PASSO 1: Tentar usar view materializada (se existir)
+    // Agregação direta em stg_docs_embedded (sem usar views)
     // ========================================
     let projects: ProjectCatalogEntry[] = [];
-    let usedMaterializedView = false;
 
-    try {
-      const { data: viewData, error: viewError } = await bakeryClient
-        .from('vw_project_catalog')
-        .select('*')
-        .order('document_count', { ascending: false });
-
-      if (!viewError && viewData && viewData.length > 0) {
-        console.log('[bakery-catalog] Usando view materializada vw_project_catalog');
-        usedMaterializedView = true;
-        
-        projects = viewData.map((row: any) => ({
-          name: row.project_name || 'Unknown',
-          client: row.client_name || 'Unknown',
-          documentCount: row.document_count || 0,
-          wordCount: row.total_words || 0,
-          documentTypes: row.document_types || []
-        }));
-      }
-    } catch (e) {
-      console.log('[bakery-catalog] View materializada não disponível, usando query direta');
-    }
-
-    // ========================================
-    // PASSO 2: Fallback - Query direta em stg_docs_embedded
-    // ========================================
-    if (projects.length === 0) {
-      console.log('[bakery-catalog] Executando query direta em stg_docs_embedded...');
-
-      // Buscar todos os documentos com projeto_guess preenchido
-      const { data: docsData, error: docsError } = await bakeryClient
+    console.log('[bakery-catalog] Executando query paginada em stg_docs_embedded...');
+    
+    // Paginação para evitar limite de 1000 rows do Supabase
+    const allDocs: any[] = [];
+    const pageSize = 1000;
+    let offset = 0;
+    
+    while (true) {
+      const { data: batch, error: batchError } = await bakeryClient
         .from('stg_docs_embedded')
         .select('projeto_guess, cliente_guess, tipo_documento, word_count')
-        .not('projeto_guess', 'is', null)
-        .not('projeto_guess', 'eq', '');
+        .range(offset, offset + pageSize - 1);
+      
+      if (batchError) {
+        console.error('[bakery-catalog] Erro na paginação offset', offset, ':', batchError);
+        break;
+      }
+      
+      if (!batch || batch.length === 0) break;
+      allDocs.push(...batch);
+      console.log('[bakery-catalog] Batch:', batch.length, 'Total:', allDocs.length);
+      
+      if (batch.length < pageSize) break;
+      offset += pageSize;
+      if (offset >= 20000) break; // Safety limit
+    }
+    
+    console.log('[bakery-catalog] Total docs para agregação:', allDocs.length);
 
-      if (docsError) {
-        console.error('[bakery-catalog] Erro ao buscar documentos:', docsError);
-        throw new Error('Erro ao buscar documentos');
+    // Agrupar por cliente/projeto
+    const projectMap: Record<string, {
+      client: string;
+      documentCount: number;
+      wordCount: number;
+      documentTypes: Set<string>;
+    }> = {};
+
+    for (const doc of allDocs) {
+      const client = (doc.cliente_guess || '').trim();
+      const project = (doc.projeto_guess || '').trim();
+      const key = client || project || 'Sem Classificação';
+      
+      if (!projectMap[key]) {
+        projectMap[key] = {
+          client: client || project || 'Desconhecido',
+          documentCount: 0,
+          wordCount: 0,
+          documentTypes: new Set()
+        };
       }
 
-      // Agrupar por projeto manualmente
-      const projectMap: Record<string, {
-        client: string;
-        documentCount: number;
-        wordCount: number;
-        documentTypes: Set<string>;
-      }> = {};
-
-      (docsData || []).forEach((doc: any) => {
-        const projectName = doc.projeto_guess?.trim() || 'Unknown';
-        
-        if (!projectMap[projectName]) {
-          projectMap[projectName] = {
-            client: doc.cliente_guess || 'Unknown',
-            documentCount: 0,
-            wordCount: 0,
-            documentTypes: new Set()
-          };
-        }
-
-        projectMap[projectName].documentCount++;
-        projectMap[projectName].wordCount += doc.word_count || 0;
-        
-        if (doc.tipo_documento) {
-          projectMap[projectName].documentTypes.add(doc.tipo_documento);
-        }
-      });
-
-      // Converter para array e ordenar por quantidade de documentos
-      projects = Object.entries(projectMap)
-        .map(([name, data]) => ({
-          name,
-          client: data.client,
-          documentCount: data.documentCount,
-          wordCount: data.wordCount,
-          documentTypes: Array.from(data.documentTypes)
-        }))
-        .sort((a, b) => b.documentCount - a.documentCount);
+      projectMap[key].documentCount++;
+      projectMap[key].wordCount += doc.word_count || 0;
+      
+      if (doc.tipo_documento) {
+        projectMap[key].documentTypes.add(doc.tipo_documento);
+      }
     }
+
+    // Converter para array e ordenar por quantidade de documentos
+    projects = Object.entries(projectMap)
+      .map(([name, data]) => ({
+        name,
+        client: data.client,
+        documentCount: data.documentCount,
+        wordCount: data.wordCount,
+        documentTypes: Array.from(data.documentTypes)
+      }))
+      .sort((a, b) => b.documentCount - a.documentCount);
 
     // ========================================
     // PASSO 3: Calcular estatísticas gerais
@@ -158,9 +147,8 @@ serve(async (req) => {
     console.log('[bakery-catalog] Catálogo gerado:', {
       totalProjects: projects.length,
       totalClients: uniqueClients.length,
-      totalDocuments,
-      totalChunks,
-      usedMaterializedView
+      totalDocuments: allDocs.length,
+      totalChunks
     });
 
     return new Response(
@@ -170,11 +158,11 @@ serve(async (req) => {
         stats: {
           totalProjects: projects.length,
           totalClients: uniqueClients.length,
-          totalDocuments: totalDocuments || 0,
+          totalDocuments: allDocs.length,
           totalChunks: totalChunks || 0,
           uniqueClients
         },
-        source: usedMaterializedView ? 'materialized_view' : 'direct_query',
+        source: 'direct_paginated_query',
         lastUpdated: new Date().toISOString()
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
