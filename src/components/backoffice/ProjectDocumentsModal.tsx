@@ -32,10 +32,30 @@ function parseDateFromDocument(doc: Document): Date | null {
   const fileName = doc.file_name || '';
   const dataFormatada = doc.data_formatada || '';
   
-  // Try to parse from data_formatada first (format: "DD MMM YYYY" or similar)
+  // Try to parse from data_formatada first (format: "DD/MM/YYYY" or "16/03/2023")
   if (dataFormatada) {
+    // Handle DD/MM/YYYY format (common in Portuguese)
+    const brMatch = dataFormatada.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (brMatch) {
+      const day = parseInt(brMatch[1], 10);
+      const month = parseInt(brMatch[2], 10) - 1;
+      const year = parseInt(brMatch[3], 10);
+      return new Date(year, month, day);
+    }
+    
+    // Try native parsing as fallback
     const parsed = new Date(dataFormatada);
     if (!isNaN(parsed.getTime())) return parsed;
+  }
+  
+  // Try DD/MM/YYYY from filename
+  const slashMatch = fileName.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (slashMatch) {
+    const day = parseInt(slashMatch[1], 10);
+    const month = parseInt(slashMatch[2], 10) - 1;
+    let year = parseInt(slashMatch[3], 10);
+    if (year < 100) year += 2000;
+    return new Date(year, month, day);
   }
   
   // Try DD.MM.YY or DD.MM.YYYY from filename
@@ -48,10 +68,28 @@ function parseDateFromDocument(doc: Document): Date | null {
     return new Date(year, month, day);
   }
   
-  // Try YYYY-MM-DD from filename
+  // Try YYYY-MM-DD from filename (ISO format)
   const isoMatch = fileName.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (isoMatch) {
     return new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3]));
+  }
+  
+  // Try patterns like [28_julho] or month names
+  const monthNames: Record<string, number> = {
+    'jan': 0, 'janeiro': 0, 'fev': 1, 'fevereiro': 1, 'mar': 2, 'março': 2,
+    'abr': 3, 'abril': 3, 'mai': 4, 'maio': 4, 'jun': 5, 'junho': 5,
+    'jul': 6, 'julho': 6, 'ago': 7, 'agosto': 7, 'set': 8, 'setembro': 8,
+    'out': 9, 'outubro': 9, 'nov': 10, 'novembro': 10, 'dez': 11, 'dezembro': 11
+  };
+  
+  const monthPattern = fileName.toLowerCase().match(/(\d{1,2})[_\s-]?(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)/);
+  if (monthPattern) {
+    const day = parseInt(monthPattern[1], 10);
+    const month = monthNames[monthPattern[2]];
+    // Try to find year in filename
+    const yearMatch = fileName.match(/20\d{2}/);
+    const year = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+    return new Date(year, month, day);
   }
   
   return null;
@@ -137,13 +175,16 @@ export function ProjectDocumentsModal({
       
       if (!matchesText) return false;
       
-      // Date range filter
+      // Date range filter - only apply if dates are set
       if (startDate || endDate) {
         const docDate = parseDateFromDocument(doc);
-        if (!docDate) return true; // Include docs without parseable dates
+        
+        // If we can't parse the date and filter is active, EXCLUDE the document
+        if (!docDate) return false;
         
         if (startDate) {
           const start = new Date(startDate);
+          start.setHours(0, 0, 0, 0);
           if (docDate < start) return false;
         }
         
