@@ -62,7 +62,7 @@ export function ProjectDocumentsModal({
         body: JSON.stringify({
           action: 'list_project_documents',
           project: projectName,
-          limit: 5000, // Request up to 5000 documents
+          // SEM LIMITE - carrega todos os documentos
         }),
       });
 

@@ -46,7 +46,7 @@ export function KnowledgeChatProjectList({
       const response = await fetch(BAKERY_FUNCTION_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'list_projects', limit: 100 }),
+        body: JSON.stringify({ action: 'list_projects' }), // SEM LIMITE - carrega todos
       });
 
       const data = await response.json();

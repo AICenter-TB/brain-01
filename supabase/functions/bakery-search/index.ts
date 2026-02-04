@@ -799,7 +799,7 @@ async function fallbackChunkKeywordSearch(params: {
     .from('stg_chunks_embedded')
     .select('id,item_id,chunk_index,text_chunk,clean_text,content,word_count,metadata')
     .or(orConditions)
-    .limit(Math.min(limit * 3, 300));
+    .limit(limit * 3); // SEM teto artificial
 
   if (targetItemIds && targetItemIds.length > 0) {
     q = q.in('item_id', targetItemIds);

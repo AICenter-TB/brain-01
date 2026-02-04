@@ -40,7 +40,7 @@ serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const action = body.action || 'catalog';
-    const limit = body.limit || 100;
+    // SEM LIMITES ARTIFICIAIS - RAG bases podem ter milhares de projetos/documentos
     
     console.log('[bakery-catalog] Action:', action, 'Limit:', limit);
 
@@ -68,8 +68,7 @@ serve(async (req) => {
       const { data, error } = await bakeryClient
         .from('vw_project_catalog')
         .select('project, client, doc_count, total_words')
-        .order('doc_count', { ascending: false })
-        .limit(limit);
+        .order('doc_count', { ascending: false });
       
       if (error) {
         console.log('[bakery-catalog] vw_project_catalog error, usando fallback:', error.message);
@@ -96,8 +95,7 @@ serve(async (req) => {
         .from('vw_project_catalog')
         .select('client, doc_count')
         .not('client', 'is', null)
-        .order('doc_count', { ascending: false })
-        .limit(limit);
+        .order('doc_count', { ascending: false });
       
       if (error) {
         return new Response(
@@ -244,7 +242,7 @@ serve(async (req) => {
       
       if (batch.length < pageSize) break;
       offset += pageSize;
-      if (offset >= 20000) break; // Safety limit
+      // SEM LIMITE ARTIFICIAL - continua até buscar todos
     }
     
     console.log('[bakery-catalog] Total docs para agregação:', allDocs.length);
@@ -346,7 +344,7 @@ async function fallbackProjectList(bakeryClient: any, limit: number, corsHeaders
   const pageSize = 1000;
   let offset = 0;
   
-  while (offset < 10000) {
+  while (true) {
     const { data, error } = await bakeryClient
       .from('stg_docs_embedded')
       .select('projeto_guess, cliente_guess')
@@ -372,8 +370,7 @@ async function fallbackProjectList(bakeryClient: any, limit: number, corsHeaders
   }
   
   const projects = Array.from(projectMap.values())
-    .sort((a, b) => b.doc_count - a.doc_count)
-    .slice(0, limit);
+    .sort((a, b) => b.doc_count - a.doc_count);
   
   return new Response(
     JSON.stringify({ success: true, projects }),

@@ -354,7 +354,7 @@ export function KnowledgeChat() {
                         <div className="mt-3 pt-3 border-t border-border/50">
                           <p className="text-xs text-muted-foreground mb-2">Sources:</p>
                           <div className="flex flex-wrap gap-1.5">
-                            {message.sources.slice(0, 5).map((source, i) => (
+                            {message.sources.slice(0, 20).map((source, i) => (
                               <Badge
                                 key={i}
                                 variant="secondary"

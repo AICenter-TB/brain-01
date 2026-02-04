@@ -180,7 +180,7 @@ async function executeAction(
 
   switch (intentType) {
     case 'list_documents': {
-      const limit = parameters.limit || 100;
+      const limit = parameters.limit || 500; // Aumentado para projetos grandes
       
       // First, get the total count for this project (without limit)
       let countQuery = bakeryClient
@@ -630,7 +630,7 @@ async function executeAction(
           // Use first meaningful word as anchor
           const mainTerm = searchTerms[0] || searchQuery.slice(0, 20);
           
-          const itemIdsArray = [...projectItemIds].slice(0, 200); // Limit to prevent timeout
+          const itemIdsArray = [...projectItemIds]; // SEM LIMITE - processa todos os documentos do projeto
           
           const { data: broadResults, error: broadError } = await bakeryClient
             .from('stg_chunks_embedded')
@@ -741,7 +741,7 @@ async function generateResponse(
     const totalProjectDocs = data.totalProjectDocuments || docs.length;
     const projectFilter = data.projectFilter;
     
-    const docList = docs.slice(0, 100).map((d: any, i: number) => 
+    const docList = docs.map((d: any, i: number) => 
       `${i + 1}. ${d.file_name} (${d.tipo_documento || 'geral'})`
     ).join('\n');
     
@@ -799,7 +799,7 @@ ${activeProject ? `**Projeto selecionado:** ${activeProject}` : ''}`;
       ? matchingDocs 
       : [...new Map(results.map((r: any) => [r.item_id, r])).values()];
     
-    const docList = uniqueDocs.slice(0, 20).map((d: any, i: number) => 
+    const docList = uniqueDocs.map((d: any, i: number) => 
       `${i + 1}. **${d.file_name}** (${d.tipo_documento || 'geral'})`
     ).join('\n');
     
