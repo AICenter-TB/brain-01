@@ -22,8 +22,8 @@ serve(async (req) => {
 
     console.log('[n8n-brain-chat] Message:', message.substring(0, 100));
 
-    // n8n webhook URL for BRAIN-HÍBRIDO chat trigger
-    const webhookUrl = 'https://bakery.app.n8n.cloud/webhook/dc4d57c8-c188-40e1-8883-5c66597fdb21/chat';
+    // n8n chat trigger URL - use the production webhook format
+    const webhookUrl = 'https://bakery.app.n8n.cloud/webhook-test/dc4d57c8-c188-40e1-8883-5c66597fdb21';
 
     const response = await fetch(webhookUrl, {
       method: 'POST',
