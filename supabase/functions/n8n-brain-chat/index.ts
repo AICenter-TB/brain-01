@@ -74,20 +74,66 @@ serve(async (req) => {
       }),
     });
 
+    // Get response as text first to handle empty/non-JSON responses
+    const responseText = await response.text();
+    console.log('[n8n-brain-chat] Raw response status:', response.status);
+    console.log('[n8n-brain-chat] Raw response length:', responseText.length);
+    console.log('[n8n-brain-chat] Raw response preview:', responseText.substring(0, 500));
+
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('[n8n-brain-chat] Webhook error:', response.status, errorText.substring(0, 500));
-      throw new Error(`n8n webhook returned ${response.status}`);
+      console.error('[n8n-brain-chat] Webhook error:', response.status, responseText.substring(0, 500));
+      throw new Error(`n8n webhook returned ${response.status}: ${responseText.substring(0, 200)}`);
     }
 
-    const data = await response.json();
-    console.log('[n8n-brain-chat] Response received');
+    // Handle empty response
+    if (!responseText || responseText.trim() === '') {
+      console.error('[n8n-brain-chat] Empty response from n8n webhook');
+      return new Response(
+        JSON.stringify({ 
+          response: 'O workflow n8n não retornou uma resposta. Verifique se o nó "Respond to Webhook" está configurado corretamente.',
+          success: false,
+          sessionId: currentSessionId 
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
-    // Extract response
-    const responseText = data.response || data.output || data.text || JSON.stringify(data);
+    // Try to parse as JSON with defensive handling
+    let data: unknown;
+    try {
+      data = JSON.parse(responseText);
+    } catch (parseError) {
+      console.log('[n8n-brain-chat] Response is not JSON, treating as plain text');
+      // If it's not JSON, treat the raw text as the response
+      return new Response(
+        JSON.stringify({ response: responseText, success: true, sessionId: currentSessionId }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    console.log('[n8n-brain-chat] Parsed response:', JSON.stringify(data).substring(0, 300));
+
+    // Extract response from various possible formats
+    let finalResponse: string;
+    if (typeof data === 'string') {
+      finalResponse = data;
+    } else if (typeof data === 'object' && data !== null) {
+      const obj = data as Record<string, unknown>;
+      finalResponse = String(
+        obj.response ?? 
+        obj.output ?? 
+        obj.text ?? 
+        obj.answer ?? 
+        obj.message ??
+        obj.data ??
+        JSON.stringify(data)
+      );
+    } else {
+      finalResponse = String(data);
+    }
 
     return new Response(
-      JSON.stringify({ response: responseText, success: true, sessionId: currentSessionId }),
+      JSON.stringify({ response: finalResponse, success: true, sessionId: currentSessionId }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
