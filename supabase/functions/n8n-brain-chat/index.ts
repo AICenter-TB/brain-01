@@ -6,7 +6,7 @@ const corsHeaders = {
 };
 
 // n8n API configuration
-const N8N_BASE_URL = 'https://bakery.app.n8n.cloud';
+const N8N_BASE_URL = 'https://thebakery.app.n8n.cloud';
 const WORKFLOW_ID = 'OMMJx_razWcCfPcO2RvD0';
 
 serve(async (req) => {
