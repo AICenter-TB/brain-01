@@ -5,8 +5,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// n8n production webhook URL for BRAIN-HÍBRIDO chat
-const N8N_WEBHOOK_URL = 'https://bakery.app.n8n.cloud/webhook/dc4d57c8-c188-40e1-8883-5c66597fdb21';
+// n8n API configuration
+const N8N_BASE_URL = 'https://bakery.app.n8n.cloud';
+const WORKFLOW_ID = 'OMMJx_razWcCfPcO2RvD0';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -23,29 +24,63 @@ serve(async (req) => {
       );
     }
 
+    const n8nApiKey = Deno.env.get('N8N_API_KEY');
+    if (!n8nApiKey) {
+      throw new Error('N8N_API_KEY not configured');
+    }
+
     console.log('[n8n-brain-chat] Processing message:', message.substring(0, 100));
 
-    // Call n8n workflow webhook
-    const response = await fetch(N8N_WEBHOOK_URL, {
+    // Execute workflow via n8n API
+    const executeUrl = `${N8N_BASE_URL}/api/v1/workflows/${WORKFLOW_ID}/run`;
+
+    const response = await fetch(executeUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-N8N-API-KEY': n8nApiKey,
+      },
       body: JSON.stringify({
-        chatInput: message,
-        sessionId: sessionId || crypto.randomUUID(),
+        runData: {
+          startNodes: ['When chat message received'],
+          pinData: {
+            'When chat message received': [{
+              json: {
+                chatInput: message,
+                sessionId: sessionId || crypto.randomUUID(),
+                action: 'sendMessage',
+              }
+            }]
+          }
+        }
       }),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('[n8n-brain-chat] Webhook error:', response.status, errorText.substring(0, 200));
-      throw new Error(`n8n webhook returned ${response.status}`);
+      console.error('[n8n-brain-chat] API error:', response.status, errorText.substring(0, 500));
+      throw new Error(`n8n API returned ${response.status}`);
     }
 
     const data = await response.json();
-    console.log('[n8n-brain-chat] Response received successfully');
+    console.log('[n8n-brain-chat] Execution response received');
 
-    // Extract response from n8n output
-    const responseText = data.response || data.output || data.text || JSON.stringify(data);
+    // Extract response from execution result
+    let responseText = 'Não foi possível processar a mensagem.';
+    
+    if (data.data?.resultData?.runData) {
+      const runData = data.data.resultData.runData;
+      // Look for Format Response node output
+      if (runData['Format Response']?.[0]?.data?.main?.[0]?.[0]?.json?.response) {
+        responseText = runData['Format Response'][0].data.main[0][0].json.response;
+      } else if (runData['AI Agent']?.[0]?.data?.main?.[0]?.[0]?.json?.output) {
+        responseText = runData['AI Agent'][0].data.main[0][0].json.output;
+      }
+    } else if (data.response) {
+      responseText = data.response;
+    } else if (data.output) {
+      responseText = data.output;
+    }
 
     return new Response(
       JSON.stringify({ response: responseText, success: true }),
