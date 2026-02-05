@@ -24,8 +24,8 @@ const corsHeaders = {
 const N8N_BASE_URL = 'https://thebakery.app.n8n.cloud';
 const WORKFLOW_ID = 'OMMJx_razWcCfPcO2RvD0';
 
-// Placeholder - substitua pela URL do Webhook quando configurado no n8n
-const WEBHOOK_PRODUCTION_URL = ''; // Ex: 'https://thebakery.app.n8n.cloud/webhook/abc123'
+// URL do Webhook de produção do n8n
+const WEBHOOK_PRODUCTION_URL = 'https://thebakery.app.n8n.cloud/webhook/d53b59f6-c8d8-41a5-a93c-6e6187b87d22';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
