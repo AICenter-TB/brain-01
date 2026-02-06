@@ -38,6 +38,7 @@ export function KnowledgeChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
@@ -60,10 +61,50 @@ export function KnowledgeChat() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
+  // Load chat history on mount
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        setIsLoadingHistory(true);
+        const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
+          body: { 
+            sessionId: sessionId,
+            action: 'loadHistory',
+          }
+        });
+
+        if (error) {
+          console.error('Error loading chat history:', error);
+          return;
+        }
+
+        if (data?.messages && Array.isArray(data.messages) && data.messages.length > 0) {
+          const loadedMessages: ChatMessage[] = data.messages.map((msg: any) => ({
+            id: msg.id || crypto.randomUUID(),
+            role: msg.role as 'user' | 'assistant',
+            content: msg.content,
+            timestamp: new Date(msg.timestamp || Date.now()),
+          }));
+          setMessages(loadedMessages);
+          console.log('[KnowledgeChat] Loaded', loadedMessages.length, 'messages from history');
+        }
+      } catch (err) {
+        console.error('Failed to load chat history:', err);
+      } finally {
+        setIsLoadingHistory(false);
+        inputRef.current?.focus();
+      }
+    };
+
+    loadHistory();
+  }, [sessionId]);
+
   // Focus input on mount
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    if (!isLoadingHistory) {
+      inputRef.current?.focus();
+    }
+  }, [isLoadingHistory]);
 
   // Audio recording functions
   const startRecording = useCallback(async () => {
@@ -415,7 +456,21 @@ export function KnowledgeChat() {
         {/* Messages Area */}
         <div className="flex-1 min-h-0 overflow-hidden">
           <ScrollArea ref={scrollRef} className="h-full p-4">
-          {messages.length === 0 ? (
+          {isLoadingHistory ? (
+            <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
+              <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                <Loader2 className="h-8 w-8 text-primary animate-spin" />
+              </div>
+              <div className="space-y-2 max-w-md">
+                <h3 className="font-semibold text-foreground">
+                  Carregando histórico...
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Buscando suas conversas anteriores
+                </p>
+              </div>
+            </div>
+          ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
               <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
                 <Bot className="h-8 w-8 text-primary" />

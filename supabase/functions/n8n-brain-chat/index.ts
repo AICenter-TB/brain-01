@@ -6,26 +6,15 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-/*
- * IMPORTANTE: O workflow BRAIN-HÍBRIDO usa um Chat Trigger do n8n, que NÃO expõe
- * um endpoint de webhook acessível externamente. O Chat Trigger é projetado apenas
- * para a interface de chat embutida do n8n.
- * 
- * SOLUÇÃO RECOMENDADA:
- * 1. No n8n, edite o workflow "BRAIN-HÍBRIDO"
- * 2. Adicione um nó "Webhook" como trigger adicional (ou substitua o Chat Trigger)
- * 3. Configure o Webhook para aceitar POST com os campos: chatInput, sessionId
- * 4. Conecte o Webhook ao mesmo AI Agent que o Chat Trigger usa
- * 5. Após ativar, copie a URL de produção do Webhook e atualize aqui
- * 
- * Por enquanto, esta função retorna uma mensagem informativa.
- */
-
 const N8N_BASE_URL = 'https://thebakery.app.n8n.cloud';
 const WORKFLOW_ID = 'OMMJx_razWcCfPcO2RvD0';
 
-// URL do Webhook de produção do n8n (agora via secret)
+// URL do Webhook de produção do n8n (via secret)
 const WEBHOOK_PRODUCTION_URL = Deno.env.get('N8N_BRAIN_WEBHOOK_URL') || '';
+
+// Bakery external database credentials
+const BAKERY_URL = Deno.env.get('BAKERY_SUPABASE_URL') || '';
+const BAKERY_KEY = Deno.env.get('BAKERY_SUPABASE_SERVICE_KEY') || '';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -33,8 +22,56 @@ serve(async (req) => {
   }
 
   try {
-    const { message, sessionId } = await req.json();
+    const { message, sessionId, action } = await req.json();
+    const currentSessionId = sessionId || `session-${crypto.randomUUID()}`;
 
+    // Action: Load chat history for a session
+    if (action === 'loadHistory') {
+      console.log('[n8n-brain-chat] Loading history for session:', currentSessionId);
+      
+      if (!BAKERY_URL || !BAKERY_KEY) {
+        return new Response(
+          JSON.stringify({ messages: [], sessionId: currentSessionId }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const bakeryClient = createClient(BAKERY_URL, BAKERY_KEY);
+      
+      const { data: history, error } = await bakeryClient
+        .from('chat_history')
+        .select('message')
+        .eq('session_id', currentSessionId)
+        .order('id', { ascending: true });
+
+      if (error) {
+        console.error('[n8n-brain-chat] Error loading history:', error);
+        return new Response(
+          JSON.stringify({ messages: [], sessionId: currentSessionId, error: error.message }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Transform chat_history format to frontend format
+      const messages = (history || []).map((row: any, index: number) => {
+        const msg = row.message;
+        return {
+          id: `history-${index}`,
+          role: msg.type === 'human' ? 'user' : 'assistant',
+          content: msg.content,
+          timestamp: new Date().toISOString(),
+        };
+      });
+
+      console.log('[n8n-brain-chat] Loaded', messages.length, 'messages from history');
+
+      return new Response(
+        JSON.stringify({ messages, sessionId: currentSessionId, success: true }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Action: Send message to n8n
     if (!message) {
       return new Response(
         JSON.stringify({ error: 'Message is required' }),
@@ -42,7 +79,6 @@ serve(async (req) => {
       );
     }
 
-    const currentSessionId = sessionId || `session-${crypto.randomUUID()}`;
     console.log('[n8n-brain-chat] Processing message:', message.substring(0, 100));
 
     // Check if webhook URL is configured
