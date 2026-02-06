@@ -217,7 +217,7 @@ export function KnowledgeChat() {
     // Create new utterance
     const utterance = new SpeechSynthesisUtterance(content);
     utterance.lang = 'pt-BR';
-    utterance.rate = 1.0;
+    utterance.rate = 2.5; // Velocidade 2.5x (máximo suportado pela maioria dos navegadores)
     utterance.pitch = 1.0;
 
     utterance.onstart = () => {
