@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,8 +21,20 @@ interface ChatMessage {
 
 // n8n workflow ID for BRAIN-HÍBRIDO
 const N8N_WORKFLOW_ID = 'OMMJx_razWcCfPcO2RvD0';
+const SESSION_STORAGE_KEY = 'bakery_chat_session';
+
+// Helper to get or create session ID
+function getChatSessionId(): string {
+  let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
+  if (!sessionId) {
+    sessionId = 'session-' + crypto.randomUUID();
+    localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+  }
+  return sessionId;
+}
 
 export function KnowledgeChat() {
+  const [sessionId, setSessionId] = useState<string>(() => getChatSessionId());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -283,6 +295,20 @@ export function KnowledgeChat() {
     };
   }, []);
 
+  // Reset session and start new chat
+  const handleNewChat = useCallback(() => {
+    window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    const newSessionId = 'session-' + crypto.randomUUID();
+    localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
+    setSessionId(newSessionId);
+    setMessages([]);
+    setInput('');
+    toast.success('Nova conversa iniciada!');
+    inputRef.current?.focus();
+  }, []);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     
@@ -303,11 +329,12 @@ export function KnowledgeChat() {
     scrollToBottom();
 
     try {
-      // Call n8n workflow via edge function
+      // Call n8n workflow via edge function with sessionId for memory
       const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
         body: { 
           message: trimmedInput,
           workflowId: N8N_WORKFLOW_ID,
+          sessionId: sessionId,
         }
       });
 
@@ -362,6 +389,25 @@ export function KnowledgeChat() {
               Converse naturalmente com a base de conhecimento
             </p>
           </div>
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNewChat}
+                  className="gap-2"
+                  disabled={isLoading}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span className="hidden sm:inline">Nova Conversa</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                <p>Iniciar nova conversa (limpa memória)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </CardHeader>
 
