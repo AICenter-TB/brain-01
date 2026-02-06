@@ -508,9 +508,13 @@ export function KnowledgeChat() {
 
       if (error && !error.message?.includes('duplicate key')) {
         console.error('Error creating session:', error);
+        return;
       }
       
-      // Dispatch event to update sidebar
+      // Dispatch event to refresh sessions list in sidebar
+      window.dispatchEvent(new CustomEvent('knowledge-chat-refresh-sessions'));
+      
+      // Also update title if session already existed
       window.dispatchEvent(new CustomEvent('knowledge-chat-update-title', {
         detail: { sessionId, title: title.substring(0, 50) }
       }));

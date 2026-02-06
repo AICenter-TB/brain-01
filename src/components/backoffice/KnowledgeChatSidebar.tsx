@@ -175,20 +175,41 @@ export function KnowledgeChatSidebar({
     };
   }, [userId]);
 
+  // Refetch sessions list when a new session is created
+  useEffect(() => {
+    const handleRefreshEvent = () => {
+      loadSessions();
+    };
+    
+    window.addEventListener('knowledge-chat-refresh-sessions' as any, handleRefreshEvent);
+    return () => {
+      window.removeEventListener('knowledge-chat-refresh-sessions' as any, handleRefreshEvent);
+    };
+  }, [userId]);
+
   // Update session title when first message is sent
   useEffect(() => {
     const handleUpdateEvent = (e: CustomEvent) => {
       const { sessionId, title } = e.detail;
-      setSessions(prev => prev.map(s => 
-        s.session_id === sessionId ? { ...s, title: title.substring(0, 50) } : s
-      ));
+      setSessions(prev => {
+        // Check if session exists
+        const exists = prev.some(s => s.session_id === sessionId);
+        if (!exists) {
+          // Refetch to get the new session
+          loadSessions();
+          return prev;
+        }
+        return prev.map(s => 
+          s.session_id === sessionId ? { ...s, title: title.substring(0, 50) } : s
+        );
+      });
     };
     
     window.addEventListener('knowledge-chat-update-title' as any, handleUpdateEvent);
     return () => {
       window.removeEventListener('knowledge-chat-update-title' as any, handleUpdateEvent);
     };
-  }, []);
+  }, [userId]);
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
