@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { FormattedText } from '@/components/FormattedText';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
@@ -594,10 +593,10 @@ export function KnowledgeChat() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden">
+    <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
       {/* Sidebar */}
-      {sidebarOpen && (
-        <div className="w-64 flex-shrink-0">
+      <div className={`transition-all duration-300 ease-in-out overflow-hidden ${sidebarOpen ? 'w-72' : 'w-0'}`}>
+        <div className="w-72 h-full">
           <KnowledgeChatSidebar
             currentSessionId={sessionId}
             onSessionChange={handleSessionChange}
@@ -605,68 +604,67 @@ export function KnowledgeChat() {
             userId={userId}
           />
         </div>
-      )}
+      </div>
 
       {/* Main Chat */}
-      <Card className="flex-1 flex flex-col border-border/50 overflow-hidden">
-        <CardHeader className="pb-3 border-b border-border/50 flex-shrink-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TooltipProvider delayDuration={300}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setSidebarOpen(!sidebarOpen)}
-                      className="h-8 w-8"
-                    >
-                      {sidebarOpen ? (
-                        <PanelLeftClose className="h-4 w-4" />
-                      ) : (
-                        <PanelLeft className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    <p>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <div>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Sparkles className="h-5 w-5 text-primary" />
-                  Knowledge Base Chat
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Chat naturally with the knowledge base
-                </p>
-              </div>
-            </div>
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-card/50 backdrop-blur-sm flex-shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <TooltipProvider delayDuration={300}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNewChat}
-                    className="gap-2"
-                    disabled={isLoading}
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setSidebarOpen(!sidebarOpen)}
+                    className="h-9 w-9 flex-shrink-0"
                   >
-                    <RotateCcw className="h-4 w-4" />
-                    <span className="hidden sm:inline">New Chat</span>
+                    {sidebarOpen ? (
+                      <PanelLeftClose className="h-5 w-5" />
+                    ) : (
+                      <PanelLeft className="h-5 w-5" />
+                    )}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  <p>Start new conversation (clears memory)</p>
+                  <p>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-2 text-lg font-semibold truncate">
+                <Sparkles className="h-5 w-5 text-primary flex-shrink-0" />
+                <span className="truncate">Knowledge Base Chat</span>
+              </h2>
+              <p className="text-sm text-muted-foreground truncate">
+                Chat naturally with the knowledge base
+              </p>
+            </div>
           </div>
-        </CardHeader>
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNewChat}
+                  className="gap-2 flex-shrink-0 bg-primary/5 hover:bg-primary/10 border-primary/20"
+                  disabled={isLoading}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span className="hidden sm:inline">New Chat</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                <p>Start new conversation (clears memory)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
 
-        <CardContent className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
-          {/* Messages Area */}
+        {/* Messages Area */}
+        <div className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-hidden">
             <ScrollArea ref={scrollRef} className="h-full p-4">
             {isLoadingHistory ? (
@@ -981,8 +979,8 @@ export function KnowledgeChat() {
               </Button>
             </form>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
