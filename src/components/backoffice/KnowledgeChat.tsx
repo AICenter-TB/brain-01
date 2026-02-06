@@ -468,18 +468,26 @@ export function KnowledgeChat() {
 
   // Handle session change from sidebar
   const handleSessionChange = useCallback((newSessionId: string) => {
+    window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
+
+    // Evita “flash” de estado vazio: mostra loading imediatamente
+    setIsLoadingHistory(true);
+
     localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
     setSessionId(newSessionId);
     setMessages([]);
     setIsFirstMessage(true);
-    window.speechSynthesis.cancel();
-    setSpeakingMessageId(null);
   }, []);
 
   // Reset session and start new chat
   const handleNewChat = useCallback(() => {
     window.speechSynthesis.cancel();
     setSpeakingMessageId(null);
+
+    // Evita “flash” de estado vazio: mostra loading imediatamente
+    setIsLoadingHistory(true);
+
     localStorage.removeItem(SESSION_STORAGE_KEY);
     const newSessionId = 'session-' + crypto.randomUUID();
     localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
@@ -596,7 +604,7 @@ export function KnowledgeChat() {
     <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
       {/* Sidebar */}
       <div className={`transition-all duration-300 ease-in-out overflow-hidden ${sidebarOpen ? 'w-72' : 'w-0'}`}>
-        <div className="w-72 h-full">
+        <div className="w-72 h-full bg-card/40 backdrop-blur-sm">
           <KnowledgeChatSidebar
             currentSessionId={sessionId}
             onSessionChange={handleSessionChange}
@@ -607,7 +615,7 @@ export function KnowledgeChat() {
       </div>
 
       {/* Main Chat */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-muted/10">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-card/50 backdrop-blur-sm flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -642,25 +650,7 @@ export function KnowledgeChat() {
               </p>
             </div>
           </div>
-          <TooltipProvider delayDuration={300}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleNewChat}
-                  className="gap-2 flex-shrink-0 bg-primary/5 hover:bg-primary/10 border-primary/20"
-                  disabled={isLoading}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span className="hidden sm:inline">New Chat</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <p>Start new conversation (clears memory)</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <div className="w-0" />
         </div>
 
         {/* Messages Area */}
@@ -716,27 +706,27 @@ export function KnowledgeChat() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="mx-auto w-full max-w-3xl space-y-6 pb-6">
                 {messages.map((message) => (
                   <div
                     key={message.id}
-                    className={`flex gap-3 ${
+                    className={`flex items-start gap-3 ${
                       message.role === 'user' ? 'justify-end' : 'justify-start'
                     }`}
                   >
                     {message.role === 'assistant' && (
-                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 ring-1 ring-border/50 flex items-center justify-center">
                         <Bot className="h-4 w-4 text-primary" />
                       </div>
                     )}
                     
-                    <div className="flex flex-col gap-1.5 max-w-[80%]">
+                    <div className="flex flex-col gap-2 max-w-[85%]">
                       <div
-                        className={`rounded-2xl px-4 py-3 ${
+                        className={
                           message.role === 'user'
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted'
-                        }`}
+                            ? 'rounded-2xl px-4 py-3 bg-primary text-primary-foreground shadow-sm'
+                            : 'rounded-2xl px-4 py-3 bg-card/80 border border-border/60 shadow-sm'
+                        }
                       >
                         {message.role === 'assistant' ? (
                           <div className="prose prose-sm dark:prose-invert max-w-none">
@@ -938,8 +928,8 @@ export function KnowledgeChat() {
           </div>
 
           {/* Input Area */}
-          <div className="p-4 border-t border-border/50">
-            <form onSubmit={handleSubmit} className="flex gap-2">
+          <div className="p-4 border-t border-border/50 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/50">
+            <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl flex gap-2">
               <div className="flex-1 relative">
                 <Textarea
                   ref={inputRef}
@@ -947,7 +937,7 @@ export function KnowledgeChat() {
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Type your question..."
-                  className="min-h-[52px] max-h-32 resize-none pr-12"
+                  className="min-h-[52px] max-h-32 resize-none pr-12 bg-background/80"
                   disabled={isLoading || isTranscribing}
                 />
                 <Button
@@ -972,7 +962,7 @@ export function KnowledgeChat() {
               <Button
                 type="submit"
                 size="icon"
-                className="h-[52px] w-[52px]"
+                className="h-[52px] w-[52px] shadow-sm"
                 disabled={!input.trim() || isLoading}
               >
                 <Send className="h-5 w-5" />

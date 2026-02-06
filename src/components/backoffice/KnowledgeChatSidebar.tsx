@@ -193,7 +193,7 @@ export function KnowledgeChatSidebar({
 
   return (
     <>
-      <div className="flex flex-col h-full border-r border-border/50 bg-card/50 backdrop-blur-sm">
+      <div className="flex flex-col h-full border-r border-border/50 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/50">
         {/* Header */}
         <div className="p-3 border-b border-border/50">
           <Button 
@@ -226,7 +226,7 @@ export function KnowledgeChatSidebar({
                 <div
                   key={session.id}
                   className={cn(
-                    "group relative flex items-center gap-2 rounded-lg p-2.5 cursor-pointer transition-all duration-200",
+                    "group relative flex items-start gap-2 rounded-lg px-2.5 py-3 cursor-pointer transition-all duration-200 min-h-[56px] w-full overflow-hidden",
                     session.session_id === currentSessionId
                       ? "bg-primary/15 text-primary border border-primary/20"
                       : "hover:bg-muted/80 border border-transparent"
@@ -237,17 +237,22 @@ export function KnowledgeChatSidebar({
                     }
                   }}
                 >
-                  <MessageSquare className={cn(
-                    "h-4 w-4 flex-shrink-0",
-                    session.session_id === currentSessionId ? "text-primary" : "text-muted-foreground"
-                  )} />
-                  
+                  <MessageSquare
+                    className={cn(
+                      "h-4 w-4 flex-shrink-0 mt-0.5",
+                      session.session_id === currentSessionId ? "text-primary" : "text-muted-foreground"
+                    )}
+                  />
+
                   {editingId === session.id ? (
-                    <div className="flex-1 flex items-center gap-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                    <div
+                      className="flex-1 flex items-center gap-1 min-w-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Input
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        className="h-7 text-sm flex-1 min-w-0"
+                        className="h-8 text-sm flex-1 min-w-0"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleUpdateTitle(session);
@@ -257,48 +262,54 @@ export function KnowledgeChatSidebar({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-6 w-6 flex-shrink-0 text-primary hover:text-primary"
+                        className="h-8 w-8 flex-shrink-0 text-primary hover:text-primary"
                         onClick={() => handleUpdateTitle(session)}
                       >
-                        <Check className="h-3.5 w-3.5" />
+                        <Check className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-6 w-6 flex-shrink-0"
+                        className="h-8 w-8 flex-shrink-0"
                         onClick={() => setEditingId(null)}
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-4 w-4" />
                       </Button>
                     </div>
                   ) : (
                     <>
                       <div className="flex-1 min-w-0 overflow-hidden">
-                        <p className="text-sm font-medium truncate pr-1">{session.title}</p>
-                        <p className="text-xs text-muted-foreground truncate">{formatDate(session.updated_at)}</p>
+                        <p className="text-sm font-medium truncate leading-5">{session.title}</p>
+                        <p className="text-xs text-muted-foreground truncate leading-4">{formatDate(session.updated_at)}</p>
                       </div>
-                      
-                      {/* Action menu - always visible on hover */}
-                      <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+
+                      {/* Actions: always visible on mobile, hover on desktop */}
+                      <div
+                        className="flex-shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 hover:bg-background/80"
+                              className="h-8 w-8 hover:bg-background/80"
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40 bg-popover border border-border shadow-lg z-50">
-                            <DropdownMenuItem 
+                          <DropdownMenuContent
+                            align="end"
+                            className="w-40 bg-popover border border-border shadow-lg z-50"
+                          >
+                            <DropdownMenuItem
                               onClick={(e) => startEditing(session, e as any)}
                               className="gap-2 cursor-pointer"
                             >
                               <Edit2 className="h-4 w-4" />
                               Rename
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
+                            <DropdownMenuItem
                               onClick={(e) => confirmDelete(session, e as any)}
                               className="gap-2 cursor-pointer text-destructive focus:text-destructive"
                             >
