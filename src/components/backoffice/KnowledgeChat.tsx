@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +13,7 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  isGeneratingPdf?: boolean;
 }
 
 // n8n workflow ID for BRAIN-HÍBRIDO
@@ -135,6 +136,45 @@ export function KnowledgeChat() {
       startRecording();
     }
   }, [isRecording, stopRecording, startRecording]);
+
+  const handleGeneratePdf = async (messageId: string, content: string) => {
+    // Mark message as generating PDF
+    setMessages(prev => prev.map(m => 
+      m.id === messageId ? { ...m, isGeneratingPdf: true } : m
+    ));
+
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-knowledge-pdf', {
+        body: { 
+          content,
+          title: `Knowledge Base - ${new Date().toLocaleDateString('pt-BR')}`,
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.pdfBase64) {
+        // Download PDF
+        const link = document.createElement('a');
+        link.href = `data:application/pdf;base64,${data.pdfBase64}`;
+        link.download = `knowledge-${Date.now()}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast.success('PDF generated successfully!');
+      } else {
+        throw new Error('No PDF data received');
+      }
+    } catch (error: any) {
+      console.error('PDF generation error:', error);
+      toast.error('Error generating PDF. Please try again.');
+    } finally {
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, isGeneratingPdf: false } : m
+      ));
+    }
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -271,19 +311,44 @@ export function KnowledgeChat() {
                     </div>
                   )}
                   
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                      message.role === 'user'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted'
-                    }`}
-                  >
-                    {message.role === 'assistant' ? (
-                      <div className="prose prose-sm dark:prose-invert max-w-none">
-                        <FormattedText text={message.content} />
-                      </div>
-                    ) : (
-                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                  <div className="flex flex-col gap-1.5 max-w-[80%]">
+                    <div
+                      className={`rounded-2xl px-4 py-3 ${
+                        message.role === 'user'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted'
+                      }`}
+                    >
+                      {message.role === 'assistant' ? (
+                        <div className="prose prose-sm dark:prose-invert max-w-none">
+                          <FormattedText text={message.content} />
+                        </div>
+                      ) : (
+                        <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      )}
+                    </div>
+                    
+                    {/* PDF Generation Button for assistant messages */}
+                    {message.role === 'assistant' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="self-start h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+                        onClick={() => handleGeneratePdf(message.id, message.content)}
+                        disabled={message.isGeneratingPdf}
+                      >
+                        {message.isGeneratingPdf ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Generating...
+                          </>
+                        ) : (
+                          <>
+                            <FileText className="h-3.5 w-3.5" />
+                            Save as PDF
+                          </>
+                        )}
+                      </Button>
                     )}
                   </div>
 
