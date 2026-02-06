@@ -633,6 +633,33 @@ export type Database = {
           },
         ]
       }
+      knowledge_chat_sessions: {
+        Row: {
+          created_at: string
+          id: string
+          session_id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          session_id: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          session_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       marketing_documents: {
         Row: {
           category: string
