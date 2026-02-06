@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, MessageSquare, Trash2, Loader2, Edit2, Check, X, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -161,10 +159,8 @@ export function KnowledgeChatSidebar({
     const handleUpdateEvent = (e: CustomEvent) => {
       const { sessionId, title } = e.detail;
       setSessions(prev => {
-        // Check if session exists
         const exists = prev.some(s => s.session_id === sessionId);
         if (!exists) {
-          // Refetch to get the new session
           loadSessions();
           return prev;
         }
@@ -193,9 +189,9 @@ export function KnowledgeChatSidebar({
 
   return (
     <>
-      <div className="flex flex-col h-full border-r border-border/50 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/50">
-        {/* Header */}
-        <div className="p-3 border-b border-border/50">
+      <div className="flex flex-col h-full w-full overflow-hidden border-r border-border/50 bg-card/50">
+        {/* Header with New Chat button */}
+        <div className="flex-shrink-0 p-3 border-b border-border/50">
           <Button 
             onClick={onNewChat}
             className="w-full gap-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20"
@@ -206,30 +202,30 @@ export function KnowledgeChatSidebar({
           </Button>
         </div>
 
-        {/* Sessions List */}
-        <ScrollArea className="flex-1">
+        {/* Sessions List - Scrollable */}
+        <div className="flex-1 overflow-y-auto overflow-x-hidden">
           <div className="p-2 space-y-1">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
             ) : sessions.length === 0 ? (
-              <div className="text-center py-8 text-sm text-muted-foreground px-4">
-                <div className="h-12 w-12 mx-auto mb-3 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <MessageSquare className="h-6 w-6 text-primary/60" />
+              <div className="text-center py-8 px-3">
+                <div className="h-10 w-10 mx-auto mb-3 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <MessageSquare className="h-5 w-5 text-primary/60" />
                 </div>
-                <p className="font-medium">No chats yet</p>
-                <p className="text-xs mt-1 opacity-70">Start a new conversation</p>
+                <p className="text-sm font-medium text-foreground">No chats yet</p>
+                <p className="text-xs mt-1 text-muted-foreground">Start a new conversation</p>
               </div>
             ) : (
               sessions.map((session) => (
                 <div
                   key={session.id}
                   className={cn(
-                    "group relative flex items-start gap-2 rounded-lg px-2.5 py-3 cursor-pointer transition-all duration-200 min-h-[56px] w-full overflow-hidden",
+                    "group relative flex items-center gap-2 rounded-lg px-2.5 py-2.5 cursor-pointer transition-colors w-full",
                     session.session_id === currentSessionId
-                      ? "bg-primary/15 text-primary border border-primary/20"
-                      : "hover:bg-muted/80 border border-transparent"
+                      ? "bg-primary/15 text-primary"
+                      : "hover:bg-muted/60"
                   )}
                   onClick={() => {
                     if (editingId !== session.id) {
@@ -237,13 +233,15 @@ export function KnowledgeChatSidebar({
                     }
                   }}
                 >
+                  {/* Icon */}
                   <MessageSquare
                     className={cn(
-                      "h-4 w-4 flex-shrink-0 mt-0.5",
+                      "h-4 w-4 flex-shrink-0",
                       session.session_id === currentSessionId ? "text-primary" : "text-muted-foreground"
                     )}
                   />
 
+                  {/* Content */}
                   {editingId === session.id ? (
                     <div
                       className="flex-1 flex items-center gap-1 min-w-0"
@@ -252,7 +250,7 @@ export function KnowledgeChatSidebar({
                       <Input
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        className="h-8 text-sm flex-1 min-w-0"
+                        className="h-7 text-sm flex-1 min-w-0"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleUpdateTitle(session);
@@ -262,28 +260,29 @@ export function KnowledgeChatSidebar({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 flex-shrink-0 text-primary hover:text-primary"
+                        className="h-7 w-7 flex-shrink-0 text-primary hover:text-primary"
                         onClick={() => handleUpdateTitle(session)}
                       >
-                        <Check className="h-4 w-4" />
+                        <Check className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 flex-shrink-0"
+                        className="h-7 w-7 flex-shrink-0"
                         onClick={() => setEditingId(null)}
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   ) : (
                     <>
-                      <div className="flex-1 min-w-0 overflow-hidden">
-                        <p className="text-sm font-medium truncate leading-5">{session.title}</p>
-                        <p className="text-xs text-muted-foreground truncate leading-4">{formatDate(session.updated_at)}</p>
+                      {/* Title and date - with proper overflow handling */}
+                      <div className="flex-1 min-w-0 overflow-hidden pr-1">
+                        <p className="text-sm font-medium truncate">{session.title}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(session.updated_at)}</p>
                       </div>
 
-                      {/* Actions: always visible on mobile, hover on desktop */}
+                      {/* Actions dropdown - visible on hover (desktop) or always (mobile) */}
                       <div
                         className="flex-shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                         onClick={(e) => e.stopPropagation()}
@@ -293,27 +292,27 @@ export function KnowledgeChatSidebar({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 hover:bg-background/80"
+                              className="h-7 w-7 hover:bg-background/80"
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             align="end"
-                            className="w-40 bg-popover border border-border shadow-lg z-50"
+                            className="w-36"
                           >
                             <DropdownMenuItem
                               onClick={(e) => startEditing(session, e as any)}
                               className="gap-2 cursor-pointer"
                             >
-                              <Edit2 className="h-4 w-4" />
+                              <Edit2 className="h-3.5 w-3.5" />
                               Rename
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={(e) => confirmDelete(session, e as any)}
                               className="gap-2 cursor-pointer text-destructive focus:text-destructive"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                               Delete
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -325,7 +324,7 @@ export function KnowledgeChatSidebar({
               ))
             )}
           </div>
-        </ScrollArea>
+        </div>
       </div>
 
       {/* Delete Confirmation Dialog */}

@@ -739,7 +739,7 @@ export function KnowledgeChat() {
                       
                       {/* Action buttons for assistant messages */}
                       {message.role === 'assistant' && (
-                        <div className="flex items-center gap-1 self-start">
+                        <div className="flex items-center gap-0.5 -mt-1">
                           <TooltipProvider delayDuration={300}>
                             {/* Timestamp */}
                             <Tooltip>
@@ -747,9 +747,9 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-muted-foreground cursor-default"
+                                  className="h-6 w-6 text-muted-foreground/70 cursor-default"
                                 >
-                                  <Clock className="h-3.5 w-3.5" />
+                                  <Clock className="h-3 w-3" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent side="bottom">
@@ -763,13 +763,13 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
                                   onClick={() => handleCopyMessage(message.id, message.content)}
                                 >
                                   {message.isCopied ? (
-                                    <Check className="h-3.5 w-3.5 text-primary" />
+                                    <Check className="h-3 w-3 text-primary" />
                                   ) : (
-                                    <Copy className="h-3.5 w-3.5" />
+                                    <Copy className="h-3 w-3" />
                                   )}
                                 </Button>
                               </TooltipTrigger>
@@ -784,17 +784,17 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className={`h-7 w-7 ${
+                                  className={`h-6 w-6 ${
                                     speakingMessageId === message.id 
                                       ? 'text-primary animate-pulse' 
-                                      : 'text-muted-foreground hover:text-foreground'
+                                      : 'text-muted-foreground/70 hover:text-foreground'
                                   }`}
                                   onClick={() => handleSpeakMessage(message.id, message.content)}
                                 >
                                   {speakingMessageId === message.id ? (
-                                    <VolumeX className="h-3.5 w-3.5" />
+                                    <VolumeX className="h-3 w-3" />
                                   ) : (
-                                    <Volume2 className="h-3.5 w-3.5" />
+                                    <Volume2 className="h-3 w-3" />
                                   )}
                                 </Button>
                               </TooltipTrigger>
@@ -809,14 +809,14 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
                                   onClick={() => handleGeneratePdf(message.id, message.content)}
                                   disabled={message.isGeneratingPdf}
                                 >
                                   {message.isGeneratingPdf ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <Loader2 className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    <FileText className="h-3.5 w-3.5" />
+                                    <FileText className="h-3 w-3" />
                                   )}
                                 </Button>
                               </TooltipTrigger>
@@ -831,14 +831,14 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
                                   onClick={() => handleExpandMessage(message.id, message.content)}
                                   disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
                                 >
                                   {message.isExpanding ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <Loader2 className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    <Maximize2 className="h-3.5 w-3.5" />
+                                    <Maximize2 className="h-3 w-3" />
                                   )}
                                 </Button>
                               </TooltipTrigger>
@@ -853,14 +853,14 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
                                   onClick={() => handleSummarizeMessage(message.id, message.content)}
                                   disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
                                 >
                                   {message.isSummarizing ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <Loader2 className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    <Minimize2 className="h-3.5 w-3.5" />
+                                    <Minimize2 className="h-3 w-3" />
                                   )}
                                 </Button>
                               </TooltipTrigger>
@@ -875,14 +875,14 @@ export function KnowledgeChat() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
                                   onClick={() => handleRegenerateMessage(message.id)}
                                   disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
                                 >
                                   {message.isRegenerating ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <Loader2 className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    <RefreshCw className="h-3.5 w-3.5" />
+                                    <RefreshCw className="h-3 w-3" />
                                   )}
                                 </Button>
                               </TooltipTrigger>
