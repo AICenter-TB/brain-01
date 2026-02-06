@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,6 +17,10 @@ interface ChatMessage {
   isGeneratingPdf?: boolean;
   isCopied?: boolean;
   isSpeaking?: boolean;
+  isExpanding?: boolean;
+  isSummarizing?: boolean;
+  isRegenerating?: boolean;
+  originalUserMessage?: string; // Store the original prompt for regeneration
 }
 
 // n8n workflow ID for BRAIN-HÍBRIDO
@@ -241,7 +245,7 @@ export function KnowledgeChat() {
       setMessages(prev => prev.map(m => 
         m.id === messageId ? { ...m, isCopied: true } : m
       ));
-      toast.success('Mensagem copiada!');
+      toast.success('Message copied!');
       
       // Reset copied state after 2 seconds
       setTimeout(() => {
@@ -251,7 +255,148 @@ export function KnowledgeChat() {
       }, 2000);
     } catch (error) {
       console.error('Failed to copy:', error);
-      toast.error('Erro ao copiar mensagem');
+      toast.error('Failed to copy message');
+    }
+  };
+
+  // Format timestamp for display
+  const formatTimestamp = (date: Date): string => {
+    return date.toLocaleTimeString('en-US', { 
+      hour: '2-digit', 
+      minute: '2-digit',
+      hour12: true 
+    });
+  };
+
+  // Expand message (add more content)
+  const handleExpandMessage = async (messageId: string, content: string) => {
+    setMessages(prev => prev.map(m => 
+      m.id === messageId ? { ...m, isExpanding: true } : m
+    ));
+
+    try {
+      const expandPrompt = `Based on this response, please expand and elaborate with more details, examples, and depth:\n\n${content}`;
+      
+      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
+        body: { 
+          message: expandPrompt,
+          workflowId: N8N_WORKFLOW_ID,
+          sessionId: sessionId,
+        }
+      });
+
+      if (error) throw error;
+
+      const expandedContent = data.response || data.output || content;
+      
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, content: expandedContent, isExpanding: false } : m
+      ));
+      
+      toast.success('Content expanded!');
+      scrollToBottom();
+
+    } catch (error: any) {
+      console.error('Expand error:', error);
+      toast.error('Failed to expand content');
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, isExpanding: false } : m
+      ));
+    }
+  };
+
+  // Summarize message
+  const handleSummarizeMessage = async (messageId: string, content: string) => {
+    setMessages(prev => prev.map(m => 
+      m.id === messageId ? { ...m, isSummarizing: true } : m
+    ));
+
+    try {
+      const summarizePrompt = `Please provide a concise summary of the following content, keeping only the key points:\n\n${content}`;
+      
+      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
+        body: { 
+          message: summarizePrompt,
+          workflowId: N8N_WORKFLOW_ID,
+          sessionId: sessionId,
+        }
+      });
+
+      if (error) throw error;
+
+      const summarizedContent = data.response || data.output || content;
+      
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, content: summarizedContent, isSummarizing: false } : m
+      ));
+      
+      toast.success('Content summarized!');
+      scrollToBottom();
+
+    } catch (error: any) {
+      console.error('Summarize error:', error);
+      toast.error('Failed to summarize content');
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, isSummarizing: false } : m
+      ));
+    }
+  };
+
+  // Regenerate message (get a different response)
+  const handleRegenerateMessage = async (messageId: string) => {
+    // Find the user message that preceded this assistant message
+    const messageIndex = messages.findIndex(m => m.id === messageId);
+    if (messageIndex <= 0) {
+      toast.error('Cannot regenerate: no previous message found');
+      return;
+    }
+    
+    // Look for the previous user message
+    let userMessage: ChatMessage | null = null;
+    for (let i = messageIndex - 1; i >= 0; i--) {
+      if (messages[i].role === 'user') {
+        userMessage = messages[i];
+        break;
+      }
+    }
+
+    if (!userMessage) {
+      toast.error('Cannot regenerate: no user message found');
+      return;
+    }
+
+    setMessages(prev => prev.map(m => 
+      m.id === messageId ? { ...m, isRegenerating: true } : m
+    ));
+
+    try {
+      const regeneratePrompt = `Please provide a different perspective or alternative response to: ${userMessage.content}`;
+      
+      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
+        body: { 
+          message: regeneratePrompt,
+          workflowId: N8N_WORKFLOW_ID,
+          sessionId: sessionId,
+        }
+      });
+
+      if (error) throw error;
+
+      const newContent = data.response || data.output || 'No response received.';
+      
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, content: newContent, isRegenerating: false, timestamp: new Date() } : m
+      ));
+      
+      toast.success('Response regenerated!');
+      scrollToBottom();
+
+    } catch (error: any) {
+      console.error('Regenerate error:', error);
+      toast.error('Failed to regenerate response');
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, isRegenerating: false } : m
+      ));
     }
   };
 
@@ -322,7 +467,7 @@ export function KnowledgeChat() {
 
     utterance.onerror = () => {
       setSpeakingMessageId(null);
-      toast.error('Erro ao reproduzir áudio');
+      toast.error('Error playing audio');
     };
 
     speechSynthRef.current = utterance;
@@ -346,7 +491,7 @@ export function KnowledgeChat() {
     setSessionId(newSessionId);
     setMessages([]);
     setInput('');
-    toast.success('Nova conversa iniciada!');
+    toast.success('New conversation started!');
     inputRef.current?.focus();
   }, []);
 
@@ -400,7 +545,7 @@ export function KnowledgeChat() {
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Desculpe, ocorreu um erro ao processar sua solicitação. Por favor, tente novamente.',
+        content: 'Sorry, an error occurred while processing your request. Please try again.',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -427,7 +572,7 @@ export function KnowledgeChat() {
               Knowledge Base Chat
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              Converse naturalmente com a base de conhecimento
+              Chat naturally with the knowledge base
             </p>
           </div>
           <TooltipProvider delayDuration={300}>
@@ -441,11 +586,11 @@ export function KnowledgeChat() {
                   disabled={isLoading}
                 >
                   <RotateCcw className="h-4 w-4" />
-                  <span className="hidden sm:inline">Nova Conversa</span>
+                  <span className="hidden sm:inline">New Chat</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                <p>Iniciar nova conversa (limpa memória)</p>
+                <p>Start new conversation (clears memory)</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -463,10 +608,10 @@ export function KnowledgeChat() {
               </div>
               <div className="space-y-2 max-w-md">
                 <h3 className="font-semibold text-foreground">
-                  Carregando histórico...
+                  Loading history...
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Buscando suas conversas anteriores
+                  Fetching your previous conversations
                 </p>
               </div>
             </div>
@@ -477,17 +622,17 @@ export function KnowledgeChat() {
               </div>
               <div className="space-y-2 max-w-md">
                 <h3 className="font-semibold text-foreground">
-                  Olá! Como posso ajudar?
+                  Hello! How can I help?
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Pergunte sobre documentos, projetos ou busque informações específicas na base de conhecimento.
+                  Ask about documents, projects, or search for specific information in the knowledge base.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 justify-center mt-4">
                 {[
-                  'Quantos projetos temos na base?',
-                  'Liste os documentos da Natura',
-                  'O que falam sobre inovação?',
+                  'How many projects do we have?',
+                  'List documents from Natura',
+                  'What do they say about innovation?',
                 ].map((suggestion) => (
                   <Button
                     key={suggestion}
@@ -540,6 +685,22 @@ export function KnowledgeChat() {
                     {message.role === 'assistant' && (
                       <div className="flex items-center gap-1 self-start">
                         <TooltipProvider delayDuration={300}>
+                          {/* Timestamp */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground cursor-default"
+                              >
+                                <Clock className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{formatTimestamp(message.timestamp)}</p>
+                            </TooltipContent>
+                          </Tooltip>
+
                           {/* Copy button */}
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -557,7 +718,7 @@ export function KnowledgeChat() {
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent side="bottom">
-                              <p>{message.isCopied ? 'Copiado!' : 'Copiar mensagem'}</p>
+                              <p>{message.isCopied ? 'Copied!' : 'Copy'}</p>
                             </TooltipContent>
                           </Tooltip>
 
@@ -582,7 +743,7 @@ export function KnowledgeChat() {
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent side="bottom">
-                              <p>{speakingMessageId === message.id ? 'Parar áudio' : 'Ouvir mensagem'}</p>
+                              <p>{speakingMessageId === message.id ? 'Stop audio' : 'Listen'}</p>
                             </TooltipContent>
                           </Tooltip>
 
@@ -604,7 +765,73 @@ export function KnowledgeChat() {
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent side="bottom">
-                              <p>{message.isGeneratingPdf ? 'Gerando...' : 'Salvar como PDF'}</p>
+                              <p>{message.isGeneratingPdf ? 'Generating...' : 'Save as PDF'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+
+                          {/* Expand button */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleExpandMessage(message.id, message.content)}
+                                disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
+                              >
+                                {message.isExpanding ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Maximize2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{message.isExpanding ? 'Expanding...' : 'Expand'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+
+                          {/* Summarize button */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleSummarizeMessage(message.id, message.content)}
+                                disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
+                              >
+                                {message.isSummarizing ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Minimize2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{message.isSummarizing ? 'Summarizing...' : 'Summarize'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+
+                          {/* Regenerate button */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleRegenerateMessage(message.id)}
+                                disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
+                              >
+                                {message.isRegenerating ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{message.isRegenerating ? 'Regenerating...' : 'Regenerate'}</p>
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
@@ -630,7 +857,7 @@ export function KnowledgeChat() {
                     <div className="flex items-center gap-2">
                       <Loader2 className="h-4 w-4 animate-spin text-primary" />
                       <span className="text-sm text-muted-foreground">
-                        Processando...
+                        Processing...
                       </span>
                     </div>
                   </div>
@@ -653,7 +880,7 @@ export function KnowledgeChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Digite sua pergunta..."
+                placeholder="Type your question..."
                 className="min-h-[52px] max-h-32 resize-none pr-12"
                 disabled={isLoading || isTranscribing}
               />
