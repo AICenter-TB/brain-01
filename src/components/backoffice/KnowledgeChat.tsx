@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { FormattedText } from '@/components/FormattedText';
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -14,6 +15,8 @@ interface ChatMessage {
   content: string;
   timestamp: Date;
   isGeneratingPdf?: boolean;
+  isCopied?: boolean;
+  isSpeaking?: boolean;
 }
 
 // n8n workflow ID for BRAIN-HÍBRIDO
@@ -25,11 +28,13 @@ export function KnowledgeChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const speechSynthRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   // Scroll to bottom helper
   const scrollToBottom = useCallback(() => {
@@ -175,6 +180,69 @@ export function KnowledgeChat() {
       ));
     }
   };
+
+  // Copy message to clipboard
+  const handleCopyMessage = async (messageId: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setMessages(prev => prev.map(m => 
+        m.id === messageId ? { ...m, isCopied: true } : m
+      ));
+      toast.success('Mensagem copiada!');
+      
+      // Reset copied state after 2 seconds
+      setTimeout(() => {
+        setMessages(prev => prev.map(m => 
+          m.id === messageId ? { ...m, isCopied: false } : m
+        ));
+      }, 2000);
+    } catch (error) {
+      console.error('Failed to copy:', error);
+      toast.error('Erro ao copiar mensagem');
+    }
+  };
+
+  // Text-to-speech
+  const handleSpeakMessage = (messageId: string, content: string) => {
+    // If already speaking this message, stop it
+    if (speakingMessageId === messageId) {
+      window.speechSynthesis.cancel();
+      setSpeakingMessageId(null);
+      return;
+    }
+
+    // Stop any current speech
+    window.speechSynthesis.cancel();
+
+    // Create new utterance
+    const utterance = new SpeechSynthesisUtterance(content);
+    utterance.lang = 'pt-BR';
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+
+    utterance.onstart = () => {
+      setSpeakingMessageId(messageId);
+    };
+
+    utterance.onend = () => {
+      setSpeakingMessageId(null);
+    };
+
+    utterance.onerror = () => {
+      setSpeakingMessageId(null);
+      toast.error('Erro ao reproduzir áudio');
+    };
+
+    speechSynthRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  // Stop speech when component unmounts
+  useEffect(() => {
+    return () => {
+      window.speechSynthesis.cancel();
+    };
+  }, []);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -328,27 +396,79 @@ export function KnowledgeChat() {
                       )}
                     </div>
                     
-                    {/* PDF Generation Button for assistant messages */}
+                    {/* Action buttons for assistant messages */}
                     {message.role === 'assistant' && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="self-start h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
-                        onClick={() => handleGeneratePdf(message.id, message.content)}
-                        disabled={message.isGeneratingPdf}
-                      >
-                        {message.isGeneratingPdf ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Generating...
-                          </>
-                        ) : (
-                          <>
-                            <FileText className="h-3.5 w-3.5" />
-                            Save as PDF
-                          </>
-                        )}
-                      </Button>
+                      <div className="flex items-center gap-1 self-start">
+                        <TooltipProvider delayDuration={300}>
+                          {/* Copy button */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleCopyMessage(message.id, message.content)}
+                              >
+                                {message.isCopied ? (
+                                  <Check className="h-3.5 w-3.5 text-primary" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{message.isCopied ? 'Copiado!' : 'Copiar mensagem'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+
+                          {/* Listen button */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className={`h-7 w-7 ${
+                                  speakingMessageId === message.id 
+                                    ? 'text-primary animate-pulse' 
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                                onClick={() => handleSpeakMessage(message.id, message.content)}
+                              >
+                                {speakingMessageId === message.id ? (
+                                  <VolumeX className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Volume2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{speakingMessageId === message.id ? 'Parar áudio' : 'Ouvir mensagem'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+
+                          {/* PDF button */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleGeneratePdf(message.id, message.content)}
+                                disabled={message.isGeneratingPdf}
+                              >
+                                {message.isGeneratingPdf ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <FileText className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">
+                              <p>{message.isGeneratingPdf ? 'Gerando...' : 'Salvar como PDF'}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
                     )}
                   </div>
 
