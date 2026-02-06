@@ -24,29 +24,77 @@ function sanitizeTextForPdf(text: string): string {
     });
 }
 
+// Clean inline markdown from text (remove bold/italic markers but keep the text)
+function cleanInlineMarkdown(text: string): string {
+  return text
+    // Remove bold markers (**text** or __text__)
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    // Remove italic markers (*text* or _text_)
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
+    // Remove strikethrough (~~text~~)
+    .replace(/~~([^~]+)~~/g, '$1')
+    // Remove inline code (`code`)
+    .replace(/`([^`]+)`/g, '$1')
+    // Remove links [text](url) -> keep text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // Remove images ![alt](url)
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    // Remove any remaining stray asterisks or underscores used as formatting
+    .replace(/^\s*\*+\s*/gm, '')
+    .replace(/\s*\*+\s*$/gm, '')
+    .trim();
+}
+
 // Parse markdown-like content into structured sections
-function parseContent(content: string): { type: string; text: string }[] {
+function parseContent(content: string): { type: string; text: string; isBold?: boolean }[] {
   const lines = content.split('\n');
-  const sections: { type: string; text: string }[] = [];
+  const sections: { type: string; text: string; isBold?: boolean }[] = [];
   
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) {
       sections.push({ type: 'space', text: '' });
     } else if (trimmed.startsWith('### ')) {
-      sections.push({ type: 'h3', text: trimmed.substring(4) });
+      sections.push({ type: 'h3', text: cleanInlineMarkdown(trimmed.substring(4)) });
     } else if (trimmed.startsWith('## ')) {
-      sections.push({ type: 'h2', text: trimmed.substring(3) });
+      sections.push({ type: 'h2', text: cleanInlineMarkdown(trimmed.substring(3)) });
     } else if (trimmed.startsWith('# ')) {
-      sections.push({ type: 'h1', text: trimmed.substring(2) });
+      sections.push({ type: 'h1', text: cleanInlineMarkdown(trimmed.substring(2)) });
     } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      sections.push({ type: 'bullet', text: trimmed.substring(2) });
+      // Check if the bullet content starts with bold text (common pattern: **Label:** description)
+      const bulletText = trimmed.substring(2);
+      const boldMatch = bulletText.match(/^\*\*([^*]+)\*\*:?\s*(.*)/);
+      if (boldMatch) {
+        // Has bold prefix - we'll mark it specially
+        const boldPart = boldMatch[1];
+        const restPart = boldMatch[2] ? cleanInlineMarkdown(boldMatch[2]) : '';
+        sections.push({ 
+          type: 'bullet', 
+          text: restPart ? `${boldPart}: ${restPart}` : boldPart,
+          isBold: !restPart // If only bold part, make it all bold
+        });
+      } else {
+        sections.push({ type: 'bullet', text: cleanInlineMarkdown(bulletText) });
+      }
     } else if (/^\d+\.\s/.test(trimmed)) {
-      sections.push({ type: 'numbered', text: trimmed });
+      // Numbered list - extract number and clean the rest
+      const match = trimmed.match(/^(\d+\.)\s*(.*)$/);
+      if (match) {
+        sections.push({ type: 'numbered', text: `${match[1]} ${cleanInlineMarkdown(match[2])}` });
+      } else {
+        sections.push({ type: 'numbered', text: cleanInlineMarkdown(trimmed) });
+      }
     } else if (trimmed.startsWith('**') && trimmed.endsWith('**')) {
-      sections.push({ type: 'bold', text: trimmed.slice(2, -2) });
+      // Full bold line
+      sections.push({ type: 'bold', text: cleanInlineMarkdown(trimmed) });
+    } else if (trimmed.startsWith('---') || trimmed.startsWith('***') || trimmed.startsWith('___')) {
+      // Horizontal rule - skip or add spacing
+      sections.push({ type: 'space', text: '' });
     } else {
-      sections.push({ type: 'paragraph', text: trimmed });
+      // Regular paragraph - clean any inline markdown
+      sections.push({ type: 'paragraph', text: cleanInlineMarkdown(trimmed) });
     }
   }
   
