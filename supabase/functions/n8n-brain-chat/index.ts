@@ -156,16 +156,58 @@ serve(async (req) => {
     } else if (typeof data === 'object' && data !== null) {
       const obj = data as Record<string, unknown>;
       finalResponse = String(
-        obj.response ?? 
-        obj.output ?? 
-        obj.text ?? 
-        obj.answer ?? 
+        obj.response ??
+        obj.output ??
+        obj.text ??
+        obj.answer ??
         obj.message ??
         obj.data ??
         JSON.stringify(data)
       );
     } else {
       finalResponse = String(data);
+    }
+
+    // Persist chat history in external Bakery DB (defensive; never blocks response)
+    try {
+      if (BAKERY_URL && BAKERY_KEY) {
+        const bakeryClient = createClient(BAKERY_URL, BAKERY_KEY);
+        const toPersist = [
+          {
+            session_id: currentSessionId,
+            message: {
+              type: 'human',
+              content: message,
+            },
+          },
+          {
+            session_id: currentSessionId,
+            message: {
+              type: 'ai',
+              content: finalResponse,
+            },
+          },
+        ];
+
+        const { data: persistedRows, error: persistError } = await bakeryClient
+          .from('chat_history')
+          .insert(toPersist)
+          .select('id')
+          .limit(2);
+
+        if (persistError) {
+          console.error('[n8n-brain-chat] Error persisting history:', persistError);
+        } else {
+          console.log(
+            '[n8n-brain-chat] Persisted history rows:',
+            Array.isArray(persistedRows) ? persistedRows.length : 0
+          );
+        }
+      } else {
+        console.log('[n8n-brain-chat] Bakery credentials not set; skipping history persist');
+      }
+    } catch (persistErr) {
+      console.error('[n8n-brain-chat] Persist history unexpected error:', persistErr);
     }
 
     return new Response(
