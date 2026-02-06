@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +8,8 @@ import { FormattedText } from '@/components/FormattedText';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
 
 interface ChatMessage {
   id: string;
@@ -20,7 +22,7 @@ interface ChatMessage {
   isExpanding?: boolean;
   isSummarizing?: boolean;
   isRegenerating?: boolean;
-  originalUserMessage?: string; // Store the original prompt for regeneration
+  originalUserMessage?: string;
 }
 
 // n8n workflow ID for BRAIN-HÍBRIDO
@@ -38,6 +40,7 @@ function getChatSessionId(): string {
 }
 
 export function KnowledgeChat() {
+  const { userId } = useSecureAuth();
   const [sessionId, setSessionId] = useState<string>(() => getChatSessionId());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -46,6 +49,8 @@ export function KnowledgeChat() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isFirstMessage, setIsFirstMessage] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -65,11 +70,13 @@ export function KnowledgeChat() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Load chat history on mount
+  // Load chat history on mount or session change
   useEffect(() => {
     const loadHistory = async () => {
       try {
         setIsLoadingHistory(true);
+        setMessages([]);
+        
         const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
           body: { 
             sessionId: sessionId,
@@ -90,7 +97,10 @@ export function KnowledgeChat() {
             timestamp: new Date(msg.timestamp || Date.now()),
           }));
           setMessages(loadedMessages);
+          setIsFirstMessage(false);
           console.log('[KnowledgeChat] Loaded', loadedMessages.length, 'messages from history');
+        } else {
+          setIsFirstMessage(true);
         }
       } catch (err) {
         console.error('Failed to load chat history:', err);
@@ -200,7 +210,6 @@ export function KnowledgeChat() {
   }, [isRecording, stopRecording, startRecording]);
 
   const handleGeneratePdf = async (messageId: string, content: string) => {
-    // Mark message as generating PDF
     setMessages(prev => prev.map(m => 
       m.id === messageId ? { ...m, isGeneratingPdf: true } : m
     ));
@@ -209,14 +218,13 @@ export function KnowledgeChat() {
       const { data, error } = await supabase.functions.invoke('generate-knowledge-pdf', {
         body: { 
           content,
-          title: `Knowledge Base - ${new Date().toLocaleDateString('pt-BR')}`,
+          title: `Knowledge Base - ${new Date().toLocaleDateString('en-US')}`,
         }
       });
 
       if (error) throw error;
 
       if (data.pdfBase64) {
-        // Download PDF
         const link = document.createElement('a');
         link.href = `data:application/pdf;base64,${data.pdfBase64}`;
         link.download = `knowledge-${Date.now()}.pdf`;
@@ -247,7 +255,6 @@ export function KnowledgeChat() {
       ));
       toast.success('Message copied!');
       
-      // Reset copied state after 2 seconds
       setTimeout(() => {
         setMessages(prev => prev.map(m => 
           m.id === messageId ? { ...m, isCopied: false } : m
@@ -344,14 +351,12 @@ export function KnowledgeChat() {
 
   // Regenerate message (get a different response)
   const handleRegenerateMessage = async (messageId: string) => {
-    // Find the user message that preceded this assistant message
     const messageIndex = messages.findIndex(m => m.id === messageId);
     if (messageIndex <= 0) {
       toast.error('Cannot regenerate: no previous message found');
       return;
     }
     
-    // Look for the previous user message
     let userMessage: ChatMessage | null = null;
     for (let i = messageIndex - 1; i >= 0; i--) {
       if (messages[i].role === 'user') {
@@ -403,58 +408,39 @@ export function KnowledgeChat() {
   // Clean text for speech (remove markdown and emojis)
   const cleanTextForSpeech = (text: string): string => {
     return text
-      // Remove emojis
       .replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]|[\u{1F000}-\u{1F02F}]|[\u{1F0A0}-\u{1F0FF}]|[\u{1F100}-\u{1F64F}]|[\u{1F680}-\u{1F6FF}]|[\u{1FA00}-\u{1FA6F}]|[\u{1FA70}-\u{1FAFF}]|[\u{231A}-\u{231B}]|[\u{23E9}-\u{23F3}]|[\u{23F8}-\u{23FA}]|[\u{25AA}-\u{25AB}]|[\u{25B6}]|[\u{25C0}]|[\u{25FB}-\u{25FE}]|[\u{2614}-\u{2615}]|[\u{2648}-\u{2653}]|[\u{267F}]|[\u{2693}]|[\u{26A1}]|[\u{26AA}-\u{26AB}]|[\u{26BD}-\u{26BE}]|[\u{26C4}-\u{26C5}]|[\u{26CE}]|[\u{26D4}]|[\u{26EA}]|[\u{26F2}-\u{26F3}]|[\u{26F5}]|[\u{26FA}]|[\u{26FD}]|[\u{2702}]|[\u{2705}]|[\u{2708}-\u{270D}]|[\u{270F}]|[\u{2712}]|[\u{2714}]|[\u{2716}]|[\u{271D}]|[\u{2721}]|[\u{2728}]|[\u{2733}-\u{2734}]|[\u{2744}]|[\u{2747}]|[\u{274C}]|[\u{274E}]|[\u{2753}-\u{2755}]|[\u{2757}]|[\u{2763}-\u{2764}]|[\u{2795}-\u{2797}]|[\u{27A1}]|[\u{27B0}]|[\u{27BF}]|[\u{2934}-\u{2935}]|[\u{2B05}-\u{2B07}]|[\u{2B1B}-\u{2B1C}]|[\u{2B50}]|[\u{2B55}]|[\u{3030}]|[\u{303D}]|[\u{3297}]|[\u{3299}]/gu, '')
-      // Remove headers (# ## ### etc)
       .replace(/^#{1,6}\s+/gm, '')
-      // Remove bold/italic markers (**text** or *text* or __text__ or _text_)
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/\*([^*]+)\*/g, '$1')
       .replace(/__([^_]+)__/g, '$1')
       .replace(/_([^_]+)_/g, '$1')
-      // Remove strikethrough (~~text~~)
       .replace(/~~([^~]+)~~/g, '$1')
-      // Remove inline code (`code`)
       .replace(/`([^`]+)`/g, '$1')
-      // Remove code blocks (```code```)
       .replace(/```[\s\S]*?```/g, '')
-      // Remove links [text](url) -> text
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      // Remove images ![alt](url)
       .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
-      // Remove horizontal rules (---, ***, ___)
       .replace(/^[-*_]{3,}\s*$/gm, '')
-      // Remove blockquotes (> text)
       .replace(/^>\s+/gm, '')
-      // Remove list markers (- or * or 1.)
       .replace(/^[\s]*[-*]\s+/gm, '')
       .replace(/^[\s]*\d+\.\s+/gm, '')
-      // Remove table syntax (|)
       .replace(/\|/g, '')
-      // Remove extra whitespace
       .replace(/\n{3,}/g, '\n\n')
       .trim();
   };
 
   // Text-to-speech
   const handleSpeakMessage = (messageId: string, content: string) => {
-    // If already speaking this message, stop it
     if (speakingMessageId === messageId) {
       window.speechSynthesis.cancel();
       setSpeakingMessageId(null);
       return;
     }
 
-    // Stop any current speech
     window.speechSynthesis.cancel();
-
-    // Clean text before speaking
     const cleanedContent = cleanTextForSpeech(content);
-
-    // Create new utterance
     const utterance = new SpeechSynthesisUtterance(cleanedContent);
     utterance.lang = 'pt-BR';
-    utterance.rate = 2.5; // Velocidade 2.5x (máximo suportado pela maioria dos navegadores)
+    utterance.rate = 2.5;
     utterance.pitch = 1.0;
 
     utterance.onstart = () => {
@@ -481,6 +467,16 @@ export function KnowledgeChat() {
     };
   }, []);
 
+  // Handle session change from sidebar
+  const handleSessionChange = useCallback((newSessionId: string) => {
+    localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
+    setSessionId(newSessionId);
+    setMessages([]);
+    setIsFirstMessage(true);
+    window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
+  }, []);
+
   // Reset session and start new chat
   const handleNewChat = useCallback(() => {
     window.speechSynthesis.cancel();
@@ -491,9 +487,37 @@ export function KnowledgeChat() {
     setSessionId(newSessionId);
     setMessages([]);
     setInput('');
-    toast.success('New conversation started!');
+    setIsFirstMessage(true);
     inputRef.current?.focus();
   }, []);
+
+  // Create session in database when first message is sent
+  const createSessionInDatabase = useCallback(async (title: string) => {
+    if (!userId) return;
+    
+    try {
+      const { error } = await supabase
+        .from('knowledge_chat_sessions')
+        .upsert({
+          user_id: userId,
+          session_id: sessionId,
+          title: title.substring(0, 50),
+        }, {
+          onConflict: 'session_id'
+        });
+
+      if (error && !error.message?.includes('duplicate key')) {
+        console.error('Error creating session:', error);
+      }
+      
+      // Dispatch event to update sidebar
+      window.dispatchEvent(new CustomEvent('knowledge-chat-update-title', {
+        detail: { sessionId, title: title.substring(0, 50) }
+      }));
+    } catch (err) {
+      console.error('Failed to create session:', err);
+    }
+  }, [userId, sessionId]);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -514,8 +538,13 @@ export function KnowledgeChat() {
     setIsLoading(true);
     scrollToBottom();
 
+    // Create session in database on first message
+    if (isFirstMessage) {
+      await createSessionInDatabase(trimmedInput);
+      setIsFirstMessage(false);
+    }
+
     try {
-      // Call n8n workflow via edge function with sessionId for memory
       const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
         body: { 
           message: trimmedInput,
@@ -526,7 +555,6 @@ export function KnowledgeChat() {
 
       if (error) throw error;
 
-      // Add assistant message
       const assistantMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -541,7 +569,6 @@ export function KnowledgeChat() {
       console.error('Chat error:', error);
       toast.error('Error processing message. Please try again.');
       
-      // Add error message
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -563,357 +590,395 @@ export function KnowledgeChat() {
   };
 
   return (
-    <Card className="flex flex-col border-border/50 h-[calc(100vh-12rem)] overflow-hidden">
-      <CardHeader className="pb-3 border-b border-border/50 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Sparkles className="h-5 w-5 text-primary" />
-              Knowledge Base Chat
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Chat naturally with the knowledge base
-            </p>
-          </div>
-          <TooltipProvider delayDuration={300}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleNewChat}
-                  className="gap-2"
-                  disabled={isLoading}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span className="hidden sm:inline">New Chat</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <p>Start new conversation (clears memory)</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+    <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden">
+      {/* Sidebar */}
+      {sidebarOpen && (
+        <div className="w-64 flex-shrink-0">
+          <KnowledgeChatSidebar
+            currentSessionId={sessionId}
+            onSessionChange={handleSessionChange}
+            onNewChat={handleNewChat}
+            userId={userId}
+          />
         </div>
-      </CardHeader>
+      )}
 
-      <CardContent className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
-        {/* Messages Area */}
-        <div className="flex-1 min-h-0 overflow-hidden">
-          <ScrollArea ref={scrollRef} className="h-full p-4">
-          {isLoadingHistory ? (
-            <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
-              <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                <Loader2 className="h-8 w-8 text-primary animate-spin" />
-              </div>
-              <div className="space-y-2 max-w-md">
-                <h3 className="font-semibold text-foreground">
-                  Loading history...
-                </h3>
+      {/* Main Chat */}
+      <Card className="flex-1 flex flex-col border-border/50 overflow-hidden">
+        <CardHeader className="pb-3 border-b border-border/50 flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <TooltipProvider delayDuration={300}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setSidebarOpen(!sidebarOpen)}
+                      className="h-8 w-8"
+                    >
+                      {sidebarOpen ? (
+                        <PanelLeftClose className="h-4 w-4" />
+                      ) : (
+                        <PanelLeft className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    <p>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  Knowledge Base Chat
+                </CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Fetching your previous conversations
+                  Chat naturally with the knowledge base
                 </p>
               </div>
             </div>
-          ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
-              <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                <Bot className="h-8 w-8 text-primary" />
-              </div>
-              <div className="space-y-2 max-w-md">
-                <h3 className="font-semibold text-foreground">
-                  Hello! How can I help?
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Ask about documents, projects, or search for specific information in the knowledge base.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 justify-center mt-4">
-                {[
-                  'How many projects do we have?',
-                  'List documents from Natura',
-                  'What do they say about innovation?',
-                ].map((suggestion) => (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <Button
-                    key={suggestion}
                     variant="outline"
                     size="sm"
-                    className="text-xs"
-                    onClick={() => {
-                      setInput(suggestion);
-                      inputRef.current?.focus();
-                    }}
+                    onClick={handleNewChat}
+                    className="gap-2"
+                    disabled={isLoading}
                   >
-                    {suggestion}
+                    <RotateCcw className="h-4 w-4" />
+                    <span className="hidden sm:inline">New Chat</span>
                   </Button>
-                ))}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <p>Start new conversation (clears memory)</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
+          {/* Messages Area */}
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <ScrollArea ref={scrollRef} className="h-full p-4">
+            {isLoadingHistory ? (
+              <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
+                <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                </div>
+                <div className="space-y-2 max-w-md">
+                  <h3 className="font-semibold text-foreground">
+                    Loading history...
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Fetching your previous conversations
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex gap-3 ${
-                    message.role === 'user' ? 'justify-end' : 'justify-start'
-                  }`}
-                >
-                  {message.role === 'assistant' && (
-                    <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Bot className="h-4 w-4 text-primary" />
-                    </div>
-                  )}
-                  
-                  <div className="flex flex-col gap-1.5 max-w-[80%]">
-                    <div
-                      className={`rounded-2xl px-4 py-3 ${
-                        message.role === 'user'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-muted'
-                      }`}
+            ) : messages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
+                <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                  <Bot className="h-8 w-8 text-primary" />
+                </div>
+                <div className="space-y-2 max-w-md">
+                  <h3 className="font-semibold text-foreground">
+                    Hello! How can I help?
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Ask about documents, projects, or search for specific information in the knowledge base.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 justify-center mt-4">
+                  {[
+                    'How many projects do we have?',
+                    'List documents from Natura',
+                    'What do they say about innovation?',
+                  ].map((suggestion) => (
+                    <Button
+                      key={suggestion}
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => {
+                        setInput(suggestion);
+                        inputRef.current?.focus();
+                      }}
                     >
-                      {message.role === 'assistant' ? (
-                        <div className="prose prose-sm dark:prose-invert max-w-none">
-                          <FormattedText text={message.content} />
+                      {suggestion}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`flex gap-3 ${
+                      message.role === 'user' ? 'justify-end' : 'justify-start'
+                    }`}
+                  >
+                    {message.role === 'assistant' && (
+                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Bot className="h-4 w-4 text-primary" />
+                      </div>
+                    )}
+                    
+                    <div className="flex flex-col gap-1.5 max-w-[80%]">
+                      <div
+                        className={`rounded-2xl px-4 py-3 ${
+                          message.role === 'user'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted'
+                        }`}
+                      >
+                        {message.role === 'assistant' ? (
+                          <div className="prose prose-sm dark:prose-invert max-w-none">
+                            <FormattedText text={message.content} />
+                          </div>
+                        ) : (
+                          <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                        )}
+                      </div>
+                      
+                      {/* Action buttons for assistant messages */}
+                      {message.role === 'assistant' && (
+                        <div className="flex items-center gap-1 self-start">
+                          <TooltipProvider delayDuration={300}>
+                            {/* Timestamp */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground cursor-default"
+                                >
+                                  <Clock className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{formatTimestamp(message.timestamp)}</p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* Copy button */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  onClick={() => handleCopyMessage(message.id, message.content)}
+                                >
+                                  {message.isCopied ? (
+                                    <Check className="h-3.5 w-3.5 text-primary" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{message.isCopied ? 'Copied!' : 'Copy'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* Listen button */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`h-7 w-7 ${
+                                    speakingMessageId === message.id 
+                                      ? 'text-primary animate-pulse' 
+                                      : 'text-muted-foreground hover:text-foreground'
+                                  }`}
+                                  onClick={() => handleSpeakMessage(message.id, message.content)}
+                                >
+                                  {speakingMessageId === message.id ? (
+                                    <VolumeX className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Volume2 className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{speakingMessageId === message.id ? 'Stop audio' : 'Listen'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* PDF button */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  onClick={() => handleGeneratePdf(message.id, message.content)}
+                                  disabled={message.isGeneratingPdf}
+                                >
+                                  {message.isGeneratingPdf ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <FileText className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{message.isGeneratingPdf ? 'Generating...' : 'Save as PDF'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* Expand button */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  onClick={() => handleExpandMessage(message.id, message.content)}
+                                  disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
+                                >
+                                  {message.isExpanding ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Maximize2 className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{message.isExpanding ? 'Expanding...' : 'Expand'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* Summarize button */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  onClick={() => handleSummarizeMessage(message.id, message.content)}
+                                  disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
+                                >
+                                  {message.isSummarizing ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Minimize2 className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{message.isSummarizing ? 'Summarizing...' : 'Summarize'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* Regenerate button */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                  onClick={() => handleRegenerateMessage(message.id)}
+                                  disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
+                                >
+                                  {message.isRegenerating ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">
+                                <p>{message.isRegenerating ? 'Regenerating...' : 'Regenerate'}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
                         </div>
-                      ) : (
-                        <p className="text-sm whitespace-pre-wrap">{message.content}</p>
                       )}
                     </div>
-                    
-                    {/* Action buttons for assistant messages */}
-                    {message.role === 'assistant' && (
-                      <div className="flex items-center gap-1 self-start">
-                        <TooltipProvider delayDuration={300}>
-                          {/* Timestamp */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground cursor-default"
-                              >
-                                <Clock className="h-3.5 w-3.5" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{formatTimestamp(message.timestamp)}</p>
-                            </TooltipContent>
-                          </Tooltip>
 
-                          {/* Copy button */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                onClick={() => handleCopyMessage(message.id, message.content)}
-                              >
-                                {message.isCopied ? (
-                                  <Check className="h-3.5 w-3.5 text-primary" />
-                                ) : (
-                                  <Copy className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{message.isCopied ? 'Copied!' : 'Copy'}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          {/* Listen button */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className={`h-7 w-7 ${
-                                  speakingMessageId === message.id 
-                                    ? 'text-primary animate-pulse' 
-                                    : 'text-muted-foreground hover:text-foreground'
-                                }`}
-                                onClick={() => handleSpeakMessage(message.id, message.content)}
-                              >
-                                {speakingMessageId === message.id ? (
-                                  <VolumeX className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Volume2 className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{speakingMessageId === message.id ? 'Stop audio' : 'Listen'}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          {/* PDF button */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                onClick={() => handleGeneratePdf(message.id, message.content)}
-                                disabled={message.isGeneratingPdf}
-                              >
-                                {message.isGeneratingPdf ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <FileText className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{message.isGeneratingPdf ? 'Generating...' : 'Save as PDF'}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          {/* Expand button */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                onClick={() => handleExpandMessage(message.id, message.content)}
-                                disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
-                              >
-                                {message.isExpanding ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Maximize2 className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{message.isExpanding ? 'Expanding...' : 'Expand'}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          {/* Summarize button */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                onClick={() => handleSummarizeMessage(message.id, message.content)}
-                                disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
-                              >
-                                {message.isSummarizing ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Minimize2 className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{message.isSummarizing ? 'Summarizing...' : 'Summarize'}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          {/* Regenerate button */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                onClick={() => handleRegenerateMessage(message.id)}
-                                disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
-                              >
-                                {message.isRegenerating ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <RefreshCw className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                              <p>{message.isRegenerating ? 'Regenerating...' : 'Regenerate'}</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
+                    {message.role === 'user' && (
+                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center">
+                        <User className="h-4 w-4 text-primary-foreground" />
                       </div>
                     )}
                   </div>
+                ))}
 
-                  {message.role === 'user' && (
-                    <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center">
-                      <User className="h-4 w-4 text-primary-foreground" />
+                {/* Loading indicator */}
+                {isLoading && (
+                  <div className="flex gap-3 justify-start">
+                    <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Bot className="h-4 w-4 text-primary" />
                     </div>
-                  )}
-                </div>
-              ))}
-
-              {/* Loading indicator */}
-              {isLoading && (
-                <div className="flex gap-3 justify-start">
-                  <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Bot className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="bg-muted rounded-2xl px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      <span className="text-sm text-muted-foreground">
-                        Processing...
-                      </span>
+                    <div className="bg-muted rounded-2xl px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                        <span className="text-sm text-muted-foreground">
+                          Processing...
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
-              
-              {/* Scroll anchor */}
-              <div ref={messagesEndRef} />
-            </div>
-          )}
-          </ScrollArea>
-        </div>
-
-        {/* Input Area */}
-        <div className="p-4 border-t border-border/50">
-          <form onSubmit={handleSubmit} className="flex gap-2">
-            <div className="flex-1 relative">
-              <Textarea
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Type your question..."
-                className="min-h-[52px] max-h-32 resize-none pr-12"
-                disabled={isLoading || isTranscribing}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={`absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 ${
-                  isRecording ? 'text-destructive animate-pulse' : 'text-muted-foreground'
-                }`}
-                onClick={handleToggleRecording}
-                disabled={isLoading || isTranscribing}
-              >
-                {isTranscribing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : isRecording ? (
-                  <MicOff className="h-4 w-4" />
-                ) : (
-                  <Mic className="h-4 w-4" />
                 )}
+                
+                {/* Scroll anchor */}
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+            </ScrollArea>
+          </div>
+
+          {/* Input Area */}
+          <div className="p-4 border-t border-border/50">
+            <form onSubmit={handleSubmit} className="flex gap-2">
+              <div className="flex-1 relative">
+                <Textarea
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Type your question..."
+                  className="min-h-[52px] max-h-32 resize-none pr-12"
+                  disabled={isLoading || isTranscribing}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 ${
+                    isRecording ? 'text-destructive animate-pulse' : 'text-muted-foreground'
+                  }`}
+                  onClick={handleToggleRecording}
+                  disabled={isLoading || isTranscribing}
+                >
+                  {isTranscribing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isRecording ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+              <Button
+                type="submit"
+                size="icon"
+                className="h-[52px] w-[52px]"
+                disabled={!input.trim() || isLoading}
+              >
+                <Send className="h-5 w-5" />
               </Button>
-            </div>
-            <Button
-              type="submit"
-              size="icon"
-              className="h-[52px] w-[52px]"
-              disabled={!input.trim() || isLoading}
-            >
-              <Send className="h-5 w-5" />
-            </Button>
-          </form>
-        </div>
-      </CardContent>
-    </Card>
+            </form>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
