@@ -69,48 +69,59 @@ export function KnowledgeChat() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Load chat history on mount or session change
+  // Load chat history on mount or session change — NOW from local table
   useEffect(() => {
+    let cancelled = false;
     const loadHistory = async () => {
+      if (!userId) {
+        setIsLoadingHistory(false);
+        return;
+      }
       try {
         setIsLoadingHistory(true);
         setMessages([]);
-        
-        const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
-          body: { 
-            sessionId: sessionId,
-            action: 'loadHistory',
-          }
-        });
+
+        // Query local messages table (secure via RLS)
+        const { data, error } = await supabase
+          .from('knowledge_chat_messages')
+          .select('id, role, content, created_at')
+          .eq('user_id', userId)
+          .eq('session_id', sessionId)
+          .order('created_at', { ascending: true });
+
+        if (cancelled) return;
 
         if (error) {
-          console.error('Error loading chat history:', error);
+          console.error('[KnowledgeChat] Error loading history:', error);
           return;
         }
 
-        if (data?.messages && Array.isArray(data.messages) && data.messages.length > 0) {
-          const loadedMessages: ChatMessage[] = data.messages.map((msg: any) => ({
-            id: msg.id || crypto.randomUUID(),
-            role: msg.role as 'user' | 'assistant',
-            content: msg.content,
-            timestamp: new Date(msg.timestamp || Date.now()),
+        if (data && data.length > 0) {
+          const loadedMessages: ChatMessage[] = data.map((row) => ({
+            id: row.id,
+            role: row.role as 'user' | 'assistant',
+            content: row.content,
+            timestamp: new Date(row.created_at),
           }));
           setMessages(loadedMessages);
           setIsFirstMessage(false);
-          console.log('[KnowledgeChat] Loaded', loadedMessages.length, 'messages from history');
+          console.log('[KnowledgeChat] Loaded', loadedMessages.length, 'messages from local table');
         } else {
           setIsFirstMessage(true);
         }
       } catch (err) {
-        console.error('Failed to load chat history:', err);
+        console.error('[KnowledgeChat] Failed to load chat history:', err);
       } finally {
-        setIsLoadingHistory(false);
-        inputRef.current?.focus();
+        if (!cancelled) {
+          setIsLoadingHistory(false);
+          inputRef.current?.focus();
+        }
       }
     };
 
     loadHistory();
-  }, [sessionId]);
+    return () => { cancelled = true; };
+  }, [sessionId, userId]);
 
   // Focus input on mount
   useEffect(() => {
@@ -532,18 +543,19 @@ export function KnowledgeChat() {
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    
-    const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading) return;
 
-    // Add user message
+    const trimmedInput = input.trim();
+    if (!trimmedInput || isLoading || !userId) return;
+
+    // Build user message
+    const userMessageId = crypto.randomUUID();
     const userMessage: ChatMessage = {
-      id: crypto.randomUUID(),
+      id: userMessageId,
       role: 'user',
       content: trimmedInput,
       timestamp: new Date(),
     };
-    
+
     setMessages(prev => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
@@ -556,30 +568,46 @@ export function KnowledgeChat() {
     }
 
     try {
+      // Call n8n for the response
       const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
-        body: { 
+        body: {
           message: trimmedInput,
           workflowId: N8N_WORKFLOW_ID,
           sessionId: sessionId,
-        }
+        },
       });
 
       if (error) throw error;
 
+      const assistantContent = data?.response || data?.output || 'No response received.';
+      const assistantMessageId = crypto.randomUUID();
       const assistantMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: assistantMessageId,
         role: 'assistant',
-        content: data.response || data.output || 'No response received.',
+        content: assistantContent,
         timestamp: new Date(),
       };
 
       setMessages(prev => [...prev, assistantMessage]);
       scrollToBottom();
 
+      // Persist both messages in local table (no await; don't block)
+      supabase
+        .from('knowledge_chat_messages')
+        .insert([
+          { user_id: userId, session_id: sessionId, role: 'user', content: trimmedInput },
+          { user_id: userId, session_id: sessionId, role: 'assistant', content: assistantContent },
+        ])
+        .then(({ error: insertErr }) => {
+          if (insertErr) {
+            console.error('[KnowledgeChat] Error persisting messages:', insertErr);
+          }
+        });
+
     } catch (error: any) {
       console.error('Chat error:', error);
       toast.error('Error processing message. Please try again.');
-      
+
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
