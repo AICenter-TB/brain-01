@@ -104,12 +104,14 @@ export default function CopilotTest() {
 
         const activities = data.activities || [];
         console.log("Polling activities:", activities.map((a: any) => ({
-          id: a.id, type: a.type, from: a.from?.id, text: a.text?.substring(0, 50)
+          id: a.id, type: a.type, fromId: a.from?.id, fromRole: a.from?.role, fromName: a.from?.name, text: a.text?.substring(0, 50)
         })));
 
-        // Filter bot messages: exclude messages from our userId AND any "event" type activities
+        // Filter bot messages only: Direct Line does NOT preserve our from.id,
+        // so we must use from.role to distinguish. Bot messages have role "bot" or no role.
+        // User messages echoed back have role "user".
         const botMessages = activities.filter(
-          (a: any) => a.type === "message" && a.from?.id !== userId && a.from?.role !== "user"
+          (a: any) => a.type === "message" && a.from?.role === "bot"
         );
 
         // Process all new bot messages we haven't seen yet
