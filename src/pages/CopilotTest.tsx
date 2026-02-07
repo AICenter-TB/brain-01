@@ -26,7 +26,7 @@ export default function CopilotTest() {
   const [userId] = useState(() => `user_${crypto.randomUUID().slice(0, 8)}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastWatermarkRef = useRef<string | null>(null);
+  const processedIdsRef = useRef<Set<string>>(new Set());
   const { toast } = useToast();
 
   const scrollToBottom = () => {
@@ -90,6 +90,7 @@ export default function CopilotTest() {
     }
   };
 
+
   const startPolling = useCallback((tkn: string, convId: string) => {
     if (pollingRef.current) clearInterval(pollingRef.current);
 
@@ -102,31 +103,44 @@ export default function CopilotTest() {
         });
 
         const activities = data.activities || [];
+        console.log("Polling activities:", activities.map((a: any) => ({
+          id: a.id, type: a.type, from: a.from?.id, text: a.text?.substring(0, 50)
+        })));
+
+        // Filter bot messages: exclude messages from our userId AND any "event" type activities
         const botMessages = activities.filter(
-          (a: any) => a.type === "message" && a.from?.id !== userId
+          (a: any) => a.type === "message" && a.from?.id !== userId && a.from?.role !== "user"
         );
 
-        if (botMessages.length > 0) {
-          const lastBot = botMessages[botMessages.length - 1];
-          if (lastBot.id !== lastWatermarkRef.current) {
-            lastWatermarkRef.current = lastBot.id;
-            setMessages((prev) => {
-              // Avoid duplicates
-              const alreadyExists = prev.some(
-                (m) => m.role === "assistant" && m.content === lastBot.text
+        // Process all new bot messages we haven't seen yet
+        const newMessages = botMessages.filter(
+          (msg: any) => msg.id && !processedIdsRef.current.has(msg.id)
+        );
+
+        if (newMessages.length > 0) {
+          setIsLoading(false);
+          setMessages((prev) => {
+            const toAdd = newMessages.filter((msg: any) => {
+              // Double-check: skip if content already exists in messages
+              return !prev.some(
+                (m) => m.role === "assistant" && m.content === msg.text
               );
-              if (alreadyExists) return prev;
-              setIsLoading(false);
-              return [
-                ...prev,
-                {
-                  role: "assistant" as const,
-                  content: lastBot.text || "(empty response)",
-                  timestamp: new Date(lastBot.timestamp || Date.now()),
-                },
-              ];
             });
-          }
+
+            // Mark all as processed
+            newMessages.forEach((msg: any) => processedIdsRef.current.add(msg.id));
+
+            if (toAdd.length === 0) return prev;
+
+            return [
+              ...prev,
+              ...toAdd.map((msg: any) => ({
+                role: "assistant" as const,
+                content: msg.text || "(empty response)",
+                timestamp: new Date(msg.timestamp || Date.now()),
+              })),
+            ];
+          });
         }
       } catch (err) {
         console.error("Polling error:", err);
@@ -177,7 +191,7 @@ export default function CopilotTest() {
     setConversationId(null);
     setIsConnected(false);
     setMessages([]);
-    lastWatermarkRef.current = null;
+    processedIdsRef.current.clear();
   };
 
   return (
