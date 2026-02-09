@@ -64,10 +64,14 @@ Deno.serve(async (req) => {
 
     const { action, conversationId, message } = await req.json();
     const token = await getOAuthToken(tenantId, clientId, clientSecret);
+    console.log('OAuth token obtained successfully, length:', token.length);
 
     // Action: start a new conversation
     if (action === 'start') {
-      const response = await fetch(`${COPILOT_BOT_URL}/conversations?api-version=2022-03-01-preview`, {
+      const url = `${COPILOT_BOT_URL}/conversations?api-version=2022-03-01-preview`;
+      console.log('Starting conversation at:', url);
+      
+      const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
