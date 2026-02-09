@@ -1,49 +1,27 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-opaque-token, x-csrf-token',
 };
 
-// Cache OAuth token in memory
-let cachedToken: { token: string; expiresAt: number } | null = null;
+const DIRECTLINE_URL = 'https://directline.botframework.com/v3/directline';
 
-async function getOAuthToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
-  // Return cached token if still valid (with 60s buffer)
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60000) {
-    return cachedToken.token;
-  }
-
-  const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
-  const body = new URLSearchParams({
-    grant_type: 'client_credentials',
-    client_id: clientId,
-    client_secret: clientSecret,
-    scope: 'https://api.powerplatform.com/.default',
-  });
-
-  const response = await fetch(tokenUrl, {
+async function getDirectLineToken(secret: string): Promise<string> {
+  const response = await fetch(`${DIRECTLINE_URL}/tokens/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
+    headers: {
+      'Authorization': `Bearer ${secret}`,
+    },
   });
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error('OAuth token error:', errorText);
-    throw new Error(`Failed to obtain OAuth token: ${response.status}`);
+    console.error('DirectLine token error:', response.status, errorText);
+    throw new Error(`Failed to get DirectLine token: ${response.status}`);
   }
 
   const data = await response.json();
-  cachedToken = {
-    token: data.access_token,
-    expiresAt: Date.now() + (data.expires_in * 1000),
-  };
-
-  return cachedToken.token;
+  return data.token;
 }
-
-const COPILOT_BOT_URL = 'https://default30b58c23bd3c497fa30d936294222a.50.environment.api.powerplatform.com/copilotstudio/dataverse-backed/authenticated/bots/copilots_header_159e6';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -51,33 +29,27 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const tenantId = Deno.env.get('SHAREPOINT_TENANT_ID');
-    const clientId = Deno.env.get('SHAREPOINT_CLIENT_ID');
-    const clientSecret = Deno.env.get('SHAREPOINT_CLIENT_SECRET');
-
-    if (!tenantId || !clientId || !clientSecret) {
-      return new Response(JSON.stringify({ error: 'Missing Azure credentials' }), {
+    const directLineSecret = Deno.env.get('COPILOT_DIRECTLINE_SECRET');
+    if (!directLineSecret) {
+      return new Response(JSON.stringify({ error: 'Missing COPILOT_DIRECTLINE_SECRET' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     const { action, conversationId, message } = await req.json();
-    const token = await getOAuthToken(tenantId, clientId, clientSecret);
-    console.log('OAuth token obtained successfully, length:', token.length);
 
     // Action: start a new conversation
     if (action === 'start') {
-      const url = `${COPILOT_BOT_URL}/conversations?api-version=2022-03-01-preview`;
-      console.log('Starting conversation at:', url);
-      
-      const response = await fetch(url, {
+      const token = await getDirectLineToken(directLineSecret);
+      console.log('DirectLine token obtained, starting conversation...');
+
+      const response = await fetch(`${DIRECTLINE_URL}/conversations`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({}),
       });
 
       if (!response.ok) {
@@ -90,7 +62,13 @@ Deno.serve(async (req) => {
       }
 
       const data = await response.json();
-      return new Response(JSON.stringify({ success: true, conversationId: data.conversationId }), {
+      console.log('Conversation started:', data.conversationId);
+
+      return new Response(JSON.stringify({
+        success: true,
+        conversationId: data.conversationId,
+        token: data.token, // Direct Line returns a conversation-scoped token
+      }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
@@ -104,17 +82,18 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Send user message
+      // Use the secret directly for subsequent calls
       const sendResponse = await fetch(
-        `${COPILOT_BOT_URL}/conversations/${conversationId}/activities?api-version=2022-03-01-preview`,
+        `${DIRECTLINE_URL}/conversations/${conversationId}/activities`,
         {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${token}`,
+            'Authorization': `Bearer ${directLineSecret}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             type: 'message',
+            from: { id: 'user' },
             text: message,
           }),
         }
@@ -129,48 +108,68 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Poll for bot response (the bot takes time to respond)
+      const sendData = await sendResponse.json();
+      console.log('Message sent, activity id:', sendData.id);
+
+      // Poll for bot response
       let botResponse = null;
+      let watermark: string | undefined;
       let attempts = 0;
-      const maxAttempts = 30; // 30 seconds max
+      const maxAttempts = 30;
 
       while (attempts < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         attempts++;
 
-        const activitiesResponse = await fetch(
-          `${COPILOT_BOT_URL}/conversations/${conversationId}/activities?api-version=2022-03-01-preview`,
-          {
-            method: 'GET',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-            },
-          }
-        );
+        const activitiesUrl = watermark
+          ? `${DIRECTLINE_URL}/conversations/${conversationId}/activities?watermark=${watermark}`
+          : `${DIRECTLINE_URL}/conversations/${conversationId}/activities`;
+
+        const activitiesResponse = await fetch(activitiesUrl, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${directLineSecret}`,
+          },
+        });
 
         if (!activitiesResponse.ok) {
           continue;
         }
 
         const activitiesData = await activitiesResponse.json();
+        watermark = activitiesData.watermark;
         const activities = activitiesData.activities || [];
 
-        // Find the latest bot message (not from user)
+        // Find bot messages (not from 'user')
         const botMessages = activities.filter(
-          (a: any) => a.type === 'message' && a.from?.role === 'bot'
+          (a: any) => a.type === 'message' && a.from?.id !== 'user'
         );
 
         if (botMessages.length > 0) {
           const latestBot = botMessages[botMessages.length - 1];
-          botResponse = latestBot.text || latestBot.attachments?.[0]?.content?.text || '';
-          break;
+          botResponse = latestBot.text || '';
+
+          // Check for adaptive card content
+          if (!botResponse && latestBot.attachments?.length > 0) {
+            const attachment = latestBot.attachments[0];
+            if (attachment.content?.body) {
+              botResponse = attachment.content.body
+                .filter((b: any) => b.type === 'TextBlock')
+                .map((b: any) => b.text)
+                .join('\n');
+            } else if (attachment.content?.text) {
+              botResponse = attachment.content.text;
+            }
+          }
+
+          if (botResponse) break;
         }
       }
 
       if (!botResponse) {
-        return new Response(JSON.stringify({ 
-          success: true, 
-          response: 'The agent is still processing. Please try again.' 
+        return new Response(JSON.stringify({
+          success: true,
+          response: 'The agent is still processing. Please try again.',
         }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
