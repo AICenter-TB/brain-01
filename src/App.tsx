@@ -29,6 +29,7 @@ import FillingGuide from "@/pages/FillingGuide";
 import PMDashboard from "@/pages/PMDashboard";
 import MarketingDashboard from "@/pages/MarketingDashboard";
 import BakeryTest from "@/pages/BakeryTest";
+import CopilotTest from "@/pages/CopilotTest";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -78,6 +79,7 @@ const App: React.FC = () => {
                 <Route path="/pm-dashboard" element={<ProtectedRoute><MainLayout><PMDashboard /></MainLayout></ProtectedRoute>} />
                 <Route path="/marketing" element={<ProtectedRoute><MainLayout><MarketingDashboard /></MainLayout></ProtectedRoute>} />
                 <Route path="/bakery-test" element={<ProtectedRoute><MainLayout><BakeryTest /></MainLayout></ProtectedRoute>} />
+                <Route path="/copilot-test" element={<ProtectedRoute><MainLayout><CopilotTest /></MainLayout></ProtectedRoute>} />
                 <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
