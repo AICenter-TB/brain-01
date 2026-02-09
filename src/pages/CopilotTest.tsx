@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,12 +21,9 @@ export default function CopilotTest() {
   const [isLoading, setIsLoading] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [userId] = useState(() => `user_${crypto.randomUUID().slice(0, 8)}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const processedIdsRef = useRef<Set<string>>(new Set());
   const { toast } = useToast();
 
   const scrollToBottom = () => {
@@ -36,13 +33,6 @@ export default function CopilotTest() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
-
-  // Cleanup polling on unmount
-  useEffect(() => {
-    return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
-    };
-  }, []);
 
   const callEdgeFunction = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke("copilot-chat", { body });
@@ -54,30 +44,28 @@ export default function CopilotTest() {
   const connect = async () => {
     setIsConnecting(true);
     try {
-      // Step 1: Get token
-      const tokenData = await callEdgeFunction({ action: "get-token" });
-      setToken(tokenData.token);
-
-      // Step 2: Start conversation
-      const convData = await callEdgeFunction({
-        action: "start-conversation",
-        token: tokenData.token,
-      });
-      setConversationId(convData.conversationId);
+      // Start conversation (token is acquired server-side)
+      const data = await callEdgeFunction({ action: "start-conversation" });
+      setConversationId(data.conversationId);
       setIsConnected(true);
+
+      // Add greeting messages from the agent
+      const greetings: ChatMessage[] = (data.greeting || []).map((text: string) => ({
+        role: "assistant" as const,
+        content: text,
+        timestamp: new Date(),
+      }));
 
       setMessages([
         {
           role: "assistant",
-          content: "Conectado ao Copilot! Envie uma mensagem para começar.",
+          content: "Conectado ao Copilot Studio! Envie uma mensagem para começar.",
           timestamp: new Date(),
         },
+        ...greetings,
       ]);
 
-      // Start polling for responses
-      startPolling(tokenData.token, convData.conversationId);
-
-      toast({ title: "Conectado!", description: "Conexão com o Copilot estabelecida." });
+      toast({ title: "Conectado!", description: "Conexão autenticada com o Copilot Studio estabelecida." });
     } catch (error) {
       console.error("Connection error:", error);
       toast({
@@ -90,68 +78,8 @@ export default function CopilotTest() {
     }
   };
 
-
-  const startPolling = useCallback((tkn: string, convId: string) => {
-    if (pollingRef.current) clearInterval(pollingRef.current);
-
-    pollingRef.current = setInterval(async () => {
-      try {
-        const data = await callEdgeFunction({
-          action: "get-messages",
-          token: tkn,
-          conversationId: convId,
-        });
-
-        const activities = data.activities || [];
-        console.log("Polling activities:", activities.map((a: any) => ({
-          id: a.id, type: a.type, fromId: a.from?.id, fromRole: a.from?.role, fromName: a.from?.name, text: a.text?.substring(0, 50)
-        })));
-
-        // Filter bot messages only: Direct Line does NOT preserve our from.id,
-        // so we must use from.role to distinguish. Bot messages have role "bot" or no role.
-        // User messages echoed back have role "user".
-        const botMessages = activities.filter(
-          (a: any) => a.type === "message" && a.from?.role === "bot"
-        );
-
-        // Process all new bot messages we haven't seen yet
-        const newMessages = botMessages.filter(
-          (msg: any) => msg.id && !processedIdsRef.current.has(msg.id)
-        );
-
-        if (newMessages.length > 0) {
-          setIsLoading(false);
-          setMessages((prev) => {
-            const toAdd = newMessages.filter((msg: any) => {
-              // Double-check: skip if content already exists in messages
-              return !prev.some(
-                (m) => m.role === "assistant" && m.content === msg.text
-              );
-            });
-
-            // Mark all as processed
-            newMessages.forEach((msg: any) => processedIdsRef.current.add(msg.id));
-
-            if (toAdd.length === 0) return prev;
-
-            return [
-              ...prev,
-              ...toAdd.map((msg: any) => ({
-                role: "assistant" as const,
-                content: msg.text || "(empty response)",
-                timestamp: new Date(msg.timestamp || Date.now()),
-              })),
-            ];
-          });
-        }
-      } catch (err) {
-        console.error("Polling error:", err);
-      }
-    }, 2000);
-  }, [userId]);
-
   const sendMessage = async () => {
-    if (!inputMessage.trim() || !token || !conversationId) return;
+    if (!inputMessage.trim() || !conversationId) return;
 
     const userMsg = inputMessage.trim();
     setInputMessage("");
@@ -162,21 +90,49 @@ export default function CopilotTest() {
     setIsLoading(true);
 
     try {
-      await callEdgeFunction({
+      const data = await callEdgeFunction({
         action: "send-message",
-        token,
         conversationId,
         message: userMsg,
         userId,
       });
+
+      // Direct response from the API - no polling needed
+      const responses = data.responses || [];
+      const botMessages: ChatMessage[] = responses
+        .filter((r: any) => r.text)
+        .map((r: any) => ({
+          role: "assistant" as const,
+          content: r.text,
+          timestamp: new Date(),
+        }));
+
+      if (botMessages.length === 0) {
+        botMessages.push({
+          role: "assistant",
+          content: "(Sem resposta do agente)",
+          timestamp: new Date(),
+        });
+      }
+
+      setMessages((prev) => [...prev, ...botMessages]);
     } catch (error) {
       console.error("Send error:", error);
-      setIsLoading(false);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: `Erro: ${error instanceof Error ? error.message : "Falha ao enviar mensagem"}`,
+          timestamp: new Date(),
+        },
+      ]);
       toast({
         variant: "destructive",
         title: "Erro ao enviar",
         description: error instanceof Error ? error.message : "Falha ao enviar mensagem",
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -188,12 +144,9 @@ export default function CopilotTest() {
   };
 
   const disconnect = () => {
-    if (pollingRef.current) clearInterval(pollingRef.current);
-    setToken(null);
     setConversationId(null);
     setIsConnected(false);
     setMessages([]);
-    processedIdsRef.current.clear();
   };
 
   return (
@@ -203,7 +156,7 @@ export default function CopilotTest() {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Bot className="w-6 h-6 text-primary" />
-              Copilot Test Chat
+              Copilot Studio Chat
             </CardTitle>
             <div className="flex items-center gap-2">
               <Badge variant={isConnected ? "default" : "secondary"} className="flex items-center gap-1">
@@ -232,12 +185,11 @@ export default function CopilotTest() {
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            Direct Line integration test with Microsoft Copilot agent
+            Authenticated integration with Microsoft Copilot Studio (Dataverse-backed)
           </p>
         </CardHeader>
 
         <CardContent className="flex-1 flex flex-col p-0 min-h-0">
-          {/* Messages */}
           <ScrollArea className="flex-1 p-4">
             <div className="space-y-4">
               {!isConnected && messages.length === 0 && (
@@ -245,7 +197,7 @@ export default function CopilotTest() {
                   <div className="text-center space-y-3">
                     <Bot className="w-12 h-12 mx-auto text-muted-foreground" />
                     <p className="text-muted-foreground">
-                      Click <strong>Connect</strong> to start a conversation with the Copilot agent.
+                      Click <strong>Connect</strong> to start an authenticated session with the Copilot agent.
                     </p>
                   </div>
                 </div>
@@ -288,7 +240,6 @@ export default function CopilotTest() {
             </div>
           </ScrollArea>
 
-          {/* Input */}
           <div className="flex-shrink-0 border-t p-4">
             <div className="flex gap-2">
               <Input
