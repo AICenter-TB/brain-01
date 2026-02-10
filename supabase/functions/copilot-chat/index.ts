@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { action, conversationId, message, token } = await req.json();
+    const { action, conversationId, message, token, watermark: clientWatermark } = await req.json();
 
     // Action: start a new conversation
     if (action === 'start') {
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       let botResponse = null;
       let oauthSignInUrl: string | null = null;
       let requiresAuth = false;
-      let watermark: string | undefined;
+      let watermark: string | undefined = clientWatermark || undefined;
       let attempts = 0;
       const maxAttempts = 60; // Increased for OAuth validation flows
 
@@ -233,7 +233,7 @@ Deno.serve(async (req) => {
       }
 
       // Return with OAuth info if authentication is required
-      const responsePayload: any = { success: true, response: botResponse };
+      const responsePayload: any = { success: true, response: botResponse, watermark };
       if (requiresAuth) {
         responsePayload.requiresAuth = true;
         responsePayload.oauthSignInUrl = oauthSignInUrl;

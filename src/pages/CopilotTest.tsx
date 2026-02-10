@@ -21,6 +21,7 @@ export default function CopilotTest() {
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversationToken, setConversationToken] = useState<string | null>(null);
+  const [watermark, setWatermark] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [waitingForCode, setWaitingForCode] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -94,11 +95,14 @@ export default function CopilotTest() {
           conversationId,
           message: userMessage,
           token: conversationToken,
+          watermark,
         },
       });
 
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "Failed to send message");
+
+      if (data.watermark) setWatermark(data.watermark);
 
       if (data.requiresAuth) {
         setWaitingForCode(true);
