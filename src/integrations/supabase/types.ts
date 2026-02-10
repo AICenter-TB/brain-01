@@ -137,7 +137,9 @@ export type Database = {
           icon: string | null
           icone_url: string | null
           id: string
+          is_plus: boolean
           name: string
+          plus_dependencies: string[] | null
           prompt: string | null
           status: string
           updated_at: string
@@ -152,7 +154,9 @@ export type Database = {
           icon?: string | null
           icone_url?: string | null
           id?: string
+          is_plus?: boolean
           name: string
+          plus_dependencies?: string[] | null
           prompt?: string | null
           status?: string
           updated_at?: string
@@ -167,7 +171,9 @@ export type Database = {
           icon?: string | null
           icone_url?: string | null
           id?: string
+          is_plus?: boolean
           name?: string
+          plus_dependencies?: string[] | null
           prompt?: string | null
           status?: string
           updated_at?: string
@@ -1785,6 +1791,45 @@ export type Database = {
         }
         Relationships: []
       }
+      stage_agents: {
+        Row: {
+          agent_id: string
+          created_at: string
+          id: string
+          order_index: number
+          stage_id: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          id?: string
+          order_index?: number
+          stage_id: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          id?: string
+          order_index?: number
+          stage_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stage_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stage_agents_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stage_categories: {
         Row: {
           color: string | null
@@ -1793,6 +1838,7 @@ export type Database = {
           icon: string | null
           id: string
           name: string
+          order_index: number
           updated_at: string
         }
         Insert: {
@@ -1802,6 +1848,7 @@ export type Database = {
           icon?: string | null
           id?: string
           name: string
+          order_index?: number
           updated_at?: string
         }
         Update: {
@@ -1811,6 +1858,7 @@ export type Database = {
           icon?: string | null
           id?: string
           name?: string
+          order_index?: number
           updated_at?: string
         }
         Relationships: []
