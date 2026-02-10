@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { action, conversationId, message } = await req.json();
+    const { action, conversationId, message, token } = await req.json();
 
     // Action: start a new conversation
     if (action === 'start') {
@@ -82,12 +82,15 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Use conversation token if available (preserves auth context), fallback to secret
+      const authToken = token || directLineSecret;
+
       const sendResponse = await fetch(
         `${DIRECTLINE_URL}/conversations/${conversationId}/activities`,
         {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${directLineSecret}`,
+            'Authorization': `Bearer ${authToken}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -116,7 +119,7 @@ Deno.serve(async (req) => {
       let requiresAuth = false;
       let watermark: string | undefined;
       let attempts = 0;
-      const maxAttempts = 30;
+      const maxAttempts = 60; // Increased for OAuth validation flows
 
       while (attempts < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -129,7 +132,7 @@ Deno.serve(async (req) => {
         const activitiesResponse = await fetch(activitiesUrl, {
           method: 'GET',
           headers: {
-            'Authorization': `Bearer ${directLineSecret}`,
+            'Authorization': `Bearer ${authToken}`,
           },
         });
 

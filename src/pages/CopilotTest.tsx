@@ -20,6 +20,7 @@ export default function CopilotTest() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationToken, setConversationToken] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [waitingForCode, setWaitingForCode] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -48,6 +49,7 @@ export default function CopilotTest() {
       if (!data?.success) throw new Error(data?.error || "Failed to start conversation");
 
       setConversationId(data.conversationId);
+      setConversationToken(data.token);
       setMessages([
         {
           role: "assistant",
@@ -91,6 +93,7 @@ export default function CopilotTest() {
           action: "send",
           conversationId,
           message: userMessage,
+          token: conversationToken,
         },
       });
 
