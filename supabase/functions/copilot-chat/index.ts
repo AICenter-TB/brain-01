@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({
         success: true,
         conversationId: data.conversationId,
-        token: data.token, // Direct Line returns a conversation-scoped token
+        token: data.token,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -82,7 +82,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Use the secret directly for subsequent calls
       const sendResponse = await fetch(
         `${DIRECTLINE_URL}/conversations/${conversationId}/activities`,
         {
@@ -113,6 +112,8 @@ Deno.serve(async (req) => {
 
       // Poll for bot response
       let botResponse = null;
+      let oauthSignInUrl: string | null = null;
+      let requiresAuth = false;
       let watermark: string | undefined;
       let attempts = 0;
       const maxAttempts = 30;
@@ -145,11 +146,64 @@ Deno.serve(async (req) => {
           (a: any) => a.type === 'message' && a.from?.id !== 'user'
         );
 
+        // Also check for event/invoke activities with OAuth
+        const oauthEvents = activities.filter(
+          (a: any) => (a.type === 'event' || a.type === 'invoke') && a.from?.id !== 'user'
+        );
+
+        if (oauthEvents.length > 0) {
+          console.log('OAuth events found:', JSON.stringify(oauthEvents.map((e: any) => ({ type: e.type, name: e.name, value: e.value }))));
+        }
+
         if (botMessages.length > 0) {
           const latestBot = botMessages[botMessages.length - 1];
+
+          // Log all attachments for debugging
+          if (latestBot.attachments?.length > 0) {
+            console.log('Bot attachments:', JSON.stringify(latestBot.attachments.map((a: any) => ({
+              contentType: a.contentType,
+              hasContent: !!a.content,
+              contentKeys: a.content ? Object.keys(a.content) : [],
+              buttons: a.content?.buttons?.map((b: any) => ({ type: b.type, title: b.title, hasValue: !!b.value })),
+            }))));
+
+            // Check for OAuth card FIRST (before using text)
+            for (const attachment of latestBot.attachments) {
+              if (
+                attachment.contentType === 'application/vnd.microsoft.card.oauth' ||
+                attachment.contentType === 'application/vnd.microsoft.card.signin'
+              ) {
+                requiresAuth = true;
+                // Extract sign-in URL from buttons
+                const buttons = attachment.content?.buttons || [];
+                for (const btn of buttons) {
+                  if (btn.type === 'signin' || btn.type === 'openUrl') {
+                    oauthSignInUrl = btn.value;
+                    break;
+                  }
+                }
+                // Also check direct content properties
+                if (!oauthSignInUrl && attachment.content?.tokenExchangeResource?.uri) {
+                  oauthSignInUrl = attachment.content.tokenExchangeResource.uri;
+                }
+                if (!oauthSignInUrl && attachment.content?.connectionName) {
+                  console.log('OAuth connectionName:', attachment.content.connectionName);
+                }
+                botResponse = latestBot.text || 'Authentication required. Please sign in to continue.';
+                break;
+              }
+            }
+          }
+
+          // If OAuth was detected, break immediately
+          if (requiresAuth) {
+            break;
+          }
+
+          // Normal text response
           botResponse = latestBot.text || '';
 
-          // Check for adaptive card content
+          // Check for adaptive card content if no text
           if (!botResponse && latestBot.attachments?.length > 0) {
             const attachment = latestBot.attachments[0];
             if (attachment.content?.body) {
@@ -175,7 +229,14 @@ Deno.serve(async (req) => {
         });
       }
 
-      return new Response(JSON.stringify({ success: true, response: botResponse }), {
+      // Return with OAuth info if authentication is required
+      const responsePayload: any = { success: true, response: botResponse };
+      if (requiresAuth) {
+        responsePayload.requiresAuth = true;
+        responsePayload.oauthSignInUrl = oauthSignInUrl;
+      }
+
+      return new Response(JSON.stringify(responsePayload), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
