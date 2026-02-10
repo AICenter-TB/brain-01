@@ -72,6 +72,8 @@ async function handleCriar(context: RequestContext): Promise<Response> {
       capabilities: body.capabilities || [],
       agent_type: body.agentType || 'document',
       status: body.status || 'active',
+      is_plus: body.is_plus || false,
+      plus_dependencies: body.plus_dependencies || [],
     })
     .select()
     .single();
@@ -135,6 +137,8 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
   if (body.capabilities !== undefined) updateData.capabilities = body.capabilities;
   if (body.agentType !== undefined) updateData.agent_type = body.agentType;
   if (body.status !== undefined) updateData.status = body.status;
+  if (body.is_plus !== undefined) updateData.is_plus = body.is_plus;
+  if (body.plus_dependencies !== undefined) updateData.plus_dependencies = body.plus_dependencies;
 
   if (Object.keys(updateData).length === 0) {
     return createErrorResponse('Nenhum campo para atualizar', 400);

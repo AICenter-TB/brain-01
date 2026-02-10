@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { AgentFormDialog } from "./AgentFormDialog";
-import { Plus } from "lucide-react";
+import { Plus, Trash2, Zap } from "lucide-react";
 
 interface Stage {
   id: string;
@@ -24,68 +24,81 @@ interface Stage {
   agent_id: string | null;
 }
 
+interface StageCategory {
+  id: string;
+  name: string;
+}
+
 interface Agent {
   id: string;
   name: string;
   category: string;
   status: string;
-}
-
-interface StageCategory {
-  id: string;
-  name: string;
+  is_plus: boolean;
 }
 
 interface StageFormDialogProps {
   isOpen: boolean;
   onClose: () => void;
   stage: Stage | null;
+  defaultCategoryId?: string | null;
 }
 
-export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps) {
+export function StageFormDialog({ isOpen, onClose, stage, defaultCategoryId }: StageFormDialogProps) {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
     category_id: '',
     order_index: 0,
     estimated_duration: '',
-    agent_id: '',
-    required_agents: '',
     deliverables: '',
     status: 'active',
-    icon: ''
   });
-  const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
-  const [pendingAgentSelection, setPendingAgentSelection] = useState(false);
+  const [selectedAgents, setSelectedAgents] = useState<{ agent_id: string; order_index: number }[]>([]);
+  const [agentToAdd, setAgentToAdd] = useState('');
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: categories } = useQuery({
-    queryKey: ['stage-categories'],
+    queryKey: ['stage-categories-select'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('stage_categories')
         .select('id, name')
         .order('name');
-      
       if (error) throw error;
       return data as StageCategory[];
     }
   });
 
   const { data: agents } = useQuery({
-    queryKey: ['agents-for-stages'],
+    queryKey: ['agents-for-stages-select'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('agents')
-        .select('id, name, category, status')
+        .select('id, name, category, status, is_plus')
         .eq('status', 'available')
         .order('name');
-      
       if (error) throw error;
       return data as Agent[];
     }
+  });
+
+  // Load existing stage_agents when editing
+  const { data: existingStageAgents } = useQuery({
+    queryKey: ['stage-agents', stage?.id],
+    queryFn: async () => {
+      if (!stage?.id) return [];
+      const { data, error } = await supabase
+        .from('stage_agents')
+        .select('agent_id, order_index')
+        .eq('stage_id', stage.id)
+        .order('order_index');
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!stage?.id && isOpen,
   });
 
   useEffect(() => {
@@ -97,40 +110,32 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
           category_id: stage.category_id || '',
           order_index: stage.order_index,
           estimated_duration: stage.estimated_duration || '',
-          agent_id: stage.agent_id || '',
-          required_agents: stage.required_agents?.join(', ') || '',
           deliverables: stage.deliverables?.join(', ') || '',
           status: stage.status,
-          icon: (stage as any).icon || ''
         });
-      } else if (!pendingAgentSelection) {
+      } else {
         setFormData({
           name: '',
           description: '',
-          category_id: '',
+          category_id: defaultCategoryId || '',
           order_index: 0,
           estimated_duration: '',
-          agent_id: '',
-          required_agents: '',
           deliverables: '',
           status: 'active',
-          icon: ''
         });
+        setSelectedAgents([]);
       }
     }
-  }, [stage, isOpen, pendingAgentSelection]);
+  }, [stage, isOpen, defaultCategoryId]);
 
   useEffect(() => {
-    if (pendingAgentSelection && agents && agents.length > 0) {
-      const lastAgent = agents[agents.length - 1];
-      setFormData(prev => ({ ...prev, agent_id: lastAgent.id }));
-      setPendingAgentSelection(false);
-      toast({
-        title: "Agente selecionado",
-        description: `${lastAgent.name} foi vinculado ao stage`,
-      });
+    if (existingStageAgents && existingStageAgents.length > 0) {
+      setSelectedAgents(existingStageAgents.map(sa => ({
+        agent_id: sa.agent_id,
+        order_index: sa.order_index,
+      })));
     }
-  }, [agents, pendingAgentSelection, toast]);
+  }, [existingStageAgents]);
 
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
@@ -140,27 +145,44 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
         category_id: data.category_id || null,
         order_index: data.order_index,
         estimated_duration: data.estimated_duration || null,
-        agent_id: data.agent_id || null,
         deliverables: data.deliverables.split(',').map(d => d.trim()).filter(Boolean),
-        status: data.status
+        status: data.status,
       };
+
+      let stageId: string;
 
       if (stage) {
         const { error } = await supabase
           .from('stages')
           .update(stageData)
           .eq('id', stage.id);
-        
         if (error) throw error;
+        stageId = stage.id;
       } else {
-        const { error } = await supabase
+        const { data: inserted, error } = await supabase
           .from('stages')
-          .insert(stageData);
-        
+          .insert(stageData)
+          .select('id')
+          .single();
         if (error) throw error;
+        stageId = inserted.id;
+      }
+
+      // Sync stage_agents: delete existing, re-insert
+      await supabase.from('stage_agents').delete().eq('stage_id', stageId);
+      
+      if (selectedAgents.length > 0) {
+        const inserts = selectedAgents.map((sa, index) => ({
+          stage_id: stageId,
+          agent_id: sa.agent_id,
+          order_index: index,
+        }));
+        const { error: saError } = await supabase.from('stage_agents').insert(inserts);
+        if (saError) throw saError;
       }
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['methodologies-hierarchy'] });
       queryClient.invalidateQueries({ queryKey: ['stages'] });
       toast({
         title: stage ? "Stage updated" : "Stage created",
@@ -168,10 +190,10 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
       });
       onClose();
     },
-    onError: () => {
+    onError: (err: any) => {
       toast({
         title: "Error",
-        description: "Error saving stage",
+        description: err?.message || "Error saving stage",
         variant: "destructive",
       });
     }
@@ -180,53 +202,43 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) {
-      toast({
-        title: "Campo obrigatório",
-        description: "Nome é obrigatório",
-        variant: "destructive",
-      });
-      return;
-    }
-    if (!formData.agent_id) {
-      toast({
-        title: "Campo obrigatório",
-        description: "É necessário vincular um agente ao stage",
-        variant: "destructive",
-      });
+      toast({ title: "Required field", description: "Name is required", variant: "destructive" });
       return;
     }
     mutation.mutate(formData);
   };
 
-  const handleCreateAgent = () => {
-    setIsAgentDialogOpen(true);
+  const handleAddAgent = () => {
+    if (!agentToAdd) return;
+    if (selectedAgents.some(sa => sa.agent_id === agentToAdd)) {
+      toast({ title: "Already added", description: "This agent is already in this stage", variant: "destructive" });
+      return;
+    }
+    setSelectedAgents(prev => [...prev, { agent_id: agentToAdd, order_index: prev.length }]);
+    setAgentToAdd('');
   };
 
-  const handleAgentDialogClose = () => {
-    setIsAgentDialogOpen(false);
-    setPendingAgentSelection(true);
-    // Invalidate queries after a short delay to ensure the new agent is available
-    setTimeout(() => {
-      queryClient.invalidateQueries({ queryKey: ['agents-for-stages'] });
-    }, 100);
+  const handleRemoveAgent = (agentId: string) => {
+    setSelectedAgents(prev => prev.filter(sa => sa.agent_id !== agentId));
   };
+
+  const getAgentName = (agentId: string) => {
+    return agents?.find(a => a.id === agentId)?.name || 'Unknown';
+  };
+
+  const getAgentIsPlus = (agentId: string) => {
+    return agents?.find(a => a.id === agentId)?.is_plus || false;
+  };
+
+  const availableAgents = agents?.filter(a => !selectedAgents.some(sa => sa.agent_id === a.id)) || [];
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>
-            {stage ? 'Editar Stage' : 'Novo Stage'}
-          </DialogTitle>
+          <DialogTitle>{stage ? 'Edit Stage' : 'New Stage'}</DialogTitle>
         </DialogHeader>
-        
-        {/* Debug info */}
-        {process.env.NODE_ENV === 'development' && (
-          <div className="text-xs text-muted-foreground p-2 bg-muted/50 rounded">
-            Agent ID selecionado: {formData.agent_id || 'nenhum'}
-          </div>
-        )}
-        
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -239,21 +251,18 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
                 required
               />
             </div>
-            
             <div>
-              <Label htmlFor="category">Category</Label>
-              <Select 
-                value={formData.category_id} 
+              <Label htmlFor="category">Methodology</Label>
+              <Select
+                value={formData.category_id}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, category_id: value }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a category" />
+                  <SelectValue placeholder="Select methodology" />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories?.map(category => (
-                    <SelectItem key={category.id} value={category.id}>
-                      {category.name}
-                    </SelectItem>
+                  {categories?.map(cat => (
+                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -279,10 +288,8 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
                 type="number"
                 value={formData.order_index}
                 onChange={(e) => setFormData(prev => ({ ...prev, order_index: parseInt(e.target.value) || 0 }))}
-                placeholder="0"
               />
             </div>
-
             <div>
               <Label htmlFor="estimated_duration">Estimated Duration</Label>
               <Input
@@ -292,55 +299,19 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
                 placeholder="e.g. 2-3 days"
               />
             </div>
-
             <div>
               <Label htmlFor="status">Status</Label>
-              <Select 
-                value={formData.status} 
+              <Select
+                value={formData.status}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="active">Active</SelectItem>
                   <SelectItem value="inactive">Inactive</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-          </div>
-
-          <div>
-            <Label htmlFor="agent_id">Agente Vinculado *</Label>
-            <div className="flex gap-2">
-              <Select 
-                value={formData.agent_id} 
-                onValueChange={(value) => setFormData(prev => ({ ...prev, agent_id: value }))}
-              >
-                <SelectTrigger className="flex-1">
-                  <SelectValue placeholder="Selecione um agente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {agents?.map(agent => (
-                    <SelectItem key={agent.id} value={agent.id}>
-                      {agent.name} ({agent.category})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCreateAgent}
-                className="shrink-0"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Criar Agente
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Cada stage deve estar vinculado a um único agente
-            </p>
           </div>
 
           <div>
@@ -353,43 +324,71 @@ export function StageFormDialog({ isOpen, onClose, stage }: StageFormDialogProps
             />
           </div>
 
-          <div>
-            <Label htmlFor="icon">Icon</Label>
+          {/* Agents Management */}
+          <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
+            <Label className="text-base font-semibold">Stage Agents (ordered)</Label>
+            <p className="text-xs text-muted-foreground">
+              Add agents to this stage. They will be executed in the order shown below.
+            </p>
+
+            {/* Agent list */}
+            {selectedAgents.length > 0 && (
+              <div className="space-y-1.5">
+                {selectedAgents.map((sa, index) => (
+                  <div key={sa.agent_id} className="flex items-center justify-between bg-background rounded-md px-3 py-2 border">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono text-muted-foreground w-5">{index + 1}.</span>
+                      <span className="text-sm font-medium">{getAgentName(sa.agent_id)}</span>
+                      {getAgentIsPlus(sa.agent_id) && (
+                        <Badge className="text-[10px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/30">
+                          <Zap className="w-2.5 h-2.5 mr-0.5" />
+                          Plus
+                        </Badge>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-destructive"
+                      onClick={() => handleRemoveAgent(sa.agent_id)}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add agent */}
             <div className="flex gap-2">
-              <Input
-                id="icon"
-                value={formData.icon || ''}
-                onChange={(e) => setFormData(prev => ({ ...prev, icon: e.target.value }))}
-                placeholder="Icon name (e.g., search, target, lightbulb)"
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => window.open('https://lucide.dev/icons/', '_blank')}
-                className="shrink-0"
-              >
-                Browse Icons
+              <Select value={agentToAdd} onValueChange={setAgentToAdd}>
+                <SelectTrigger className="flex-1">
+                  <SelectValue placeholder="Select an agent to add" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableAgents.map(agent => (
+                    <SelectItem key={agent.id} value={agent.id}>
+                      {agent.name} ({agent.category})
+                      {agent.is_plus ? ' ⚡ Plus' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button type="button" variant="outline" onClick={handleAddAgent} disabled={!agentToAdd}>
+                <Plus className="w-4 h-4" />
               </Button>
             </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
-            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Salvando...' : stage ? 'Atualizar' : 'Criar'}
+              {mutation.isPending ? 'Saving...' : stage ? 'Update' : 'Create'}
             </Button>
           </div>
         </form>
       </DialogContent>
-
-      <AgentFormDialog
-        isOpen={isAgentDialogOpen}
-        onClose={handleAgentDialogClose}
-        agent={null}
-      />
     </Dialog>
   );
 }
