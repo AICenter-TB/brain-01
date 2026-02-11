@@ -7,17 +7,10 @@ const corsHeaders = {
  * Copilot Chat Edge Function
  * 
  * Usa a Connection String do SDK de Agentes do Microsoft 365
- * para comunicação direta com o Copilot Studio via Dataverse-backed API.
- * 
- * Fluxo:
- * 1. POST /conversations -> cria conversa
- * 2. POST /conversations/{id}/activities -> envia mensagem
- * 3. GET /conversations/{id}/activities -> recebe resposta (polling)
+ * com autenticação via Microsoft Entra ID (Client Credentials).
  */
 
 function parseConnectionString(connectionString: string) {
-  // A connection string é a URL completa do endpoint de conversas
-  // Ex: https://xxx.environment.api.powerplatform.com/copilotstudio/dataverse-backed/authenticated/bots/botname/conversations?api-version=2022-03-01-preview
   const url = new URL(connectionString);
   const basePath = url.pathname.replace(/\/conversations\/?$/, '');
   const apiVersion = url.searchParams.get('api-version') || '2022-03-01-preview';
@@ -29,6 +22,32 @@ function parseConnectionString(connectionString: string) {
   };
 }
 
+async function getEntraIdToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
+  const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+  
+  const body = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+    scope: 'https://api.powerplatform.com/.default',
+  });
+
+  const response = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Entra ID token error:', response.status, errorText);
+    throw new Error(`Failed to get Entra ID token: ${response.status} - ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.access_token;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -36,15 +55,34 @@ Deno.serve(async (req) => {
 
   try {
     const connectionString = Deno.env.get('COPILOT_CONNECTION_STRING');
+    const tenantId = Deno.env.get('SHAREPOINT_TENANT_ID');
+    const clientId = Deno.env.get('SHAREPOINT_CLIENT_ID');
+    const clientSecret = Deno.env.get('SHAREPOINT_CLIENT_SECRET');
+
     if (!connectionString) {
       return new Response(JSON.stringify({ error: 'Missing COPILOT_CONNECTION_STRING' }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (!tenantId || !clientId || !clientSecret) {
+      return new Response(JSON.stringify({ error: 'Missing Azure AD credentials (SHAREPOINT_TENANT_ID, SHAREPOINT_CLIENT_ID, SHAREPOINT_CLIENT_SECRET)' }), {
+        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     const config = parseConnectionString(connectionString);
-    const { action, conversationId, message, token: clientToken, watermark: clientWatermark } = await req.json();
+    const { action, conversationId, message, watermark: clientWatermark } = await req.json();
+
+    // Obter token Entra ID
+    console.log('Acquiring Entra ID token...');
+    const entraToken = await getEntraIdToken(tenantId, clientId, clientSecret);
+    console.log('Entra ID token acquired successfully');
+
+    const authHeaders = {
+      'Authorization': `Bearer ${entraToken}`,
+      'Content-Type': 'application/json',
+    };
 
     // ========== START: Criar nova conversa ==========
     if (action === 'start') {
@@ -52,9 +90,7 @@ Deno.serve(async (req) => {
 
       const response = await fetch(config.conversationsUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: authHeaders,
         body: JSON.stringify({}),
       });
 
@@ -76,7 +112,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({
         success: true,
         conversationId: data.conversationId,
-        token: data.token || null,
+        token: null,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -86,24 +122,15 @@ Deno.serve(async (req) => {
     if (action === 'send') {
       if (!conversationId || !message) {
         return new Response(JSON.stringify({ error: 'conversationId and message are required' }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
       const activitiesUrl = `${config.baseUrl}/conversations/${conversationId}/activities?api-version=${config.apiVersion}`;
 
-      // Enviar a mensagem do usuário
-      const sendHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (clientToken) {
-        sendHeaders['Authorization'] = `Bearer ${clientToken}`;
-      }
-
       const sendResponse = await fetch(activitiesUrl, {
         method: 'POST',
-        headers: sendHeaders,
+        headers: authHeaders,
         body: JSON.stringify({
           type: 'message',
           from: { id: 'user' },
@@ -142,14 +169,9 @@ Deno.serve(async (req) => {
           ? `${activitiesUrl}&watermark=${watermark}`
           : activitiesUrl;
 
-        const pollHeaders: Record<string, string> = {};
-        if (clientToken) {
-          pollHeaders['Authorization'] = `Bearer ${clientToken}`;
-        }
-
         const activitiesResponse = await fetch(pollUrl, {
           method: 'GET',
-          headers: pollHeaders,
+          headers: { 'Authorization': `Bearer ${entraToken}` },
         });
 
         if (!activitiesResponse.ok) {
@@ -161,32 +183,15 @@ Deno.serve(async (req) => {
         watermark = activitiesData.watermark;
         const activities = activitiesData.activities || [];
 
-        // Filtrar mensagens do bot (não do usuário)
         const botMessages = activities.filter(
           (a: any) => a.type === 'message' && a.from?.id !== 'user'
         );
-
-        // Verificar eventos OAuth
-        const oauthEvents = activities.filter(
-          (a: any) => (a.type === 'event' || a.type === 'invoke') && a.from?.id !== 'user'
-        );
-
-        if (oauthEvents.length > 0) {
-          console.log('OAuth events found:', JSON.stringify(oauthEvents.map((e: any) => ({ 
-            type: e.type, name: e.name 
-          }))));
-        }
 
         if (botMessages.length > 0) {
           const latestBot = botMessages[botMessages.length - 1];
 
           // Verificar attachments OAuth
           if (latestBot.attachments?.length > 0) {
-            console.log('Bot attachments:', JSON.stringify(latestBot.attachments.map((a: any) => ({
-              contentType: a.contentType,
-              hasContent: !!a.content,
-            }))));
-
             for (const attachment of latestBot.attachments) {
               if (
                 attachment.contentType === 'application/vnd.microsoft.card.oauth' ||
@@ -200,9 +205,6 @@ Deno.serve(async (req) => {
                     break;
                   }
                 }
-                if (!oauthSignInUrl && attachment.content?.tokenExchangeResource?.uri) {
-                  oauthSignInUrl = attachment.content.tokenExchangeResource.uri;
-                }
                 botResponse = latestBot.text || 'Authentication required. Please sign in to continue.';
                 break;
               }
@@ -211,10 +213,8 @@ Deno.serve(async (req) => {
 
           if (requiresAuth) break;
 
-          // Resposta normal
           botResponse = latestBot.text || '';
 
-          // Verificar adaptive cards se não houver texto
           if (!botResponse && latestBot.attachments?.length > 0) {
             const attachment = latestBot.attachments[0];
             if (attachment.content?.body) {
@@ -252,15 +252,13 @@ Deno.serve(async (req) => {
     }
 
     return new Response(JSON.stringify({ error: 'Invalid action. Use "start" or "send".' }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
   } catch (error) {
     console.error('Copilot chat error:', error);
     return new Response(JSON.stringify({ error: error.message || 'Internal server error' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });
