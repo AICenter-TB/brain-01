@@ -3,24 +3,30 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-opaque-token, x-csrf-token',
 };
 
-const DIRECTLINE_URL = 'https://directline.botframework.com/v3/directline';
+/**
+ * Copilot Chat Edge Function
+ * 
+ * Usa a Connection String do SDK de Agentes do Microsoft 365
+ * para comunicação direta com o Copilot Studio via Dataverse-backed API.
+ * 
+ * Fluxo:
+ * 1. POST /conversations -> cria conversa
+ * 2. POST /conversations/{id}/activities -> envia mensagem
+ * 3. GET /conversations/{id}/activities -> recebe resposta (polling)
+ */
 
-async function getDirectLineToken(secret: string): Promise<string> {
-  const response = await fetch(`${DIRECTLINE_URL}/tokens/generate`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${secret}`,
-    },
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error('DirectLine token error:', response.status, errorText);
-    throw new Error(`Failed to get DirectLine token: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.token;
+function parseConnectionString(connectionString: string) {
+  // A connection string é a URL completa do endpoint de conversas
+  // Ex: https://xxx.environment.api.powerplatform.com/copilotstudio/dataverse-backed/authenticated/bots/botname/conversations?api-version=2022-03-01-preview
+  const url = new URL(connectionString);
+  const basePath = url.pathname.replace(/\/conversations\/?$/, '');
+  const apiVersion = url.searchParams.get('api-version') || '2022-03-01-preview';
+  
+  return {
+    baseUrl: `${url.origin}${basePath}`,
+    apiVersion,
+    conversationsUrl: connectionString,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -29,33 +35,36 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const directLineSecret = Deno.env.get('COPILOT_DIRECTLINE_SECRET');
-    if (!directLineSecret) {
-      return new Response(JSON.stringify({ error: 'Missing COPILOT_DIRECTLINE_SECRET' }), {
+    const connectionString = Deno.env.get('COPILOT_CONNECTION_STRING');
+    if (!connectionString) {
+      return new Response(JSON.stringify({ error: 'Missing COPILOT_CONNECTION_STRING' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    const { action, conversationId, message, token, watermark: clientWatermark } = await req.json();
+    const config = parseConnectionString(connectionString);
+    const { action, conversationId, message, token: clientToken, watermark: clientWatermark } = await req.json();
 
-    // Action: start a new conversation
+    // ========== START: Criar nova conversa ==========
     if (action === 'start') {
-      const token = await getDirectLineToken(directLineSecret);
-      console.log('DirectLine token obtained, starting conversation...');
+      console.log('Starting new conversation via M365 Agents SDK...');
 
-      const response = await fetch(`${DIRECTLINE_URL}/conversations`, {
+      const response = await fetch(config.conversationsUrl, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({}),
       });
 
       if (!response.ok) {
         const errorText = await response.text();
         console.error('Start conversation error:', response.status, errorText);
-        return new Response(JSON.stringify({ error: `Failed to start conversation: ${response.status}`, details: errorText }), {
+        return new Response(JSON.stringify({ 
+          error: `Failed to start conversation: ${response.status}`, 
+          details: errorText 
+        }), {
           status: response.status,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -67,13 +76,13 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({
         success: true,
         conversationId: data.conversationId,
-        token: data.token,
+        token: data.token || null,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    // Action: send a message
+    // ========== SEND: Enviar mensagem ==========
     if (action === 'send') {
       if (!conversationId || !message) {
         return new Response(JSON.stringify({ error: 'conversationId and message are required' }), {
@@ -82,29 +91,33 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Use conversation token if available (preserves auth context), fallback to secret
-      const authToken = token || directLineSecret;
+      const activitiesUrl = `${config.baseUrl}/conversations/${conversationId}/activities?api-version=${config.apiVersion}`;
 
-      const sendResponse = await fetch(
-        `${DIRECTLINE_URL}/conversations/${conversationId}/activities`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${authToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            type: 'message',
-            from: { id: 'user' },
-            text: message,
-          }),
-        }
-      );
+      // Enviar a mensagem do usuário
+      const sendHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (clientToken) {
+        sendHeaders['Authorization'] = `Bearer ${clientToken}`;
+      }
+
+      const sendResponse = await fetch(activitiesUrl, {
+        method: 'POST',
+        headers: sendHeaders,
+        body: JSON.stringify({
+          type: 'message',
+          from: { id: 'user' },
+          text: message,
+        }),
+      });
 
       if (!sendResponse.ok) {
         const errorText = await sendResponse.text();
         console.error('Send message error:', sendResponse.status, errorText);
-        return new Response(JSON.stringify({ error: `Failed to send message: ${sendResponse.status}`, details: errorText }), {
+        return new Response(JSON.stringify({ 
+          error: `Failed to send message: ${sendResponse.status}`, 
+          details: errorText 
+        }), {
           status: sendResponse.status,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -113,30 +126,34 @@ Deno.serve(async (req) => {
       const sendData = await sendResponse.json();
       console.log('Message sent, activity id:', sendData.id);
 
-      // Poll for bot response
-      let botResponse = null;
+      // ========== POLL: Aguardar resposta do bot ==========
+      let botResponse: string | null = null;
       let oauthSignInUrl: string | null = null;
       let requiresAuth = false;
       let watermark: string | undefined = clientWatermark || undefined;
       let attempts = 0;
-      const maxAttempts = 60; // Increased for OAuth validation flows
+      const maxAttempts = 60;
 
       while (attempts < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         attempts++;
 
-        const activitiesUrl = watermark
-          ? `${DIRECTLINE_URL}/conversations/${conversationId}/activities?watermark=${watermark}`
-          : `${DIRECTLINE_URL}/conversations/${conversationId}/activities`;
+        const pollUrl = watermark
+          ? `${activitiesUrl}&watermark=${watermark}`
+          : activitiesUrl;
 
-        const activitiesResponse = await fetch(activitiesUrl, {
+        const pollHeaders: Record<string, string> = {};
+        if (clientToken) {
+          pollHeaders['Authorization'] = `Bearer ${clientToken}`;
+        }
+
+        const activitiesResponse = await fetch(pollUrl, {
           method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${authToken}`,
-          },
+          headers: pollHeaders,
         });
 
         if (!activitiesResponse.ok) {
+          console.error('Poll error:', activitiesResponse.status);
           continue;
         }
 
@@ -144,40 +161,38 @@ Deno.serve(async (req) => {
         watermark = activitiesData.watermark;
         const activities = activitiesData.activities || [];
 
-        // Find bot messages (not from 'user')
+        // Filtrar mensagens do bot (não do usuário)
         const botMessages = activities.filter(
           (a: any) => a.type === 'message' && a.from?.id !== 'user'
         );
 
-        // Also check for event/invoke activities with OAuth
+        // Verificar eventos OAuth
         const oauthEvents = activities.filter(
           (a: any) => (a.type === 'event' || a.type === 'invoke') && a.from?.id !== 'user'
         );
 
         if (oauthEvents.length > 0) {
-          console.log('OAuth events found:', JSON.stringify(oauthEvents.map((e: any) => ({ type: e.type, name: e.name, value: e.value }))));
+          console.log('OAuth events found:', JSON.stringify(oauthEvents.map((e: any) => ({ 
+            type: e.type, name: e.name 
+          }))));
         }
 
         if (botMessages.length > 0) {
           const latestBot = botMessages[botMessages.length - 1];
 
-          // Log all attachments for debugging
+          // Verificar attachments OAuth
           if (latestBot.attachments?.length > 0) {
             console.log('Bot attachments:', JSON.stringify(latestBot.attachments.map((a: any) => ({
               contentType: a.contentType,
               hasContent: !!a.content,
-              contentKeys: a.content ? Object.keys(a.content) : [],
-              buttons: a.content?.buttons?.map((b: any) => ({ type: b.type, title: b.title, hasValue: !!b.value })),
             }))));
 
-            // Check for OAuth card FIRST (before using text)
             for (const attachment of latestBot.attachments) {
               if (
                 attachment.contentType === 'application/vnd.microsoft.card.oauth' ||
                 attachment.contentType === 'application/vnd.microsoft.card.signin'
               ) {
                 requiresAuth = true;
-                // Extract sign-in URL from buttons
                 const buttons = attachment.content?.buttons || [];
                 for (const btn of buttons) {
                   if (btn.type === 'signin' || btn.type === 'openUrl') {
@@ -185,12 +200,8 @@ Deno.serve(async (req) => {
                     break;
                   }
                 }
-                // Also check direct content properties
                 if (!oauthSignInUrl && attachment.content?.tokenExchangeResource?.uri) {
                   oauthSignInUrl = attachment.content.tokenExchangeResource.uri;
-                }
-                if (!oauthSignInUrl && attachment.content?.connectionName) {
-                  console.log('OAuth connectionName:', attachment.content.connectionName);
                 }
                 botResponse = latestBot.text || 'Authentication required. Please sign in to continue.';
                 break;
@@ -198,15 +209,12 @@ Deno.serve(async (req) => {
             }
           }
 
-          // If OAuth was detected, break immediately
-          if (requiresAuth) {
-            break;
-          }
+          if (requiresAuth) break;
 
-          // Normal text response
+          // Resposta normal
           botResponse = latestBot.text || '';
 
-          // Check for adaptive card content if no text
+          // Verificar adaptive cards se não houver texto
           if (!botResponse && latestBot.attachments?.length > 0) {
             const attachment = latestBot.attachments[0];
             if (attachment.content?.body) {
@@ -232,7 +240,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Return with OAuth info if authentication is required
       const responsePayload: any = { success: true, response: botResponse, watermark };
       if (requiresAuth) {
         responsePayload.requiresAuth = true;
