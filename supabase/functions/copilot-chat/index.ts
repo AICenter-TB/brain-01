@@ -88,6 +88,9 @@ Deno.serve(async (req) => {
     if (action === 'start') {
       console.log('Starting new conversation via M365 Agents SDK...');
 
+      console.log('Conversation URL:', config.conversationsUrl);
+      console.log('Token preview:', entraToken.substring(0, 20) + '...');
+      
       const response = await fetch(config.conversationsUrl, {
         method: 'POST',
         headers: authHeaders,
@@ -97,6 +100,7 @@ Deno.serve(async (req) => {
       if (!response.ok) {
         const errorText = await response.text();
         console.error('Start conversation error:', response.status, errorText);
+        console.error('Response headers:', JSON.stringify(Object.fromEntries(response.headers.entries())));
         return new Response(JSON.stringify({ 
           error: `Failed to start conversation: ${response.status}`, 
           details: errorText 
