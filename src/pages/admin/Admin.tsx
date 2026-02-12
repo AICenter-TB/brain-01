@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain } from 'lucide-react';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -19,9 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 import { AgentsManagement } from '@/components/ai-center/AgentsManagement';
-import { StageCategoriesManagement } from '@/components/ai-center/StageCategoriesManagement';
+import { MethodologiesView } from '@/components/ai-center/MethodologiesView';
 import { entityApi } from '@/lib/secureClient';
-import { StagesManagement } from '@/components/ai-center/StagesManagement';
 import { ProjectTypesManagement } from '@/components/admin/ProjectTypesManagement';
 import { ClientsManagement } from '@/components/admin/ClientsManagement';
 import { SectorsManagement } from '@/components/admin/SectorsManagement';
@@ -443,53 +442,16 @@ export default function Admin() {
               {/* AI Center Tab */}
               <TabsContent value="ai-center" className="space-y-6">
                 <div>
-                  <h1 className="text-3xl font-bold">AI Center</h1>
-                  <p className="text-muted-foreground">Manage AI agents, stages, and categories</p>
+                  <h1 className="text-3xl font-bold flex items-center gap-3">
+                    <Brain className="w-8 h-8" />
+                    AI Center
+                  </h1>
+                  <p className="text-muted-foreground">
+                    Manage methodologies, stages and AI agents in a unified hierarchy
+                  </p>
                 </div>
 
-                <Tabs defaultValue="stages" className="space-y-4">
-                  <TabsList>
-                    <TabsTrigger value="stages">Stages</TabsTrigger>
-                    <TabsTrigger value="agents">Agents</TabsTrigger>
-                    <TabsTrigger value="stage-categories">Stage Categories</TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="stages">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Project Stages</CardTitle>
-                        <CardDescription>Configure project stages and workflows</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <StagesManagement />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-
-                  <TabsContent value="agents">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>AI Agents</CardTitle>
-                        <CardDescription>Configure and manage AI agents</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <AgentsManagement />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-
-                  <TabsContent value="stage-categories">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Stage Categories</CardTitle>
-                        <CardDescription>Manage project stage categories</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <StageCategoriesManagement />
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-                </Tabs>
+                <MethodologiesView />
               </TabsContent>
 
               {/* Data Management Tab */}
