@@ -48,7 +48,15 @@ import {
   List,
   Eye,
   EyeOff,
+  UserPlus,
+  Check,
 } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { StageCategoryFormDialog } from "./StageCategoryFormDialog";
 import { StageFormDialog } from "./StageFormDialog";
@@ -130,6 +138,8 @@ export function MethodologiesView() {
   const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<any>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: string; id: string; name: string } | null>(null);
+  const [addAgentStageId, setAddAgentStageId] = useState<string | null>(null);
+  const [agentSearchTerm, setAgentSearchTerm] = useState("");
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -203,7 +213,41 @@ export function MethodologiesView() {
     return map;
   }, [methodologies]);
 
+  // ============= ALL AGENTS QUERY (for add-to-stage popover) =============
+  const { data: allAgentsList } = useQuery({
+    queryKey: ["all-agents-list"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("agents")
+        .select("id, name, icon, color, icone_url, is_plus, category, status")
+        .eq("status", "active")
+        .order("name");
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
   // ============= MUTATIONS =============
+
+  const addAgentToStageMutation = useMutation({
+    mutationFn: async ({ stageId, agentId, orderIndex }: { stageId: string; agentId: string; orderIndex: number }) => {
+      const { error } = await supabase.from("stage_agents").insert({
+        stage_id: stageId,
+        agent_id: agentId,
+        order_index: orderIndex,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["methodologies-hierarchy"] });
+      toast({ title: "Agent added to stage" });
+      setAddAgentStageId(null);
+      setAgentSearchTerm("");
+    },
+    onError: (error: any) => {
+      toast({ title: "Error adding agent", description: error.message, variant: "destructive" });
+    },
+  });
 
   const deleteMethodologyMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -388,6 +432,101 @@ export function MethodologiesView() {
   };
 
   const getColorScheme = (index: number) => METHODOLOGY_COLORS[index % METHODOLOGY_COLORS.length];
+
+  // Helper: get agents not already in a stage
+  const getAvailableAgentsForStage = (stage: Stage) => {
+    const existingIds = new Set(stage.stage_agents.map(sa => sa.agent_id));
+    return (allAgentsList || []).filter(a => !existingIds.has(a.id));
+  };
+
+  // Render the Add Agent popover button
+  const renderAddAgentButton = (stage: Stage, size: "sm" | "xs" = "sm") => {
+    const isOpen = addAgentStageId === stage.id;
+    const availableAgents = getAvailableAgentsForStage(stage);
+    const filteredAgents = agentSearchTerm.trim()
+      ? availableAgents.filter(a => a.name.toLowerCase().includes(agentSearchTerm.trim().toLowerCase()))
+      : availableAgents;
+
+    return (
+      <Popover
+        open={isOpen}
+        onOpenChange={(open) => {
+          setAddAgentStageId(open ? stage.id : null);
+          if (!open) setAgentSearchTerm("");
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size={size === "xs" ? "sm" : "sm"}
+            className={cn(
+              "border border-dashed rounded-lg text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors",
+              size === "xs" ? "h-7 text-[10px] px-2 gap-1" : "h-8 text-xs px-3 gap-1.5"
+            )}
+          >
+            <UserPlus className={size === "xs" ? "w-3 h-3" : "w-3.5 h-3.5"} />
+            Add Agent
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-72 p-0" align="start">
+          <div className="p-3 border-b">
+            <div className="flex items-center gap-2">
+              <Search className="w-4 h-4 text-muted-foreground shrink-0" />
+              <Input
+                placeholder="Search agents..."
+                value={agentSearchTerm}
+                onChange={(e) => setAgentSearchTerm(e.target.value)}
+                className="h-8 text-sm border-0 shadow-none focus-visible:ring-0 p-0"
+              />
+            </div>
+          </div>
+          <ScrollArea className="max-h-56">
+            {filteredAgents.length === 0 ? (
+              <div className="text-center py-6 text-sm text-muted-foreground">
+                {availableAgents.length === 0 ? "All agents already added" : "No agents found"}
+              </div>
+            ) : (
+              <div className="p-1.5 space-y-0.5">
+                {filteredAgents.map((agent) => (
+                  <button
+                    key={agent.id}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-muted/60 transition-colors text-left"
+                    onClick={() => {
+                      addAgentToStageMutation.mutate({
+                        stageId: stage.id,
+                        agentId: agent.id,
+                        orderIndex: stage.stage_agents.length,
+                      });
+                    }}
+                  >
+                    <div
+                      className="w-6 h-6 rounded-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
+                      style={{ backgroundColor: agent.color || "#6366f1" }}
+                    >
+                      {agent.icone_url ? (
+                        <img src={agent.icone_url} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-white text-[10px] font-bold">{agent.name.charAt(0)}</span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{agent.name}</p>
+                      <p className="text-[10px] text-muted-foreground">{agent.category}</p>
+                    </div>
+                    {agent.is_plus && (
+                      <Badge className="text-[8px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
+                        <Zap className="w-2 h-2" />
+                      </Badge>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </PopoverContent>
+      </Popover>
+    );
+  };
 
   // ============= RENDER =============
 
@@ -731,12 +870,13 @@ export function MethodologiesView() {
                                         </div>
 
                                         {/* === LEVEL 3: Agents (expanded) with DnD === */}
-                                        {isStageExpanded && sortedAgents.length > 0 && (
+                                        {isStageExpanded && (
                                           <div className="border-t bg-muted/5 px-4 py-3.5">
                                             <p className="text-[11px] font-semibold text-muted-foreground mb-2.5 uppercase tracking-wider flex items-center gap-1.5">
                                               <Bot className="w-3.5 h-3.5" />
-                                              Agents — Drag to reorder
+                                              Agents{sortedAgents.length > 0 ? " — Drag to reorder" : ""}
                                             </p>
+                                            {sortedAgents.length > 0 && (
                                             <DndContext
                                               sensors={sensors}
                                               collisionDetection={closestCenter}
@@ -817,6 +957,10 @@ export function MethodologiesView() {
                                                 </div>
                                               </SortableContext>
                                             </DndContext>
+                                            )}
+                                            <div className="mt-2.5">
+                                              {renderAddAgentButton(stage, "sm")}
+                                            </div>
                                           </div>
                                         )}
 
@@ -1098,11 +1242,12 @@ export function MethodologiesView() {
                                               </div>
                                             </SortableContext>
                                           </DndContext>
-                                        ) : (
-                                          <p className="text-[10px] text-muted-foreground text-center py-3 border border-dashed rounded-lg bg-muted/10">
-                                            No agents
-                                          </p>
-                                        )}
+                                        ) : null}
+
+                                        {/* Add Agent button */}
+                                        <div className="mt-2">
+                                          {renderAddAgentButton(stage, "xs")}
+                                        </div>
 
                                         {/* Deliverables */}
                                         {stage.deliverables && stage.deliverables.length > 0 && (
