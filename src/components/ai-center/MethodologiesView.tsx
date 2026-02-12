@@ -880,102 +880,269 @@ export function MethodologiesView() {
                         </span>
                       </div>
                       <h3 className={cn("font-bold text-base", colors.text)}>{methodology.name}</h3>
-                      <div className="flex gap-1 ml-auto" onClick={(e) => e.stopPropagation()}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => {
-                            setEditingMethodology(methodology);
-                            setIsMethodologyDialogOpen(true);
-                          }}
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </Button>
+                      {methodology.description && (
+                        <span className="text-xs text-muted-foreground hidden sm:inline truncate max-w-xs">
+                          {methodology.description}
+                        </span>
+                      )}
+                      <div className="flex gap-1 ml-auto shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              onClick={() => handleCreateStage(methodology.id)}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Add Stage</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              onClick={() => {
+                                setEditingMethodology(methodology);
+                                setIsMethodologyDialogOpen(true);
+                              }}
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Edit Methodology</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:text-destructive"
+                              onClick={() =>
+                                setDeleteTarget({ type: "methodology", id: methodology.id, name: methodology.name })
+                              }
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Delete Methodology</TooltipContent>
+                        </Tooltip>
                       </div>
                     </div>
                   </div>
 
-                  {/* Workflow columns */}
+                  {/* Workflow columns with DnD */}
                   <div className="p-4 bg-card overflow-x-auto">
                     {methodology.stages.length === 0 ? (
                       <div className="text-sm text-muted-foreground text-center py-6 border-2 border-dashed rounded-lg bg-muted/10">
                         No stages yet.
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="ml-1"
+                          onClick={() => handleCreateStage(methodology.id)}
+                        >
+                          Add one
+                        </Button>
                       </div>
                     ) : (
-                      <div className="flex gap-3 min-w-max">
-                        {methodology.stages.map((stage, stageIndex) => {
-                          const sortedAgents = [...stage.stage_agents].sort((a, b) => a.order_index - b.order_index);
+                      <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={(event) => handleStageDragEnd(event, methodology)}
+                      >
+                        <SortableContext
+                          items={methodology.stages.map(s => s.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          <div className="flex gap-3 min-w-max">
+                            {methodology.stages.map((stage, stageIndex) => {
+                              const sortedAgents = [...stage.stage_agents].sort((a, b) => a.order_index - b.order_index);
 
-                          return (
-                            <div key={stage.id} className="flex items-start gap-3">
-                              <div className="w-56 shrink-0">
-                                <div
-                                  className="rounded-lg border p-3 bg-background shadow-sm"
-                                >
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <div
-                                      className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                                      style={{ backgroundColor: methodology.color || "#6366f1" }}
-                                    >
-                                      {stageIndex + 1}
-                                    </div>
-                                    <h4 className="font-semibold text-xs truncate flex-1">{stage.name}</h4>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-5 w-5 shrink-0"
-                                      onClick={() => handleEditStage(stage)}
-                                    >
-                                      <Pencil className="w-2.5 h-2.5" />
-                                    </Button>
-                                  </div>
-
-                                  {sortedAgents.length > 0 ? (
-                                    <div className="space-y-1">
-                                      {sortedAgents.map((sa) => (
-                                        <div
-                                          key={sa.id}
-                                          className={cn(
-                                            "flex items-center gap-1.5 text-xs p-1.5 rounded border",
-                                            sa.agent.is_plus
-                                              ? "bg-amber-500/5 border-amber-500/20"
-                                              : "bg-muted/30"
-                                          )}
-                                        >
+                              return (
+                                <div key={stage.id} className="flex items-start gap-3">
+                                  <SortableStageItem id={stage.id}>
+                                    <div className="w-60 shrink-0 ml-6">
+                                      <div className="rounded-xl border p-3 bg-background shadow-sm hover:shadow-md transition-shadow group">
+                                        {/* Stage header */}
+                                        <div className="flex items-center gap-2 mb-2.5">
                                           <div
-                                            className="w-5 h-5 rounded flex items-center justify-center overflow-hidden shrink-0"
-                                            style={{ backgroundColor: sa.agent.color || "#6366f1" }}
+                                            className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm"
+                                            style={{ backgroundColor: methodology.color || "#6366f1" }}
                                           >
-                                            {sa.agent.icone_url ? (
-                                              <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
-                                            ) : (
-                                              <span className="text-white text-[9px] font-bold">{sa.agent.name.charAt(0)}</span>
-                                            )}
+                                            {stageIndex + 1}
                                           </div>
-                                          <span className="truncate flex-1">{sa.agent.name}</span>
-                                          {sa.agent.is_plus && (
-                                            <Zap className="w-3 h-3 text-amber-500 shrink-0" />
+                                          <h4 className="font-semibold text-sm truncate flex-1">{stage.name}</h4>
+                                          <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <Tooltip>
+                                              <TooltipTrigger asChild>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="icon"
+                                                  className="h-6 w-6"
+                                                  onClick={() => handleEditStage(stage)}
+                                                >
+                                                  <Pencil className="w-2.5 h-2.5" />
+                                                </Button>
+                                              </TooltipTrigger>
+                                              <TooltipContent>Edit Stage</TooltipContent>
+                                            </Tooltip>
+                                            <Tooltip>
+                                              <TooltipTrigger asChild>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="icon"
+                                                  className="h-6 w-6 text-destructive hover:text-destructive"
+                                                  onClick={() =>
+                                                    setDeleteTarget({ type: "stage", id: stage.id, name: stage.name })
+                                                  }
+                                                >
+                                                  <Trash2 className="w-2.5 h-2.5" />
+                                                </Button>
+                                              </TooltipTrigger>
+                                              <TooltipContent>Delete Stage</TooltipContent>
+                                            </Tooltip>
+                                          </div>
+                                        </div>
+
+                                        {stage.description && (
+                                          <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2">{stage.description}</p>
+                                        )}
+
+                                        <div className="flex items-center gap-1.5 mb-2.5">
+                                          <Badge
+                                            variant={stage.status === "active" ? "default" : "secondary"}
+                                            className="text-[9px] px-1.5 py-0"
+                                          >
+                                            {stage.status === "active" ? "Active" : "Inactive"}
+                                          </Badge>
+                                          {stage.estimated_duration && (
+                                            <span className="text-[10px] text-muted-foreground">{stage.estimated_duration}</span>
                                           )}
                                         </div>
-                                      ))}
+
+                                        {/* Agents list with DnD */}
+                                        {sortedAgents.length > 0 ? (
+                                          <DndContext
+                                            sensors={sensors}
+                                            collisionDetection={closestCenter}
+                                            modifiers={[restrictToVerticalAxis]}
+                                            onDragEnd={(event) => handleAgentDragEnd(event, stage.stage_agents)}
+                                          >
+                                            <SortableContext
+                                              items={sortedAgents.map(sa => sa.id)}
+                                              strategy={verticalListSortingStrategy}
+                                            >
+                                              <div className="space-y-1.5">
+                                                {sortedAgents.map((sa) => (
+                                                  <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
+                                                    <div
+                                                      className="w-5 h-5 rounded flex items-center justify-center overflow-hidden shrink-0"
+                                                      style={{ backgroundColor: sa.agent.color || "#6366f1" }}
+                                                    >
+                                                      {sa.agent.icone_url ? (
+                                                        <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                                                      ) : (
+                                                        <span className="text-white text-[9px] font-bold">{sa.agent.name.charAt(0)}</span>
+                                                      )}
+                                                    </div>
+                                                    <span className="text-xs truncate flex-1">{sa.agent.name}</span>
+                                                    {sa.agent.is_plus && (
+                                                      <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                          <Badge className="text-[8px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 cursor-help shrink-0">
+                                                            <Zap className="w-2 h-2" />
+                                                          </Badge>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent side="top" className="max-w-xs">
+                                                          <p className="font-semibold mb-1">Plus Dependencies</p>
+                                                          {sa.agent.plus_dependencies && sa.agent.plus_dependencies.length > 0 ? (
+                                                            <ul className="text-xs space-y-0.5">
+                                                              {sa.agent.plus_dependencies.map(depId => (
+                                                                <li key={depId} className="flex items-center gap-1">
+                                                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                                                  {allAgentsMap.get(depId) || depId}
+                                                                </li>
+                                                              ))}
+                                                            </ul>
+                                                          ) : (
+                                                            <p className="text-xs text-muted-foreground">No dependencies</p>
+                                                          )}
+                                                        </TooltipContent>
+                                                      </Tooltip>
+                                                    )}
+                                                    <Tooltip>
+                                                      <TooltipTrigger asChild>
+                                                        <Button
+                                                          variant="ghost"
+                                                          size="icon"
+                                                          className="h-5 w-5 text-destructive hover:text-destructive ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                          onClick={() =>
+                                                            setDeleteTarget({
+                                                              type: "stage_agent",
+                                                              id: sa.id,
+                                                              name: `${sa.agent.name} from ${stage.name}`,
+                                                            })
+                                                          }
+                                                        >
+                                                          <Trash2 className="w-2 h-2" />
+                                                        </Button>
+                                                      </TooltipTrigger>
+                                                      <TooltipContent>Remove Agent</TooltipContent>
+                                                    </Tooltip>
+                                                  </SortableAgentItem>
+                                                ))}
+                                              </div>
+                                            </SortableContext>
+                                          </DndContext>
+                                        ) : (
+                                          <p className="text-[10px] text-muted-foreground text-center py-3 border border-dashed rounded-lg bg-muted/10">
+                                            No agents
+                                          </p>
+                                        )}
+
+                                        {/* Deliverables */}
+                                        {stage.deliverables && stage.deliverables.length > 0 && (
+                                          <div className="mt-2.5 pt-2 border-t">
+                                            <p className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1 font-semibold">Deliverables</p>
+                                            <div className="flex flex-wrap gap-1">
+                                              {stage.deliverables.map((d, i) => (
+                                                <Badge key={i} variant="outline" className="text-[9px]">{d}</Badge>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
                                     </div>
-                                  ) : (
-                                    <p className="text-[10px] text-muted-foreground text-center py-2">No agents</p>
+                                  </SortableStageItem>
+
+                                  {/* Arrow between stages */}
+                                  {stageIndex < methodology.stages.length - 1 && (
+                                    <div className="flex items-center pt-8 shrink-0">
+                                      <ChevronRight className={cn("w-5 h-5", colors.text)} />
+                                    </div>
                                   )}
                                 </div>
-                              </div>
+                              );
+                            })}
 
-                              {/* Arrow between stages */}
-                              {stageIndex < methodology.stages.length - 1 && (
-                                <div className="flex items-center pt-8 shrink-0">
-                                  <ChevronRight className={cn("w-5 h-5", colors.text)} />
-                                </div>
-                              )}
+                            {/* Add stage column */}
+                            <div className="flex items-start pt-0 shrink-0">
+                              <Button
+                                variant="outline"
+                                className="w-40 h-full min-h-[120px] border-dashed rounded-xl text-muted-foreground hover:text-foreground flex flex-col gap-2"
+                                onClick={() => handleCreateStage(methodology.id)}
+                              >
+                                <Plus className="w-5 h-5" />
+                                <span className="text-xs">Add Stage</span>
+                              </Button>
                             </div>
-                          );
-                        })}
-                      </div>
+                          </div>
+                        </SortableContext>
+                      </DndContext>
                     )}
                   </div>
                 </div>
