@@ -605,15 +605,15 @@ export function MethodologiesView() {
                     </div>
                   </div>
 
-                  {/* === Expanded Content === */}
+                   {/* === Expanded Content === */}
                   {isExpanded && (
-                    <div className="px-5 py-4 bg-card">
-                      <div className="relative ml-6">
+                    <div className="px-6 py-5 bg-card/50">
+                      <div className="relative ml-4">
                         {/* Vertical connecting line */}
                         {methodology.stages.length > 0 && (
                           <div
                             className={cn(
-                              "absolute left-[15px] top-0 bottom-8 border-l-2 border-dashed",
+                              "absolute left-[18px] top-4 bottom-12 border-l-2 border-dashed opacity-60",
                               colors.line
                             )}
                           />
@@ -629,9 +629,9 @@ export function MethodologiesView() {
                             items={methodology.stages.map(s => s.id)}
                             strategy={verticalListSortingStrategy}
                           >
-                            <div className="space-y-3">
+                            <div className="space-y-2.5">
                               {methodology.stages.length === 0 && (
-                                <div className="text-sm text-muted-foreground text-center py-8 border-2 border-dashed rounded-lg bg-muted/10">
+                                <div className="text-sm text-muted-foreground text-center py-10 border-2 border-dashed rounded-xl bg-muted/10">
                                   No stages yet. Add a stage to start building this methodology.
                                 </div>
                               )}
@@ -642,17 +642,22 @@ export function MethodologiesView() {
 
                                 return (
                                   <SortableStageItem key={stage.id} id={stage.id}>
-                                    {/* Horizontal connector */}
-                                    <div className={cn("absolute left-0 top-5 w-4 border-t-2 border-dashed", colors.line)} />
+                                    {/* Horizontal connector dot */}
+                                    <div className="absolute left-[13px] top-[22px] z-[2]">
+                                      <div
+                                        className="w-3 h-3 rounded-full border-2 border-card"
+                                        style={{ backgroundColor: methodology.color || "#6366f1" }}
+                                      />
+                                    </div>
 
-                                    <div className="ml-8">
-                                      {/* === LEVEL 2: Stage === */}
-                                      <div className="border rounded-lg bg-background overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                                    <div className="ml-10">
+                                      {/* === LEVEL 2: Stage Card === */}
+                                      <div className="border rounded-xl bg-background overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-200 group">
                                         <div
-                                          className="flex items-center justify-between p-3.5 cursor-pointer select-none hover:bg-muted/30 transition-colors"
+                                          className="flex items-center justify-between px-4 py-3.5 cursor-pointer select-none hover:bg-muted/20 transition-colors"
                                           onClick={() => toggleStage(stage.id)}
                                         >
-                                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                                          <div className="flex items-center gap-3.5 flex-1 min-w-0">
                                             <ChevronRight
                                               className={cn(
                                                 "w-4 h-4 transition-transform duration-200 shrink-0 text-muted-foreground",
@@ -660,49 +665,49 @@ export function MethodologiesView() {
                                               )}
                                             />
                                             <div
-                                              className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-white font-bold text-sm shadow-sm")}
+                                              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white font-bold text-base shadow-md ring-2 ring-background"
                                               style={{ backgroundColor: methodology.color || "#6366f1" }}
                                             >
                                               {stageIndex + 1}
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                              <div className="flex items-center gap-2 flex-wrap">
-                                                <h4 className="font-semibold text-sm">{stage.name}</h4>
+                                              <div className="flex items-center gap-2.5 flex-wrap">
+                                                <h4 className="font-semibold text-[15px] text-foreground">{stage.name}</h4>
                                                 <Badge
                                                   variant={stage.status === "active" ? "default" : "secondary"}
-                                                  className="text-[10px] px-1.5"
+                                                  className="text-[10px] px-2 py-0.5 font-medium"
                                                 >
                                                   {stage.status === "active" ? "Active" : "Inactive"}
                                                 </Badge>
                                                 {stage.estimated_duration && (
-                                                  <Badge variant="outline" className="text-[10px] px-1.5">
+                                                  <span className="text-xs text-muted-foreground">
                                                     {stage.estimated_duration}
-                                                  </Badge>
+                                                  </span>
                                                 )}
                                                 {sortedAgents.length > 0 && (
-                                                  <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                                                    <Bot className="w-3 h-3" />
+                                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                                    <Bot className="w-3.5 h-3.5" />
                                                     {sortedAgents.length}
                                                   </span>
                                                 )}
                                               </div>
                                               {stage.description && (
-                                                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                                                <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
                                                   {stage.description}
                                                 </p>
                                               )}
                                             </div>
                                           </div>
-                                          <div className="flex gap-1 ml-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                          <div className="flex gap-1 ml-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                             <Tooltip>
                                               <TooltipTrigger asChild>
                                                 <Button
                                                   variant="ghost"
                                                   size="icon"
-                                                  className="h-7 w-7"
+                                                  className="h-8 w-8"
                                                   onClick={() => handleEditStage(stage)}
                                                 >
-                                                  <Pencil className="w-3 h-3" />
+                                                  <Pencil className="w-3.5 h-3.5" />
                                                 </Button>
                                               </TooltipTrigger>
                                               <TooltipContent>Edit Stage</TooltipContent>
@@ -712,12 +717,12 @@ export function MethodologiesView() {
                                                 <Button
                                                   variant="ghost"
                                                   size="icon"
-                                                  className="h-7 w-7 text-destructive hover:text-destructive"
+                                                  className="h-8 w-8 text-destructive hover:text-destructive"
                                                   onClick={() =>
                                                     setDeleteTarget({ type: "stage", id: stage.id, name: stage.name })
                                                   }
                                                 >
-                                                  <Trash2 className="w-3 h-3" />
+                                                  <Trash2 className="w-3.5 h-3.5" />
                                                 </Button>
                                               </TooltipTrigger>
                                               <TooltipContent>Delete Stage</TooltipContent>
@@ -727,9 +732,9 @@ export function MethodologiesView() {
 
                                         {/* === LEVEL 3: Agents (expanded) with DnD === */}
                                         {isStageExpanded && sortedAgents.length > 0 && (
-                                          <div className="border-t bg-muted/10 px-4 py-3">
-                                            <p className="text-[11px] font-semibold text-muted-foreground mb-2 uppercase tracking-wider flex items-center gap-1.5">
-                                              <Bot className="w-3 h-3" />
+                                          <div className="border-t bg-muted/5 px-4 py-3.5">
+                                            <p className="text-[11px] font-semibold text-muted-foreground mb-2.5 uppercase tracking-wider flex items-center gap-1.5">
+                                              <Bot className="w-3.5 h-3.5" />
                                               Agents — Drag to reorder
                                             </p>
                                             <DndContext
@@ -742,7 +747,7 @@ export function MethodologiesView() {
                                                 items={sortedAgents.map(sa => sa.id)}
                                                 strategy={verticalListSortingStrategy}
                                               >
-                                                <div className="space-y-1.5">
+                                                <div className="space-y-2">
                                                   {sortedAgents.map((sa, agentIndex) => (
                                                     <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
                                                       <span className="text-xs font-mono text-muted-foreground w-8 shrink-0">
@@ -796,7 +801,7 @@ export function MethodologiesView() {
                                                       <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="h-6 w-6 text-destructive hover:text-destructive ml-auto shrink-0"
+                                                        className="h-6 w-6 text-destructive hover:text-destructive ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
                                                         onClick={() =>
                                                           setDeleteTarget({
                                                             type: "stage_agent",
@@ -817,9 +822,9 @@ export function MethodologiesView() {
 
                                         {/* Deliverables */}
                                         {isStageExpanded && stage.deliverables && stage.deliverables.length > 0 && (
-                                          <div className="border-t px-4 py-2.5 bg-muted/5">
+                                          <div className="border-t px-4 py-3 bg-muted/5">
                                             <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5 font-semibold">Deliverables</p>
-                                            <div className="flex flex-wrap gap-1">
+                                            <div className="flex flex-wrap gap-1.5">
                                               {stage.deliverables.map((d, i) => (
                                                 <Badge key={i} variant="outline" className="text-[10px]">{d}</Badge>
                                               ))}
@@ -835,17 +840,15 @@ export function MethodologiesView() {
                           </SortableContext>
                         </DndContext>
 
-
-
                         {/* Add Stage Button */}
-                        <div className="ml-8 mt-3">
+                        <div className="ml-10 mt-3">
                           <Button
                             variant="outline"
                             size="sm"
-                            className="w-full border-dashed h-9"
+                            className="w-full border-dashed h-10 rounded-xl text-muted-foreground hover:text-foreground"
                             onClick={() => handleCreateStage(methodology.id)}
                           >
-                            <Plus className="w-3.5 h-3.5 mr-2" />
+                            <Plus className="w-4 h-4 mr-2" />
                             Add Stage
                           </Button>
                         </div>
