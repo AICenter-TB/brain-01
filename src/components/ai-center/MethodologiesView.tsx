@@ -431,6 +431,20 @@ export function MethodologiesView() {
     setIsStageDialogOpen(true);
   };
 
+  const handleEditAgent = async (agentId: string) => {
+    const { data, error } = await supabase
+      .from("agents")
+      .select("*")
+      .eq("id", agentId)
+      .single();
+    if (error || !data) {
+      toast({ title: "Error loading agent", variant: "destructive" });
+      return;
+    }
+    setEditingAgent(data);
+    setIsAgentDialogOpen(true);
+  };
+
   const getColorScheme = (index: number) => METHODOLOGY_COLORS[index % METHODOLOGY_COLORS.length];
 
   // Helper: get agents not already in a stage
@@ -938,20 +952,40 @@ export function MethodologiesView() {
                                                       <Badge variant="outline" className="text-[10px] shrink-0">
                                                         {sa.agent.category}
                                                       </Badge>
-                                                      <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-6 w-6 text-destructive hover:text-destructive ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                        onClick={() =>
-                                                          setDeleteTarget({
-                                                            type: "stage_agent",
-                                                            id: sa.id,
-                                                            name: `${sa.agent.name} from ${stage.name}`,
-                                                          })
-                                                        }
-                                                      >
-                                                        <Trash2 className="w-2.5 h-2.5" />
-                                                      </Button>
+                                                      <div className="flex gap-0.5 ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <Tooltip>
+                                                          <TooltipTrigger asChild>
+                                                            <Button
+                                                              variant="ghost"
+                                                              size="icon"
+                                                              className="h-6 w-6"
+                                                              onClick={() => handleEditAgent(sa.agent.id)}
+                                                            >
+                                                              <Pencil className="w-2.5 h-2.5" />
+                                                            </Button>
+                                                          </TooltipTrigger>
+                                                          <TooltipContent>Edit Agent</TooltipContent>
+                                                        </Tooltip>
+                                                        <Tooltip>
+                                                          <TooltipTrigger asChild>
+                                                            <Button
+                                                              variant="ghost"
+                                                              size="icon"
+                                                              className="h-6 w-6 text-destructive hover:text-destructive"
+                                                              onClick={() =>
+                                                                setDeleteTarget({
+                                                                  type: "stage_agent",
+                                                                  id: sa.id,
+                                                                  name: `${sa.agent.name} from ${stage.name}`,
+                                                                })
+                                                              }
+                                                            >
+                                                              <Trash2 className="w-2.5 h-2.5" />
+                                                            </Button>
+                                                          </TooltipTrigger>
+                                                          <TooltipContent>Remove Agent</TooltipContent>
+                                                        </Tooltip>
+                                                      </div>
                                                     </SortableAgentItem>
                                                   ))}
                                                 </div>
@@ -1218,25 +1252,40 @@ export function MethodologiesView() {
                                                         </TooltipContent>
                                                       </Tooltip>
                                                     )}
-                                                    <Tooltip>
-                                                      <TooltipTrigger asChild>
-                                                        <Button
-                                                          variant="ghost"
-                                                          size="icon"
-                                                          className="h-5 w-5 text-destructive hover:text-destructive ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                          onClick={() =>
-                                                            setDeleteTarget({
-                                                              type: "stage_agent",
-                                                              id: sa.id,
-                                                              name: `${sa.agent.name} from ${stage.name}`,
-                                                            })
-                                                          }
-                                                        >
-                                                          <Trash2 className="w-2 h-2" />
-                                                        </Button>
-                                                      </TooltipTrigger>
-                                                      <TooltipContent>Remove Agent</TooltipContent>
-                                                    </Tooltip>
+                                                    <div className="flex gap-0.5 ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                      <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                          <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-5 w-5"
+                                                            onClick={() => handleEditAgent(sa.agent.id)}
+                                                          >
+                                                            <Pencil className="w-2 h-2" />
+                                                          </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>Edit Agent</TooltipContent>
+                                                      </Tooltip>
+                                                      <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                          <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-5 w-5 text-destructive hover:text-destructive"
+                                                            onClick={() =>
+                                                              setDeleteTarget({
+                                                                type: "stage_agent",
+                                                                id: sa.id,
+                                                                name: `${sa.agent.name} from ${stage.name}`,
+                                                              })
+                                                            }
+                                                          >
+                                                            <Trash2 className="w-2 h-2" />
+                                                          </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>Remove Agent</TooltipContent>
+                                                      </Tooltip>
+                                                    </div>
                                                   </SortableAgentItem>
                                                 ))}
                                               </div>
