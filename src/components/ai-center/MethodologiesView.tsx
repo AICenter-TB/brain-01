@@ -53,6 +53,7 @@ import {
   Package,
   FileBox,
   Unlink,
+  ArrowRightLeft,
 } from "lucide-react";
 import {
   Popover,
@@ -342,6 +343,20 @@ export function MethodologiesView() {
     },
   });
 
+  const moveDeliverableMutation = useMutation({
+    mutationFn: async ({ deliverableId, methodologyId }: { deliverableId: string; methodologyId: string | null }) => {
+      const { error } = await supabase.from("stage_categories").update({ methodology_id: methodologyId }).eq("id", deliverableId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
+      toast({ title: "Deliverable moved successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error moving deliverable", description: error.message, variant: "destructive" });
+    },
+  });
+
   const reorderTaskMutation = useMutation({
     mutationFn: async ({ id, newIndex }: { id: string; newIndex: number }) => {
       const { error } = await supabase.from("stages").update({ order_index: newIndex }).eq("id", id);
@@ -514,6 +529,59 @@ export function MethodologiesView() {
   const getAvailableAgentsForTask = (task: Task) => {
     const existingIds = new Set(task.stage_agents.map(sa => sa.agent_id));
     return (allAgentsList || []).filter(a => !existingIds.has(a.id));
+  };
+
+  // ============= RENDER MOVE DELIVERABLE BUTTON =============
+
+  const renderMoveDeliverableButton = (deliverable: Deliverable, size: "sm" | "icon" = "icon") => {
+    const destinations = [
+      { id: null as string | null, name: "None (Standalone)" },
+      ...methodologies
+        .filter(m => m.id !== deliverable.methodology_id)
+        .map(m => ({ id: m.id as string | null, name: m.name })),
+    ];
+
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" className={size === "icon" ? "h-8 w-8" : "h-6 w-6"} onClick={(e) => e.stopPropagation()}>
+            <ArrowRightLeft className={size === "icon" ? "w-3.5 h-3.5" : "w-2.5 h-2.5"} />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64 p-0" align="end" onClick={(e) => e.stopPropagation()}>
+          <div className="px-3 py-2 border-b">
+            <p className="text-xs font-semibold text-muted-foreground">Move to Methodology</p>
+          </div>
+          <ScrollArea className="max-h-48">
+            <div className="p-1.5 space-y-0.5">
+              {destinations.map((dest) => (
+                <button
+                  key={dest.id ?? "none"}
+                  className={cn(
+                    "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-muted/60 transition-colors text-left text-sm",
+                    dest.id === null && !deliverable.methodology_id && "bg-muted/40 font-medium",
+                    dest.id !== null && dest.id === deliverable.methodology_id && "bg-muted/40 font-medium"
+                  )}
+                  disabled={dest.id === deliverable.methodology_id || (dest.id === null && !deliverable.methodology_id)}
+                  onClick={() => {
+                    moveDeliverableMutation.mutate({ deliverableId: deliverable.id, methodologyId: dest.id });
+                  }}
+                >
+                  {dest.id ? (
+                    <div className="w-5 h-5 rounded flex items-center justify-center shrink-0" style={{ backgroundColor: methodologies.find(m => m.id === dest.id)?.color || "#6366f1" }}>
+                      <Package className="w-3 h-3 text-white" />
+                    </div>
+                  ) : (
+                    <Unlink className="w-5 h-5 text-muted-foreground shrink-0" />
+                  )}
+                  <span className="truncate">{dest.name}</span>
+                </button>
+              ))}
+            </div>
+          </ScrollArea>
+        </PopoverContent>
+      </Popover>
+    );
   };
 
   // ============= RENDER ADD AGENT BUTTON =============
@@ -783,6 +851,12 @@ export function MethodologiesView() {
               </div>
             </div>
             <div className="flex gap-1 ml-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {renderMoveDeliverableButton(deliverable)}
+                </TooltipTrigger>
+                <TooltipContent>Move to Methodology</TooltipContent>
+              </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditDeliverable(deliverable)}>
