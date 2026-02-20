@@ -1014,6 +1014,39 @@ export type Database = {
           },
         ]
       }
+      methodologies: {
+        Row: {
+          color: string | null
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          order_index: number
+          updated_at: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name: string
+          order_index?: number
+          updated_at?: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          order_index?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mind_maps: {
         Row: {
           created_at: string
@@ -1837,6 +1870,7 @@ export type Database = {
           description: string | null
           icon: string | null
           id: string
+          methodology_id: string | null
           name: string
           order_index: number
           updated_at: string
@@ -1847,6 +1881,7 @@ export type Database = {
           description?: string | null
           icon?: string | null
           id?: string
+          methodology_id?: string | null
           name: string
           order_index?: number
           updated_at?: string
@@ -1857,11 +1892,20 @@ export type Database = {
           description?: string | null
           icon?: string | null
           id?: string
+          methodology_id?: string | null
           name?: string
           order_index?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "stage_categories_methodology_id_fkey"
+            columns: ["methodology_id"]
+            isOneToOne: false
+            referencedRelation: "methodologies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stage_completion_requests: {
         Row: {

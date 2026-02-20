@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 
 interface StageCategory {
@@ -15,12 +16,14 @@ interface StageCategory {
   color: string | null;
   icon: string | null;
   order_index?: number;
+  methodology_id?: string | null;
 }
 
 interface StageCategoryFormDialogProps {
   isOpen: boolean;
   onClose: () => void;
   category: StageCategory | null;
+  defaultMethodologyId?: string | null;
 }
 
 const AVAILABLE_COLORS = [
@@ -28,17 +31,31 @@ const AVAILABLE_COLORS = [
   '#f59e0b', '#ef4444', '#ec4899', '#84cc16'
 ];
 
-export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCategoryFormDialogProps) {
+export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMethodologyId }: StageCategoryFormDialogProps) {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
     color: '#6366f1',
     icon: 'layers',
     order_index: 0,
+    methodology_id: '' as string,
   });
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch methodologies for the selector
+  const { data: methodologiesList } = useQuery({
+    queryKey: ['methodologies-list'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('methodologies')
+        .select('id, name, color')
+        .order('order_index');
+      if (error) throw error;
+      return data || [];
+    },
+  });
 
   useEffect(() => {
     if (category) {
@@ -48,6 +65,7 @@ export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCate
         color: category.color || '#6366f1',
         icon: category.icon || 'layers',
         order_index: category.order_index || 0,
+        methodology_id: category.methodology_id || '',
       });
     } else {
       setFormData({
@@ -56,9 +74,10 @@ export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCate
         color: '#6366f1',
         icon: 'layers',
         order_index: 0,
+        methodology_id: defaultMethodologyId || '',
       });
     }
-  }, [category, isOpen]);
+  }, [category, isOpen, defaultMethodologyId]);
 
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
@@ -68,6 +87,7 @@ export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCate
         color: data.color,
         icon: data.icon,
         order_index: data.order_index,
+        methodology_id: data.methodology_id || null,
       };
 
       if (category) {
@@ -85,17 +105,18 @@ export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCate
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stage-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['methodologies-full-hierarchy'] });
       queryClient.invalidateQueries({ queryKey: ['methodologies-hierarchy'] });
       toast({
-        title: category ? "Methodology updated" : "Methodology created",
-        description: category ? "Methodology has been updated successfully" : "New methodology has been created successfully",
+        title: category ? "Deliverable updated" : "Deliverable created",
+        description: category ? "Deliverable has been updated successfully" : "New deliverable has been created successfully",
       });
       onClose();
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Error saving methodology",
+        description: "Error saving deliverable",
         variant: "destructive",
       });
     }
@@ -115,18 +136,41 @@ export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCate
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {category ? 'Edit Methodology' : 'New Methodology'}
+            {category ? 'Edit Deliverable' : 'New Deliverable'}
           </DialogTitle>
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <Label htmlFor="del-methodology">Methodology</Label>
+            <Select
+              value={formData.methodology_id}
+              onValueChange={(val) => setFormData(prev => ({ ...prev, methodology_id: val === '__none__' ? '' : val }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select methodology (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No methodology (standalone)</SelectItem>
+                {(methodologiesList || []).map(m => (
+                  <SelectItem key={m.id} value={m.id}>
+                    <span className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: m.color || '#6366f1' }} />
+                      {m.name}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div>
             <Label htmlFor="name">Name *</Label>
             <Input
               id="name"
               value={formData.name}
               onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Methodology name"
+              placeholder="Deliverable name"
               required
             />
           </div>
@@ -137,7 +181,7 @@ export function StageCategoryFormDialog({ isOpen, onClose, category }: StageCate
               id="description"
               value={formData.description}
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-              placeholder="Methodology description"
+              placeholder="Deliverable description"
               rows={3}
             />
           </div>
