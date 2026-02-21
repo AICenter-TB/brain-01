@@ -1080,36 +1080,36 @@ export function MethodologiesView() {
                           <div className="flex items-stretch gap-2 p-3 min-h-[72px]">
                             {sortedTasks.map((sa, tIdx) => (
                               <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex flex-col items-center gap-2 text-center">
                                   <div
-                                    className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
+                                    className="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
                                     style={{ backgroundColor: sa.agent.color || delivColor }}
                                   >
                                     {sa.agent.icone_url ? (
                                       <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
                                     ) : (
-                                      <span className="text-white text-[10px] font-bold">{sa.agent.name.charAt(0)}</span>
+                                      <span className="text-white text-xs font-bold">{sa.agent.name.charAt(0)}</span>
                                     )}
                                   </div>
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1">
+                                  <div className="min-w-0 w-full">
+                                    <div className="flex items-center justify-center gap-1">
                                       <span className="text-[9px] font-mono text-muted-foreground">#{tIdx + 1}</span>
-                                      <h5 className="font-medium text-xs whitespace-nowrap">{sa.agent.name}</h5>
                                     </div>
-                                    <p className="text-[10px] text-muted-foreground whitespace-nowrap">{sa.agent.category}</p>
+                                    <h5 className="font-semibold text-xs leading-tight line-clamp-2">{sa.agent.name}</h5>
+                                    <p className="text-[10px] text-muted-foreground mt-0.5">{sa.agent.category}</p>
                                   </div>
                                   {sa.agent.is_plus && (
-                                    <Badge className="text-[7px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                                      <Zap className="w-2 h-2" />
+                                    <Badge className="text-[7px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400">
+                                      <Zap className="w-2 h-2 mr-0.5" /> Plus
                                     </Badge>
                                   )}
                                 </div>
-                                <div className="flex gap-0.5 shrink-0 ml-1 opacity-0 group-hover/row:opacity-100 transition-opacity">
-                                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleEditAgent(sa.agent.id)}>
-                                    <Pencil className="w-2 h-2" />
+                                <div className="flex gap-0.5 justify-center mt-auto pt-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditAgent(sa.agent.id)}>
+                                    <Pencil className="w-3 h-3" />
                                   </Button>
-                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "task", id: sa.id, name: sa.agent.name })}>
-                                    <Trash2 className="w-2 h-2" />
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "task", id: sa.id, name: sa.agent.name })}>
+                                    <Trash2 className="w-3 h-3" />
                                   </Button>
                                 </div>
                               </SortableAgentItem>
