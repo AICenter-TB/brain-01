@@ -1011,286 +1011,241 @@ export function MethodologiesView() {
           </div>
         )}
 
-        {/* ============= WORKFLOW VIEW (Horizontal Pipeline) ============= */}
+        {/* ============= WORKFLOW VIEW (Deliverables vertical, Tasks horizontal) ============= */}
         {viewMode === "workflow" && (
-          <div className="space-y-8">
-            {filtered.methodologies.map((methodology, mIndex) => {
-              const colors = getColorScheme(mIndex);
-              const sortedDeliverables = [...methodology.deliverables].sort((a, b) => a.order_index - b.order_index);
+          <div className="space-y-3">
+            {allWorkflowDeliverables.map(({ deliverable, methodologyName, methodologyColor, methodologyIndex }) => {
+              const sortedTasks = [...deliverable.tasks].sort((a, b) => a.order_index - b.order_index);
+              const delivColor = deliverable.color || methodologyColor;
+              const colors = getColorScheme(methodologyIndex);
 
               return (
-                <div key={methodology.id} className="space-y-3">
-                  {/* Methodology title bar */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: methodology.color || "#6366f1" }}>
-                      <Package className="w-4 h-4 text-white" />
-                    </div>
-                    <h3 className={cn("font-bold text-lg", colors.text)}>{methodology.name}</h3>
-                    {methodology.description && (
-                      <span className="text-xs text-muted-foreground hidden sm:inline">— {methodology.description}</span>
-                    )}
-                    <div className="flex gap-1 ml-auto shrink-0">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCreateDeliverable(methodology.id)}>
-                            <Plus className="w-3.5 h-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Add Deliverable</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingMethodology(methodology); setIsMethodologyDialogOpen(true); }}>
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Edit Methodology</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "methodology", id: methodology.id, name: methodology.name })}>
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Delete Methodology</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </div>
-
-                  {/* Horizontal pipeline of deliverables */}
-                  <div className="overflow-x-auto pb-2">
-                    {sortedDeliverables.length === 0 ? (
-                      <div className="text-sm text-muted-foreground text-center py-8 border-2 border-dashed rounded-xl bg-muted/10">
-                        No deliverables yet.{" "}
-                        <Button variant="link" size="sm" className="ml-1 p-0 h-auto" onClick={() => handleCreateDeliverable(methodology.id)}>
-                          Add one
-                        </Button>
+                <div
+                  key={deliverable.id}
+                  className="group/row rounded-xl border bg-card overflow-hidden shadow-sm hover:shadow-md transition-all duration-200"
+                  style={{ borderLeftWidth: "4px", borderLeftColor: delivColor }}
+                >
+                  <div className="flex items-stretch min-h-[72px]">
+                    {/* Deliverable info (left fixed panel) */}
+                    <div className="w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm"
+                          style={{ backgroundColor: delivColor }}
+                        >
+                          <FileBox className="w-4 h-4 text-white" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <Badge
+                              variant="outline"
+                              className={cn("text-[9px] px-1.5 py-0 font-normal border-0", colors.text)}
+                              style={{ backgroundColor: methodologyColor + "15" }}
+                            >
+                              {methodologyName}
+                            </Badge>
+                            <span className="text-[10px] text-muted-foreground">
+                              {sortedTasks.length} task{sortedTasks.length !== 1 ? "s" : ""}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    ) : (
-                      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => handleDeliverableDragEnd(e, methodology.deliverables)}>
-                        <SortableContext items={sortedDeliverables.map(d => d.id)} strategy={horizontalListSortingStrategy}>
-                          <div className="flex gap-0 items-stretch min-w-max">
-                            {sortedDeliverables.map((deliverable, dIndex) => {
-                              const sortedTasks = [...deliverable.tasks].sort((a, b) => a.order_index - b.order_index);
-                              const delivColor = deliverable.color || methodology.color || "#6366f1";
+                      {/* Actions on hover */}
+                      <div className="flex gap-1 mt-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditDeliverable(deliverable)}>
+                              <Pencil className="w-3 h-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Edit Deliverable</TooltipContent>
+                        </Tooltip>
+                        {renderMoveDeliverableButton(deliverable)}
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "deliverable", id: deliverable.id, name: deliverable.name })}>
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Delete Deliverable</TooltipContent>
+                        </Tooltip>
+                      </div>
+                    </div>
 
-                              return (
-                                <div key={deliverable.id} className="flex items-stretch">
-                                  <SortableDeliverableItem id={deliverable.id} className="w-[280px] shrink-0">
-                                    <div
-                                      className="rounded-xl border-2 overflow-hidden h-full flex flex-col bg-card shadow-card hover:shadow-card-hover transition-all duration-200"
-                                      style={{ borderColor: delivColor + "35" }}
-                                    >
-                                      {/* Column header */}
-                                      <div
-                                        className="px-3.5 py-3 flex items-center gap-2.5 group"
-                                        style={{ backgroundColor: delivColor + "12" }}
-                                      >
-                                        <GripHorizontal
-                                          className="w-4 h-4 text-muted-foreground cursor-grab active:cursor-grabbing shrink-0 opacity-40 group-hover:opacity-100 transition-opacity"
-                                        />
-                                        <div
-                                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                                          style={{ backgroundColor: delivColor }}
-                                        >
-                                          <FileBox className="w-3.5 h-3.5 text-white" />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                          <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>
-                                          <p className="text-[10px] text-muted-foreground">
-                                            {sortedTasks.length} task{sortedTasks.length !== 1 ? "s" : ""}
-                                          </p>
-                                        </div>
-                                        <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                                          <Tooltip>
-                                            <TooltipTrigger asChild>
-                                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditDeliverable(deliverable)}>
-                                                <Pencil className="w-2.5 h-2.5" />
-                                              </Button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>Edit</TooltipContent>
-                                          </Tooltip>
-                                          <Tooltip>
-                                            <TooltipTrigger asChild>
-                                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "deliverable", id: deliverable.id, name: deliverable.name })}>
-                                                <Trash2 className="w-2.5 h-2.5" />
-                                              </Button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>Delete</TooltipContent>
-                                          </Tooltip>
-                                        </div>
-                                      </div>
-
-                                      {/* Tasks list with DnD */}
-                                      <div className="p-2.5 flex-1 space-y-1.5 min-h-[80px]">
-                                        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={(e) => handleTaskDragEnd(e, deliverable.tasks)}>
-                                          <SortableContext items={sortedTasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
-                                            {sortedTasks.map((sa, tIdx) => (
-                                              <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
-                                                <div className="flex items-center gap-2 flex-1 min-w-0">
-                                                  <div
-                                                    className="w-7 h-7 rounded-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
-                                                    style={{ backgroundColor: sa.agent.color || delivColor }}
-                                                  >
-                                                    {sa.agent.icone_url ? (
-                                                      <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
-                                                    ) : (
-                                                      <span className="text-white text-[9px] font-bold">{sa.agent.name.charAt(0)}</span>
-                                                    )}
-                                                  </div>
-                                                  <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-1">
-                                                      <span className="text-[10px] font-mono text-muted-foreground">#{tIdx + 1}</span>
-                                                      <h5 className="font-medium text-xs truncate">{sa.agent.name}</h5>
-                                                    </div>
-                                                    <p className="text-[10px] text-muted-foreground truncate">{sa.agent.category}</p>
-                                                  </div>
-                                                  {sa.agent.is_plus && (
-                                                    <Badge className="text-[7px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                                                      <Zap className="w-2 h-2" />
-                                                    </Badge>
-                                                  )}
-                                                </div>
-                                                <div className="flex gap-0.5 shrink-0 ml-1">
-                                                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleEditAgent(sa.agent.id)}>
-                                                    <Pencil className="w-2 h-2" />
-                                                  </Button>
-                                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "task", id: sa.id, name: sa.agent.name })}>
-                                                    <Trash2 className="w-2 h-2" />
-                                                  </Button>
-                                                </div>
-                                              </SortableAgentItem>
-                                            ))}
-                                          </SortableContext>
-                                        </DndContext>
-                                        {sortedTasks.length === 0 && (
-                                          <div className="text-center py-6 text-[10px] text-muted-foreground border border-dashed rounded-lg bg-muted/10">
-                                            No tasks yet
-                                          </div>
-                                        )}
-                                      </div>
-
-                                      {/* Add task footer */}
-                                      <div className="px-2.5 pb-2.5">
-                                        {renderAddTaskButton(deliverable, "xs")}
-                                      </div>
+                    {/* Tasks horizontal strip (right scrollable area) */}
+                    <div className="flex-1 overflow-x-auto">
+                      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToHorizontalAxis]} onDragEnd={(e) => handleTaskDragEnd(e, deliverable.tasks)}>
+                        <SortableContext items={sortedTasks.map(t => t.id)} strategy={horizontalListSortingStrategy}>
+                          <div className="flex items-stretch gap-2 p-3 min-h-[72px]">
+                            {sortedTasks.map((sa, tIdx) => (
+                              <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div
+                                    className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
+                                    style={{ backgroundColor: sa.agent.color || delivColor }}
+                                  >
+                                    {sa.agent.icone_url ? (
+                                      <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                                    ) : (
+                                      <span className="text-white text-[10px] font-bold">{sa.agent.name.charAt(0)}</span>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-[9px] font-mono text-muted-foreground">#{tIdx + 1}</span>
+                                      <h5 className="font-medium text-xs whitespace-nowrap">{sa.agent.name}</h5>
                                     </div>
-                                  </SortableDeliverableItem>
-
-                                  {/* Connector arrow between deliverables */}
-                                  {dIndex < sortedDeliverables.length - 1 && (
-                                    <div className="flex items-center px-1 shrink-0">
-                                      <div className="w-6 flex items-center justify-center">
-                                        <ChevronRight className="w-5 h-5 text-muted-foreground/40" />
-                                      </div>
-                                    </div>
+                                    <p className="text-[10px] text-muted-foreground whitespace-nowrap">{sa.agent.category}</p>
+                                  </div>
+                                  {sa.agent.is_plus && (
+                                    <Badge className="text-[7px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
+                                      <Zap className="w-2 h-2" />
+                                    </Badge>
                                   )}
                                 </div>
-                              );
-                            })}
+                                <div className="flex gap-0.5 shrink-0 ml-1 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleEditAgent(sa.agent.id)}>
+                                    <Pencil className="w-2 h-2" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "task", id: sa.id, name: sa.agent.name })}>
+                                    <Trash2 className="w-2 h-2" />
+                                  </Button>
+                                </div>
+                              </SortableAgentItem>
+                            ))}
 
-                            {/* Add deliverable column */}
-                            <div className="flex items-stretch ml-2 shrink-0">
-                              <Button
-                                variant="outline"
-                                className="w-[120px] h-auto min-h-[140px] border-dashed rounded-xl text-muted-foreground hover:text-foreground hover:border-primary/40 flex flex-col gap-2 transition-colors"
-                                onClick={() => handleCreateDeliverable(methodology.id)}
-                              >
-                                <Plus className="w-5 h-5" />
-                                <span className="text-[11px]">Add Deliverable</span>
-                              </Button>
+                            {/* Connector arrows between tasks */}
+                            {sortedTasks.length === 0 && (
+                              <div className="flex items-center text-xs text-muted-foreground px-4">
+                                No tasks assigned
+                              </div>
+                            )}
+
+                            {/* Add task button inline */}
+                            <div className="flex items-center shrink-0">
+                              {renderAddTaskButton(deliverable, "xs")}
                             </div>
                           </div>
                         </SortableContext>
                       </DndContext>
-                    )}
+                    </div>
                   </div>
-
-                  {/* Separator between methodologies */}
-                  {mIndex < filtered.methodologies.length - 1 && (
-                    <div className="border-t border-dashed border-muted-foreground/20 mt-4" />
-                  )}
                 </div>
               );
             })}
 
-            {/* Orphan deliverables in workflow */}
+            {/* Orphan deliverables */}
             {filtered.orphanDeliverables.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <Unlink className="w-5 h-5 text-muted-foreground" />
-                  <h3 className="font-semibold text-base text-muted-foreground">Standalone Deliverables</h3>
+              <>
+                <div className="flex items-center gap-2 pt-4">
+                  <Unlink className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm font-medium text-muted-foreground">Standalone Deliverables</span>
                   <Badge variant="secondary" className="text-xs">{filtered.orphanDeliverables.length}</Badge>
                 </div>
-                <div className="overflow-x-auto pb-2">
-                  <div className="flex gap-3 min-w-max">
-                    {filtered.orphanDeliverables.map((d) => {
-                      const sortedTasks = [...d.tasks].sort((a, b) => a.order_index - b.order_index);
-                      return (
-                        <div key={d.id} className="w-[260px] shrink-0 rounded-xl border p-3 bg-card shadow-sm">
-                          <div className="flex items-center gap-2 mb-2">
-                            <FileBox className="w-4 h-4 text-muted-foreground" />
-                            <h4 className="font-semibold text-sm truncate flex-1">{d.name}</h4>
-                            <div className="flex gap-0.5">
-                              {renderMoveDeliverableButton(d)}
+                {filtered.orphanDeliverables.map((deliverable) => {
+                  const sortedTasks = [...deliverable.tasks].sort((a, b) => a.order_index - b.order_index);
+                  const delivColor = deliverable.color || "#6366f1";
+                  return (
+                    <div
+                      key={deliverable.id}
+                      className="group/row rounded-xl border border-dashed bg-card overflow-hidden shadow-sm hover:shadow-md transition-all duration-200"
+                      style={{ borderLeftWidth: "4px", borderLeftColor: delivColor }}
+                    >
+                      <div className="flex items-stretch min-h-[72px]">
+                        <div className="w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: delivColor }}>
+                              <FileBox className="w-4 h-4 text-white" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 font-normal text-muted-foreground mt-0.5">Standalone</Badge>
                             </div>
                           </div>
-                          <div className="space-y-1">
-                            {sortedTasks.map((sa) => (
-                              <div key={sa.id} className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-muted/30">
-                                <div className="w-5 h-5 rounded flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || "#6366f1" }}>
-                                  {sa.agent.icone_url ? (
-                                    <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
-                                  ) : (
-                                    <span className="text-white text-[7px] font-bold">{sa.agent.name.charAt(0)}</span>
-                                  )}
-                                </div>
-                                <span className="text-xs truncate">{sa.agent.name}</span>
-                              </div>
-                            ))}
-                            {sortedTasks.length === 0 && <p className="text-[10px] text-muted-foreground text-center py-2">No tasks</p>}
+                          <div className="flex gap-1 mt-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                            {renderMoveDeliverableButton(deliverable)}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditDeliverable(deliverable)}>
+                                  <Pencil className="w-3 h-3" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Edit</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "deliverable", id: deliverable.id, name: deliverable.name })}>
+                                  <Trash2 className="w-3 h-3" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Delete</TooltipContent>
+                            </Tooltip>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+                        <div className="flex-1 overflow-x-auto">
+                          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToHorizontalAxis]} onDragEnd={(e) => handleTaskDragEnd(e, deliverable.tasks)}>
+                            <SortableContext items={sortedTasks.map(t => t.id)} strategy={horizontalListSortingStrategy}>
+                              <div className="flex items-stretch gap-2 p-3 min-h-[72px]">
+                                {sortedTasks.map((sa, tIdx) => (
+                                  <div key={sa.id} className="flex items-center gap-2 px-3 py-2 rounded-lg border bg-background min-w-[180px]">
+                                    <div className="w-7 h-7 rounded-md flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || delivColor }}>
+                                      {sa.agent.icone_url ? (
+                                        <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                                      ) : (
+                                        <span className="text-white text-[9px] font-bold">{sa.agent.name.charAt(0)}</span>
+                                      )}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <h5 className="font-medium text-xs truncate">{sa.agent.name}</h5>
+                                      <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                                {sortedTasks.length === 0 && <span className="text-xs text-muted-foreground px-4 flex items-center">No tasks</span>}
+                                <div className="flex items-center shrink-0">{renderAddTaskButton(deliverable, "xs")}</div>
+                              </div>
+                            </SortableContext>
+                          </DndContext>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
             )}
 
-            {/* Free tasks in workflow */}
+            {/* Free tasks */}
             {filtered.freeTasks.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <Bot className="w-5 h-5 text-muted-foreground" />
-                  <h3 className="font-semibold text-base text-muted-foreground">Free Tasks</h3>
+              <>
+                <div className="flex items-center gap-2 pt-4">
+                  <Bot className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm font-medium text-muted-foreground">Free Tasks</span>
                   <Badge variant="secondary" className="text-xs">{filtered.freeTasks.length}</Badge>
                 </div>
-                <div className="flex gap-3 flex-wrap">
+                <div className="flex gap-2 flex-wrap">
                   {filtered.freeTasks.map((sa) => (
-                    <div key={sa.id} className="w-56 shrink-0 rounded-xl border p-3 bg-card shadow-sm group">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-md flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || "#6366f1" }}>
-                          {sa.agent.icone_url ? (
-                            <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-white text-[8px] font-bold">{sa.agent.name.charAt(0)}</span>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h5 className="font-medium text-sm truncate">{sa.agent.name}</h5>
-                          <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
-                        </div>
-                        {sa.agent.is_plus && (
-                          <Badge className="text-[7px] px-0.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                            <Zap className="w-1.5 h-1.5" />
-                          </Badge>
+                    <div key={sa.id} className="flex items-center gap-2 px-3 py-2.5 rounded-xl border bg-card shadow-sm min-w-[180px] group">
+                      <div className="w-7 h-7 rounded-md flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || "#6366f1" }}>
+                        {sa.agent.icone_url ? (
+                          <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-white text-[8px] font-bold">{sa.agent.name.charAt(0)}</span>
                         )}
                       </div>
+                      <div className="flex-1 min-w-0">
+                        <h5 className="font-medium text-xs truncate">{sa.agent.name}</h5>
+                        <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
+                      </div>
+                      {sa.agent.is_plus && (
+                        <Badge className="text-[7px] px-0.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
+                          <Zap className="w-1.5 h-1.5" />
+                        </Badge>
+                      )}
                     </div>
                   ))}
                 </div>
-              </div>
+              </>
             )}
           </div>
         )}
