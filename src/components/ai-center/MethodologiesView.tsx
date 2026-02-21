@@ -779,6 +779,17 @@ export function MethodologiesView() {
     );
   };
 
+  // Flatten all deliverables for workflow view (must be before early returns)
+  const allWorkflowDeliverables = useMemo(() => {
+    const result: { deliverable: Deliverable; methodologyName: string; methodologyColor: string; methodologyIndex: number }[] = [];
+    filtered.methodologies.forEach((m, mIdx) => {
+      m.deliverables.forEach(d => {
+        result.push({ deliverable: d, methodologyName: m.name, methodologyColor: m.color || "#6366f1", methodologyIndex: mIdx });
+      });
+    });
+    return result;
+  }, [filtered.methodologies]);
+
   // ============= LOADING =============
 
   if (isLoading) {
@@ -797,17 +808,6 @@ export function MethodologiesView() {
   const totalTasks = filtered.methodologies.reduce((s, m) => s + m.deliverables.reduce((s2, d) => s2 + d.tasks.length, 0), 0)
     + filtered.orphanDeliverables.reduce((s, d) => s + d.tasks.length, 0)
     + filtered.freeTasks.length;
-
-  // Flatten all deliverables for workflow view
-  const allWorkflowDeliverables = useMemo(() => {
-    const result: { deliverable: Deliverable; methodologyName: string; methodologyColor: string; methodologyIndex: number }[] = [];
-    filtered.methodologies.forEach((m, mIdx) => {
-      m.deliverables.forEach(d => {
-        result.push({ deliverable: d, methodologyName: m.name, methodologyColor: m.color || "#6366f1", methodologyIndex: mIdx });
-      });
-    });
-    return result;
-  }, [filtered.methodologies]);
 
   return (
     <TooltipProvider delayDuration={200}>
