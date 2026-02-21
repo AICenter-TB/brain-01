@@ -1037,7 +1037,7 @@ export function MethodologiesView() {
                 >
                   <div className="flex items-stretch min-h-[72px]">
                     {/* Deliverable info (left fixed panel) */}
-                    <div className="w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
+                    <div className="group/deliv w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
                       <div className="flex items-center gap-2.5">
                         <div
                           className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden"
@@ -1066,7 +1066,7 @@ export function MethodologiesView() {
                         </div>
                       </div>
                       {/* Actions on hover */}
-                      <div className="flex gap-1 mt-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                      <div className="flex gap-1 mt-2 opacity-0 group-hover/deliv:opacity-100 transition-opacity">
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditDeliverable(deliverable)}>
@@ -1118,7 +1118,7 @@ export function MethodologiesView() {
                                     </Badge>
                                   )}
                                 </div>
-                                <div className="flex gap-0.5 justify-center mt-auto pt-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                                <div className="flex gap-0.5 justify-center mt-auto pt-2 opacity-0 group-hover/task:opacity-100 transition-opacity">
                                   <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditAgent(sa.agent.id)}>
                                     <Pencil className="w-3 h-3" />
                                   </Button>
@@ -1167,7 +1167,7 @@ export function MethodologiesView() {
                       style={{ borderLeftWidth: "4px", borderLeftColor: delivColor }}
                     >
                       <div className="flex items-stretch min-h-[72px]">
-                        <div className="w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
+                        <div className="group/deliv w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
                           <div className="flex items-center gap-2.5">
                             <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden" style={{ backgroundColor: delivColor }}>
                               {deliverable.icon_url ? (
@@ -1181,7 +1181,7 @@ export function MethodologiesView() {
                               <Badge variant="outline" className="text-[9px] px-1.5 py-0 font-normal text-muted-foreground mt-0.5">Standalone</Badge>
                             </div>
                           </div>
-                          <div className="flex gap-1 mt-2 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                          <div className="flex gap-1 mt-2 opacity-0 group-hover/deliv:opacity-100 transition-opacity">
                             {renderMoveDeliverableButton(deliverable)}
                             <Tooltip>
                               <TooltipTrigger asChild>

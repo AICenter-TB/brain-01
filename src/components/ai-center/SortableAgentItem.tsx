@@ -31,7 +31,7 @@ export function SortableAgentItem({ id, children, isPlus }: SortableAgentItemPro
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex flex-col rounded-xl px-3 py-4 border transition-all min-w-[140px] max-w-[160px] min-h-[120px]",
+        "group/task flex flex-col rounded-xl px-3 py-4 border transition-all min-w-[140px] max-w-[160px] min-h-[120px]",
         isPlus
           ? "bg-amber-500/5 border-amber-500/20 dark:bg-amber-500/10"
           : "bg-background hover:shadow-card-hover",
