@@ -1,5 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SortableDeliverableItemProps {
@@ -29,10 +30,15 @@ export function SortableDeliverableItem({ id, children, className }: SortableDel
     <div
       ref={setNodeRef}
       style={style}
-      className={cn(isDragging && "shadow-lg ring-2 ring-primary/20 rounded-xl", className)}
-      {...attributes}
-      {...listeners}
+      className={cn("relative group/sortdeliv", isDragging && "shadow-lg ring-2 ring-primary/20 rounded-xl", className)}
     >
+      <div
+        className="absolute left-1 top-1/2 -translate-y-1/2 z-10 cursor-grab active:cursor-grabbing p-1 rounded-md hover:bg-muted/60 transition-colors opacity-0 group-hover/sortdeliv:opacity-100"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="w-4 h-4 text-muted-foreground" />
+      </div>
       {children}
     </div>
   );

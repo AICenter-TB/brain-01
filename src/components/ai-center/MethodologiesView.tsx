@@ -712,7 +712,7 @@ export function MethodologiesView() {
 
     return (
       <div key={deliverable.id}>
-        <div className="border rounded-xl bg-background overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 group">
+        <div className="border rounded-xl bg-background overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 group ml-6">
           <div
             className="flex items-center justify-between px-4 py-3 cursor-pointer select-none hover:bg-muted/20 transition-colors"
             onClick={() => toggleDeliverable(deliverable.id)}
