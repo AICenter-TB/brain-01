@@ -1037,36 +1037,43 @@ export function MethodologiesView() {
                 >
                   <div className="flex items-stretch min-h-[72px]">
                     {/* Deliverable info (left fixed panel) */}
-                    <div className="group/deliv w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
-                      <div className="flex items-center gap-2.5">
+                    <div className="group/deliv w-[300px] shrink-0 flex flex-col justify-center px-5 py-4 border-r relative overflow-hidden"
+                      style={{ background: `linear-gradient(135deg, ${delivColor}08 0%, ${delivColor}03 100%)` }}
+                    >
+                      {/* Decorative accent circle */}
+                      <div
+                        className="absolute -top-6 -left-6 w-20 h-20 rounded-full opacity-[0.07]"
+                        style={{ backgroundColor: delivColor }}
+                      />
+                      <div className="relative flex items-center gap-3">
                         <div
-                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden"
+                          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-md overflow-hidden ring-2 ring-background"
                           style={{ backgroundColor: delivColor }}
                         >
                           {deliverable.icon_url ? (
                             <img src={deliverable.icon_url} alt="" className="w-full h-full object-cover" />
                           ) : (
-                            <FileBox className="w-4 h-4 text-white" />
+                            <FileBox className="w-5 h-5 text-white" />
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>
-                          <div className="flex items-center gap-1.5 mt-0.5">
+                          <h4 className="font-bold text-sm truncate">{deliverable.name}</h4>
+                          <div className="flex items-center gap-1.5 mt-1">
                             <Badge
                               variant="outline"
-                              className={cn("text-[9px] px-1.5 py-0 font-normal border-0", colors.text)}
-                              style={{ backgroundColor: methodologyColor + "15" }}
+                              className={cn("text-[9px] px-1.5 py-0 font-medium border-0", colors.text)}
+                              style={{ backgroundColor: methodologyColor + "18" }}
                             >
                               {methodologyName}
                             </Badge>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[10px] text-muted-foreground font-medium">
                               {sortedTasks.length} task{sortedTasks.length !== 1 ? "s" : ""}
                             </span>
                           </div>
                         </div>
                       </div>
                       {/* Actions on hover */}
-                      <div className="flex gap-1 mt-2 opacity-0 group-hover/deliv:opacity-100 transition-opacity">
+                      <div className="relative flex gap-1 mt-2.5 opacity-0 group-hover/deliv:opacity-100 transition-opacity">
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditDeliverable(deliverable)}>
