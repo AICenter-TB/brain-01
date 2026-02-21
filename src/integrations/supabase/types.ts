@@ -1020,6 +1020,7 @@ export type Database = {
           created_at: string
           description: string | null
           icon: string | null
+          icon_url: string | null
           id: string
           name: string
           order_index: number
@@ -1030,6 +1031,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           icon?: string | null
+          icon_url?: string | null
           id?: string
           name: string
           order_index?: number
@@ -1040,6 +1042,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           icon?: string | null
+          icon_url?: string | null
           id?: string
           name?: string
           order_index?: number
@@ -1869,6 +1872,7 @@ export type Database = {
           created_at: string
           description: string | null
           icon: string | null
+          icon_url: string | null
           id: string
           methodology_id: string | null
           name: string
@@ -1880,6 +1884,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           icon?: string | null
+          icon_url?: string | null
           id?: string
           methodology_id?: string | null
           name: string
@@ -1891,6 +1896,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           icon?: string | null
+          icon_url?: string | null
           id?: string
           methodology_id?: string | null
           name?: string
