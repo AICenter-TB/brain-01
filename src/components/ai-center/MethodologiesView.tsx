@@ -100,6 +100,7 @@ interface Deliverable {
   description: string | null;
   color: string | null;
   icon: string | null;
+  icon_url: string | null;
   order_index: number;
   methodology_id: string | null;
   tasks: StageAgent[];
@@ -111,6 +112,7 @@ interface MethodologyData {
   description: string | null;
   color: string | null;
   icon: string | null;
+  icon_url: string | null;
   order_index: number;
   deliverables: Deliverable[];
 }
@@ -717,8 +719,12 @@ export function MethodologiesView() {
           >
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <ChevronRight className={cn("w-4 h-4 transition-transform duration-200 shrink-0 text-muted-foreground", isExpanded && "rotate-90")} />
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: deliverable.color || parentColor || "#6366f1" }}>
-                <FileBox className="w-4 h-4 text-white" />
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden" style={{ backgroundColor: deliverable.color || parentColor || "#6366f1" }}>
+                {deliverable.icon_url ? (
+                  <img src={deliverable.icon_url} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <FileBox className="w-4 h-4 text-white" />
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -883,8 +889,12 @@ export function MethodologiesView() {
                   >
                     <div className="flex items-center gap-4">
                       <ChevronRight className={cn("w-5 h-5 transition-transform duration-200 shrink-0", colors.text, isExpanded && "rotate-90")} />
-                      <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: methodology.color || "#6366f1" }}>
-                        <Package className="w-5 h-5 text-white" />
+                      <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm overflow-hidden" style={{ backgroundColor: methodology.color || "#6366f1" }}>
+                        {methodology.icon_url ? (
+                          <img src={methodology.icon_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <Package className="w-5 h-5 text-white" />
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1030,10 +1040,14 @@ export function MethodologiesView() {
                     <div className="w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
                       <div className="flex items-center gap-2.5">
                         <div
-                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm"
+                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden"
                           style={{ backgroundColor: delivColor }}
                         >
-                          <FileBox className="w-4 h-4 text-white" />
+                          {deliverable.icon_url ? (
+                            <img src={deliverable.icon_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <FileBox className="w-4 h-4 text-white" />
+                          )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>
@@ -1155,8 +1169,12 @@ export function MethodologiesView() {
                       <div className="flex items-stretch min-h-[72px]">
                         <div className="w-[260px] shrink-0 flex flex-col justify-center px-4 py-3 border-r bg-muted/5">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: delivColor }}>
-                              <FileBox className="w-4 h-4 text-white" />
+                            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden" style={{ backgroundColor: delivColor }}>
+                              {deliverable.icon_url ? (
+                                <img src={deliverable.icon_url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <FileBox className="w-4 h-4 text-white" />
+                              )}
                             </div>
                             <div className="flex-1 min-w-0">
                               <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>

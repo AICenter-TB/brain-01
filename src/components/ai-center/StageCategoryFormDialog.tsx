@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { Upload, X, Trash2 } from "lucide-react";
 
 interface StageCategory {
   id: string;
@@ -15,6 +16,7 @@ interface StageCategory {
   description: string | null;
   color: string | null;
   icon: string | null;
+  icon_url?: string | null;
   order_index?: number;
   methodology_id?: string | null;
 }
@@ -40,11 +42,12 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
     order_index: 0,
     methodology_id: '' as string,
   });
+  const [currentIconUrl, setCurrentIconUrl] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Fetch methodologies for the selector
   const { data: methodologiesList } = useQuery({
     queryKey: ['methodologies-list'],
     queryFn: async () => {
@@ -67,6 +70,8 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
         order_index: category.order_index || 0,
         methodology_id: category.methodology_id || '',
       });
+      setCurrentIconUrl(category.icon_url || null);
+      setSelectedFile(null);
     } else {
       setFormData({
         name: '',
@@ -76,30 +81,45 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
         order_index: 0,
         methodology_id: defaultMethodologyId || '',
       });
+      setCurrentIconUrl(null);
+      setSelectedFile(null);
     }
   }, [category, isOpen, defaultMethodologyId]);
 
   const mutation = useMutation({
     mutationFn: async (data: typeof formData) => {
+      let iconUrl = currentIconUrl || (category?.icon_url || null);
+
+      if (selectedFile) {
+        const fileExt = selectedFile.name.split('.').pop();
+        const fileName = `deliverable-icons/${crypto.randomUUID()}.${fileExt}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('agent-documents')
+          .upload(fileName, selectedFile, { cacheControl: '3600', upsert: false });
+        if (uploadError) throw uploadError;
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('agent-documents')
+          .getPublicUrl(fileName);
+        iconUrl = publicUrl;
+      }
+
       const categoryData = {
         name: data.name,
         description: data.description || null,
         color: data.color,
         icon: data.icon,
+        icon_url: iconUrl,
         order_index: data.order_index,
         methodology_id: data.methodology_id || null,
       };
 
       if (category) {
-        const { error } = await supabase
-          .from('stage_categories')
-          .update(categoryData)
-          .eq('id', category.id);
+        const { error } = await supabase.from('stage_categories').update(categoryData).eq('id', category.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from('stage_categories')
-          .insert(categoryData);
+        const { error } = await supabase.from('stage_categories').insert(categoryData);
         if (error) throw error;
       }
     },
@@ -114,13 +134,46 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
       onClose();
     },
     onError: () => {
-      toast({
-        title: "Error",
-        description: "Error saving deliverable",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Error saving deliverable", variant: "destructive" });
     }
   });
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Invalid file", description: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        toast({ title: "File too large", description: "Please select an image smaller than 2MB", variant: "destructive" });
+        return;
+      }
+      setSelectedFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setCurrentIconUrl(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveIcon = () => {
+    setSelectedFile(null);
+    setCurrentIconUrl(null);
+  };
+
+  const handleClearIcon = async () => {
+    if (category?.id) {
+      const { error } = await supabase.from('stage_categories').update({ icon_url: null } as any).eq('id', category.id);
+      if (error) {
+        toast({ title: "Error", description: "Error clearing icon", variant: "destructive" });
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ['methodologies-full-hierarchy'] });
+      toast({ title: "Icon cleared", description: "Deliverable icon has been removed" });
+    }
+    setCurrentIconUrl(null);
+    setSelectedFile(null);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,7 +186,7 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {category ? 'Edit Deliverable' : 'New Deliverable'}
@@ -197,6 +250,51 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
             />
           </div>
 
+          {/* Icon Upload Section */}
+          <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
+            <div className="flex items-center justify-between">
+              <Label className="text-sm font-semibold">Icon Image</Label>
+              {currentIconUrl && (
+                <div className="flex gap-1">
+                  <Button type="button" variant="outline" size="sm" onClick={handleRemoveIcon}>
+                    <X className="w-3 h-3 mr-1" /> Cancel
+                  </Button>
+                  <Button type="button" variant="destructive" size="sm" onClick={handleClearIcon}>
+                    <Trash2 className="w-3 h-3 mr-1" /> Clear
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {currentIconUrl ? (
+              <div className="flex items-center gap-3 p-3 border rounded-lg bg-background">
+                <img
+                  src={currentIconUrl}
+                  alt="Deliverable Icon"
+                  className="w-16 h-16 rounded-lg object-cover border"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">Current Icon</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {selectedFile ? selectedFile.name : 'Uploaded'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 border-2 border-dashed rounded-lg text-center bg-background">
+                <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="text-xs text-muted-foreground">PNG, JPG or WEBP (max 2MB)</p>
+              </div>
+            )}
+
+            <Input
+              type="file"
+              accept="image/*"
+              onChange={handleFileSelect}
+              className="cursor-pointer"
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Color</Label>
@@ -216,7 +314,7 @@ export function StageCategoryFormDialog({ isOpen, onClose, category, defaultMeth
             </div>
 
             <div>
-              <Label htmlFor="icon">Icon</Label>
+              <Label htmlFor="icon">Fallback Icon Name</Label>
               <Input
                 id="icon"
                 value={formData.icon}
