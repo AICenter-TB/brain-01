@@ -14,8 +14,9 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
+  horizontalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { restrictToVerticalAxis, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +42,6 @@ import {
   Pencil,
   Trash2,
   ChevronRight,
-  ChevronDown,
   Bot,
   Zap,
   Layers,
@@ -49,11 +49,12 @@ import {
   List,
   Eye,
   EyeOff,
-  UserPlus,
   Package,
   FileBox,
   Unlink,
   ArrowRightLeft,
+  GripVertical,
+  GripHorizontal,
 } from "lucide-react";
 import {
   Popover,
@@ -66,6 +67,8 @@ import { MethodologyFormDialog } from "./MethodologyFormDialog";
 import { StageCategoryFormDialog } from "./StageCategoryFormDialog";
 import { AgentFormDialog } from "./AgentFormDialog";
 import { SortableStageItem } from "./SortableStageItem";
+import { SortableDeliverableItem } from "./SortableDeliverableItem";
+import { SortableAgentItem } from "./SortableAgentItem";
 import { cn } from "@/lib/utils";
 
 // ============= TYPES =============
@@ -99,7 +102,7 @@ interface Deliverable {
   icon: string | null;
   order_index: number;
   methodology_id: string | null;
-  tasks: StageAgent[]; // Tasks ARE agents (stage_agents directly under deliverable)
+  tasks: StageAgent[];
 }
 
 interface MethodologyData {
@@ -162,8 +165,6 @@ export function MethodologiesView() {
   const { data: hierarchyData, isLoading } = useQuery({
     queryKey: ["methodologies-full-hierarchy"],
     queryFn: async () => {
-      // Fetch methodologies, deliverables (stage_categories), stages, and stage_agents
-      // We flatten stages+stage_agents into tasks directly under deliverables
       const [methRes, catRes, stagesRes, saRes] = await Promise.all([
         supabase.from("methodologies").select("*").order("order_index"),
         supabase.from("stage_categories").select("*").order("order_index"),
@@ -176,13 +177,11 @@ export function MethodologiesView() {
       if (stagesRes.error) throw stagesRes.error;
       if (saRes.error) throw saRes.error;
 
-      // Build a map: stage -> category_id
       const stageToCategoryMap = new Map<string, string | null>();
       (stagesRes.data || []).forEach((s: any) => {
         stageToCategoryMap.set(s.id, s.category_id);
       });
 
-      // Collect all stage_agents, and resolve their category_id from the parent stage
       const allTasks: StageAgent[] = (saRes.data || [])
         .filter((sa: any) => sa.agent)
         .map((sa: any) => ({
@@ -190,7 +189,6 @@ export function MethodologiesView() {
           _category_id: stageToCategoryMap.get(sa.stage_id) || null,
         }));
 
-      // Build deliverables from stage_categories
       const allDeliverables: Deliverable[] = (catRes.data || []).map((cat: any) => ({
         ...cat,
         tasks: allTasks
@@ -198,7 +196,6 @@ export function MethodologiesView() {
           .sort((a, b) => a.order_index - b.order_index),
       }));
 
-      // Build methodologies
       const methodologies: MethodologyData[] = (methRes.data || []).map((m: any) => ({
         ...m,
         deliverables: allDeliverables
@@ -206,12 +203,10 @@ export function MethodologiesView() {
           .sort((a, b) => a.order_index - b.order_index),
       }));
 
-      // Orphan deliverables: without methodology
       const orphanDeliverables = allDeliverables
         .filter(d => !d.methodology_id)
         .sort((a, b) => a.order_index - b.order_index);
 
-      // Free tasks: stage_agents whose parent stage has no category
       const freeTasks = allTasks
         .filter((t: any) => !t._category_id)
         .sort((a, b) => a.order_index - b.order_index);
@@ -224,7 +219,7 @@ export function MethodologiesView() {
   const freeTasks = hierarchyData?.freeTasks || [];
   const orphanDeliverables = hierarchyData?.orphanDeliverables || [];
 
-  // ============= ALL AGENTS MAP (for plus dependencies display) =============
+  // ============= ALL AGENTS MAP =============
   const allAgentsMap = useMemo(() => {
     const map = new Map<string, string>();
     const addTasks = (tasks: StageAgent[]) => tasks.forEach(t => map.set(t.agent.id, t.agent.name));
@@ -234,7 +229,7 @@ export function MethodologiesView() {
     return map;
   }, [methodologies, freeTasks, orphanDeliverables]);
 
-  // ============= ALL AGENTS LIST (for adding new tasks) =============
+  // ============= ALL AGENTS LIST =============
   const { data: allAgentsList } = useQuery({
     queryKey: ["all-agents-list"],
     queryFn: async () => {
@@ -252,8 +247,6 @@ export function MethodologiesView() {
 
   const addTaskMutation = useMutation({
     mutationFn: async ({ deliverableId, agentId }: { deliverableId: string; agentId: string }) => {
-      // Find or create a stage for this deliverable, then add stage_agent
-      // First, find an existing stage for this deliverable
       const { data: existingStages } = await supabase
         .from("stages")
         .select("id")
@@ -264,22 +257,15 @@ export function MethodologiesView() {
       if (existingStages && existingStages.length > 0) {
         stageId = existingStages[0].id;
       } else {
-        // Create a stage for this deliverable
         const { data: newStage, error: stageError } = await supabase
           .from("stages")
-          .insert({
-            name: "Tasks Container",
-            category_id: deliverableId,
-            order_index: 0,
-            status: "active",
-          })
+          .insert({ name: "Tasks Container", category_id: deliverableId, order_index: 0, status: "active" })
           .select("id")
           .single();
         if (stageError) throw stageError;
         stageId = newStage.id;
       }
 
-      // Get current max order_index
       const { data: existingAgents } = await supabase
         .from("stage_agents")
         .select("order_index")
@@ -350,6 +336,16 @@ export function MethodologiesView() {
     },
   });
 
+  const reorderDeliverableMutation = useMutation({
+    mutationFn: async ({ id, newIndex }: { id: string; newIndex: number }) => {
+      const { error } = await supabase.from("stage_categories").update({ order_index: newIndex }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
+    },
+  });
+
   const moveDeliverableMutation = useMutation({
     mutationFn: async ({ deliverableId, methodologyId }: { deliverableId: string; methodologyId: string | null }) => {
       const { error } = await supabase.from("stage_categories").update({ methodology_id: methodologyId }).eq("id", deliverableId);
@@ -385,6 +381,21 @@ export function MethodologiesView() {
       if (t.order_index !== idx) reorderTaskMutation.mutate({ id: t.id, newIndex: idx });
     });
   }, [reorderTaskMutation]);
+
+  const handleDeliverableDragEnd = useCallback((event: DragEndEvent, deliverables: Deliverable[]) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const sorted = [...deliverables].sort((a, b) => a.order_index - b.order_index);
+    const oldIdx = sorted.findIndex(d => d.id === active.id);
+    const newIdx = sorted.findIndex(d => d.id === over.id);
+    if (oldIdx === -1 || newIdx === -1) return;
+    const reordered = [...sorted];
+    const [moved] = reordered.splice(oldIdx, 1);
+    reordered.splice(newIdx, 0, moved);
+    reordered.forEach((d, idx) => {
+      if (d.order_index !== idx) reorderDeliverableMutation.mutate({ id: d.id, newIndex: idx });
+    });
+  }, [reorderDeliverableMutation]);
 
   // ============= FILTER =============
 
@@ -698,7 +709,7 @@ export function MethodologiesView() {
     const sortedTasks = [...deliverable.tasks].sort((a, b) => a.order_index - b.order_index);
 
     return (
-      <div key={deliverable.id} className="ml-6">
+      <div key={deliverable.id}>
         <div className="border rounded-xl bg-background overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 group">
           <div
             className="flex items-center justify-between px-4 py-3 cursor-pointer select-none hover:bg-muted/20 transition-colors"
@@ -720,12 +731,7 @@ export function MethodologiesView() {
               </div>
             </div>
             <div className="flex gap-1 ml-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {renderMoveDeliverableButton(deliverable)}
-                </TooltipTrigger>
-                <TooltipContent>Move to Methodology</TooltipContent>
-              </Tooltip>
+              {renderMoveDeliverableButton(deliverable)}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditDeliverable(deliverable)}>
@@ -745,7 +751,6 @@ export function MethodologiesView() {
             </div>
           </div>
 
-          {/* Tasks expanded */}
           {isExpanded && (
             <div className="border-t bg-muted/5 px-4 py-3.5">
               {sortedTasks.length > 0 ? (
@@ -792,6 +797,17 @@ export function MethodologiesView() {
   const totalTasks = filtered.methodologies.reduce((s, m) => s + m.deliverables.reduce((s2, d) => s2 + d.tasks.length, 0), 0)
     + filtered.orphanDeliverables.reduce((s, d) => s + d.tasks.length, 0)
     + filtered.freeTasks.length;
+
+  // Flatten all deliverables for workflow view
+  const allWorkflowDeliverables = useMemo(() => {
+    const result: { deliverable: Deliverable; methodologyName: string; methodologyColor: string; methodologyIndex: number }[] = [];
+    filtered.methodologies.forEach((m, mIdx) => {
+      m.deliverables.forEach(d => {
+        result.push({ deliverable: d, methodologyName: m.name, methodologyColor: m.color || "#6366f1", methodologyIndex: mIdx });
+      });
+    });
+    return result;
+  }, [filtered.methodologies]);
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -857,6 +873,7 @@ export function MethodologiesView() {
               const isExpanded = expandedMethodologies.has(methodology.id);
               const mTotalDeliverables = methodology.deliverables.length;
               const mTotalTasks = methodology.deliverables.reduce((s, d) => s + d.tasks.length, 0);
+              const sortedDeliverables = [...methodology.deliverables].sort((a, b) => a.order_index - b.order_index);
 
               return (
                 <div key={methodology.id} className={cn("rounded-xl border overflow-hidden transition-all duration-200", colors.border)}>
@@ -900,13 +917,23 @@ export function MethodologiesView() {
 
                   {isExpanded && (
                     <div className="px-6 py-5 bg-card/50 space-y-3">
-                      {methodology.deliverables.length === 0 && (
+                      {sortedDeliverables.length === 0 && (
                         <div className="text-sm text-muted-foreground text-center py-10 border-2 border-dashed rounded-xl bg-muted/10">
                           No deliverables yet. Add a deliverable to start building this methodology.
                         </div>
                       )}
-                      {methodology.deliverables.map((deliverable) => renderDeliverableTree(deliverable, methodology.color || "#6366f1"))}
-                      <div className="ml-6 mt-3">
+                      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={(e) => handleDeliverableDragEnd(e, methodology.deliverables)}>
+                        <SortableContext items={sortedDeliverables.map(d => d.id)} strategy={verticalListSortingStrategy}>
+                          <div className="space-y-3">
+                            {sortedDeliverables.map((deliverable) => (
+                              <SortableDeliverableItem key={deliverable.id} id={deliverable.id}>
+                                {renderDeliverableTree(deliverable, methodology.color || "#6366f1")}
+                              </SortableDeliverableItem>
+                            ))}
+                          </div>
+                        </SortableContext>
+                      </DndContext>
+                      <div className="mt-3">
                         <Button variant="outline" size="sm" className="w-full border-dashed h-10 rounded-xl text-muted-foreground hover:text-foreground" onClick={() => handleCreateDeliverable(methodology.id)}>
                           <Plus className="w-4 h-4 mr-2" /> Add Deliverable
                         </Button>
@@ -984,172 +1011,248 @@ export function MethodologiesView() {
           </div>
         )}
 
-        {/* ============= WORKFLOW VIEW (Horizontal) ============= */}
+        {/* ============= WORKFLOW VIEW (Horizontal Pipeline) ============= */}
         {viewMode === "workflow" && (
-          <div className="space-y-6">
+          <div className="space-y-8">
             {filtered.methodologies.map((methodology, mIndex) => {
               const colors = getColorScheme(mIndex);
+              const sortedDeliverables = [...methodology.deliverables].sort((a, b) => a.order_index - b.order_index);
 
               return (
-                <div key={methodology.id} className={cn("rounded-xl border overflow-hidden", colors.border)}>
-                  {/* Methodology header */}
-                  <div className={cn("bg-gradient-to-r px-5 py-3", colors.bg)}>
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: methodology.color || "#6366f1" }}>
-                        <Package className="w-4 h-4 text-white" />
-                      </div>
-                      <h3 className={cn("font-bold text-base", colors.text)}>{methodology.name}</h3>
-                      {methodology.description && <span className="text-xs text-muted-foreground hidden sm:inline truncate max-w-xs">{methodology.description}</span>}
-                      <div className="flex gap-1 ml-auto shrink-0">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCreateDeliverable(methodology.id)}>
-                              <Plus className="w-3 h-3" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Add Deliverable</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingMethodology(methodology); setIsMethodologyDialogOpen(true); }}>
-                              <Pencil className="w-3 h-3" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Edit Methodology</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "methodology", id: methodology.id, name: methodology.name })}>
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Delete Methodology</TooltipContent>
-                        </Tooltip>
-                      </div>
+                <div key={methodology.id} className="space-y-3">
+                  {/* Methodology title bar */}
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: methodology.color || "#6366f1" }}>
+                      <Package className="w-4 h-4 text-white" />
+                    </div>
+                    <h3 className={cn("font-bold text-lg", colors.text)}>{methodology.name}</h3>
+                    {methodology.description && (
+                      <span className="text-xs text-muted-foreground hidden sm:inline">— {methodology.description}</span>
+                    )}
+                    <div className="flex gap-1 ml-auto shrink-0">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCreateDeliverable(methodology.id)}>
+                            <Plus className="w-3.5 h-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Add Deliverable</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingMethodology(methodology); setIsMethodologyDialogOpen(true); }}>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Edit Methodology</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "methodology", id: methodology.id, name: methodology.name })}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Delete Methodology</TooltipContent>
+                      </Tooltip>
                     </div>
                   </div>
 
-                  {/* Deliverables as horizontal columns */}
-                  <div className="p-4 bg-card overflow-x-auto">
-                    {methodology.deliverables.length === 0 ? (
-                      <div className="text-sm text-muted-foreground text-center py-6 border-2 border-dashed rounded-lg bg-muted/10">
-                        No deliverables yet. <Button variant="link" size="sm" className="ml-1" onClick={() => handleCreateDeliverable(methodology.id)}>Add one</Button>
+                  {/* Horizontal pipeline of deliverables */}
+                  <div className="overflow-x-auto pb-2">
+                    {sortedDeliverables.length === 0 ? (
+                      <div className="text-sm text-muted-foreground text-center py-8 border-2 border-dashed rounded-xl bg-muted/10">
+                        No deliverables yet.{" "}
+                        <Button variant="link" size="sm" className="ml-1 p-0 h-auto" onClick={() => handleCreateDeliverable(methodology.id)}>
+                          Add one
+                        </Button>
                       </div>
                     ) : (
-                      <div className="flex gap-4 min-w-max">
-                        {methodology.deliverables.map((deliverable, dIndex) => {
-                          const sortedTasks = [...deliverable.tasks].sort((a, b) => a.order_index - b.order_index);
-                          return (
-                            <div key={deliverable.id} className="flex items-start gap-3">
-                              <div className="w-72 shrink-0">
-                                {/* Deliverable column */}
-                                <div className="rounded-xl border-2 overflow-hidden" style={{ borderColor: (deliverable.color || methodology.color || "#6366f1") + "40" }}>
-                                  <div className="px-3 py-2.5 flex items-center gap-2" style={{ backgroundColor: (deliverable.color || methodology.color || "#6366f1") + "15" }}>
-                                    <FileBox className="w-4 h-4 shrink-0" style={{ color: deliverable.color || methodology.color || "#6366f1" }} />
-                                    <h4 className="font-semibold text-sm truncate flex-1">{deliverable.name}</h4>
-                                    <div className="flex gap-0.5 shrink-0">
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditDeliverable(deliverable)}>
-                                            <Pencil className="w-2.5 h-2.5" />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>Edit Deliverable</TooltipContent>
-                                      </Tooltip>
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "deliverable", id: deliverable.id, name: deliverable.name })}>
-                                            <Trash2 className="w-2.5 h-2.5" />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>Delete Deliverable</TooltipContent>
-                                      </Tooltip>
-                                    </div>
-                                  </div>
+                      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => handleDeliverableDragEnd(e, methodology.deliverables)}>
+                        <SortableContext items={sortedDeliverables.map(d => d.id)} strategy={horizontalListSortingStrategy}>
+                          <div className="flex gap-0 items-stretch min-w-max">
+                            {sortedDeliverables.map((deliverable, dIndex) => {
+                              const sortedTasks = [...deliverable.tasks].sort((a, b) => a.order_index - b.order_index);
+                              const delivColor = deliverable.color || methodology.color || "#6366f1";
 
-                                  {/* Tasks inside deliverable column */}
-                                  <div className="p-2.5 space-y-2">
-                                    {sortedTasks.map((sa, tIdx) => (
-                                      <div key={sa.id} className="rounded-lg border p-2.5 bg-background shadow-sm hover:shadow-md transition-shadow group">
-                                        <div className="flex items-center gap-2">
-                                          <div
-                                            className="w-7 h-7 rounded-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
-                                            style={{ backgroundColor: sa.agent.color || methodology.color || "#6366f1" }}
-                                          >
-                                            {sa.agent.icone_url ? (
-                                              <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
-                                            ) : (
-                                              <span className="text-white text-[9px] font-bold">{sa.agent.name.charAt(0)}</span>
-                                            )}
-                                          </div>
-                                          <div className="flex-1 min-w-0">
-                                            <h5 className="font-medium text-xs truncate">{sa.agent.name}</h5>
-                                            <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
-                                          </div>
-                                          {sa.agent.is_plus && (
-                                            <Badge className="text-[7px] px-0.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                                              <Zap className="w-1.5 h-1.5" />
-                                            </Badge>
-                                          )}
-                                          <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleEditAgent(sa.agent.id)}>
-                                              <Pencil className="w-2 h-2" />
-                                            </Button>
-                                            <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "task", id: sa.id, name: sa.agent.name })}>
-                                              <Trash2 className="w-2 h-2" />
-                                            </Button>
-                                          </div>
+                              return (
+                                <div key={deliverable.id} className="flex items-stretch">
+                                  <SortableDeliverableItem id={deliverable.id} className="w-[280px] shrink-0">
+                                    <div
+                                      className="rounded-xl border-2 overflow-hidden h-full flex flex-col bg-card shadow-card hover:shadow-card-hover transition-all duration-200"
+                                      style={{ borderColor: delivColor + "35" }}
+                                    >
+                                      {/* Column header */}
+                                      <div
+                                        className="px-3.5 py-3 flex items-center gap-2.5 group"
+                                        style={{ backgroundColor: delivColor + "12" }}
+                                      >
+                                        <GripHorizontal
+                                          className="w-4 h-4 text-muted-foreground cursor-grab active:cursor-grabbing shrink-0 opacity-40 group-hover:opacity-100 transition-opacity"
+                                        />
+                                        <div
+                                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                                          style={{ backgroundColor: delivColor }}
+                                        >
+                                          <FileBox className="w-3.5 h-3.5 text-white" />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                          <h4 className="font-semibold text-sm truncate">{deliverable.name}</h4>
+                                          <p className="text-[10px] text-muted-foreground">
+                                            {sortedTasks.length} task{sortedTasks.length !== 1 ? "s" : ""}
+                                          </p>
+                                        </div>
+                                        <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditDeliverable(deliverable)}>
+                                                <Pencil className="w-2.5 h-2.5" />
+                                              </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Edit</TooltipContent>
+                                          </Tooltip>
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "deliverable", id: deliverable.id, name: deliverable.name })}>
+                                                <Trash2 className="w-2.5 h-2.5" />
+                                              </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Delete</TooltipContent>
+                                          </Tooltip>
                                         </div>
                                       </div>
-                                    ))}
-                                    {sortedTasks.length === 0 && (
-                                      <div className="text-center py-4 text-[10px] text-muted-foreground border border-dashed rounded-lg">
-                                        No tasks
+
+                                      {/* Tasks list with DnD */}
+                                      <div className="p-2.5 flex-1 space-y-1.5 min-h-[80px]">
+                                        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={(e) => handleTaskDragEnd(e, deliverable.tasks)}>
+                                          <SortableContext items={sortedTasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
+                                            {sortedTasks.map((sa, tIdx) => (
+                                              <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
+                                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                                  <div
+                                                    className="w-7 h-7 rounded-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
+                                                    style={{ backgroundColor: sa.agent.color || delivColor }}
+                                                  >
+                                                    {sa.agent.icone_url ? (
+                                                      <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                                                    ) : (
+                                                      <span className="text-white text-[9px] font-bold">{sa.agent.name.charAt(0)}</span>
+                                                    )}
+                                                  </div>
+                                                  <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-1">
+                                                      <span className="text-[10px] font-mono text-muted-foreground">#{tIdx + 1}</span>
+                                                      <h5 className="font-medium text-xs truncate">{sa.agent.name}</h5>
+                                                    </div>
+                                                    <p className="text-[10px] text-muted-foreground truncate">{sa.agent.category}</p>
+                                                  </div>
+                                                  {sa.agent.is_plus && (
+                                                    <Badge className="text-[7px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
+                                                      <Zap className="w-2 h-2" />
+                                                    </Badge>
+                                                  )}
+                                                </div>
+                                                <div className="flex gap-0.5 shrink-0 ml-1">
+                                                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => handleEditAgent(sa.agent.id)}>
+                                                    <Pencil className="w-2 h-2" />
+                                                  </Button>
+                                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive hover:text-destructive" onClick={() => setDeleteTarget({ type: "task", id: sa.id, name: sa.agent.name })}>
+                                                    <Trash2 className="w-2 h-2" />
+                                                  </Button>
+                                                </div>
+                                              </SortableAgentItem>
+                                            ))}
+                                          </SortableContext>
+                                        </DndContext>
+                                        {sortedTasks.length === 0 && (
+                                          <div className="text-center py-6 text-[10px] text-muted-foreground border border-dashed rounded-lg bg-muted/10">
+                                            No tasks yet
+                                          </div>
+                                        )}
                                       </div>
-                                    )}
-                                    {renderAddTaskButton(deliverable, "xs")}
-                                  </div>
+
+                                      {/* Add task footer */}
+                                      <div className="px-2.5 pb-2.5">
+                                        {renderAddTaskButton(deliverable, "xs")}
+                                      </div>
+                                    </div>
+                                  </SortableDeliverableItem>
+
+                                  {/* Connector arrow between deliverables */}
+                                  {dIndex < sortedDeliverables.length - 1 && (
+                                    <div className="flex items-center px-1 shrink-0">
+                                      <div className="w-6 flex items-center justify-center">
+                                        <ChevronRight className="w-5 h-5 text-muted-foreground/40" />
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
-                              </div>
-                              {dIndex < methodology.deliverables.length - 1 && (
-                                <div className="flex items-center pt-12 shrink-0">
-                                  <ChevronRight className={cn("w-5 h-5", colors.text)} />
-                                </div>
-                              )}
+                              );
+                            })}
+
+                            {/* Add deliverable column */}
+                            <div className="flex items-stretch ml-2 shrink-0">
+                              <Button
+                                variant="outline"
+                                className="w-[120px] h-auto min-h-[140px] border-dashed rounded-xl text-muted-foreground hover:text-foreground hover:border-primary/40 flex flex-col gap-2 transition-colors"
+                                onClick={() => handleCreateDeliverable(methodology.id)}
+                              >
+                                <Plus className="w-5 h-5" />
+                                <span className="text-[11px]">Add Deliverable</span>
+                              </Button>
                             </div>
-                          );
-                        })}
-                        <div className="flex items-start shrink-0">
-                          <Button variant="outline" className="w-40 h-full min-h-[120px] border-dashed rounded-xl text-muted-foreground hover:text-foreground flex flex-col gap-2" onClick={() => handleCreateDeliverable(methodology.id)}>
-                            <Plus className="w-5 h-5" />
-                            <span className="text-xs">Add Deliverable</span>
-                          </Button>
-                        </div>
-                      </div>
+                          </div>
+                        </SortableContext>
+                      </DndContext>
                     )}
                   </div>
+
+                  {/* Separator between methodologies */}
+                  {mIndex < filtered.methodologies.length - 1 && (
+                    <div className="border-t border-dashed border-muted-foreground/20 mt-4" />
+                  )}
                 </div>
               );
             })}
 
             {/* Orphan deliverables in workflow */}
             {filtered.orphanDeliverables.length > 0 && (
-              <div className="rounded-xl border border-dashed border-muted-foreground/30 overflow-hidden">
-                <div className="bg-muted/30 px-5 py-3 flex items-center gap-3">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
                   <Unlink className="w-5 h-5 text-muted-foreground" />
                   <h3 className="font-semibold text-base text-muted-foreground">Standalone Deliverables</h3>
+                  <Badge variant="secondary" className="text-xs">{filtered.orphanDeliverables.length}</Badge>
                 </div>
-                <div className="p-4 overflow-x-auto">
-                  <div className="flex gap-4 min-w-max">
-                    {filtered.orphanDeliverables.map((d) => (
-                      <div key={d.id} className="w-64 shrink-0 rounded-xl border p-3 bg-background">
-                        <div className="flex items-center gap-2 mb-2">
-                          <FileBox className="w-4 h-4 text-muted-foreground" />
-                          <h4 className="font-semibold text-sm truncate flex-1">{d.name}</h4>
+                <div className="overflow-x-auto pb-2">
+                  <div className="flex gap-3 min-w-max">
+                    {filtered.orphanDeliverables.map((d) => {
+                      const sortedTasks = [...d.tasks].sort((a, b) => a.order_index - b.order_index);
+                      return (
+                        <div key={d.id} className="w-[260px] shrink-0 rounded-xl border p-3 bg-card shadow-sm">
+                          <div className="flex items-center gap-2 mb-2">
+                            <FileBox className="w-4 h-4 text-muted-foreground" />
+                            <h4 className="font-semibold text-sm truncate flex-1">{d.name}</h4>
+                            <div className="flex gap-0.5">
+                              {renderMoveDeliverableButton(d)}
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            {sortedTasks.map((sa) => (
+                              <div key={sa.id} className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-muted/30">
+                                <div className="w-5 h-5 rounded flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || "#6366f1" }}>
+                                  {sa.agent.icone_url ? (
+                                    <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    <span className="text-white text-[7px] font-bold">{sa.agent.name.charAt(0)}</span>
+                                  )}
+                                </div>
+                                <span className="text-xs truncate">{sa.agent.name}</span>
+                              </div>
+                            ))}
+                            {sortedTasks.length === 0 && <p className="text-[10px] text-muted-foreground text-center py-2">No tasks</p>}
+                          </div>
                         </div>
-                        <Badge variant="secondary" className="text-[10px]">{d.tasks.length} tasks</Badge>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1157,35 +1260,35 @@ export function MethodologiesView() {
 
             {/* Free tasks in workflow */}
             {filtered.freeTasks.length > 0 && (
-              <div className="rounded-xl border border-dashed border-muted-foreground/30 overflow-hidden">
-                <div className="bg-muted/30 px-5 py-3 flex items-center gap-3">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
                   <Bot className="w-5 h-5 text-muted-foreground" />
                   <h3 className="font-semibold text-base text-muted-foreground">Free Tasks</h3>
                   <Badge variant="secondary" className="text-xs">{filtered.freeTasks.length}</Badge>
                 </div>
-                <div className="p-4 overflow-x-auto">
-                  <div className="flex gap-3 min-w-max flex-wrap">
-                    {filtered.freeTasks.map((sa) => (
-                      <div key={sa.id} className="w-56 shrink-0 rounded-xl border p-3 bg-background shadow-sm group">
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className="w-6 h-6 rounded-md flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || "#6366f1" }}>
-                            {sa.agent.icone_url ? (
-                              <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <span className="text-white text-[8px] font-bold">{sa.agent.name.charAt(0)}</span>
-                            )}
-                          </div>
-                          <h5 className="font-medium text-sm truncate flex-1">{sa.agent.name}</h5>
-                          {sa.agent.is_plus && (
-                            <Badge className="text-[7px] px-0.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                              <Zap className="w-1.5 h-1.5" />
-                            </Badge>
+                <div className="flex gap-3 flex-wrap">
+                  {filtered.freeTasks.map((sa) => (
+                    <div key={sa.id} className="w-56 shrink-0 rounded-xl border p-3 bg-card shadow-sm group">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-md flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: sa.agent.color || "#6366f1" }}>
+                          {sa.agent.icone_url ? (
+                            <img src={sa.agent.icone_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-white text-[8px] font-bold">{sa.agent.name.charAt(0)}</span>
                           )}
                         </div>
-                        <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
+                        <div className="flex-1 min-w-0">
+                          <h5 className="font-medium text-sm truncate">{sa.agent.name}</h5>
+                          <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
+                        </div>
+                        {sa.agent.is_plus && (
+                          <Badge className="text-[7px] px-0.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
+                            <Zap className="w-1.5 h-1.5" />
+                          </Badge>
+                        )}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
