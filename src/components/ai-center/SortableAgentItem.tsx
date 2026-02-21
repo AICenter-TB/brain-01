@@ -31,21 +31,21 @@ export function SortableAgentItem({ id, children, isPlus }: SortableAgentItemPro
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center justify-between rounded-lg px-3 py-2.5 border transition-colors",
+        "flex flex-col rounded-xl px-3 py-4 border transition-all min-w-[140px] max-w-[160px] min-h-[120px]",
         isPlus
           ? "bg-amber-500/5 border-amber-500/20 dark:bg-amber-500/10"
-          : "bg-background",
+          : "bg-background hover:shadow-card-hover",
         isDragging && "shadow-lg ring-2 ring-primary/20"
       )}
     >
-      <div className="flex items-center gap-1 min-w-0 flex-1">
-        <div
-          className="cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-muted/50 transition-colors shrink-0"
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical className="w-3.5 h-3.5 text-muted-foreground" />
-        </div>
+      <div
+        className="cursor-grab active:cursor-grabbing self-end p-0.5 rounded hover:bg-muted/50 transition-colors shrink-0 mb-2"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="w-3.5 h-3.5 text-muted-foreground" />
+      </div>
+      <div className="flex flex-col gap-2 min-w-0 flex-1">
         {children}
       </div>
     </div>
