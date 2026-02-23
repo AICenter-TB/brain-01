@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import type { ProjectDeliverable, ProjectTask, TeamMember } from "@/lib/stores/newProjectSetupStore";
 
 interface GanttChartProps {
@@ -10,19 +11,46 @@ interface GanttChartProps {
 
 const MONTH_NAMES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
+/** Pack bars into rows so that non-overlapping bars share the same row */
+function packIntoRows(bars: { left: number; right: number; index: number }[]): number[] {
+  const rowEnds: number[] = []; // tracks the rightmost end of each row
+  const assignment = new Array(bars.length).fill(0);
+
+  // Sort by start position
+  const sorted = [...bars].sort((a, b) => a.left - b.left);
+
+  for (const bar of sorted) {
+    let placed = false;
+    for (let r = 0; r < rowEnds.length; r++) {
+      if (bar.left >= rowEnds[r] + 1) { // 1% gap
+        rowEnds[r] = bar.right;
+        assignment[bar.index] = r;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      assignment[bar.index] = rowEnds.length;
+      rowEnds.push(bar.right);
+    }
+  }
+
+  return assignment;
+}
+
 const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) => {
-  const { months, rows, startMs, totalMs } = useMemo(() => {
+  const { months, bars, rowAssignments, totalRows, startMs, totalMs } = useMemo(() => {
     const allDates: number[] = [];
     tasks.forEach((t) => {
       if (t.startDate) allDates.push(new Date(t.startDate).getTime());
       if (t.endDate) allDates.push(new Date(t.endDate).getTime());
     });
 
-    if (allDates.length < 2) return { months: [], rows: [], startMs: 0, totalMs: 1 };
+    if (allDates.length < 2) return { months: [], bars: [], rowAssignments: [], totalRows: 0, startMs: 0, totalMs: 1 };
 
     const minDate = Math.min(...allDates);
     const maxDate = Math.max(...allDates);
-    const padded = 10 * 24 * 60 * 60 * 1000;
+    const padded = 7 * 24 * 60 * 60 * 1000;
     const sMs = minDate - padded;
     const eMs = maxDate + padded;
     const tMs = eMs - sMs;
@@ -39,23 +67,25 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
       const mEnd = Math.min(nextMonth.getTime(), eMs);
       const left = ((mStart - sMs) / tMs) * 100;
       const width = ((mEnd - mStart) / tMs) * 100;
-
       if (width > 0) {
         monthList.push({ label: MONTH_NAMES[cursor.getMonth()], left, width });
       }
       cursor.setMonth(cursor.getMonth() + 1);
     }
 
-    // Build only task rows (no deliverable macro bars) for compactness
-    const rowList: {
+    // Build bars
+    const barList: {
       taskId: string;
       label: string;
       left: number;
       width: number;
+      right: number;
       color: string;
       assigneeId: string | null;
+      index: number;
     }[] = [];
 
+    let idx = 0;
     deliverables.forEach((d) => {
       const dTasks = tasks
         .filter((t) => t.deliverableId === d.id && t.startDate && t.endDate)
@@ -64,18 +94,26 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
       dTasks.forEach((t) => {
         const tStart = new Date(t.startDate!).getTime();
         const tEnd = new Date(t.endDate!).getTime();
-        rowList.push({
+        const left = ((tStart - sMs) / tMs) * 100;
+        const width = Math.max(((tEnd - tStart) / tMs) * 100, 2);
+        barList.push({
           taskId: t.id,
           label: t.name,
-          left: ((tStart - sMs) / tMs) * 100,
-          width: Math.max(((tEnd - tStart) / tMs) * 100, 1.5),
+          left,
+          width,
+          right: left + width,
           color: d.color || "hsl(var(--primary))",
           assigneeId: t.assigneeId,
+          index: idx,
         });
+        idx++;
       });
     });
 
-    return { months: monthList, rows: rowList, startMs: sMs, totalMs: tMs };
+    const assignments = packIntoRows(barList.map(b => ({ left: b.left, right: b.right, index: b.index })));
+    const maxRow = assignments.length > 0 ? Math.max(...assignments) + 1 : 0;
+
+    return { months: monthList, bars: barList, rowAssignments: assignments, totalRows: maxRow, startMs: sMs, totalMs: tMs };
   }, [deliverables, tasks]);
 
   const getAssigneeMember = (assigneeId: string | null) => {
@@ -87,7 +125,7 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
     return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
-  if (rows.length === 0) {
+  if (bars.length === 0) {
     return (
       <div className="text-center py-8 text-sm text-muted-foreground italic">
         Set dates on tasks to see the timeline
@@ -95,10 +133,33 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
     );
   }
 
+  const ROW_HEIGHT = 32;
+  const chartHeight = totalRows * ROW_HEIGHT;
+
+  // Compute deliverable date ranges for legend
+  const deliverableDateRanges = deliverables.map(d => {
+    const dTasks = tasks.filter(t => t.deliverableId === d.id && t.startDate && t.endDate);
+    if (dTasks.length === 0) return null;
+    const starts = dTasks.map(t => new Date(t.startDate!));
+    const ends = dTasks.map(t => new Date(t.endDate!));
+    const minStart = new Date(Math.min(...starts.map(d => d.getTime())));
+    const maxEnd = new Date(Math.max(...ends.map(d => d.getTime())));
+    return { deliverable: d, start: minStart, end: maxEnd };
+  }).filter(Boolean);
+
+  const formatDate = (d: Date) => {
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+
   return (
     <div className="space-y-0">
+      {/* Title bar */}
+      <div className="bg-primary rounded-t-xl py-2 px-4 text-center">
+        <span className="text-primary-foreground font-bold text-sm tracking-wide">Strategy Cronograma</span>
+      </div>
+
       {/* Month header row */}
-      <div className="relative flex h-8 border-b border-border mb-1">
+      <div className="relative flex h-8 border-b border-border bg-muted/30">
         {months.map((m, i) => (
           <div
             key={i}
@@ -114,72 +175,62 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
         ))}
       </div>
 
-      {/* Task rows - compact */}
-      <div className="relative space-y-[3px]">
+      {/* Chart area */}
+      <div className="relative bg-background/50" style={{ height: `${chartHeight + 12}px` }}>
         {/* Vertical grid lines */}
         {months.map((m, i) => (
           <div
             key={`grid-${i}`}
-            className="absolute top-0 bottom-0 border-l border-border/20"
+            className="absolute top-0 bottom-0 border-l border-border/15"
             style={{ left: `${m.left}%` }}
           />
         ))}
 
-        {rows.map((row) => {
-          const member = getAssigneeMember(row.assigneeId);
+        {/* Bars */}
+        {bars.map((bar) => {
+          const row = rowAssignments[bar.index];
+          const top = row * ROW_HEIGHT + 6;
           return (
-            <div key={row.taskId} className="relative h-[26px] flex items-center">
-              {/* Avatar positioned at bar start */}
-              {member && (
-                <div
-                  className="absolute z-10"
-                  style={{ left: `${Math.max(row.left - 1.2, 0)}%` }}
-                >
-                  <Avatar className="h-5 w-5 border border-background shadow-sm">
-                    <AvatarImage src={member.avatarUrl || undefined} />
-                    <AvatarFallback className="text-[7px] font-bold bg-muted">
-                      {getInitials(member.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
-              )}
-
-              {/* Bar */}
-              <div
-                className="absolute h-[20px] rounded-md flex items-center px-1.5 overflow-hidden shadow-sm"
-                style={{
-                  left: `${row.left}%`,
-                  width: `${row.width}%`,
-                  backgroundColor: row.color,
-                  opacity: 0.85,
-                }}
-                title={row.label}
-              >
-                <span className="text-[8px] text-white font-semibold truncate whitespace-nowrap leading-none">
-                  {row.label}
-                </span>
-              </div>
+            <div
+              key={bar.taskId}
+              className="absolute h-[22px] rounded-md flex items-center px-2 overflow-hidden shadow-sm cursor-default transition-opacity hover:opacity-100"
+              style={{
+                left: `${bar.left}%`,
+                width: `${bar.width}%`,
+                top: `${top}px`,
+                backgroundColor: bar.color,
+                opacity: 0.88,
+              }}
+              title={bar.label}
+            >
+              <span className="text-[9px] text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm">
+                {bar.label}
+              </span>
             </div>
           );
         })}
       </div>
 
-      {/* Legend - compact colored dots */}
-      <div className="flex flex-wrap gap-3 pt-3 mt-2 border-t border-border">
-        {deliverables.map((d) => {
-          const dTasks = tasks.filter((t) => t.deliverableId === d.id && t.startDate && t.endDate);
-          if (dTasks.length === 0) return null;
-
-          return (
-            <div key={d.id} className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <div
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: d.color || "hsl(var(--primary))" }}
-              />
-              <span className="font-medium">{d.name}</span>
-            </div>
-          );
-        })}
+      {/* Legend - Deliverable date ranges */}
+      <div className="border-t border-border pt-3 mt-1">
+        <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+          📋 Project Deliverables
+        </h4>
+        <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+          {deliverableDateRanges.map((item) => {
+            if (!item) return null;
+            return (
+              <div key={item.deliverable.id} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <div
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: item.deliverable.color || "hsl(var(--primary))" }}
+                />
+                <span className="font-medium text-foreground">{item.deliverable.name}:</span>
+                <span>{formatDate(item.start)} à {formatDate(item.end)}</span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

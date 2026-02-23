@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Trash2, Users, Calendar } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2, Users, Calendar, Plus, Bot, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,9 @@ interface DeliverableScheduleCardProps {
   onDelete: (id: string) => void;
   onAddMember: (deliverableId: string) => void;
   onUpdateTask: (taskId: string, updates: Partial<ProjectTask>) => void;
+  onDeleteTask: (taskId: string) => void;
+  onAddTask: (deliverableId: string, taskName: string) => void;
+  onUpdateDeliverable: (id: string, updates: Partial<ProjectDeliverable>) => void;
 }
 
 const DeliverableScheduleCard = ({
@@ -31,11 +34,33 @@ const DeliverableScheduleCard = ({
   onDelete,
   onAddMember,
   onUpdateTask,
+  onDeleteTask,
+  onAddTask,
+  onUpdateDeliverable,
 }: DeliverableScheduleCardProps) => {
   const [expanded, setExpanded] = useState(false);
+  const [isAddingTask, setIsAddingTask] = useState(false);
+  const [newTaskName, setNewTaskName] = useState("");
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editedName, setEditedName] = useState(deliverable.name);
+
+  const handleAddTask = () => {
+    if (newTaskName.trim()) {
+      onAddTask(deliverable.id, newTaskName.trim());
+      setNewTaskName("");
+      setIsAddingTask(false);
+    }
+  };
+
+  const handleSaveName = () => {
+    if (editedName.trim()) {
+      onUpdateDeliverable(deliverable.id, { name: editedName.trim() });
+      setIsEditingName(false);
+    }
+  };
 
   return (
-    <div className="border border-border rounded-xl bg-card overflow-hidden">
+    <div className="border border-border rounded-xl bg-card overflow-hidden transition-shadow hover:shadow-sm">
       {/* Header */}
       <div className="flex items-center gap-3 p-4">
         {/* Icon */}
@@ -43,13 +68,44 @@ const DeliverableScheduleCard = ({
           className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
           style={{ backgroundColor: (deliverable.color || 'hsl(var(--primary))') + '20' }}
         >
-          <Calendar className="w-5 h-5" style={{ color: deliverable.color || 'hsl(var(--primary))' }} />
+          {deliverable.iconUrl ? (
+            <img src={deliverable.iconUrl} alt="" className="w-5 h-5 object-contain" />
+          ) : (
+            <Calendar className="w-5 h-5" style={{ color: deliverable.color || 'hsl(var(--primary))' }} />
+          )}
         </div>
 
         {/* Name + badges */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="font-semibold text-foreground text-sm">{deliverable.name}</h4>
+            {isEditingName ? (
+              <div className="flex items-center gap-1">
+                <Input
+                  value={editedName}
+                  onChange={(e) => setEditedName(e.target.value)}
+                  className="h-7 text-sm font-semibold w-48"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleSaveName();
+                    if (e.key === "Escape") { setIsEditingName(false); setEditedName(deliverable.name); }
+                  }}
+                />
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleSaveName}>
+                  <Check className="w-3 h-3 text-green-600" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setIsEditingName(false); setEditedName(deliverable.name); }}>
+                  <X className="w-3 h-3 text-destructive" />
+                </Button>
+              </div>
+            ) : (
+              <h4
+                className="font-semibold text-foreground text-sm cursor-pointer hover:text-primary transition-colors group flex items-center gap-1"
+                onClick={() => { setIsEditingName(true); setEditedName(deliverable.name); }}
+              >
+                {deliverable.name}
+                <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity" />
+              </h4>
+            )}
             <Badge variant="secondary" className="text-[10px] h-5">
               {tasks.length} tasks
             </Badge>
@@ -63,6 +119,11 @@ const DeliverableScheduleCard = ({
               Add member
             </Button>
           </div>
+          {deliverable.description && (
+            <p className="text-xs text-muted-foreground leading-relaxed mt-1 line-clamp-2">
+              {deliverable.description}
+            </p>
+          )}
         </div>
 
         {/* Actions */}
@@ -107,27 +168,23 @@ const DeliverableScheduleCard = ({
         </div>
       </div>
 
-      {/* Description */}
-      {deliverable.description && (
-        <p className="px-4 pb-3 text-xs text-muted-foreground leading-relaxed">
-          {deliverable.description}
-        </p>
-      )}
-
       {/* Expanded: Tasks with date fields */}
-      {expanded && tasks.length > 0 && (
+      {expanded && (
         <div className="border-t border-border bg-muted/30">
-          <div className="p-4 space-y-3">
+          <div className="p-4 space-y-2">
             {tasks.map((task) => (
               <div
                 key={task.id}
-                className="bg-card border border-border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-3"
+                className="bg-card border border-border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-3 group"
               >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{task.name}</p>
-                  {task.description && (
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{task.description}</p>
-                  )}
+                <div className="flex-1 min-w-0 flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{task.name}</p>
+                    {task.description && (
+                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{task.description}</p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -149,9 +206,71 @@ const DeliverableScheduleCard = ({
                       className="h-8 text-xs w-[130px]"
                     />
                   </div>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive/60 hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Remove Task</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Remove "{task.name}" from this deliverable?
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          onClick={() => onDeleteTask(task.id)}
+                        >
+                          Remove
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </div>
             ))}
+
+            {/* Add new task */}
+            {isAddingTask ? (
+              <div className="flex items-center gap-2 bg-card border border-dashed border-primary/40 rounded-lg p-3">
+                <Bot className="w-4 h-4 text-primary shrink-0" />
+                <Input
+                  value={newTaskName}
+                  onChange={(e) => setNewTaskName(e.target.value)}
+                  placeholder="Task name..."
+                  className="h-8 text-sm flex-1"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleAddTask();
+                    if (e.key === "Escape") { setIsAddingTask(false); setNewTaskName(""); }
+                  }}
+                />
+                <Button size="sm" className="h-8 gap-1" onClick={handleAddTask} disabled={!newTaskName.trim()}>
+                  <Check className="w-3 h-3" /> Add
+                </Button>
+                <Button size="sm" variant="ghost" className="h-8" onClick={() => { setIsAddingTask(false); setNewTaskName(""); }}>
+                  <X className="w-3 h-3" />
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full h-8 text-xs text-primary hover:text-primary/80 gap-1 border border-dashed border-border hover:border-primary/40"
+                onClick={() => setIsAddingTask(true)}
+              >
+                <Plus className="w-3 h-3" />
+                Add Task
+              </Button>
+            )}
           </div>
         </div>
       )}
