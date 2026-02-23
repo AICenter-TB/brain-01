@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +24,7 @@ const Step1BasicInfo = () => {
   const store = useNewProjectSetupStore();
   const { clients, isLoading: clientsLoading, refreshClients } = useClients();
   const { sectors, isLoading: sectorsLoading } = useSectors();
+  const briefingInputRef = useRef<HTMLInputElement>(null);
 
   const [isCreatingClient, setIsCreatingClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
@@ -199,7 +200,33 @@ const Step1BasicInfo = () => {
                 className="min-h-[100px] resize-y text-sm"
               />
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" className="h-8 text-xs">
+                <input
+                  ref={briefingInputRef}
+                  type="file"
+                  accept=".pdf,.ppt,.pptx,.doc,.docx,.txt"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    // For now, extract text and set as description
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      const text = reader.result as string;
+                      if (text) {
+                        store.setDescription(text.slice(0, 5000));
+                        toast.success("Briefing content loaded into description!");
+                      }
+                    };
+                    reader.readAsText(file);
+                    e.target.value = '';
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={() => briefingInputRef.current?.click()}
+                >
                   <Upload className="w-3 h-3 mr-1.5" />
                   Upload Briefing
                 </Button>

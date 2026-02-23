@@ -35,7 +35,7 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick }: NewProj
       </div>
 
       {/* Desktop stepper */}
-      <div className="hidden md:flex items-center justify-center gap-0">
+      <div className="hidden md:flex items-center justify-start gap-0">
         {STEPS.map((step, index) => {
           const isActive = step.number === currentStep;
           const isCompleted = completedSteps.includes(step.number);
