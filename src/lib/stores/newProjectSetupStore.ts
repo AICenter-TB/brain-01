@@ -1,0 +1,244 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+// ========== Types ==========
+
+export interface ProjectDeliverable {
+  id: string; // local instance ID
+  templateCategoryId: string; // stage_categories.id
+  methodologyId: string;
+  name: string;
+  description?: string;
+  color?: string;
+  icon?: string;
+  iconUrl?: string;
+}
+
+export interface ProjectTask {
+  id: string; // local instance ID
+  templateStageId?: string; // stages.id (null for custom)
+  templateAgentId: string; // agents.id
+  deliverableId: string; // local deliverable ID
+  name: string;
+  description?: string;
+  isPlus: boolean;
+  isExternal: boolean; // imported from another deliverable/methodology
+  order: number;
+  assigneeId: string | null;
+  startDate: string | null; // ISO date
+  endDate: string | null; // ISO date
+  color?: string;
+  icon?: string;
+}
+
+export interface TeamMember {
+  id: string;
+  profileId?: string; // profiles.id if from directory
+  name: string;
+  email: string;
+  role: string; // Admin, Project Manager / PO, Especialista, C-Level, Designer
+  avatarUrl?: string;
+}
+
+export interface UploadedDoc {
+  id: string;
+  name: string;
+  fileType: string;
+  fileSize: number;
+  filePath: string;
+  uploadedAt: string; // ISO date
+}
+
+export interface SimilarProject {
+  id: string;
+  name: string;
+  description?: string;
+  client?: string;
+  sector?: string;
+  selected: boolean;
+}
+
+export type ProjectStatus = 'draft' | 'active';
+
+// ========== Store Interface ==========
+
+interface NewProjectSetupStore {
+  // Step 1 - Identity
+  clientId: string | null;
+  clientName: string | null;
+  projectName: string;
+  sectorId: string | null;
+  sectorName: string | null;
+  description: string;
+
+  // Step 1 - Structure
+  selectedMethodologyIds: string[];
+  projectDeliverables: ProjectDeliverable[];
+  projectTasks: ProjectTask[];
+
+  // Step 1 - Documents
+  uploadedDocuments: UploadedDoc[];
+
+  // AI
+  similarProjects: SimilarProject[];
+
+  // Step 2 - Team
+  teamMembers: TeamMember[];
+
+  // Lifecycle
+  status: ProjectStatus;
+
+  // ========== Actions ==========
+
+  // Identity
+  setClientId: (id: string | null, name?: string | null) => void;
+  setProjectName: (name: string) => void;
+  setSectorId: (id: string | null, name?: string | null) => void;
+  setDescription: (desc: string) => void;
+
+  // Methodologies
+  toggleMethodology: (id: string) => void;
+  setSelectedMethodologyIds: (ids: string[]) => void;
+
+  // Deliverables
+  addDeliverable: (d: ProjectDeliverable) => void;
+  removeDeliverable: (id: string) => void;
+  setProjectDeliverables: (ds: ProjectDeliverable[]) => void;
+
+  // Tasks
+  addTask: (t: ProjectTask) => void;
+  removeTask: (id: string) => void;
+  updateTask: (id: string, updates: Partial<ProjectTask>) => void;
+  setProjectTasks: (ts: ProjectTask[]) => void;
+
+  // Documents
+  addDocument: (doc: UploadedDoc) => void;
+  removeDocument: (id: string) => void;
+
+  // Similar Projects
+  setSimilarProjects: (projects: SimilarProject[]) => void;
+  toggleSimilarProject: (id: string) => void;
+
+  // Team
+  addTeamMember: (member: TeamMember) => void;
+  removeTeamMember: (id: string) => void;
+  updateTeamMember: (id: string, updates: Partial<TeamMember>) => void;
+  setTeamMembers: (members: TeamMember[]) => void;
+
+  // Lifecycle
+  setStatus: (status: ProjectStatus) => void;
+
+  // Reset
+  reset: () => void;
+}
+
+const initialState = {
+  clientId: null as string | null,
+  clientName: null as string | null,
+  projectName: '',
+  sectorId: null as string | null,
+  sectorName: null as string | null,
+  description: '',
+  selectedMethodologyIds: [] as string[],
+  projectDeliverables: [] as ProjectDeliverable[],
+  projectTasks: [] as ProjectTask[],
+  uploadedDocuments: [] as UploadedDoc[],
+  similarProjects: [] as SimilarProject[],
+  teamMembers: [] as TeamMember[],
+  status: 'draft' as ProjectStatus,
+};
+
+export const useNewProjectSetupStore = create<NewProjectSetupStore>()(
+  persist(
+    (set, get) => ({
+      ...initialState,
+
+      // Identity
+      setClientId: (id, name) => set({ clientId: id, clientName: name ?? null }),
+      setProjectName: (name) => set({ projectName: name }),
+      setSectorId: (id, name) => set({ sectorId: id, sectorName: name ?? null }),
+      setDescription: (desc) => set({ description: desc }),
+
+      // Methodologies
+      toggleMethodology: (id) => set((state) => {
+        const exists = state.selectedMethodologyIds.includes(id);
+        if (exists) {
+          // Remove methodology and its deliverables/tasks
+          const delivIdsToRemove = state.projectDeliverables
+            .filter(d => d.methodologyId === id)
+            .map(d => d.id);
+          return {
+            selectedMethodologyIds: state.selectedMethodologyIds.filter(m => m !== id),
+            projectDeliverables: state.projectDeliverables.filter(d => d.methodologyId !== id),
+            projectTasks: state.projectTasks.filter(t => !delivIdsToRemove.includes(t.deliverableId)),
+          };
+        }
+        return { selectedMethodologyIds: [...state.selectedMethodologyIds, id] };
+      }),
+      setSelectedMethodologyIds: (ids) => set({ selectedMethodologyIds: ids }),
+
+      // Deliverables
+      addDeliverable: (d) => set((state) => ({
+        projectDeliverables: [...state.projectDeliverables, d],
+      })),
+      removeDeliverable: (id) => set((state) => ({
+        projectDeliverables: state.projectDeliverables.filter(d => d.id !== id),
+        projectTasks: state.projectTasks.filter(t => t.deliverableId !== id),
+      })),
+      setProjectDeliverables: (ds) => set({ projectDeliverables: ds }),
+
+      // Tasks
+      addTask: (t) => set((state) => ({
+        projectTasks: [...state.projectTasks, t],
+      })),
+      removeTask: (id) => set((state) => ({
+        projectTasks: state.projectTasks.filter(t => t.id !== id),
+      })),
+      updateTask: (id, updates) => set((state) => ({
+        projectTasks: state.projectTasks.map(t =>
+          t.id === id ? { ...t, ...updates } : t
+        ),
+      })),
+      setProjectTasks: (ts) => set({ projectTasks: ts }),
+
+      // Documents
+      addDocument: (doc) => set((state) => ({
+        uploadedDocuments: [...state.uploadedDocuments, doc],
+      })),
+      removeDocument: (id) => set((state) => ({
+        uploadedDocuments: state.uploadedDocuments.filter(d => d.id !== id),
+      })),
+
+      // Similar Projects
+      setSimilarProjects: (projects) => set({ similarProjects: projects }),
+      toggleSimilarProject: (id) => set((state) => ({
+        similarProjects: state.similarProjects.map(p =>
+          p.id === id ? { ...p, selected: !p.selected } : p
+        ),
+      })),
+
+      // Team
+      addTeamMember: (member) => set((state) => ({
+        teamMembers: [...state.teamMembers, member],
+      })),
+      removeTeamMember: (id) => set((state) => ({
+        teamMembers: state.teamMembers.filter(m => m.id !== id),
+      })),
+      updateTeamMember: (id, updates) => set((state) => ({
+        teamMembers: state.teamMembers.map(m =>
+          m.id === id ? { ...m, ...updates } : m
+        ),
+      })),
+      setTeamMembers: (members) => set({ teamMembers: members }),
+
+      // Lifecycle
+      setStatus: (status) => set({ status }),
+
+      // Reset
+      reset: () => set(initialState),
+    }),
+    {
+      name: 'new-project-setup-storage',
+    }
+  )
+);
