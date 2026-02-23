@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,9 +6,10 @@ import { Separator } from "@/components/ui/separator";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { supabase } from "@/integrations/supabase/client";
 import GanttChart from "./GanttChart";
+import { jsPDF } from "jspdf";
 import {
   CheckCircle, AlertTriangle, Rocket, Building2, Layers, Package, Bot, Users,
-  FileText, FolderOpen, Calendar, Network, BarChart3
+  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +77,27 @@ interface Step3DefinitionProps {
   isSubmitting: boolean;
 }
 
+// Sanitize text for PDF (Helvetica doesn't support special chars)
+function sanitizeForPdf(text: string): string {
+  return text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2013/g, '-')
+    .replace(/\u2014/g, '--')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[^\x00-\x7F]/g, (ch) => {
+      // Keep common Latin chars
+      const map: Record<string, string> = {
+        'á': 'a', 'à': 'a', 'ã': 'a', 'â': 'a', 'é': 'e', 'ê': 'e', 'í': 'i',
+        'ó': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ü': 'u', 'ç': 'c',
+        'Á': 'A', 'À': 'A', 'Ã': 'A', 'Â': 'A', 'É': 'E', 'Ê': 'E', 'Í': 'I',
+        'Ó': 'O', 'Ô': 'O', 'Õ': 'O', 'Ú': 'U', 'Ü': 'U', 'Ç': 'C',
+      };
+      return map[ch] || '?';
+    });
+}
+
 const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps) => {
   const store = useNewProjectSetupStore();
   const warnings = getProjectSetupWarnings(store);
@@ -114,6 +136,183 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
     tasks: store.projectTasks.filter(t => t.deliverableId === d.id && !t.isPlus),
     plusTasks: store.projectTasks.filter(t => t.deliverableId === d.id && t.isPlus),
   }));
+
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleExportPdf = useCallback(async () => {
+    setIsExportingPdf(true);
+    try {
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 20;
+      const contentWidth = pageWidth - margin * 2;
+      let y = 20;
+
+      const checkPage = (needed: number) => {
+        if (y + needed > 270) {
+          doc.addPage();
+          y = 20;
+        }
+      };
+
+      const s = sanitizeForPdf;
+
+      // Title
+      doc.setFontSize(22);
+      doc.setFont('helvetica', 'bold');
+      doc.text(s(store.projectName || 'Project Summary'), margin, y);
+      y += 10;
+
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(120);
+      doc.text(`Generated on ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, margin, y);
+      doc.setTextColor(0);
+      y += 10;
+
+      // Line separator
+      doc.setDrawColor(200);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 8;
+
+      // Identity
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Project Identity', margin, y);
+      y += 7;
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Client: ${s(store.clientName || '-')}`, margin, y); y += 5;
+      doc.text(`Sector: ${s(store.sectorName || '-')}`, margin, y); y += 5;
+      doc.text(`Status: ${store.status}`, margin, y); y += 8;
+
+      // Description
+      if (store.description) {
+        checkPage(30);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Description', margin, y); y += 7;
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        const descLines = doc.splitTextToSize(s(store.description), contentWidth);
+        descLines.forEach((line: string) => {
+          checkPage(6);
+          doc.text(line, margin, y); y += 5;
+        });
+        y += 5;
+      }
+
+      // Documents
+      if (store.uploadedDocuments.length > 0) {
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Uploaded Documents', margin, y); y += 7;
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        store.uploadedDocuments.forEach(d => {
+          checkPage(6);
+          doc.text(`- ${s(d.name)}`, margin, y); y += 5;
+        });
+        y += 5;
+      }
+
+      // Methodologies
+      if (store.selectedMethodologyIds.length > 0) {
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Methodologies', margin, y); y += 7;
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        store.selectedMethodologyIds.forEach(id => {
+          checkPage(6);
+          doc.text(`- ${s(methodologyNames[id] || id)}`, margin, y); y += 5;
+        });
+        y += 5;
+      }
+
+      // Deliverables & Tasks
+      if (store.projectDeliverables.length > 0) {
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Deliverables & Tasks', margin, y); y += 7;
+
+        tasksByDeliverable.forEach(group => {
+          if (group.tasks.length === 0 && group.plusTasks.length === 0) return;
+          checkPage(12);
+          doc.setFontSize(11);
+          doc.setFont('helvetica', 'bold');
+          doc.text(s(group.deliverable.name), margin, y); y += 6;
+
+          doc.setFontSize(10);
+          doc.setFont('helvetica', 'normal');
+          group.tasks.forEach(t => {
+            checkPage(6);
+            doc.text(`  - ${s(t.name)}`, margin, y); y += 5;
+          });
+          group.plusTasks.forEach(t => {
+            checkPage(6);
+            doc.text(`  + [Plus] ${s(t.name)}`, margin, y); y += 5;
+          });
+          y += 3;
+        });
+        y += 3;
+      }
+
+      // Team Members
+      if (store.teamMembers.length > 0) {
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Team Members (${store.teamMembers.length})`, margin, y); y += 7;
+
+        // Table header
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'bold');
+        doc.setFillColor(240, 240, 240);
+        doc.rect(margin, y - 4, contentWidth, 7, 'F');
+        doc.text('Name', margin + 2, y);
+        doc.text('Email', margin + 55, y);
+        doc.text('Role', margin + 120, y);
+        y += 6;
+
+        doc.setFont('helvetica', 'normal');
+        store.teamMembers.forEach(m => {
+          checkPage(6);
+          doc.text(s(m.name), margin + 2, y);
+          doc.text(s(m.email), margin + 55, y);
+          doc.text(s(m.role), margin + 120, y);
+          y += 5;
+        });
+        y += 5;
+      }
+
+      // Warnings
+      if (warnings.length > 0) {
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Setup Warnings', margin, y); y += 7;
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        warnings.forEach(w => {
+          checkPage(6);
+          const prefix = w.severity === 'error' ? '[ERROR]' : '[WARNING]';
+          doc.text(`${prefix} ${s(w.message)}`, margin, y); y += 5;
+        });
+      }
+
+      // Save
+      const fileName = `${(store.projectName || 'project').replace(/[^a-zA-Z0-9]/g, '_')}_summary.pdf`;
+      doc.save(fileName);
+    } catch (err) {
+      console.error('Error exporting PDF:', err);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }, [store, methodologyNames, tasksByDeliverable, warnings]);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -485,13 +684,32 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
         </Card>
       )}
 
-      {/* Start Project Button */}
-      <div className="flex justify-center pt-2 pb-4">
+      {/* Action Buttons */}
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 pb-4">
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={handleExportPdf}
+          disabled={isExportingPdf}
+          className="h-14 px-8 text-base font-semibold gap-2 w-full max-w-md sm:w-auto"
+        >
+          {isExportingPdf ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Exporting...
+            </>
+          ) : (
+            <>
+              <Download className="w-5 h-5" />
+              Export PDF
+            </>
+          )}
+        </Button>
         <Button
           size="lg"
           disabled={!canStart || isSubmitting}
           onClick={onStartProject}
-          className="px-12 h-14 text-base font-semibold gap-2 w-full max-w-md"
+          className="px-12 h-14 text-base font-semibold gap-2 w-full max-w-md sm:w-auto"
         >
           {isSubmitting ? (
             <>

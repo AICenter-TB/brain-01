@@ -86,6 +86,54 @@ const Step1BasicInfo = () => {
       if (data.basicInfo.nomeProjeto) store.setProjectName(data.basicInfo.nomeProjeto);
       if (data.basicInfo.descricao) store.setDescription(data.basicInfo.descricao);
     }
+
+    // Preencher estrutura (metodologias, deliverables, tasks)
+    if (data.structure) {
+      // Selecionar metodologias
+      if (data.structure.methodologyIds?.length > 0) {
+        store.setSelectedMethodologyIds(data.structure.methodologyIds);
+      }
+
+      // Adicionar deliverables
+      if (data.structure.deliverables?.length > 0) {
+        const newDeliverables = data.structure.deliverables.map(d => ({
+          id: crypto.randomUUID(),
+          templateCategoryId: d.templateCategoryId,
+          methodologyId: d.methodologyId,
+          name: d.name,
+          description: d.description,
+          color: d.color,
+          icon: d.icon,
+          iconUrl: d.iconUrl,
+        }));
+        store.setProjectDeliverables(newDeliverables);
+
+        // Adicionar tasks vinculadas aos deliverables
+        if (data.structure.tasks?.length > 0) {
+          const newTasks = data.structure.tasks.map(t => {
+            // Encontrar o deliverable local pelo templateCategoryId
+            const deliv = newDeliverables.find(d => d.templateCategoryId === t.templateCategoryId);
+            return {
+              id: crypto.randomUUID(),
+              templateStageId: t.templateStageId,
+              templateAgentId: t.templateAgentId,
+              deliverableId: deliv?.id || '',
+              name: t.name,
+              description: t.description,
+              isPlus: t.isPlus,
+              isExternal: false,
+              order: t.orderIndex,
+              assigneeId: null,
+              startDate: null,
+              endDate: null,
+              color: t.color,
+              icon: t.icon,
+            };
+          }).filter(t => t.deliverableId); // Só tasks com deliverable válido
+          store.setProjectTasks(newTasks);
+        }
+      }
+    }
   };
 
   const handleClearAllData = () => {
@@ -376,35 +424,41 @@ const Step1BasicInfo = () => {
           </CardContent>
         </Card>
 
-        {/* 3b. Deliverables (from selected methodologies) */}
-        {store.selectedMethodologyIds.length > 0 && (
-          <Card className="border-border/60">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Package className="w-4 h-4 text-primary" />
-                Deliverables
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DeliverableSelector />
-            </CardContent>
-          </Card>
-        )}
+        {/* 3b. Deliverables */}
+        <Card className="border-border/60">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Package className="w-4 h-4 text-primary" />
+              Deliverables
+              {store.selectedMethodologyIds.length === 0 && (
+                <span className="text-xs font-normal text-muted-foreground ml-1">
+                  (select a methodology first)
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DeliverableSelector />
+          </CardContent>
+        </Card>
 
-        {/* 3c. Tasks (from selected deliverables) */}
-        {store.projectDeliverables.length > 0 && (
-          <Card className="border-border/60">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Bot className="w-4 h-4 text-primary" />
-                Tasks
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <TaskSelector />
-            </CardContent>
-          </Card>
-        )}
+        {/* 3c. Tasks */}
+        <Card className="border-border/60">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Bot className="w-4 h-4 text-primary" />
+              Tasks
+              {store.projectDeliverables.length === 0 && (
+                <span className="text-xs font-normal text-muted-foreground ml-1">
+                  (select deliverables first)
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TaskSelector />
+          </CardContent>
+        </Card>
 
         {/* ═══════════════════════════════════════════ */}
         {/* SECTION 4: Standalone Items */}
