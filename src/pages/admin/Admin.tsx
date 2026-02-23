@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Pencil, Trash2, Plus } from 'lucide-react';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { AgentsManagement } from '@/components/ai-center/AgentsManagement';
 import { MethodologiesView } from '@/components/ai-center/MethodologiesView';
 import { entityApi } from '@/lib/secureClient';
@@ -371,8 +372,7 @@ export default function Admin() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Name</TableHead>
+                        <TableHead>User</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead>Created At</TableHead>
                         <TableHead>Actions</TableHead>
@@ -380,20 +380,37 @@ export default function Admin() {
                     </TableHeader>
                     <TableBody>
                       {loadingUsers ? <TableRow>
-                          <TableCell colSpan={5} className="text-center">
+                          <TableCell colSpan={4} className="text-center">
                             Loading...
                           </TableCell>
                         </TableRow> : filteredUsers?.length === 0 ? <TableRow>
-                          <TableCell colSpan={5} className="text-center">
+                          <TableCell colSpan={4} className="text-center">
                             No users found
                           </TableCell>
                         </TableRow> : filteredUsers?.map(user => <TableRow key={user.id}>
-                            <TableCell>{user.email}</TableCell>
-                            <TableCell>{user.display_name || '-'}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-3">
+                                <Avatar className="h-9 w-9 border border-border shrink-0">
+                                  <AvatarImage src={user.foto_perfil || undefined} alt={user.display_name || ''} />
+                                  <AvatarFallback className="text-xs font-bold bg-muted text-muted-foreground">
+                                    {(user.display_name || user.email || '?').split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <div className="font-medium truncate">{user.display_name || 'No name'}</div>
+                                  <div className="text-sm text-muted-foreground truncate">{user.email}</div>
+                                </div>
+                              </div>
+                            </TableCell>
                             <TableCell>
                               <Badge variant="outline">{user.user_role}</Badge>
                             </TableCell>
-                            <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
+                            <TableCell>
+                              {(() => {
+                                const d = user.created_at ? new Date(user.created_at) : null;
+                                return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString() : '-';
+                              })()}
+                            </TableCell>
                             <TableCell>
                               <div className="flex gap-2">
                                 <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)}>
@@ -407,15 +424,15 @@ export default function Admin() {
                                   </AlertDialogTrigger>
                                   <AlertDialogContent>
                                     <AlertDialogHeader>
-                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                      <AlertDialogTitle>Tem certeza?</AlertDialogTitle>
                                       <AlertDialogDescription>
-                                        This will permanently delete the user account.
+                                        Esta ação irá deletar permanentemente a conta do usuário.
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                       <AlertDialogAction onClick={() => handleDeleteUser(user.id)}>
-                                        Delete
+                                        Deletar
                                       </AlertDialogAction>
                                     </AlertDialogFooter>
                                   </AlertDialogContent>
