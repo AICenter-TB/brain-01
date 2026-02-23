@@ -1,23 +1,24 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { useClients } from "@/hooks/useClients";
 import { useSectors } from "@/hooks/useSectors";
 import { clientService } from "@/lib/services/clientService";
 import {
-  Building2, FileText, Layers, Package, Bot, Upload, Sparkles, Plus, Loader2
+  Building2, FileText, Layers, Package, Bot, Upload, Sparkles, Plus, X, File
 } from "lucide-react";
 import MethodologySelector from "./MethodologySelector";
 import DeliverableSelector from "./DeliverableSelector";
 import TaskSelector from "./TaskSelector";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import { toast } from "sonner";
+import { format } from "date-fns";
 
 const Step1BasicInfo = () => {
   const store = useNewProjectSetupStore();
@@ -41,40 +42,83 @@ const Step1BasicInfo = () => {
     }
   };
 
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    Array.from(files).forEach(file => {
+      const allowedTypes = [
+        'application/pdf',
+        'text/plain',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ];
+      if (!allowedTypes.includes(file.type)) {
+        toast.error(`File type not supported: ${file.name}`);
+        return;
+      }
+      store.addDocument({
+        id: crypto.randomUUID(),
+        name: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        filePath: '',
+        uploadedAt: new Date().toISOString(),
+      });
+    });
+
+    e.target.value = '';
+  };
+
+  const getFileExtension = (name: string) => {
+    const ext = name.split('.').pop()?.toUpperCase() || '';
+    return ext;
+  };
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
       {/* Left column - Main form */}
       <div className="space-y-6">
-        {/* Basic Info Card */}
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-primary" />
-              Basic Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Client */}
-            <div className="space-y-2">
-              <Label htmlFor="client">Client *</Label>
-              {isCreatingClient ? (
-                <div className="flex gap-2">
-                  <Input
-                    value={newClientName}
-                    onChange={e => setNewClientName(e.target.value)}
-                    placeholder="New client name..."
-                    autoFocus
-                    onKeyDown={e => e.key === 'Enter' && handleCreateClient()}
-                  />
-                  <Button size="sm" onClick={handleCreateClient} disabled={!newClientName.trim()}>
-                    Save
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setIsCreatingClient(false)}>
-                    Cancel
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
+        {/* Header */}
+        <div>
+          <h2 className="text-xl font-bold text-foreground">Create New Project</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            First, define the core identity of the project and choose framework the scope of the project in more detail.
+          </p>
+        </div>
+
+        {/* Basic Info + Description — side by side */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Basic Info Card */}
+          <Card className="border-border/60">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-primary" />
+                Basic Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {/* Client */}
+              <div className="space-y-1.5">
+                <Label htmlFor="client" className="text-xs">Client *</Label>
+                {isCreatingClient ? (
+                  <div className="flex gap-2">
+                    <Input
+                      value={newClientName}
+                      onChange={e => setNewClientName(e.target.value)}
+                      placeholder="New client name..."
+                      autoFocus
+                      className="h-9 text-sm"
+                      onKeyDown={e => e.key === 'Enter' && handleCreateClient()}
+                    />
+                    <Button size="sm" onClick={handleCreateClient} disabled={!newClientName.trim()}>
+                      Save
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setIsCreatingClient(false)}>
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
                   <Select
                     value={store.clientId || ""}
                     onValueChange={(val) => {
@@ -86,7 +130,7 @@ const Step1BasicInfo = () => {
                       store.setClientId(val, client?.name || null);
                     }}
                   >
-                    <SelectTrigger id="client" className="flex-1">
+                    <SelectTrigger id="client" className="h-9 text-sm">
                       <SelectValue placeholder={clientsLoading ? "Loading..." : "Select a client"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -101,80 +145,142 @@ const Step1BasicInfo = () => {
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            {/* Project Name */}
-            <div className="space-y-2">
-              <Label htmlFor="projectName">Project Name *</Label>
-              <Input
-                id="projectName"
-                value={store.projectName}
-                onChange={e => store.setProjectName(e.target.value)}
-                placeholder="Enter the project name"
+              {/* Project Name */}
+              <div className="space-y-1.5">
+                <Label htmlFor="projectName" className="text-xs">Project Name *</Label>
+                <Input
+                  id="projectName"
+                  value={store.projectName}
+                  onChange={e => store.setProjectName(e.target.value)}
+                  placeholder="Enter the project name"
+                  className="h-9 text-sm"
+                />
+              </div>
+
+              {/* Sector/Industry */}
+              <div className="space-y-1.5">
+                <Label htmlFor="sector" className="text-xs">Sector / Industry *</Label>
+                <Select
+                  value={store.sectorId || ""}
+                  onValueChange={(val) => {
+                    const sector = sectors.find(s => s.id === val);
+                    store.setSectorId(val, sector?.name || null);
+                  }}
+                >
+                  <SelectTrigger id="sector" className="h-9 text-sm">
+                    <SelectValue placeholder={sectorsLoading ? "Loading..." : "Select a sector"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sectors.map(s => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Project Description Card */}
+          <Card className="border-border/60">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText className="w-4 h-4 text-primary" />
+                Project Description
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Textarea
+                value={store.description}
+                onChange={e => store.setDescription(e.target.value)}
+                placeholder="Describe the project scope, objectives, and context..."
+                className="min-h-[100px] resize-y text-sm"
               />
-            </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" className="h-8 text-xs">
+                  <Upload className="w-3 h-3 mr-1.5" />
+                  Upload Briefing
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  disabled={!store.description.trim()}
+                >
+                  <Sparkles className="w-3 h-3 mr-1.5" />
+                  Refine with AI
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-            {/* Sector/Industry */}
-            <div className="space-y-2">
-              <Label htmlFor="sector">Sector / Industry *</Label>
-              <Select
-                value={store.sectorId || ""}
-                onValueChange={(val) => {
-                  const sector = sectors.find(s => s.id === val);
-                  store.setSectorId(val, sector?.name || null);
-                }}
-              >
-                <SelectTrigger id="sector">
-                  <SelectValue placeholder={sectorsLoading ? "Loading..." : "Select a sector"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {sectors.map(s => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Project Description Card */}
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <FileText className="w-5 h-5 text-primary" />
-              Project Description
+        {/* Upload Documents */}
+        <Card className="border-border/60">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Upload className="w-4 h-4 text-primary" />
+              Upload Documents
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Textarea
-              value={store.description}
-              onChange={e => store.setDescription(e.target.value)}
-              placeholder="Describe the project scope, objectives, and context..."
-              className="min-h-[120px] resize-y"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled>
-                <Upload className="w-3.5 h-3.5 mr-1.5" />
-                Upload Briefing
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!store.description.trim()}
-              >
-                <Sparkles className="w-3.5 h-3.5 mr-1.5" />
-                Refine with AI
-              </Button>
-            </div>
+            {/* Upload area */}
+            <label className="flex items-center justify-center gap-2 border-2 border-dashed border-border rounded-lg py-6 cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors">
+              <input
+                type="file"
+                multiple
+                accept=".pdf,.txt,.doc,.docx"
+                onChange={handleFileUpload}
+                className="sr-only"
+              />
+              <Upload className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">
+                Drop files here or <span className="text-primary font-medium">browse</span>
+              </span>
+            </label>
+
+            {/* Uploaded documents list */}
+            {store.uploadedDocuments.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-2">
+                  Uploaded Documents ({store.uploadedDocuments.length})
+                </p>
+                <div className="space-y-1.5">
+                  {store.uploadedDocuments.map(doc => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center gap-3 px-3 py-2 bg-muted/50 rounded-lg group"
+                    >
+                      <File className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span className="text-sm text-foreground truncate flex-1">{doc.name}</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {format(new Date(doc.uploadedAt), 'dd/MM/yyyy')}
+                      </span>
+                      <Badge variant="secondary" className="text-[10px] h-5 uppercase">
+                        {getFileExtension(doc.name)}
+                      </Badge>
+                      <button
+                        type="button"
+                        onClick={() => store.removeDocument(doc.id)}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:text-destructive"
+                        aria-label="Remove document"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
         {/* Select Methodology */}
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Layers className="w-5 h-5 text-primary" />
+          <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <Layers className="w-4 h-4 text-primary" />
             Select Methodology
           </h3>
           <MethodologySelector />
@@ -183,8 +289,8 @@ const Step1BasicInfo = () => {
         {/* Deliverables */}
         {store.selectedMethodologyIds.length > 0 && (
           <div className="space-y-3">
-            <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-              <Package className="w-5 h-5 text-primary" />
+            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Package className="w-4 h-4 text-primary" />
               Deliverables
             </h3>
             <DeliverableSelector />
@@ -194,8 +300,8 @@ const Step1BasicInfo = () => {
         {/* Tasks */}
         {store.projectDeliverables.length > 0 && (
           <div className="space-y-3">
-            <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-              <Bot className="w-5 h-5 text-primary" />
+            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Bot className="w-4 h-4 text-primary" />
               Tasks Select
             </h3>
             <TaskSelector />
