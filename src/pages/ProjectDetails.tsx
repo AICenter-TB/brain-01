@@ -326,40 +326,33 @@ export default function ProjectDetails() {
       <SelectPMPOModal open={showPMPOModal} onClose={() => { setShowPMPOModal(false); refetch(); }}
         projectId={id!} currentPMPO={project?.pm_po_id} />
 
-      <main className="w-full max-w-7xl mx-auto px-4 py-6 space-y-6">
+      <main className="w-full max-w-7xl mx-auto px-4 py-6 space-y-4">
         <PageBreadcrumb items={[{ label: "Projects", href: "/projects" }, { label: project.nome }]} />
 
-        {/* Top buttons */}
-        <div className="flex items-center justify-end gap-2">
-          <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-2">
-            <KanbanIcon className="h-4 w-4" /> Kanban
-          </Button>
-          <Button onClick={() => navigate(`/projects/${id}/messages`)} variant="outline" size="sm" className="gap-2">
-            <MessageSquare className="h-4 w-4" /> Messages
-          </Button>
-          <Button onClick={() => navigate(`/projects/${id}/mindmap`)} size="sm" className="gap-2">
-            <Brain className="h-4 w-4" /> Open Mind Map
-          </Button>
-        </div>
-
-        {isReadOnly && (
-          <Alert className="border-amber-200 bg-amber-50">
-            <AlertCircle className="h-4 w-4 text-amber-600" />
-            <AlertDescription className="text-amber-800">
-              Visualização somente leitura.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {/* ─── HEADER ─── */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold text-foreground">{project.nome}</h1>
-            <Badge className="bg-green-100 text-green-700 border-green-200">{project.status}</Badge>
+        {/* ─── HEADER + ACTION BUTTONS INLINE ─── */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-foreground">{project.nome}</h1>
+              <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px]">{project.status}</Badge>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+                <KanbanIcon className="h-3.5 w-3.5" /> Kanban
+              </Button>
+              <Button onClick={() => navigate(`/projects/${id}/messages`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+                <MessageSquare className="h-3.5 w-3.5" /> Messages
+              </Button>
+              <Button onClick={() => navigate(`/projects/${id}/mindmap`)} size="sm" className="gap-1.5 h-8 text-xs">
+                <Brain className="h-3.5 w-3.5" /> Mind Map
+              </Button>
+            </div>
           </div>
-          {project.cliente && <p className="text-lg text-muted-foreground">{project.cliente}</p>}
-          {project.tipo_projeto && <Badge className="bg-primary text-primary-foreground">{project.tipo_projeto}</Badge>}
-          {project.descricao && <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed mt-1">{project.descricao}</p>}
+          {project.cliente && <p className="text-sm text-muted-foreground">{project.cliente}</p>}
+          <div className="flex items-center gap-2">
+            {project.tipo_projeto && <Badge variant="secondary" className="text-[10px]">{project.tipo_projeto}</Badge>}
+          </div>
+          {project.descricao && <p className="text-xs text-muted-foreground max-w-3xl leading-relaxed">{project.descricao}</p>}
         </div>
 
         {/* ─── METHODOLOGY & PROGRESS ─── */}
@@ -380,36 +373,36 @@ export default function ProjectDetails() {
               });
 
               return (
-                <div key={pm.id} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="rounded-xl border-2 border-primary/30 bg-card p-5">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Methodology</p>
-                    <div className="space-y-2">
+                <div key={pm.id} className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div className="rounded-xl border-2 border-primary/30 bg-card p-4">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Methodology</p>
+                    <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        {meth.icon_url ? <img src={meth.icon_url} alt="" className="w-6 h-6" /> :
-                          <Layers className="w-5 h-5 text-primary" />}
-                        <span className="text-lg font-bold text-primary">{meth.name}</span>
+                        {meth.icon_url ? <img src={meth.icon_url} alt="" className="w-5 h-5" /> :
+                          <Layers className="w-4 h-4 text-primary" />}
+                        <span className="text-sm font-bold text-primary">{meth.name}</span>
                       </div>
-                      {meth.description && <p className="text-sm text-muted-foreground">{meth.description}</p>}
+                      {meth.description && <p className="text-xs text-muted-foreground">{meth.description}</p>}
                       {stageNames.length > 0 && (
-                        <p className="text-xs text-muted-foreground">{stageNames.join(' → ')}</p>
+                        <p className="text-[10px] text-muted-foreground">{stageNames.join(' → ')}</p>
                       )}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-card p-5">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-3">Delivery Project:</p>
-                    <div className="grid grid-cols-3 gap-4">
+                  <div className="rounded-xl border border-border bg-card p-4">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">Delivery Project:</p>
+                    <div className="grid grid-cols-3 gap-3">
                       <div className="text-center">
-                        <p className="text-lg font-bold">{methCompletedTasks.length}/{methTasks.length}</p>
-                        <p className="text-[11px] text-muted-foreground">Tasks Completed</p>
+                        <p className="text-sm font-bold">{methCompletedTasks.length}/{methTasks.length}</p>
+                        <p className="text-[10px] text-muted-foreground">Tasks Completed</p>
                       </div>
                       <div className="text-center">
-                        <p className="text-lg font-bold">{methCompletedPlus.length}/{methPlusTasks.length}</p>
-                        <p className="text-[11px] text-muted-foreground">Tasks Plus Completed</p>
+                        <p className="text-sm font-bold">{methCompletedPlus.length}/{methPlusTasks.length}</p>
+                        <p className="text-[10px] text-muted-foreground">Tasks Plus</p>
                       </div>
                       <div className="text-center">
-                        <p className="text-lg font-bold">{methCompletedDeliverables.length}/{methDeliverables.length}</p>
-                        <p className="text-[11px] text-muted-foreground">Deliverables Completed</p>
+                        <p className="text-sm font-bold">{methCompletedDeliverables.length}/{methDeliverables.length}</p>
+                        <p className="text-[10px] text-muted-foreground">Deliverables</p>
                       </div>
                     </div>
                   </div>
@@ -669,15 +662,15 @@ export default function ProjectDetails() {
           <div className="lg:col-span-1 space-y-4">
 
             {/* Chat */}
-            <div className="rounded-xl border border-border bg-card overflow-hidden flex flex-col" style={{ height: '400px' }}>
-              <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-                <Brain className="h-5 w-5 text-primary" />
+            <div className="rounded-xl border border-border bg-card overflow-hidden flex flex-col" style={{ height: '520px' }}>
+              <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
+                <Brain className="h-4 w-4 text-primary" />
                 <div>
-                  <h4 className="font-semibold text-sm">Project Assistent</h4>
-                  <p className="text-[11px] text-muted-foreground">Ask questions about this project</p>
+                  <h4 className="font-semibold text-xs">Project Assistant</h4>
+                  <p className="text-[10px] text-muted-foreground">Ask questions about this project</p>
                 </div>
               </div>
-              <div className="flex-1 min-h-0">
+              <div className="flex-1 min-h-0 p-3">
                 <ProjectChat projectData={project} />
               </div>
             </div>
