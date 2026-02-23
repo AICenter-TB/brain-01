@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { supabase } from '@/integrations/supabase/client';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -180,12 +181,20 @@ export default function AdminUsers() {
                 {filteredUsers.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>
-                      <div>
-                        <div className="font-medium">
-                          {user.display_name || 'No name'}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          {user.email}
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-9 w-9 border border-border shrink-0">
+                          <AvatarImage src={user.foto_perfil || undefined} alt={user.display_name || ''} />
+                          <AvatarFallback className="text-xs font-bold bg-muted text-muted-foreground">
+                            {(user.display_name || user.email || '?').split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <div className="font-medium truncate">
+                            {user.display_name || 'No name'}
+                          </div>
+                          <div className="text-sm text-muted-foreground truncate">
+                            {user.email}
+                          </div>
                         </div>
                       </div>
                     </TableCell>
