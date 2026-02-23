@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
-import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail } from "lucide-react";
+import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail, Sparkles, CalendarClock, Loader2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,12 +20,59 @@ import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import TeamMemberModal from "./TeamMemberModal";
 import DeliverableScheduleCard from "./DeliverableScheduleCard";
 import GanttChart from "./GanttChart";
+import { supabase } from "@/integrations/supabase/client";
 
 const Step2TeamSchedule = () => {
   const store = useNewProjectSetupStore();
   const { toast } = useToast();
   const [showMemberModal, setShowMemberModal] = useState(false);
   const [assignDeliverableId, setAssignDeliverableId] = useState<string | null>(null);
+  const [isGeneratingDates, setIsGeneratingDates] = useState(false);
+
+  // === AI Auto-fill dates ===
+  const handleAutoFillDates = async () => {
+    if (store.projectDeliverables.length === 0 || store.projectTasks.length === 0) {
+      toast({ variant: "destructive", title: "No tasks", description: "Add deliverables and tasks first." });
+      return;
+    }
+
+    setIsGeneratingDates(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-schedule-dates", {
+        body: {
+          projectName: store.projectName,
+          projectDescription: store.description,
+          deliverables: store.projectDeliverables.map(d => ({
+            id: d.id,
+            name: d.name,
+            description: d.description,
+          })),
+          tasks: store.projectTasks.map(t => ({
+            id: t.id,
+            deliverableId: t.deliverableId,
+            name: t.name,
+            description: t.description,
+          })),
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.success || !data?.taskDates) throw new Error("Invalid response");
+
+      // Apply dates to store
+      const taskDates: { taskId: string; startDate: string; endDate: string }[] = data.taskDates;
+      taskDates.forEach(({ taskId, startDate, endDate }) => {
+        store.updateTask(taskId, { startDate, endDate });
+      });
+
+      toast({ title: "Dates generated!", description: `${taskDates.length} tasks scheduled automatically by AI.` });
+    } catch (err: any) {
+      console.error("Auto-fill dates error:", err);
+      toast({ variant: "destructive", title: "Error", description: err?.message || "Failed to generate dates." });
+    } finally {
+      setIsGeneratingDates(false);
+    }
+  };
 
   // === Team handlers ===
   const handleAddTeamMember = (member: { nome: string; email: string; cargo: string }) => {
@@ -254,13 +301,40 @@ const Step2TeamSchedule = () => {
         {/* Schedule Deliverables & Tasks */}
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Package className="w-5 h-5 text-primary" />
-              Schedule Deliverables & Tasks
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Create the cronogram for the Project Deliverables & Tasks
-            </p>
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Package className="w-5 h-5 text-primary" />
+                  Schedule Deliverables & Tasks
+                </CardTitle>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Create the cronogram for the Project Deliverables & Tasks
+                </p>
+              </div>
+
+              {store.projectTasks.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                  onClick={handleAutoFillDates}
+                  disabled={isGeneratingDates}
+                >
+                  {isGeneratingDates ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <CalendarClock className="w-4 h-4" />
+                      Auto-fill Dates with AI
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {store.projectDeliverables.length === 0 ? (
