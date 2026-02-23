@@ -1,10 +1,14 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
+import { supabase } from "@/integrations/supabase/client";
+import GanttChart from "./GanttChart";
 import {
-  CheckCircle, AlertTriangle, Rocket, Building2, Layers, Package, Bot, Users, FileText
+  CheckCircle, AlertTriangle, Rocket, Building2, Layers, Package, Bot, Users,
+  FileText, FolderOpen, Calendar, Network, BarChart3
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,13 +23,8 @@ function getProjectSetupWarnings(store: {
   sectorId: string | null;
   selectedMethodologyIds: string[];
   projectDeliverables: Array<{ id: string; name: string; color?: string }>;
-  projectTasks: Array<{ id: string; deliverableId: string; isPlus: boolean }>;
-  teamMembers: Array<{ id: string }>;
-  similarProjects: Array<{ id: string; selected: boolean }>;
-  uploadedDocuments: Array<{ id: string; name: string }>;
-  clientName: string | null;
-  sectorName: string | null;
-  description: string;
+  projectTasks: Array<{ id: string; deliverableId: string; assigneeId: string | null; startDate: string | null; endDate: string | null }>;
+  teamMembers: Array<{ id: string; role: string }>;
 }): Warning[] {
   const warnings: Warning[] = [];
 
@@ -44,6 +43,31 @@ function getProjectSetupWarnings(store: {
     }
   });
 
+  // Check for tasks without assignee
+  const unassigned = store.projectTasks.filter(t => !t.assigneeId);
+  if (unassigned.length > 0) {
+    warnings.push({ message: `${unassigned.length} task(s) without assignee`, severity: 'warning' });
+  }
+
+  // Check for tasks without dates
+  const noDates = store.projectTasks.filter(t => !t.startDate || !t.endDate);
+  if (noDates.length > 0) {
+    warnings.push({ message: `${noDates.length} task(s) without schedule dates`, severity: 'warning' });
+  }
+
+  // Check for invalid date ranges
+  store.projectTasks.forEach(t => {
+    if (t.startDate && t.endDate && new Date(t.endDate) < new Date(t.startDate)) {
+      warnings.push({ message: `Task has end date before start date`, severity: 'error' });
+    }
+  });
+
+  // Check PM/PO
+  const hasPMPO = store.teamMembers.some(m => m.role === 'Project Manager / PO');
+  if (!hasPMPO && store.teamMembers.length > 0) {
+    warnings.push({ message: "No Project Manager / PO assigned", severity: 'warning' });
+  }
+
   return warnings;
 }
 
@@ -60,6 +84,37 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
 
   const selectedSimilar = store.similarProjects.filter(p => p.selected);
 
+  // Fetch methodology names
+  const [methodologyNames, setMethodologyNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (store.selectedMethodologyIds.length === 0) return;
+    const fetchNames = async () => {
+      const { data } = await supabase
+        .from('methodologies')
+        .select('id, name')
+        .in('id', store.selectedMethodologyIds);
+      if (data) {
+        const map: Record<string, string> = {};
+        data.forEach(m => { map[m.id] = m.name; });
+        setMethodologyNames(map);
+      }
+    };
+    fetchNames();
+  }, [store.selectedMethodologyIds]);
+
+  // Compute completion date
+  const allEndDates = store.projectTasks
+    .filter(t => t.endDate)
+    .map(t => new Date(t.endDate!).getTime());
+  const projectCompletionDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates)) : null;
+
+  // Group tasks by deliverable for display
+  const tasksByDeliverable = store.projectDeliverables.map(d => ({
+    deliverable: d,
+    tasks: store.projectTasks.filter(t => t.deliverableId === d.id && !t.isPlus),
+    plusTasks: store.projectTasks.filter(t => t.deliverableId === d.id && t.isPlus),
+  }));
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Status Banner */}
@@ -74,10 +129,13 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
             <>
               <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
               <h2 className="text-xl font-bold text-foreground mb-1">
-                Congratulations! Your Project is almost ready to launch
+                Congratulations!
               </h2>
               <p className="text-sm text-muted-foreground">
-                Review the summary below and click Start Project to begin.
+                Your Project is almost ready to launch.
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Review your setup, resolve any warnings, and confirm it's good to go.
               </p>
             </>
           ) : (
@@ -107,78 +165,142 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
         </CardContent>
       </Card>
 
-      {/* Preview */}
+      {/* Full Preview */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Project Summary</CardTitle>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary" />
+            Preview Project
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           {/* Identity */}
-          <div className="space-y-1">
-            <h3 className="font-semibold text-foreground">{store.projectName || "—"}</h3>
-            <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-              {store.clientName && (
-                <span className="flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5" /> {store.clientName}
-                </span>
-              )}
-              {store.sectorName && (
-                <Badge variant="secondary" className="text-xs">{store.sectorName}</Badge>
-              )}
-            </div>
-            {store.description && (
-              <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
-                {store.description}
-              </p>
-            )}
-          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Project</p>
+            <h3 className="text-lg font-bold text-foreground">{store.projectName || "—"}</h3>
 
-          <Separator />
-
-          {/* Structure */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
-                <Layers className="w-3 h-3" /> Methodologies
-              </p>
-              <p className="text-lg font-bold text-foreground">{store.selectedMethodologyIds.length}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
-                <Package className="w-3 h-3" /> Deliverables
-              </p>
-              <p className="text-lg font-bold text-foreground">{store.projectDeliverables.length}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
-                <Bot className="w-3 h-3" /> Tasks
-              </p>
-              <p className="text-lg font-bold text-foreground">{store.projectTasks.length}</p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <div>
+                <p className="text-xs text-muted-foreground">Client</p>
+                <p className="font-medium text-foreground flex items-center gap-1">
+                  <Building2 className="w-3.5 h-3.5" /> {store.clientName || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Sector / Industry</p>
+                <p className="font-medium text-foreground">{store.sectorName || "—"}</p>
+              </div>
             </div>
           </div>
 
-          {/* Deliverables list */}
+          {/* Description */}
+          {store.description && (
+            <>
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Project Description</p>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                  {store.description}
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* Upload Documents */}
+          {store.uploadedDocuments.length > 0 && (
+            <>
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                  <FolderOpen className="w-3 h-3" /> Upload Documents
+                </p>
+                <div className="space-y-1.5">
+                  {store.uploadedDocuments.map(doc => (
+                    <div key={doc.id} className="flex items-center justify-between bg-muted/50 rounded-lg px-3 py-2 text-sm">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-muted-foreground" />
+                        <span className="text-foreground">{doc.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <span>{new Date(doc.uploadedAt).toLocaleDateString('pt-BR')}</span>
+                        <Badge variant="outline" className="text-[10px] h-5">
+                          {doc.fileType?.toUpperCase() || 'FILE'}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Methodology */}
+          {store.selectedMethodologyIds.length > 0 && (
+            <>
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                  <Layers className="w-3 h-3" /> Methodology
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {store.selectedMethodologyIds.map(id => (
+                    <span key={id} className="text-sm font-semibold text-primary flex items-center gap-1">
+                      <Layers className="w-4 h-4" />
+                      {methodologyNames[id] || 'Loading...'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Deliverables */}
           {store.projectDeliverables.length > 0 && (
             <>
               <Separator />
               <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                  Deliverables & Tasks
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                  <Package className="w-3 h-3" /> Deliverables
+                </p>
+                <div className="space-y-1">
+                  {store.projectDeliverables.map(d => (
+                    <div key={d.id} className="flex items-center gap-2">
+                      <div
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: d.color || 'hsl(var(--primary))' }}
+                      />
+                      <span className="text-sm font-medium text-foreground">{d.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Tasks grouped by Deliverable */}
+          {tasksByDeliverable.some(g => g.tasks.length > 0) && (
+            <>
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                  <Bot className="w-3 h-3" /> Tasks
                 </p>
                 <div className="space-y-2">
-                  {store.projectDeliverables.map(d => {
-                    const tasks = store.projectTasks.filter(t => t.deliverableId === d.id);
+                  {tasksByDeliverable.map(group => {
+                    if (group.tasks.length === 0 && group.plusTasks.length === 0) return null;
                     return (
-                      <div key={d.id} className="flex items-start gap-2">
-                        <div
-                          className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0"
-                          style={{ backgroundColor: d.color || 'hsl(var(--primary))' }}
-                        />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{d.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {tasks.length} task{tasks.length !== 1 ? 's' : ''}
-                          </p>
+                      <div key={group.deliverable.id}>
+                        <p className="text-xs font-semibold text-foreground mb-1 flex items-center gap-1">
+                          <div
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: group.deliverable.color || 'hsl(var(--primary))' }}
+                          />
+                          {group.deliverable.name}
+                        </p>
+                        <div className="ml-4 space-y-0.5">
+                          {group.tasks.map(t => (
+                            <p key={t.id} className="text-sm text-muted-foreground">{t.name}</p>
+                          ))}
                         </div>
                       </div>
                     );
@@ -188,36 +310,80 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
             </>
           )}
 
-          {/* Team */}
-          {store.teamMembers.length > 0 && (
+          {/* Tasks Plus */}
+          {tasksByDeliverable.some(g => g.plusTasks.length > 0) && (
             <>
               <Separator />
               <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
-                  <Users className="w-3 h-3" /> Team ({store.teamMembers.length})
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                  Tasks Plus
                 </p>
-                <div className="space-y-1">
-                  {store.teamMembers.map(m => (
-                    <p key={m.id} className="text-sm text-foreground">
-                      {m.name} — <span className="text-muted-foreground">{m.role}</span>
-                    </p>
+                <div className="space-y-0.5">
+                  {tasksByDeliverable.flatMap(g => g.plusTasks).map(t => (
+                    <p key={t.id} className="text-sm text-muted-foreground">• {t.name}</p>
                   ))}
                 </div>
               </div>
             </>
           )}
 
-          {/* Documents */}
-          {store.uploadedDocuments.length > 0 && (
+          {/* Similar Projects */}
+          {selectedSimilar.length > 0 && (
             <>
               <Separator />
               <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
-                  <FileText className="w-3 h-3" /> Documents ({store.uploadedDocuments.length})
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                  Similar Projects
                 </p>
                 <div className="space-y-1">
-                  {store.uploadedDocuments.map(doc => (
-                    <p key={doc.id} className="text-sm text-muted-foreground">{doc.name}</p>
+                  {selectedSimilar.map(p => (
+                    <div key={p.id}>
+                      <p className="text-sm font-medium text-foreground">• {p.name}</p>
+                      {p.description && (
+                        <p className="text-xs text-muted-foreground ml-3">{p.description}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Team Members */}
+          {store.teamMembers.length > 0 && (
+            <>
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-1">
+                  <Users className="w-3 h-3" /> Team Members ({store.teamMembers.length})
+                </p>
+                {/* Table */}
+                <div className="hidden md:block">
+                  <div className="bg-muted/50 rounded-lg p-3 grid grid-cols-12 gap-4 text-xs font-medium text-muted-foreground border border-border">
+                    <div className="col-span-4">Name</div>
+                    <div className="col-span-4">E-mail</div>
+                    <div className="col-span-4">Role</div>
+                  </div>
+                  <div className="space-y-1 mt-1">
+                    {store.teamMembers.map(m => (
+                      <div key={m.id} className="bg-card border border-border rounded-lg p-3 grid grid-cols-12 gap-4 items-center text-sm">
+                        <div className="col-span-4 font-medium text-foreground truncate">{m.name}</div>
+                        <div className="col-span-4 text-muted-foreground truncate">{m.email}</div>
+                        <div className="col-span-4">
+                          <Badge variant="secondary" className="text-xs">{m.role}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {/* Mobile cards */}
+                <div className="md:hidden space-y-2">
+                  {store.teamMembers.map(m => (
+                    <div key={m.id} className="bg-card border border-border rounded-lg p-3 space-y-1">
+                      <p className="font-medium text-foreground text-sm">{m.name}</p>
+                      <p className="text-xs text-muted-foreground">{m.email}</p>
+                      <Badge variant="secondary" className="text-xs">{m.role}</Badge>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -226,23 +392,116 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
         </CardContent>
       </Card>
 
+      {/* Cronograma */}
+      {store.projectDeliverables.length > 0 && store.projectTasks.some(t => t.startDate && t.endDate) && (
+        <Card>
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-primary" />
+              Cronograma Project Framework
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Graphic representation of project stages
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="bg-muted/30 border border-border rounded-xl p-4 overflow-x-auto">
+              <GanttChart
+                deliverables={store.projectDeliverables}
+                tasks={store.projectTasks}
+              />
+            </div>
+
+            {/* Stages legend */}
+            {store.projectDeliverables.length > 0 && (
+              <div className="mt-4 flex items-center gap-1">
+                <Calendar className="w-4 h-4 text-muted-foreground mr-1" />
+                <span className="text-xs font-medium text-muted-foreground mr-2">Stages project</span>
+                <div className="flex flex-wrap gap-3">
+                  {store.projectDeliverables.map(d => {
+                    const dTasks = store.projectTasks.filter(t => t.deliverableId === d.id);
+                    const starts = dTasks.filter(t => t.startDate).map(t => new Date(t.startDate!));
+                    const ends = dTasks.filter(t => t.endDate).map(t => new Date(t.endDate!));
+                    const minStart = starts.length > 0 ? new Date(Math.min(...starts.map(d => d.getTime()))) : null;
+                    const maxEnd = ends.length > 0 ? new Date(Math.max(...ends.map(d => d.getTime()))) : null;
+
+                    return (
+                      <span key={d.id} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <div
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: d.color || 'hsl(var(--primary))' }}
+                        />
+                        {d.name}
+                        {minStart && maxEnd && (
+                          <span>
+                            : {minStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} a {maxEnd.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Completion date */}
+            {projectCompletionDate && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Project completion date:{" "}
+                <span className="font-medium text-foreground">
+                  {projectCompletionDate.toLocaleDateString("en-US", {
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </span>
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Network People Projects */}
+      {selectedSimilar.length > 0 && (
+        <Card>
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Network className="w-5 h-5 text-primary" />
+              Network People Projects
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              List of bakers involved in similar projects
+            </p>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground flex items-center gap-1 mb-3">
+              <Users className="w-4 h-4" />
+              Network ({selectedSimilar.length})
+            </p>
+            <div className="text-center py-4 text-xs text-muted-foreground italic">
+              Network people will be loaded from similar projects data
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Start Project Button */}
-      <div className="flex justify-center pt-2">
+      <div className="flex justify-center pt-2 pb-4">
         <Button
           size="lg"
           disabled={!canStart || isSubmitting}
           onClick={onStartProject}
-          className="px-8 h-12 text-base font-semibold gap-2"
+          className="px-12 h-14 text-base font-semibold gap-2 w-full max-w-md"
         >
           {isSubmitting ? (
             <>
-              <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
               Creating Project...
             </>
           ) : (
             <>
-              <Rocket className="w-5 h-5" />
               Start Project
+              <Rocket className="w-5 h-5" />
             </>
           )}
         </Button>

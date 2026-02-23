@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
+import { saveNewProject } from "@/lib/services/newProjectService";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import NewProjectStepper from "@/components/project-setup/NewProjectStepper";
 import Step1BasicInfo from "@/components/project-setup/Step1BasicInfo";
@@ -14,6 +16,7 @@ const ProjectSetup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const store = useNewProjectSetupStore();
+  const { user } = useSecureAuth();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,7 +29,7 @@ const ProjectSetup = () => {
       case 1:
         return !!store.clientId && !!store.projectName.trim() && !!store.sectorId;
       case 2:
-        return true; // Team is optional for now
+        return true;
       case 3:
         return true;
       default:
@@ -69,10 +72,44 @@ const ProjectSetup = () => {
   };
 
   const handleStartProject = async () => {
+    if (!user?.id) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "You must be logged in to create a project.",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      // TODO: Wire up to projects-api for full persistence
-      store.setStatus('active');
+      const result = await saveNewProject(
+        {
+          clientId: store.clientId!,
+          clientName: store.clientName || '',
+          projectName: store.projectName,
+          sectorId: store.sectorId!,
+          sectorName: store.sectorName || '',
+          description: store.description,
+          selectedMethodologyIds: store.selectedMethodologyIds,
+          projectDeliverables: store.projectDeliverables,
+          projectTasks: store.projectTasks,
+          teamMembers: store.teamMembers,
+          uploadedDocuments: store.uploadedDocuments,
+          status: 'active',
+        },
+        user.id
+      );
+
+      if (!result.success) {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: result.error || "An error occurred while creating the project.",
+        });
+        return;
+      }
+
       toast({
         title: "Project Created",
         description: "Your project has been created successfully!",
@@ -83,7 +120,7 @@ const ProjectSetup = () => {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "An error occurred while creating the project.",
+        description: "An unexpected error occurred while creating the project.",
       });
     } finally {
       setIsSubmitting(false);
