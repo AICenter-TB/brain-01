@@ -5,12 +5,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Search, Check } from "lucide-react";
+import { Search, Check, UserPlus } from "lucide-react";
 import { entityApi } from "@/lib/secureClient";
 
 interface Profile {
@@ -34,11 +35,15 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Multi-select: track selected profiles in this session
+  const [pendingSelections, setPendingSelections] = useState<Profile[]>([]);
+
   const debounceRef = useRef<number | null>(null);
 
+  // Reset pending selections when modal opens
   useEffect(() => {
     if (open) {
-      // Carrega lista inicial ao abrir
+      setPendingSelections([]);
       void fetchProfiles("");
     }
   }, [open]);
@@ -46,7 +51,6 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
   useEffect(() => {
     if (!open) return;
 
-    // Debounce para não chamar a Edge Function a cada tecla
     if (debounceRef.current) {
       window.clearTimeout(debounceRef.current);
     }
@@ -66,8 +70,6 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
     setLoading(true);
     setErrorMessage(null);
     try {
-      // IMPORTANT: Não usamos supabase-js direto aqui, para evitar depender de sessão nativa.
-      // A listagem vem via Edge Function (profiles-api), que aplica RLS com o JWT real.
       const { data, error } = await entityApi.call<Profile[]>("profiles-api", "listar", {
         page: 1,
         limit: 200,
@@ -81,7 +83,7 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
       }
 
       setProfiles(data || []);
-    } catch (error) {
+    } catch {
       setProfiles([]);
       setErrorMessage("Erro ao buscar membros.");
     } finally {
@@ -90,8 +92,6 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
   };
 
   const filteredProfiles = useMemo(() => {
-    // Quando buscamos via API com `busca`, o backend já filtra.
-    // Mantemos um fallback local (caso `busca` venha vazio).
     const searchLower = searchTerm.trim().toLowerCase();
     if (!searchLower) return profiles;
     return profiles.filter((profile) => {
@@ -118,26 +118,46 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
     return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
-  const handleSelect = (profile: Profile) => {
-    onSelect({
-      nome: profile.display_name || "",
-      email: profile.email || "",
-      cargo: profile.cargo || ""
-    });
-    onOpenChange(false);
+  // Check if a profile is already in the project team
+  const isAlreadyInTeam = (email: string | null) => {
+    return email ? selectedEmails.includes(email.toLowerCase()) : false;
   };
 
-  const isSelected = (email: string | null) => {
-    return email ? selectedEmails.includes(email.toLowerCase()) : false;
+  // Check if a profile is pending selection in this session
+  const isPendingSelected = (email: string | null) => {
+    if (!email) return false;
+    return pendingSelections.some(p => p.email?.toLowerCase() === email.toLowerCase());
+  };
+
+  const toggleSelection = (profile: Profile) => {
+    if (isAlreadyInTeam(profile.email)) return;
+
+    if (isPendingSelected(profile.email)) {
+      setPendingSelections(prev => prev.filter(p => p.email?.toLowerCase() !== profile.email?.toLowerCase()));
+    } else {
+      setPendingSelections(prev => [...prev, profile]);
+    }
+  };
+
+  const handleConfirm = () => {
+    // Add all pending selections
+    pendingSelections.forEach(profile => {
+      onSelect({
+        nome: profile.display_name || "",
+        email: profile.email || "",
+        cargo: profile.cargo || "",
+      });
+    });
+    onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">Select Team Member</DialogTitle>
-          <DialogDescription className="sr-only">
-            Search and select a pre-registered team member from the directory.
+          <DialogTitle className="text-xl font-semibold">Select Team Members</DialogTitle>
+          <DialogDescription>
+            Select one or more members from the directory, then click "Add Selected" to confirm.
           </DialogDescription>
         </DialogHeader>
 
@@ -152,11 +172,36 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
           />
         </div>
 
+        {/* Pending selection count */}
+        {pendingSelections.length > 0 && (
+          <div className="flex items-center gap-2 px-1">
+            <Badge variant="default" className="text-xs gap-1">
+              <UserPlus className="w-3 h-3" />
+              {pendingSelections.length} selected
+            </Badge>
+            <div className="flex -space-x-2">
+              {pendingSelections.slice(0, 5).map(p => (
+                <Avatar key={p.id} className="h-6 w-6 border-2 border-background">
+                  <AvatarImage src={p.foto_perfil || undefined} />
+                  <AvatarFallback className="text-[8px] bg-primary text-primary-foreground">
+                    {getInitials(p.display_name)}
+                  </AvatarFallback>
+                </Avatar>
+              ))}
+              {pendingSelections.length > 5 && (
+                <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center text-[8px] font-bold text-muted-foreground">
+                  +{pendingSelections.length - 5}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Profile List */}
-        <div className="flex-1 overflow-y-auto space-y-6 mt-4 pr-2">
+        <div className="flex-1 overflow-y-auto space-y-6 mt-2 pr-2">
           {loading ? (
             <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-coral"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
           ) : errorMessage ? (
             <div className="text-center py-8 text-muted-foreground">
@@ -178,18 +223,23 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {members.map((profile) => {
-                    const selected = isSelected(profile.email);
+                    const alreadyInTeam = isAlreadyInTeam(profile.email);
+                    const pendingSelected = isPendingSelected(profile.email);
+                    const isChecked = alreadyInTeam || pendingSelected;
+
                     return (
                       <Button
                         key={profile.id}
                         variant="outline"
                         className={`h-auto p-4 justify-start gap-3 transition-all ${
-                          selected 
-                            ? "border-coral bg-coral/10 cursor-not-allowed opacity-60" 
-                            : "hover:border-coral hover:bg-coral/5"
+                          alreadyInTeam
+                            ? "border-muted bg-muted/30 cursor-not-allowed opacity-50"
+                            : pendingSelected
+                            ? "border-primary bg-primary/10 ring-2 ring-primary/30"
+                            : "hover:border-primary hover:bg-primary/5"
                         }`}
-                        onClick={() => !selected && handleSelect(profile)}
-                        disabled={selected}
+                        onClick={() => toggleSelection(profile)}
+                        disabled={alreadyInTeam}
                       >
                         <Avatar className="h-12 w-12 border-2 border-border">
                           <AvatarImage src={profile.foto_perfil || undefined} />
@@ -207,8 +257,12 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
                           </p>
                         </div>
 
-                        {selected && (
-                          <Check className="w-5 h-5 text-coral flex-shrink-0" />
+                        {isChecked && (
+                          <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                            alreadyInTeam ? "bg-muted-foreground/20" : "bg-primary"
+                          }`}>
+                            <Check className={`w-4 h-4 ${alreadyInTeam ? "text-muted-foreground" : "text-primary-foreground"}`} />
+                          </div>
                         )}
                       </Button>
                     );
@@ -218,6 +272,21 @@ const TeamMemberModal = ({ open, onOpenChange, onSelect, selectedEmails = [] }: 
             ))
           )}
         </div>
+
+        {/* Footer with Save button */}
+        <DialogFooter className="mt-4 pt-4 border-t border-border">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleConfirm}
+            disabled={pendingSelections.length === 0}
+            className="gap-2"
+          >
+            <UserPlus className="w-4 h-4" />
+            Add Selected ({pendingSelections.length})
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
