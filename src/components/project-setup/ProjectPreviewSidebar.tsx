@@ -223,6 +223,7 @@ const ProjectPreviewSidebar = () => {
                       tasks={store.projectTasks}
                       teamMembers={store.teamMembers}
                       compact
+                      showAvatars={false}
                     />
                   </div>
                 </div>

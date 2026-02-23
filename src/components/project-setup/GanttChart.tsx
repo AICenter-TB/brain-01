@@ -6,6 +6,7 @@ interface GanttChartProps {
   tasks: ProjectTask[];
   teamMembers?: TeamMember[];
   compact?: boolean;
+  showAvatars?: boolean;
 }
 
 const MONTH_NAMES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -37,7 +38,32 @@ function packIntoRows(bars: { left: number; right: number; index: number }[]): n
   return assignment;
 }
 
-const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: GanttChartProps) => {
+const FALLBACK_COLORS = [
+  "#7c3aed", "#2563eb", "#059669", "#d97706", "#dc2626",
+  "#0891b2", "#c026d3", "#4f46e5", "#ea580c", "#16a34a",
+  "#6d28d9", "#0284c7", "#b91c1c", "#ca8a04", "#9333ea",
+];
+
+const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false, showAvatars = true }: GanttChartProps) => {
+  // Build a color map: ensure each deliverable gets a unique color
+  const deliverableColorMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    const usedColors = new Set<string>();
+    deliverables.forEach((d, i) => {
+      if (d.color && !usedColors.has(d.color)) {
+        map[d.id] = d.color;
+        usedColors.add(d.color);
+      } else {
+        // Find next unused color from palette
+        const available = FALLBACK_COLORS.find(c => !usedColors.has(c));
+        const color = available || FALLBACK_COLORS[i % FALLBACK_COLORS.length];
+        map[d.id] = color;
+        usedColors.add(color);
+      }
+    });
+    return map;
+  }, [deliverables]);
+
   const { months, bars, rowAssignments, totalRows, startMs, totalMs } = useMemo(() => {
     const allDates: number[] = [];
     tasks.forEach((t) => {
@@ -90,6 +116,8 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
         .filter((t) => t.deliverableId === d.id && t.startDate && t.endDate)
         .sort((a, b) => new Date(a.startDate!).getTime() - new Date(b.startDate!).getTime());
 
+      const barColor = deliverableColorMap[d.id] || FALLBACK_COLORS[0];
+
       dTasks.forEach((t) => {
         const tStart = new Date(t.startDate!).getTime();
         const tEnd = new Date(t.endDate!).getTime();
@@ -101,7 +129,7 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
           left,
           width,
           right: left + width,
-          color: d.color || "hsl(var(--primary))",
+          color: barColor,
           assigneeId: t.assigneeId,
           index: idx,
         });
@@ -113,7 +141,7 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
     const maxRow = assignments.length > 0 ? Math.max(...assignments) + 1 : 0;
 
     return { months: monthList, bars: barList, rowAssignments: assignments, totalRows: maxRow, startMs: sMs, totalMs: tMs };
-  }, [deliverables, tasks]);
+  }, [deliverables, tasks, deliverableColorMap]);
 
   const getAssigneeMember = (assigneeId: string | null) => {
     if (!assigneeId) return null;
@@ -160,11 +188,11 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
       )}
 
       {/* Month header row */}
-      <div className={`relative flex border-b border-border/40 bg-muted/30 ${compact ? "h-5" : "h-8"}`}>
+      <div className={`relative flex border-b border-border/60 bg-muted/40 ${compact ? "h-5" : "h-8"}`}>
         {months.map((m, i) => (
           <div
             key={i}
-            className={`flex items-center justify-center font-semibold text-muted-foreground border-r border-border/30 last:border-r-0 ${compact ? "text-[8px]" : "text-[11px]"}`}
+            className={`flex items-center justify-center font-semibold text-muted-foreground border-r border-border/50 last:border-r-0 ${compact ? "text-[8px]" : "text-[11px]"}`}
             style={{
               position: "absolute",
               left: `${m.left}%`,
@@ -178,11 +206,11 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
 
       {/* Chart area */}
       <div className="relative bg-background/50" style={{ height: `${chartHeight + (compact ? 6 : 12)}px` }}>
-        {/* Vertical grid lines */}
+        {/* Vertical grid lines - stronger visibility */}
         {months.map((m, i) => (
           <div
             key={`grid-${i}`}
-            className="absolute top-0 bottom-0 border-l border-border/10"
+            className={`absolute top-0 bottom-0 border-l ${compact ? "border-border/30" : "border-border/50"}`}
             style={{ left: `${m.left}%` }}
           />
         ))}
@@ -192,7 +220,7 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
           const row = rowAssignments[bar.index];
           const top = row * ROW_HEIGHT + (compact ? 3 : 6);
           const barH = compact ? 18 : 26;
-          const assignee = getAssigneeMember(bar.assigneeId);
+          const assignee = showAvatars ? getAssigneeMember(bar.assigneeId) : null;
           const avatarSize = compact ? 14 : 20;
           return (
             <div
@@ -209,8 +237,8 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
               {/* Avatar positioned before the bar */}
               {assignee && (
                 <div
-                  className="shrink-0 rounded-full overflow-hidden border-2 border-background z-10 -mr-1"
-                  style={{ width: avatarSize, height: avatarSize, minWidth: avatarSize }}
+                  className="shrink-0 rounded-full overflow-hidden border border-background z-10"
+                  style={{ width: avatarSize, height: avatarSize, minWidth: avatarSize, marginRight: -2 }}
                 >
                   {assignee.avatarUrl ? (
                     <img src={assignee.avatarUrl} alt={assignee.name} className="w-full h-full object-cover" />
@@ -247,11 +275,12 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
         <div className={`flex flex-wrap ${compact ? "gap-x-3 gap-y-1" : "gap-x-5 gap-y-1.5"}`}>
           {deliverableDateRanges.map((item) => {
             if (!item) return null;
+            const dotColor = deliverableColorMap[item.deliverable.id] || FALLBACK_COLORS[0];
             return (
               <div key={item.deliverable.id} className={`flex items-center gap-1 text-muted-foreground ${compact ? "text-[8px]" : "text-[11px]"}`}>
                 <div
                   className={`rounded-full shrink-0 ${compact ? "w-1.5 h-1.5" : "w-2.5 h-2.5"}`}
-                  style={{ backgroundColor: item.deliverable.color || "hsl(var(--primary))" }}
+                  style={{ backgroundColor: dotColor }}
                 />
                 <span className="font-medium text-foreground">{item.deliverable.name}:</span>
                 <span>{formatDate(item.start)} à {formatDate(item.end)}</span>
