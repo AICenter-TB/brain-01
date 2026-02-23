@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
-import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail, Sparkles, CalendarClock, Loader2 } from "lucide-react";
+import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail, Sparkles, CalendarClock, Loader2, Plus } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -126,6 +126,46 @@ const Step2TeamSchedule = () => {
   const handleAddMemberToDeliverable = (deliverableId: string) => {
     setAssignDeliverableId(deliverableId);
     setShowMemberModal(true);
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    store.removeTask(taskId);
+    toast({ title: "Task removed" });
+  };
+
+  const handleAddTask = (deliverableId: string, taskName: string) => {
+    store.addTask({
+      id: crypto.randomUUID(),
+      templateAgentId: "",
+      deliverableId,
+      name: taskName,
+      isPlus: false,
+      isExternal: false,
+      order: store.projectTasks.filter(t => t.deliverableId === deliverableId).length,
+      assigneeId: null,
+      startDate: null,
+      endDate: null,
+    });
+    toast({ title: "Task added" });
+  };
+
+  const handleUpdateDeliverable = (id: string, updates: Partial<typeof store.projectDeliverables[0]>) => {
+    store.setProjectDeliverables(
+      store.projectDeliverables.map(d => d.id === id ? { ...d, ...updates } : d)
+    );
+  };
+
+  const handleAddNewDeliverable = () => {
+    const newDeliv = {
+      id: crypto.randomUUID(),
+      templateCategoryId: "",
+      methodologyId: store.selectedMethodologyIds[0] || "",
+      name: "New Deliverable",
+      description: "",
+      color: ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#8b5cf6"][store.projectDeliverables.length % 5],
+    };
+    store.addDeliverable(newDeliv);
+    toast({ title: "Deliverable added", description: "Edit the name and add tasks." });
   };
 
   const handleMemberSelected = async (member: { nome: string; email: string; cargo: string }) => {
@@ -399,9 +439,22 @@ const Step2TeamSchedule = () => {
                       onDelete={handleDeleteDeliverable}
                       onAddMember={handleAddMemberToDeliverable}
                       onUpdateTask={(taskId, updates) => store.updateTask(taskId, updates)}
+                      onDeleteTask={handleDeleteTask}
+                      onAddTask={handleAddTask}
+                      onUpdateDeliverable={handleUpdateDeliverable}
                     />
                   );
                 })}
+
+                {/* Add new deliverable */}
+                <Button
+                  variant="ghost"
+                  className="w-full h-10 text-sm text-primary hover:text-primary/80 gap-2 border border-dashed border-border hover:border-primary/40 mt-2"
+                  onClick={handleAddNewDeliverable}
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Deliverables
+                </Button>
               </div>
             )}
           </CardContent>
