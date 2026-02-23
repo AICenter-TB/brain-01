@@ -7,8 +7,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  Building2, FileText, Layers, Package, Bot, Users, FolderOpen, Sparkles, Network
+  Building2, FileText, Layers, Package, Bot, Users, FolderOpen, Sparkles, Network, CalendarClock
 } from "lucide-react";
+import GanttChart from "./GanttChart";
 
 const ProjectPreviewSidebar = () => {
   const store = useNewProjectSetupStore();
@@ -202,6 +203,26 @@ const ProjectPreviewSidebar = () => {
                         {p.name}
                       </p>
                     ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Gantt Timeline */}
+            {store.projectTasks.some(t => t.startDate && t.endDate) && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <CalendarClock className="w-3 h-3" />
+                    Timeline
+                  </p>
+                  <div className="rounded-lg border border-border overflow-hidden">
+                    <GanttChart
+                      deliverables={store.projectDeliverables}
+                      tasks={store.projectTasks}
+                      teamMembers={store.teamMembers}
+                    />
                   </div>
                 </div>
               </>

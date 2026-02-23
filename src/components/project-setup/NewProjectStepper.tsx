@@ -40,7 +40,7 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick }: NewProj
           const isActive = step.number === currentStep;
           const isCompleted = completedSteps.includes(step.number);
           const isFuture = step.number > currentStep && !isCompleted;
-          const canClick = isCompleted || step.number <= currentStep;
+          const canClick = isCompleted || step.number <= currentStep || completedSteps.includes(step.number);
 
           return (
             <div key={step.number} className="flex items-center">
