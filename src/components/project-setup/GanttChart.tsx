@@ -190,22 +190,38 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
         {bars.map((bar) => {
           const row = rowAssignments[bar.index];
           const top = row * ROW_HEIGHT + 6;
+          const assignee = getAssigneeMember(bar.assigneeId);
           return (
             <div
               key={bar.taskId}
-              className="absolute h-[22px] rounded-md flex items-center px-2 overflow-hidden shadow-sm cursor-default transition-opacity hover:opacity-100"
+              className="absolute h-[22px] rounded-md flex items-center overflow-visible shadow-sm cursor-default transition-opacity hover:opacity-100"
               style={{
                 left: `${bar.left}%`,
                 width: `${bar.width}%`,
                 top: `${top}px`,
-                backgroundColor: bar.color,
-                opacity: 0.88,
               }}
               title={bar.label}
             >
-              <span className="text-[9px] text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm">
-                {bar.label}
-              </span>
+              {/* Avatar positioned before the bar */}
+              {assignee && (
+                <Avatar className="h-[18px] w-[18px] border border-background shrink-0 -ml-[10px] mr-0.5 z-10">
+                  <AvatarImage src={assignee.avatarUrl || undefined} />
+                  <AvatarFallback className="text-[7px] font-bold bg-muted text-muted-foreground">
+                    {getInitials(assignee.name)}
+                  </AvatarFallback>
+                </Avatar>
+              )}
+              <div
+                className="flex-1 h-full rounded-md flex items-center px-2 overflow-hidden"
+                style={{
+                  backgroundColor: bar.color,
+                  opacity: 0.88,
+                }}
+              >
+                <span className="text-[9px] text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm">
+                  {bar.label}
+                </span>
+              </div>
             </div>
           );
         })}

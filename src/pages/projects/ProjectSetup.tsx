@@ -64,8 +64,14 @@ const ProjectSetup = () => {
     }
   };
 
+  // Track visited steps
+  const visitedSteps = new Set([1, ...completedSteps]);
+  if (currentStep > 1) {
+    for (let i = 1; i <= currentStep; i++) visitedSteps.add(i);
+  }
+
   const handleStepClick = (step: number) => {
-    if (step < currentStep || completedSteps.includes(step)) {
+    if (visitedSteps.has(step) || completedSteps.includes(step)) {
       setCurrentStep(step);
       window.scrollTo(0, 0);
     }
