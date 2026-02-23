@@ -5,6 +5,7 @@ interface NewProjectStepperProps {
   currentStep: number;
   completedSteps: number[];
   onStepClick: (step: number) => void;
+  canProceedToNext?: boolean;
 }
 
 const STEPS = [
@@ -13,7 +14,7 @@ const STEPS = [
   { number: 3, title: "Definition", description: "Review & launch" },
 ];
 
-const NewProjectStepper = ({ currentStep, completedSteps, onStepClick }: NewProjectStepperProps) => {
+const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProceedToNext = false }: NewProjectStepperProps) => {
   return (
     <div className="w-full">
       {/* Mobile stepper */}
@@ -39,20 +40,23 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick }: NewProj
         {STEPS.map((step, index) => {
           const isActive = step.number === currentStep;
           const isCompleted = completedSteps.includes(step.number);
-          const isFuture = step.number > currentStep && !isCompleted;
-          const canClick = isCompleted || step.number <= currentStep || completedSteps.includes(step.number);
+          const isNextStep = step.number === currentStep + 1;
+          // Can click: completed steps, previous steps, or next step if canProceed
+          const canClick = isCompleted || step.number < currentStep || (isNextStep && canProceedToNext);
+          const isFuture = step.number > currentStep && !isCompleted && !canClick;
 
           return (
             <div key={step.number} className="flex items-center">
               {/* Step pill */}
               <button
                 type="button"
-                disabled={!canClick}
+                disabled={!canClick && !isActive}
                 onClick={() => canClick && onStepClick(step.number)}
                 className={cn(
                   "flex items-center gap-3 px-5 py-3 rounded-xl transition-all duration-300 border",
                   isActive && "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20",
                   isCompleted && !isActive && "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer",
+                  canClick && !isActive && !isCompleted && "bg-muted/80 text-foreground border-border hover:bg-muted cursor-pointer",
                   isFuture && "bg-muted/50 text-muted-foreground border-border cursor-not-allowed opacity-60",
                 )}
               >
