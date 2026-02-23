@@ -120,6 +120,7 @@ function DeliverableCard({
           <div className="flex items-center gap-1 mt-3 ml-[52px]">
             {assignees.slice(0, 5).map((m: any, i: number) => (
               <Avatar key={i} className="h-7 w-7 border-2 border-background -ml-1 first:ml-0">
+                <AvatarImage src={m.foto_perfil} alt={m.nome} />
                 <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
                   {m.nome?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
                 </AvatarFallback>
@@ -277,7 +278,8 @@ export default function ProjectDetails() {
   }
 
   // ─── Computed ───
-  const methodology = project.methodologies?.[0]?.methodologies;
+  const allMethodologies = project.methodologies || [];
+  const methodology = allMethodologies[0]?.methodologies;
   const deliverables = project.deliverables || [];
   const allTasks = deliverables.flatMap(d => d.project_tasks || []);
   const allPlusTasks = allTasks.filter(t => t.is_plus);
@@ -361,61 +363,67 @@ export default function ProjectDetails() {
         </div>
 
         {/* ─── METHODOLOGY & PROGRESS ─── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border-2 border-primary/30 bg-card p-5">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Methodology</p>
-            {methodology ? (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  {methodology.icon_url ? <img src={methodology.icon_url} alt="" className="w-6 h-6" /> :
-                    <Layers className="w-5 h-5 text-primary" />}
-                  <span className="text-lg font-bold text-primary">{methodology.name}</span>
+        {allMethodologies.length > 0 ? (
+          <div className="space-y-4">
+            {allMethodologies.map((pm, pmIdx) => {
+              const meth = pm.methodologies;
+              if (!meth) return null;
+              // Get deliverables for this methodology
+              const methDeliverables = deliverables.filter(d => d.methodology_id === meth.id);
+              const methTasks = methDeliverables.flatMap(d => d.project_tasks || []);
+              const methCompletedTasks = methTasks.filter(t => t.status === 'completed');
+              const methPlusTasks = methTasks.filter(t => t.is_plus);
+              const methCompletedPlus = methPlusTasks.filter(t => t.status === 'completed');
+              const methCompletedDeliverables = methDeliverables.filter(d => {
+                const t = d.project_tasks || [];
+                return t.length > 0 && t.every(x => x.status === 'completed');
+              });
+
+              return (
+                <div key={pm.id} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="rounded-xl border-2 border-primary/30 bg-card p-5">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Methodology</p>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        {meth.icon_url ? <img src={meth.icon_url} alt="" className="w-6 h-6" /> :
+                          <Layers className="w-5 h-5 text-primary" />}
+                        <span className="text-lg font-bold text-primary">{meth.name}</span>
+                      </div>
+                      {meth.description && <p className="text-sm text-muted-foreground">{meth.description}</p>}
+                      {stageNames.length > 0 && (
+                        <p className="text-xs text-muted-foreground">{stageNames.join(' → ')}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-card p-5">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-3">Delivery Project:</p>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="text-center">
+                        <p className="text-lg font-bold">{methCompletedTasks.length}/{methTasks.length}</p>
+                        <p className="text-[11px] text-muted-foreground">Tasks Completed</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold">{methCompletedPlus.length}/{methPlusTasks.length}</p>
+                        <p className="text-[11px] text-muted-foreground">Tasks Plus Completed</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold">{methCompletedDeliverables.length}/{methDeliverables.length}</p>
+                        <p className="text-[11px] text-muted-foreground">Deliverables Completed</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                {methodology.description && <p className="text-sm text-muted-foreground">{methodology.description}</p>}
-                {stageNames.length > 0 && (
-                  <p className="text-xs text-muted-foreground">{stageNames.join(' → ')}</p>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No methodology assigned</p>
-            )}
+              );
+            })}
           </div>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider mb-3">Progress & Delivery</p>
-            <div className="flex items-center gap-6">
-              <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">Delivery Project:</p>
-                <p className="text-sm font-semibold text-primary">
-                  {deliveryDate ? deliveryDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Not set'}
-                </p>
-              </div>
-              <div className="flex-1 space-y-2">
-                <span className="text-4xl font-black text-primary">{overallProgress}%</span>
-                <Progress value={overallProgress} className="h-3" />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-4 mt-4 pt-3 border-t border-border">
-              <div className="text-center">
-                <p className="text-lg font-bold">{completedTasks.length}/{allTasks.length}</p>
-                <p className="text-[11px] text-muted-foreground">Tasks Completed</p>
-              </div>
-              <div className="text-center">
-                <p className="text-lg font-bold">{completedPlusTasks.length}/{allPlusTasks.length}</p>
-                <p className="text-[11px] text-muted-foreground">Tasks Plus Completed</p>
-              </div>
-              <div className="text-center">
-                <p className="text-lg font-bold">{completedDeliverables.length}/{deliverables.length}</p>
-                <p className="text-[11px] text-muted-foreground">Deliverables Completed</p>
-              </div>
-            </div>
+        ) : (
+          <div className="rounded-xl border-2 border-dashed border-border bg-card p-5 text-center">
+            <p className="text-sm text-muted-foreground">No methodology assigned</p>
+            <Button variant="outline" className="gap-2 mt-2" size="sm">
+              <Plus className="h-4 w-4" /> Add Methodology
+            </Button>
           </div>
-        </div>
-
-        {!methodology && (
-          <Button variant="outline" className="gap-2" size="sm">
-            <Plus className="h-4 w-4" /> Add Methodology
-          </Button>
         )}
 
         {/* ─── MAIN GRID ─── */}
@@ -612,6 +620,7 @@ export default function ProjectDetails() {
                     <div className="flex -space-x-2 ml-2">
                       {project.team_members.slice(0, 6).map((m) => (
                         <Avatar key={m.id} className="h-8 w-8 border-2 border-background">
+                          <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
                           <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
                             {m.nome?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </AvatarFallback>
@@ -691,12 +700,16 @@ export default function ProjectDetails() {
                     <p className="font-medium">{project.tipo_projeto || '-'}</p>
                   </div>
                 </div>
-                {methodology && (
+                {allMethodologies.length > 0 && (
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Methodology</p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <Layers className="h-4 w-4 text-primary" />
-                      <span className="font-medium text-primary">{methodology.name}</span>
+                    <p className="text-[11px] text-muted-foreground">Methodologies</p>
+                    <div className="space-y-1 mt-0.5">
+                      {allMethodologies.map((pm) => (
+                        <div key={pm.id} className="flex items-center gap-1.5">
+                          <Layers className="h-3.5 w-3.5 text-primary" />
+                          <span className="font-medium text-xs text-primary">{pm.methodologies?.name}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -754,6 +767,7 @@ export default function ProjectDetails() {
                   <div key={m.id} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Avatar className="h-8 w-8">
+                        <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
                         <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
                           {m.nome?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                         </AvatarFallback>
