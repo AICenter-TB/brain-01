@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
+
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
@@ -42,7 +42,7 @@ const ProjectPreviewSidebar = () => {
   }, [store.selectedMethodologyIds]);
 
   return (
-    <Card className="border border-border/60 bg-card/80 backdrop-blur-sm sticky top-6">
+    <Card className="border border-border/60 bg-card/80 backdrop-blur-sm sticky top-6 overflow-visible">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
@@ -59,7 +59,7 @@ const ProjectPreviewSidebar = () => {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <ScrollArea className="max-h-[calc(100vh-200px)]">
+          <div className="px-4 pb-4 space-y-4">
           <div className="px-4 pb-4 space-y-4">
             {/* Identity */}
             <div className="space-y-2">
@@ -228,7 +228,7 @@ const ProjectPreviewSidebar = () => {
               </>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </CardContent>
     </Card>
   );

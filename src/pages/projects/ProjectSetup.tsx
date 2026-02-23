@@ -64,14 +64,18 @@ const ProjectSetup = () => {
     }
   };
 
-  // Track visited steps
-  const visitedSteps = new Set([1, ...completedSteps]);
-  if (currentStep > 1) {
-    for (let i = 1; i <= currentStep; i++) visitedSteps.add(i);
-  }
-
   const handleStepClick = (step: number) => {
-    if (visitedSteps.has(step) || completedSteps.includes(step)) {
+    // Allow navigating to any previously visited step
+    if (step < currentStep || completedSteps.includes(step)) {
+      setCurrentStep(step);
+      window.scrollTo(0, 0);
+      return;
+    }
+    // Allow navigating forward to the next step if current step can proceed
+    if (step === currentStep + 1 && canProceed()) {
+      if (!completedSteps.includes(currentStep)) {
+        setCompletedSteps(prev => [...prev, currentStep]);
+      }
       setCurrentStep(step);
       window.scrollTo(0, 0);
     }
@@ -164,6 +168,7 @@ const ProjectSetup = () => {
               currentStep={currentStep}
               completedSteps={completedSteps}
               onStepClick={handleStepClick}
+              canProceedToNext={canProceed()}
             />
           </div>
 
