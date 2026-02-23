@@ -80,13 +80,6 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="flex items-center gap-2 pb-3 border-b flex-shrink-0">
-        <Bot className="h-5 w-5 text-primary" />
-        <div>
-          <h3 className="font-semibold text-sm">Project Assistant</h3>
-          <p className="text-xs text-muted-foreground">Ask questions about this project</p>
-        </div>
-      </div>
 
       <ScrollArea className="flex-1 pr-2 py-3 min-h-0" ref={scrollRef}>
         <div className="space-y-4">

@@ -409,7 +409,7 @@ export function AppSidebar() {
         {/* Version info */}
         {!collapsed && (
           <div className="pt-1 px-3 text-center">
-            <p className="text-[9px] text-muted-foreground/50 select-none">v1.0.3</p>
+            <p className="text-[9px] text-muted-foreground/50 select-none">v1.0.4</p>
           </div>
         )}
 
