@@ -24,6 +24,46 @@ export interface ProjectAgent {
   agent: Agent;
 }
 
+export interface ProjectDeliverable {
+  id: string;
+  name: string;
+  description?: string;
+  color?: string;
+  icon?: string;
+  icon_url?: string;
+  order: number;
+  methodology_id?: string;
+  project_tasks: ProjectTask[];
+}
+
+export interface ProjectTask {
+  id: string;
+  name: string;
+  description?: string;
+  status: string;
+  assignee_id?: string;
+  is_plus: boolean;
+  is_external?: boolean;
+  color?: string;
+  icon?: string;
+  start_date?: string;
+  end_date?: string;
+  order: number;
+}
+
+export interface ProjectMethodology {
+  id: string;
+  methodology_id: string;
+  methodologies: {
+    id: string;
+    name: string;
+    description?: string;
+    icon?: string;
+    icon_url?: string;
+    color?: string;
+  };
+}
+
 export interface ProjectDetails {
   id: string;
   nome: string;
@@ -96,6 +136,8 @@ export interface ProjectDetails {
       prompt?: string;
     };
   }>;
+  deliverables: ProjectDeliverable[];
+  methodologies: ProjectMethodology[];
 }
 
 export function useProjectDetails(projectId: string) {
@@ -137,7 +179,16 @@ export function useProjectDetails(projectId: string) {
         project_scope_areas(*),
         project_priorities(*),
         project_preferences(*),
-        documents(*)
+        documents(*),
+        project_methodologies(
+          id,
+          methodology_id,
+          methodologies(id, name, description, icon, icon_url, color)
+        ),
+        project_deliverables(
+          id, name, description, color, icon, icon_url, order, methodology_id,
+          project_tasks(id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, "order")
+        )
       `)
       .eq('id', projectId)
       .maybeSingle()
@@ -228,6 +279,14 @@ export function useProjectDetails(projectId: string) {
       };
     });
 
+    // Sort deliverables and their tasks
+    const deliverables = (projectData.project_deliverables || [])
+      .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+      .map((d: any) => ({
+        ...d,
+        project_tasks: (d.project_tasks || []).sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+      }));
+
     const transformedProject: ProjectDetails = {
       ...projectData,
       team_members: projectData.project_team_members || [],
@@ -238,7 +297,9 @@ export function useProjectDetails(projectId: string) {
       preferences: projectData.project_preferences || [],
       project_agents: projectAgents,
       documents: projectData.documents || [],
-      project_actions: []
+      project_actions: [],
+      deliverables,
+      methodologies: projectData.project_methodologies || []
     };
 
     return transformedProject;
