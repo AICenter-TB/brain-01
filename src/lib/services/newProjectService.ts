@@ -1,0 +1,205 @@
+/**
+ * Service para persistir projetos usando o novo store (newProjectSetupStore).
+ * 
+ * Fluxo:
+ * 1. Cria o projeto via projects-api (Edge Function)
+ * 2. Persiste metodologias, deliverables, tasks e team via secureClient (data-proxy)
+ */
+
+import { entityApi, secureClient } from '@/lib/secureClient';
+import type {
+  ProjectDeliverable,
+  ProjectTask,
+  TeamMember,
+  UploadedDoc,
+} from '@/lib/stores/newProjectSetupStore';
+
+export interface NewProjectPayload {
+  // Identity
+  clientId: string;
+  clientName: string;
+  projectName: string;
+  sectorId: string;
+  sectorName: string;
+  description: string;
+
+  // Structure
+  selectedMethodologyIds: string[];
+  projectDeliverables: ProjectDeliverable[];
+  projectTasks: ProjectTask[];
+
+  // Team
+  teamMembers: TeamMember[];
+
+  // Documents
+  uploadedDocuments: UploadedDoc[];
+
+  // Status
+  status: 'draft' | 'active';
+}
+
+export interface SaveNewProjectResult {
+  success: boolean;
+  projectId?: string;
+  error?: string;
+}
+
+/**
+ * Persiste um novo projeto com todas as entidades relacionadas.
+ */
+export async function saveNewProject(
+  payload: NewProjectPayload,
+  userId: string
+): Promise<SaveNewProjectResult> {
+  try {
+    // 1. Criar o projeto via projects-api
+    const { data: projectResult, error: projectError } = await entityApi.call<{ id: string }>(
+      'projects-api',
+      'criar',
+      {
+        nome: payload.projectName,
+        cliente: payload.clientName,
+        descricao: payload.description,
+        tipoProjeto: payload.sectorName,
+        status: payload.status,
+        pmPoId: null, // Será atribuído depois se houver PM/PO no time
+      }
+    );
+
+    if (projectError || !projectResult?.id) {
+      console.error('Error creating project:', projectError);
+      return { success: false, error: typeof projectError === 'string' ? projectError : projectError?.message || 'Failed to create project' };
+    }
+
+    const projectId = projectResult.id;
+
+    // 2. Persistir metodologias vinculadas
+    if (payload.selectedMethodologyIds.length > 0) {
+      const methodologies = payload.selectedMethodologyIds.map(methodologyId => ({
+        project_id: projectId,
+        methodology_id: methodologyId,
+      }));
+
+      const { error: methError } = await secureClient
+        .from('project_methodologies')
+        .insert(methodologies);
+
+      if (methError) {
+        console.error('Error inserting project methodologies:', methError);
+        // Não falha a operação inteira por causa de metodologias
+      }
+    }
+
+    // 3. Persistir deliverables instanciados
+    // Precisamos mapear IDs locais para IDs do banco
+    const deliverableIdMap: Record<string, string> = {};
+
+    if (payload.projectDeliverables.length > 0) {
+      for (let i = 0; i < payload.projectDeliverables.length; i++) {
+        const d = payload.projectDeliverables[i];
+        const newId = crypto.randomUUID();
+        const deliverableData = {
+          id: newId,
+          project_id: projectId,
+          template_category_id: d.templateCategoryId || null,
+          methodology_id: d.methodologyId || null,
+          name: d.name,
+          description: d.description || null,
+          color: d.color || '#6366f1',
+          icon: d.icon || null,
+          icon_url: d.iconUrl || null,
+          order: i,
+        };
+
+        const { error: dError } = await secureClient
+          .from('project_deliverables')
+          .insert(deliverableData);
+
+        if (dError) {
+          console.error('Error inserting deliverable:', dError);
+          continue;
+        }
+
+        deliverableIdMap[d.id] = newId;
+      }
+    }
+
+    // 4. Persistir tasks instanciadas
+    if (payload.projectTasks.length > 0) {
+      const tasksToInsert = payload.projectTasks
+        .filter(t => deliverableIdMap[t.deliverableId]) // Só tasks cujo deliverable foi criado
+        .map(t => ({
+          project_id: projectId,
+          deliverable_id: deliverableIdMap[t.deliverableId],
+          template_stage_id: t.templateStageId || null,
+          template_agent_id: t.templateAgentId || null,
+          name: t.name,
+          description: t.description || null,
+          is_plus: t.isPlus,
+          is_external: t.isExternal,
+          order: t.order,
+          assignee_id: t.assigneeId || null,
+          start_date: t.startDate || null,
+          end_date: t.endDate || null,
+          color: t.color || null,
+          icon: t.icon || null,
+          status: 'pending',
+        }));
+
+      if (tasksToInsert.length > 0) {
+        const { error: tasksError } = await secureClient
+          .from('project_tasks')
+          .insert(tasksToInsert);
+
+        if (tasksError) {
+          console.error('Error inserting project tasks:', tasksError);
+        }
+      }
+    }
+
+    // 5. Persistir membros do time
+    if (payload.teamMembers.length > 0) {
+      const teamData = payload.teamMembers.map(m => ({
+        project_id: projectId,
+        nome: m.name,
+        email: m.email,
+        papel: m.role,
+        cargo: m.role,
+      }));
+
+      const { error: teamError } = await secureClient
+        .from('project_team_members')
+        .insert(teamData);
+
+      if (teamError) {
+        console.error('Error inserting team members:', teamError);
+      }
+    }
+
+    // 6. Atribuir PM/PO role se existir no time
+    const pmpo = payload.teamMembers.find(m => m.role === 'Project Manager / PO');
+    if (pmpo?.profileId && pmpo.profileId !== userId) {
+      // Atualizar pm_po_id no projeto
+      await entityApi.call('projects-api', 'atualizar', {
+        id: projectId,
+        pmPoId: pmpo.profileId,
+      });
+
+      // Criar role de manager
+      await secureClient
+        .from('project_roles')
+        .insert({
+          user_id: pmpo.profileId,
+          project_id: projectId,
+          role: 'manager',
+          assigned_by: userId,
+        });
+    }
+
+    return { success: true, projectId };
+
+  } catch (error: any) {
+    console.error('Unexpected error saving new project:', error);
+    return { success: false, error: error.message || 'An unexpected error occurred' };
+  }
+}

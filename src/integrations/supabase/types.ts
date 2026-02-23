@@ -1294,6 +1294,123 @@ export type Database = {
           },
         ]
       }
+      project_deliverables: {
+        Row: {
+          color: string | null
+          created_at: string
+          description: string | null
+          icon: string | null
+          icon_url: string | null
+          id: string
+          methodology_id: string | null
+          name: string
+          order: number
+          project_id: string
+          template_category_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          icon_url?: string | null
+          id?: string
+          methodology_id?: string | null
+          name: string
+          order?: number
+          project_id: string
+          template_category_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          icon_url?: string | null
+          id?: string
+          methodology_id?: string | null
+          name?: string
+          order?: number
+          project_id?: string
+          template_category_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_deliverables_methodology_id_fkey"
+            columns: ["methodology_id"]
+            isOneToOne: false
+            referencedRelation: "methodologies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_deliverables_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "project_deliverables_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_deliverables_template_category_id_fkey"
+            columns: ["template_category_id"]
+            isOneToOne: false
+            referencedRelation: "stage_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_methodologies: {
+        Row: {
+          created_at: string
+          id: string
+          methodology_id: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          methodology_id: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          methodology_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_methodologies_methodology_id_fkey"
+            columns: ["methodology_id"]
+            isOneToOne: false
+            referencedRelation: "methodologies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_methodologies_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "project_methodologies_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_objectives: {
         Row: {
           created_at: string
@@ -1542,6 +1659,105 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_tasks: {
+        Row: {
+          assignee_id: string | null
+          color: string | null
+          created_at: string
+          deliverable_id: string
+          description: string | null
+          end_date: string | null
+          icon: string | null
+          id: string
+          is_external: boolean
+          is_plus: boolean
+          name: string
+          order: number
+          project_id: string
+          start_date: string | null
+          status: string
+          template_agent_id: string | null
+          template_stage_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          color?: string | null
+          created_at?: string
+          deliverable_id: string
+          description?: string | null
+          end_date?: string | null
+          icon?: string | null
+          id?: string
+          is_external?: boolean
+          is_plus?: boolean
+          name: string
+          order?: number
+          project_id: string
+          start_date?: string | null
+          status?: string
+          template_agent_id?: string | null
+          template_stage_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assignee_id?: string | null
+          color?: string | null
+          created_at?: string
+          deliverable_id?: string
+          description?: string | null
+          end_date?: string | null
+          icon?: string | null
+          id?: string
+          is_external?: boolean
+          is_plus?: boolean
+          name?: string
+          order?: number
+          project_id?: string
+          start_date?: string | null
+          status?: string
+          template_agent_id?: string | null
+          template_stage_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_tasks_deliverable_id_fkey"
+            columns: ["deliverable_id"]
+            isOneToOne: false
+            referencedRelation: "project_deliverables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "project_tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_tasks_template_agent_id_fkey"
+            columns: ["template_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_tasks_template_stage_id_fkey"
+            columns: ["template_stage_id"]
+            isOneToOne: false
+            referencedRelation: "stages"
             referencedColumns: ["id"]
           },
         ]
