@@ -1,10 +1,93 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
-import { Users, Calendar } from "lucide-react";
+import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
+import TeamMemberModal from "./TeamMemberModal";
+import DeliverableScheduleCard from "./DeliverableScheduleCard";
+import GanttChart from "./GanttChart";
 
 const Step2TeamSchedule = () => {
   const store = useNewProjectSetupStore();
+  const { toast } = useToast();
+  const [showMemberModal, setShowMemberModal] = useState(false);
+  const [assignDeliverableId, setAssignDeliverableId] = useState<string | null>(null);
+
+  // === Team handlers ===
+  const handleAddTeamMember = (member: { nome: string; email: string; cargo: string }) => {
+    const normalizedEmail = member.email.toLowerCase().trim();
+    const isDuplicate = store.teamMembers.some(m => m.email.toLowerCase() === normalizedEmail);
+
+    if (isDuplicate) {
+      toast({ variant: "destructive", title: "Duplicate member", description: "This member is already in the team." });
+      return;
+    }
+
+    store.addTeamMember({
+      id: crypto.randomUUID(),
+      name: member.nome,
+      email: normalizedEmail,
+      role: "Especialista",
+    });
+
+    toast({ title: "Member added", description: `${member.nome} was added to the team.` });
+  };
+
+  const handleRemoveTeamMember = (id: string) => {
+    store.removeTeamMember(id);
+    toast({ title: "Member removed", description: "Member was removed from the team." });
+  };
+
+  // === Deliverable handlers ===
+  const handleDeleteDeliverable = (deliverableId: string) => {
+    store.removeDeliverable(deliverableId);
+    toast({ title: "Deliverable removed", description: "Deliverable and its tasks were removed." });
+  };
+
+  const handleAddMemberToDeliverable = (deliverableId: string) => {
+    setAssignDeliverableId(deliverableId);
+    setShowMemberModal(true);
+  };
+
+  const handleMemberSelected = (member: { nome: string; email: string; cargo: string }) => {
+    if (assignDeliverableId) {
+      // Assign member to deliverable tasks (add to team if not already)
+      const normalizedEmail = member.email.toLowerCase().trim();
+      const existing = store.teamMembers.find(m => m.email.toLowerCase() === normalizedEmail);
+      if (!existing) {
+        store.addTeamMember({
+          id: crypto.randomUUID(),
+          name: member.nome,
+          email: normalizedEmail,
+          role: "Especialista",
+        });
+      }
+      toast({ title: "Member assigned", description: `${member.nome} assigned to deliverable tasks.` });
+      setAssignDeliverableId(null);
+    } else {
+      handleAddTeamMember(member);
+    }
+  };
+
+  // Compute date range for project completion
+  const allEndDates = store.projectTasks
+    .filter(t => t.endDate)
+    .map(t => new Date(t.endDate!).getTime());
+  const projectCompletionDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates)) : null;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
@@ -17,34 +100,245 @@ const Step2TeamSchedule = () => {
               <Users className="w-5 h-5 text-primary" />
               Team Configuration
             </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground italic">
-              Team configuration will be implemented in the next iteration. For now, proceed to the final step.
+            <p className="text-sm text-muted-foreground">
+              Select members from the directory and define their roles
             </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Button
+              onClick={() => {
+                setAssignDeliverableId(null);
+                setShowMemberModal(true);
+              }}
+              className="gap-2"
+            >
+              <UserPlus className="w-4 h-4" />
+              Select from Directory
+            </Button>
+
+            {/* Team Members Header */}
+            <div className="pt-2">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-3">
+                <Users className="w-4 h-4 text-primary" />
+                Team Members ({store.teamMembers.length})
+              </h3>
+
+              {store.teamMembers.length === 0 ? (
+                <div className="text-center py-10 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
+                  <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                  <h4 className="text-base font-medium text-foreground mb-1">
+                    Nenhum membro adicionado
+                  </h4>
+                  <p className="text-sm text-muted-foreground">
+                    Adicione pelo menos um membro para continuar
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {/* Desktop Table */}
+                  <div className="hidden md:block">
+                    <div className="bg-muted/50 rounded-lg p-3 grid grid-cols-12 gap-4 text-xs font-medium text-muted-foreground border border-border">
+                      <div className="col-span-4">Name</div>
+                      <div className="col-span-4">Email</div>
+                      <div className="col-span-3">Role</div>
+                      <div className="col-span-1 text-center">Actions</div>
+                    </div>
+                    <div className="space-y-1.5 mt-1.5">
+                      {store.teamMembers.map((member) => (
+                        <div
+                          key={member.id}
+                          className="bg-card border border-border rounded-lg p-3 grid grid-cols-12 gap-4 items-center hover:bg-muted/50 transition-colors"
+                        >
+                          <div className="col-span-4 flex items-center gap-2">
+                            <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <span className="font-medium text-foreground text-sm truncate">{member.name}</span>
+                          </div>
+                          <div className="col-span-4 flex items-center gap-2">
+                            <Mail className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <span className="text-muted-foreground text-sm truncate">{member.email}</span>
+                          </div>
+                          <div className="col-span-3">
+                            <Badge variant="secondary" className="text-xs">{member.role}</Badge>
+                          </div>
+                          <div className="col-span-1 flex justify-center">
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
+                                  aria-label={`Remove ${member.name}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to remove {member.name} from the team?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    onClick={() => handleRemoveTeamMember(member.id)}
+                                  >
+                                    Remove
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Mobile Cards */}
+                  <div className="md:hidden space-y-3">
+                    {store.teamMembers.map((member) => (
+                      <div key={member.id} className="bg-card border border-border rounded-lg p-3 space-y-2">
+                        <div className="flex items-start justify-between">
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <span className="font-medium text-foreground text-sm truncate">{member.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Mail className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <span className="text-muted-foreground text-xs truncate">{member.email}</span>
+                            </div>
+                          </div>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive">
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                                <AlertDialogDescription>Remove {member.name} from the team?</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                  onClick={() => handleRemoveTeamMember(member.id)}
+                                >
+                                  Remove
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                        <Badge variant="secondary" className="text-xs">{member.role}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Validation hint */}
+              {store.teamMembers.length === 0 && (
+                <div className="mt-3 p-2 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <p className="text-destructive text-xs">Add at least 1 member</p>
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
 
-        {/* Schedule */}
+        {/* Schedule Deliverables & Tasks */}
         <Card>
           <CardHeader className="pb-4">
             <CardTitle className="text-lg flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-primary" />
+              <Package className="w-5 h-5 text-primary" />
               Schedule Deliverables & Tasks
             </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground italic">
-              Schedule configuration will be implemented in the next iteration.
+            <p className="text-sm text-muted-foreground">
+              Create the cronogram for the Project Deliverables & Tasks
             </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {store.projectDeliverables.length === 0 ? (
+              <div className="text-center py-8 text-sm text-muted-foreground italic">
+                No deliverables selected. Go back to Step 1 to choose a methodology and deliverables.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {store.projectDeliverables.map((deliverable) => {
+                  const tasks = store.projectTasks.filter(
+                    (t) => t.deliverableId === deliverable.id
+                  );
+                  return (
+                    <DeliverableScheduleCard
+                      key={deliverable.id}
+                      deliverable={deliverable}
+                      tasks={tasks}
+                      onDelete={handleDeleteDeliverable}
+                      onAddMember={handleAddMemberToDeliverable}
+                      onUpdateTask={(taskId, updates) => store.updateTask(taskId, updates)}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </CardContent>
         </Card>
+
+        {/* Gantt Chart */}
+        {store.projectDeliverables.length > 0 && (
+          <Card>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-primary" />
+                Graphic Representation of Deliverables & Tasks
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Graphic representation of project stages
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="bg-muted/30 border border-border rounded-xl p-4 overflow-x-auto">
+                <GanttChart
+                  deliverables={store.projectDeliverables}
+                  tasks={store.projectTasks}
+                />
+              </div>
+
+              {/* Project completion */}
+              {projectCompletionDate && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Project completion date:{" "}
+                  <span className="font-medium text-foreground">
+                    {projectCompletionDate.toLocaleDateString("en-US", {
+                      month: "long",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </span>
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Right column - Preview Sidebar */}
       <div className="hidden lg:block">
         <ProjectPreviewSidebar />
       </div>
+
+      {/* Team Member Modal */}
+      <TeamMemberModal
+        open={showMemberModal}
+        onOpenChange={setShowMemberModal}
+        onSelect={handleMemberSelected}
+        selectedEmails={store.teamMembers.map(m => m.email.toLowerCase())}
+      />
     </div>
   );
 };
