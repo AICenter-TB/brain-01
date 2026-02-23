@@ -16,12 +16,16 @@ import {
 import MethodologySelector from "./MethodologySelector";
 import DeliverableSelector from "./DeliverableSelector";
 import TaskSelector from "./TaskSelector";
+import StandaloneDeliverablesSection from "./StandaloneDeliverablesSection";
+import FreeTasksSection from "./FreeTasksSection";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
 
 const Step1BasicInfo = () => {
   const store = useNewProjectSetupStore();
+  const [isRefining, setIsRefining] = useState(false);
   const { clients, isLoading: clientsLoading, refreshClients } = useClients();
   const { sectors, isLoading: sectorsLoading } = useSectors();
   const briefingInputRef = useRef<HTMLInputElement>(null);
@@ -234,10 +238,36 @@ const Step1BasicInfo = () => {
                   variant="outline"
                   size="sm"
                   className="h-8 text-xs"
-                  disabled={!store.description.trim()}
+                  disabled={!store.description.trim() || isRefining}
+                  onClick={async () => {
+                    setIsRefining(true);
+                    try {
+                      const { data, error } = await supabase.functions.invoke('refine-project-description', {
+                        body: {
+                          description: store.description,
+                          projectName: store.projectName || undefined,
+                          clientName: store.clientName || undefined,
+                          sectorName: store.sectorName || undefined,
+                        },
+                      });
+                      if (error) throw error;
+                      if (data?.refinedDescription) {
+                        store.setDescription(data.refinedDescription);
+                        toast.success("Description refined successfully!");
+                      }
+                    } catch (err) {
+                      toast.error("Failed to refine description. Please try again.");
+                    } finally {
+                      setIsRefining(false);
+                    }
+                  }}
                 >
-                  <Sparkles className="w-3 h-3 mr-1.5" />
-                  Refine with AI
+                  {isRefining ? (
+                    <div className="w-3 h-3 mr-1.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3 mr-1.5" />
+                  )}
+                  {isRefining ? "Refining..." : "Refine with AI"}
                 </Button>
               </div>
             </CardContent>
@@ -329,11 +359,17 @@ const Step1BasicInfo = () => {
           <div className="space-y-3">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <Bot className="w-4 h-4 text-primary" />
-              Tasks Select
+              Tasks
             </h3>
             <TaskSelector />
           </div>
         )}
+
+        {/* Standalone Deliverables */}
+        <StandaloneDeliverablesSection />
+
+        {/* Free Tasks */}
+        <FreeTasksSection />
       </div>
 
       {/* Right column - Preview Sidebar */}

@@ -971,17 +971,28 @@ export function MethodologiesView() {
             )}
 
             {/* Free Tasks */}
-            {filtered.freeTasks.length > 0 && (
-              <div className="rounded-xl border border-dashed border-muted-foreground/30 overflow-hidden">
-                <div className="bg-muted/30 px-5 py-3">
+            <div className="rounded-xl border border-dashed border-muted-foreground/30 overflow-hidden">
+              <div className="bg-muted/30 px-5 py-3">
+                <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Bot className="w-5 h-5 text-muted-foreground" />
                     <h3 className="font-semibold text-base text-muted-foreground">Free Tasks</h3>
                     <Badge variant="secondary" className="text-xs">{filtered.freeTasks.length}</Badge>
                     <span className="text-xs text-muted-foreground ml-1">Tasks not assigned to any deliverable</span>
                   </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-dashed"
+                    onClick={() => { setEditingAgent(null); setIsAgentDialogOpen(true); }}
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1.5" />
+                    Add Free Task
+                  </Button>
                 </div>
-                <div className="p-5">
+              </div>
+              <div className="p-5">
+                {filtered.freeTasks.length > 0 ? (
                   <div className="flex flex-wrap gap-3">
                     {filtered.freeTasks.map((sa) => (
                       <div key={sa.id} className="border rounded-xl p-3 bg-background shadow-sm group flex items-center gap-3 min-w-[240px]">
@@ -1015,9 +1026,13 @@ export function MethodologiesView() {
                       </div>
                     ))}
                   </div>
-                </div>
+                ) : (
+                  <div className="text-sm text-muted-foreground text-center py-6 border-2 border-dashed rounded-xl bg-muted/10">
+                    No free tasks yet. Add a task to keep it unattached to any deliverable.
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         )}
 
