@@ -1,6 +1,4 @@
 import { useMemo } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import type { ProjectDeliverable, ProjectTask, TeamMember } from "@/lib/stores/newProjectSetupStore";
 
 interface GanttChartProps {
@@ -134,7 +132,7 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
     );
   }
 
-  const ROW_HEIGHT = compact ? 24 : 32;
+  const ROW_HEIGHT = compact ? 26 : 36;
   const chartHeight = totalRows * ROW_HEIGHT;
 
   // Compute deliverable date ranges for legend
@@ -189,39 +187,46 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: 
           />
         ))}
 
-        {/* Bars */}
+      {/* Bars */}
         {bars.map((bar) => {
           const row = rowAssignments[bar.index];
           const top = row * ROW_HEIGHT + (compact ? 3 : 6);
-          const barH = compact ? 16 : 22;
+          const barH = compact ? 18 : 26;
           const assignee = getAssigneeMember(bar.assigneeId);
+          const avatarSize = compact ? 14 : 20;
           return (
             <div
               key={bar.taskId}
-              className="absolute rounded-md flex items-center overflow-visible shadow-sm cursor-default transition-opacity hover:opacity-100"
+              className="absolute flex items-center overflow-visible cursor-default"
               style={{
                 left: `${bar.left}%`,
                 width: `${bar.width}%`,
                 top: `${top}px`,
                 height: `${barH}px`,
               }}
-              title={bar.label}
+              title={`${bar.label}${assignee ? ` — ${assignee.name}` : ''}`}
             >
               {/* Avatar positioned before the bar */}
               {assignee && (
-                <Avatar className={`border border-background shrink-0 -ml-[8px] mr-0.5 z-10 ${compact ? "h-[14px] w-[14px]" : "h-[18px] w-[18px]"}`}>
-                  <AvatarImage src={assignee.avatarUrl || undefined} />
-                  <AvatarFallback className={`font-bold bg-muted text-muted-foreground ${compact ? "text-[5px]" : "text-[7px]"}`}>
-                    {getInitials(assignee.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <div
+                  className="shrink-0 rounded-full overflow-hidden border-2 border-background z-10 -mr-1"
+                  style={{ width: avatarSize, height: avatarSize, minWidth: avatarSize }}
+                >
+                  {assignee.avatarUrl ? (
+                    <img src={assignee.avatarUrl} alt={assignee.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center font-bold text-white"
+                      style={{ backgroundColor: bar.color, fontSize: compact ? 5 : 7 }}
+                    >
+                      {getInitials(assignee.name)}
+                    </div>
+                  )}
+                </div>
               )}
               <div
-                className="flex-1 h-full rounded-md flex items-center px-1 overflow-hidden"
-                style={{
-                  backgroundColor: bar.color,
-                  opacity: 0.88,
-                }}
+                className="flex-1 h-full rounded-md flex items-center px-1 overflow-hidden shadow-sm"
+                style={{ backgroundColor: bar.color }}
               >
                 <span className={`text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm ${compact ? "text-[7px]" : "text-[9px]"}`}>
                   {bar.label}
