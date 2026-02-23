@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
-import { Bot, Sparkles } from "lucide-react";
+import { Bot } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface FreeAgent {
@@ -14,7 +14,6 @@ interface FreeAgent {
   icon: string | null;
   iconUrl: string | null;
   color: string | null;
-  isPlus: boolean;
   category: string;
 }
 
@@ -37,7 +36,7 @@ const FreeTasksSection = () => {
       // Get all stage_agents
       const { data: allSA } = await supabase
         .from('stage_agents')
-        .select('id, stage_id, agent_id, order_index, agent:agents(id, name, description, icon, icone_url, color, is_plus, status, category)')
+        .select('id, stage_id, agent_id, order_index, agent:agents(id, name, description, icon, icone_url, color, status, category)')
         .order('order_index');
 
       if (!allSA || allSA.length === 0) {
@@ -67,7 +66,6 @@ const FreeTasksSection = () => {
           icon: sa.agent.icon,
           iconUrl: sa.agent.icone_url,
           color: sa.agent.color,
-          isPlus: sa.agent.is_plus,
           category: sa.agent.category,
         }));
 
@@ -107,7 +105,7 @@ const FreeTasksSection = () => {
         deliverableId: FREE_TASK_DELIVERABLE_ID,
         name: agent.name,
         description: agent.description || undefined,
-        isPlus: agent.isPlus,
+        isPlus: false,
         isExternal: false,
         order: 0,
         assigneeId: null,
@@ -118,9 +116,6 @@ const FreeTasksSection = () => {
       });
     }
   };
-
-  const regularAgents = freeAgents.filter(a => !a.isPlus);
-  const plusAgents = freeAgents.filter(a => a.isPlus);
 
   return (
     <div className="space-y-3">
@@ -133,7 +128,7 @@ const FreeTasksSection = () => {
       </p>
 
       <div className="flex flex-wrap gap-2">
-        {regularAgents.map((agent) => {
+        {freeAgents.map((agent) => {
           const selected = isSelected(agent.id);
           return (
             <button
@@ -153,36 +148,6 @@ const FreeTasksSection = () => {
           );
         })}
       </div>
-
-      {plusAgents.length > 0 && (
-        <div>
-          <p className="text-[11px] text-muted-foreground mb-1.5 flex items-center gap-1">
-            <Sparkles className="w-3 h-3" />
-            Free Tasks Plus
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {plusAgents.map((agent) => {
-              const selected = isSelected(agent.id);
-              return (
-                <button
-                  key={agent.stageAgentId}
-                  type="button"
-                  onClick={() => handleToggle(agent)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all duration-200",
-                    selected
-                      ? "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-sm"
-                      : "border-border bg-card text-foreground hover:border-muted-foreground/40"
-                  )}
-                >
-                  <Sparkles className="w-3 h-3" />
-                  {agent.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

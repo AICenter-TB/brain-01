@@ -9,7 +9,7 @@ interface SortableAgentItemProps {
   isPlus?: boolean;
 }
 
-export function SortableAgentItem({ id, children, isPlus }: SortableAgentItemProps) {
+export function SortableAgentItem({ id, children }: SortableAgentItemProps) {
   const {
     attributes,
     listeners,
@@ -32,9 +32,7 @@ export function SortableAgentItem({ id, children, isPlus }: SortableAgentItemPro
       style={style}
       className={cn(
         "group/task flex flex-col rounded-xl px-3 py-4 border transition-all min-w-[140px] max-w-[160px] min-h-[120px]",
-        isPlus
-          ? "bg-amber-500/5 border-amber-500/20 dark:bg-amber-500/10"
-          : "bg-background hover:shadow-card-hover",
+        "bg-background hover:shadow-card-hover",
         isDragging && "shadow-lg ring-2 ring-primary/20"
       )}
     >

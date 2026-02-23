@@ -7,8 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ExternalLink, Upload, X, Trash2 } from "lucide-react";
+import { Loader2, ExternalLink, Upload, X, Trash2, ShieldCheck, Search } from "lucide-react";
 
 interface Agent {
   id: string;
@@ -22,6 +25,7 @@ interface Agent {
   prompt: string | null;
   icone_url: string | null;
   agent_type: string;
+  plus_dependencies?: string[];
 }
 
 interface AgentFormDialogProps {
@@ -58,12 +62,28 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     status: 'available',
     agent_type: 'internal',
   });
+  const [selectedDependencies, setSelectedDependencies] = useState<string[]>([]);
+  const [depSearchQuery, setDepSearchQuery] = useState('');
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [currentIconUrl, setCurrentIconUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch all agents for dependency selection
+  const { data: allAgents } = useQuery({
+    queryKey: ['all-agents-for-deps'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('agents')
+        .select('id, name, category, color, icone_url')
+        .order('name');
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: isOpen,
+  });
 
   useEffect(() => {
     if (agent) {
@@ -80,6 +100,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
       });
       setCurrentIconUrl(agent.icone_url);
       setSelectedFile(null);
+      setSelectedDependencies(agent.plus_dependencies || []);
+      setDepSearchQuery('');
     } else {
       setFormData({
         name: '',
@@ -94,6 +116,8 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
       });
       setCurrentIconUrl(null);
       setSelectedFile(null);
+      setSelectedDependencies([]);
+      setDepSearchQuery('');
     }
   }, [agent, isOpen]);
 
@@ -133,6 +157,7 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         status: data.status,
         icone_url: iconUrl,
         agent_type: data.agent_type,
+        plus_dependencies: selectedDependencies,
       };
 
       if (agent) {
@@ -414,6 +439,86 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
                 className="cursor-pointer mt-2"
               />
             </div>
+          </div>
+
+          {/* Execution Dependencies Section */}
+          <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-muted-foreground" />
+              <Label className="text-base font-semibold">Execution Dependencies</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Select agents that must be executed before this one can run.
+            </p>
+
+            {selectedDependencies.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pb-2">
+                {selectedDependencies.map(depId => {
+                  const depAgent = allAgents?.find(a => a.id === depId);
+                  return (
+                    <Badge key={depId} variant="secondary" className="gap-1 pr-1">
+                      <span className="text-xs">{depAgent?.name || depId.slice(0, 8)}</span>
+                      <button
+                        type="button"
+                        className="ml-0.5 rounded-full hover:bg-destructive/20 p-0.5"
+                        onClick={() => setSelectedDependencies(prev => prev.filter(id => id !== depId))}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </Badge>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+              <Input
+                placeholder="Search agents..."
+                value={depSearchQuery}
+                onChange={(e) => setDepSearchQuery(e.target.value)}
+                className="pl-8 h-9 text-sm"
+              />
+            </div>
+
+            <ScrollArea className="max-h-40 border rounded-md bg-background">
+              <div className="p-1.5 space-y-0.5">
+                {(allAgents || [])
+                  .filter(a => a.id !== agent?.id)
+                  .filter(a => !depSearchQuery || a.name.toLowerCase().includes(depSearchQuery.toLowerCase()) || a.category.toLowerCase().includes(depSearchQuery.toLowerCase()))
+                  .map(a => {
+                    const isChecked = selectedDependencies.includes(a.id);
+                    return (
+                      <label
+                        key={a.id}
+                        className="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-muted/60 cursor-pointer transition-colors"
+                      >
+                        <Checkbox
+                          checked={isChecked}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedDependencies(prev => [...prev, a.id]);
+                            } else {
+                              setSelectedDependencies(prev => prev.filter(id => id !== a.id));
+                            }
+                          }}
+                        />
+                        <div className="w-6 h-6 rounded-md flex items-center justify-center overflow-hidden shrink-0" style={{ backgroundColor: a.color || '#6366f1' }}>
+                          {a.icone_url ? (
+                            <img src={a.icone_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-white text-[9px] font-bold">{a.name.charAt(0)}</span>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="text-sm font-medium truncate block">{a.name}</span>
+                          <span className="text-[10px] text-muted-foreground">{a.category}</span>
+                        </div>
+                      </label>
+                    );
+                  })}
+              </div>
+            </ScrollArea>
           </div>
 
           <div className="grid grid-cols-3 gap-4">
