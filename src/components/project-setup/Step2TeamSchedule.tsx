@@ -21,12 +21,14 @@ import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import TeamMemberModal from "./TeamMemberModal";
 import DeliverableScheduleCard from "./DeliverableScheduleCard";
 import GanttChart from "./GanttChart";
+import AddDeliverableModal from "./AddDeliverableModal";
 import { supabase } from "@/integrations/supabase/client";
 
 const Step2TeamSchedule = () => {
   const store = useNewProjectSetupStore();
   const { toast } = useToast();
   const [showMemberModal, setShowMemberModal] = useState(false);
+  const [showDeliverableModal, setShowDeliverableModal] = useState(false);
   const [assignDeliverableId, setAssignDeliverableId] = useState<string | null>(null);
   const [isGeneratingDates, setIsGeneratingDates] = useState(false);
 
@@ -156,16 +158,80 @@ const Step2TeamSchedule = () => {
   };
 
   const handleAddNewDeliverable = () => {
-    const newDeliv = {
-      id: crypto.randomUUID(),
-      templateCategoryId: "",
-      methodologyId: store.selectedMethodologyIds[0] || "",
-      name: "New Deliverable",
-      description: "",
-      color: ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#8b5cf6"][store.projectDeliverables.length % 5],
-    };
-    store.addDeliverable(newDeliv);
-    toast({ title: "Deliverable added", description: "Edit the name and add tasks." });
+    setShowDeliverableModal(true);
+  };
+
+  const handleDeliverableSelected = async (cat: { id: string; name: string; description: string | null; color: string | null; icon: string | null; icon_url: string | null; methodology_id: string | null; taskCount: number }) => {
+    const newDelivId = crypto.randomUUID();
+    store.addDeliverable({
+      id: newDelivId,
+      templateCategoryId: cat.id,
+      methodologyId: cat.methodology_id || store.selectedMethodologyIds[0] || "",
+      name: cat.name,
+      description: cat.description || undefined,
+      color: cat.color || undefined,
+      icon: cat.icon || undefined,
+      iconUrl: cat.icon_url || undefined,
+    });
+
+    // Also load associated tasks (stages + agents) for this category
+    try {
+      const { data: stages } = await supabase
+        .from("stages")
+        .select("id, name, description, category_id, order_index")
+        .eq("category_id", cat.id)
+        .order("order_index", { ascending: true });
+
+      if (stages && stages.length > 0) {
+        const stageIds = stages.map(s => s.id);
+        const { data: stageAgents } = await supabase
+          .from("stage_agents")
+          .select("stage_id, agent_id, agents(id, name, icon, is_plus, agent_type)")
+          .in("stage_id", stageIds);
+
+        // Create tasks from stage agents
+        const tasksToAdd: Array<{
+          id: string;
+          templateStageId: string;
+          templateAgentId: string;
+          deliverableId: string;
+          name: string;
+          description?: string;
+          isPlus: boolean;
+          isExternal: boolean;
+          order: number;
+          assigneeId: null;
+          startDate: null;
+          endDate: null;
+        }> = [];
+
+        let order = 0;
+        stageAgents?.forEach((sa: any) => {
+          const agent = sa.agents;
+          if (agent) {
+            tasksToAdd.push({
+              id: crypto.randomUUID(),
+              templateStageId: sa.stage_id,
+              templateAgentId: agent.id,
+              deliverableId: newDelivId,
+              name: agent.name,
+              isPlus: agent.is_plus || false,
+              isExternal: agent.agent_type === "external",
+              order: order++,
+              assigneeId: null,
+              startDate: null,
+              endDate: null,
+            });
+          }
+        });
+
+        tasksToAdd.forEach(t => store.addTask(t));
+      }
+    } catch (err) {
+      console.error("Error loading tasks for deliverable:", err);
+    }
+
+    toast({ title: "Deliverable added", description: `"${cat.name}" was added with its tasks.` });
   };
 
   const handleMemberSelected = async (member: { nome: string; email: string; cargo: string }) => {
@@ -510,6 +576,15 @@ const Step2TeamSchedule = () => {
         onOpenChange={setShowMemberModal}
         onSelect={handleMemberSelected}
         selectedEmails={store.teamMembers.map(m => m.email.toLowerCase())}
+      />
+
+      {/* Add Deliverable Modal */}
+      <AddDeliverableModal
+        open={showDeliverableModal}
+        onOpenChange={setShowDeliverableModal}
+        methodologyIds={store.selectedMethodologyIds}
+        alreadySelectedCategoryIds={store.projectDeliverables.map(d => d.templateCategoryId).filter(Boolean)}
+        onSelect={handleDeliverableSelected}
       />
     </div>
   );
