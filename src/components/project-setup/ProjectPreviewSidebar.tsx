@@ -1,26 +1,60 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
+import { supabase } from "@/integrations/supabase/client";
 import {
-  Building2, FileText, Layers, Package, Bot, Users, FolderOpen, Sparkles
+  Building2, FileText, Layers, Package, Bot, Users, FolderOpen, Sparkles, Network
 } from "lucide-react";
 
 const ProjectPreviewSidebar = () => {
   const store = useNewProjectSetupStore();
+  const [methodologyNames, setMethodologyNames] = useState<Record<string, string>>({});
 
   const selectedSimilar = store.similarProjects.filter(p => p.selected);
   const taskCount = store.projectTasks.length;
   const plusTasks = store.projectTasks.filter(t => t.isPlus);
 
+  // Fetch methodology names for display
+  useEffect(() => {
+    if (store.selectedMethodologyIds.length === 0) {
+      setMethodologyNames({});
+      return;
+    }
+
+    const fetchNames = async () => {
+      const { data } = await supabase
+        .from('methodologies')
+        .select('id, name')
+        .in('id', store.selectedMethodologyIds);
+      
+      if (data) {
+        const map: Record<string, string> = {};
+        data.forEach(m => { map[m.id] = m.name; });
+        setMethodologyNames(map);
+      }
+    };
+    fetchNames();
+  }, [store.selectedMethodologyIds]);
+
   return (
     <Card className="border border-border/60 bg-card/80 backdrop-blur-sm sticky top-6">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-primary" />
-          Preview Project
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-primary" />
+            Preview Project
+          </CardTitle>
+          {/* Network badge - shows count of bakers from similar projects */}
+          {selectedSimilar.length > 0 && (
+            <Badge variant="secondary" className="text-[10px] h-5 gap-1">
+              <Network className="w-3 h-3" />
+              Network ({selectedSimilar.length})
+            </Badge>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="p-0">
         <ScrollArea className="max-h-[calc(100vh-200px)]">
@@ -59,7 +93,7 @@ const ProjectPreviewSidebar = () => {
                   <div className="flex flex-wrap gap-1">
                     {store.selectedMethodologyIds.map(id => (
                       <Badge key={id} variant="outline" className="text-[10px] h-5">
-                        {id.substring(0, 8)}...
+                        {methodologyNames[id] || 'Loading...'}
                       </Badge>
                     ))}
                   </div>
