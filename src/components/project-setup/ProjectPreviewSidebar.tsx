@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -168,15 +169,18 @@ const ProjectPreviewSidebar = () => {
               <>
                 <Separator />
                 <div>
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
                     <Users className="w-3 h-3" />
                     Team ({store.teamMembers.length})
                   </p>
-                  <div className="space-y-0.5">
+                  <div className="flex flex-wrap gap-1">
                     {store.teamMembers.map(m => (
-                      <p key={m.id} className="text-[10px] text-muted-foreground truncate">
-                        {m.name} — {m.role}
-                      </p>
+                      <Avatar key={m.id} className="h-7 w-7 border border-border" title={`${m.name} — ${m.role}`}>
+                        <AvatarImage src={m.avatarUrl || undefined} />
+                        <AvatarFallback className="text-[9px] font-bold bg-muted text-muted-foreground">
+                          {m.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
                     ))}
                   </div>
                 </div>

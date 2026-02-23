@@ -608,6 +608,7 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
               <GanttChart
                 deliverables={store.projectDeliverables}
                 tasks={store.projectTasks}
+                teamMembers={store.teamMembers}
               />
             </div>
 
