@@ -24,7 +24,7 @@ interface DeliverableScheduleCardProps {
   onAddMember: (deliverableId: string) => void;
   onUpdateTask: (taskId: string, updates: Partial<ProjectTask>) => void;
   onDeleteTask: (taskId: string) => void;
-  onAddTask: (deliverableId: string, taskName: string) => void;
+  onAddTask: (deliverableId: string) => void;
   onUpdateDeliverable: (id: string, updates: Partial<ProjectDeliverable>) => void;
 }
 
@@ -39,18 +39,8 @@ const DeliverableScheduleCard = ({
   onUpdateDeliverable,
 }: DeliverableScheduleCardProps) => {
   const [expanded, setExpanded] = useState(false);
-  const [isAddingTask, setIsAddingTask] = useState(false);
-  const [newTaskName, setNewTaskName] = useState("");
   const [isEditingName, setIsEditingName] = useState(false);
   const [editedName, setEditedName] = useState(deliverable.name);
-
-  const handleAddTask = () => {
-    if (newTaskName.trim()) {
-      onAddTask(deliverable.id, newTaskName.trim());
-      setNewTaskName("");
-      setIsAddingTask(false);
-    }
-  };
 
   const handleSaveName = () => {
     if (editedName.trim()) {
@@ -238,39 +228,16 @@ const DeliverableScheduleCard = ({
               </div>
             ))}
 
-            {/* Add new task */}
-            {isAddingTask ? (
-              <div className="flex items-center gap-2 bg-card border border-dashed border-primary/40 rounded-lg p-3">
-                <Bot className="w-4 h-4 text-primary shrink-0" />
-                <Input
-                  value={newTaskName}
-                  onChange={(e) => setNewTaskName(e.target.value)}
-                  placeholder="Task name..."
-                  className="h-8 text-sm flex-1"
-                  autoFocus
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleAddTask();
-                    if (e.key === "Escape") { setIsAddingTask(false); setNewTaskName(""); }
-                  }}
-                />
-                <Button size="sm" className="h-8 gap-1" onClick={handleAddTask} disabled={!newTaskName.trim()}>
-                  <Check className="w-3 h-3" /> Add
-                </Button>
-                <Button size="sm" variant="ghost" className="h-8" onClick={() => { setIsAddingTask(false); setNewTaskName(""); }}>
-                  <X className="w-3 h-3" />
-                </Button>
-              </div>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full h-8 text-xs text-primary hover:text-primary/80 gap-1 border border-dashed border-border hover:border-primary/40"
-                onClick={() => setIsAddingTask(true)}
-              >
-                <Plus className="w-3 h-3" />
-                Add Task
-              </Button>
-            )}
+            {/* Add new task - opens agent modal */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full h-8 text-xs text-primary hover:text-primary/80 gap-1 border border-dashed border-border hover:border-primary/40"
+              onClick={() => onAddTask(deliverable.id)}
+            >
+              <Plus className="w-3 h-3" />
+              Add Task (Agent)
+            </Button>
           </div>
         </div>
       )}

@@ -7,6 +7,7 @@ interface GanttChartProps {
   deliverables: ProjectDeliverable[];
   tasks: ProjectTask[];
   teamMembers?: TeamMember[];
+  compact?: boolean;
 }
 
 const MONTH_NAMES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -38,7 +39,7 @@ function packIntoRows(bars: { left: number; right: number; index: number }[]): n
   return assignment;
 }
 
-const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) => {
+const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false }: GanttChartProps) => {
   const { months, bars, rowAssignments, totalRows, startMs, totalMs } = useMemo(() => {
     const allDates: number[] = [];
     tasks.forEach((t) => {
@@ -133,7 +134,7 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
     );
   }
 
-  const ROW_HEIGHT = 32;
+  const ROW_HEIGHT = compact ? 24 : 32;
   const chartHeight = totalRows * ROW_HEIGHT;
 
   // Compute deliverable date ranges for legend
@@ -153,17 +154,19 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
 
   return (
     <div className="space-y-0">
-      {/* Title bar */}
-      <div className="bg-primary rounded-t-xl py-2 px-4 text-center">
-        <span className="text-primary-foreground font-bold text-sm tracking-wide">Strategy Cronograma</span>
-      </div>
+      {/* Title bar - hidden in compact */}
+      {!compact && (
+        <div className="bg-primary rounded-t-xl py-2 px-4 text-center">
+          <span className="text-primary-foreground font-bold text-sm tracking-wide">Strategy Cronograma</span>
+        </div>
+      )}
 
       {/* Month header row */}
-      <div className="relative flex h-8 border-b border-border bg-muted/30">
+      <div className={`relative flex border-b border-border/40 bg-muted/30 ${compact ? "h-5" : "h-8"}`}>
         {months.map((m, i) => (
           <div
             key={i}
-            className="flex items-center justify-center text-[11px] font-semibold text-muted-foreground border-r border-border/40 last:border-r-0"
+            className={`flex items-center justify-center font-semibold text-muted-foreground border-r border-border/30 last:border-r-0 ${compact ? "text-[8px]" : "text-[11px]"}`}
             style={{
               position: "absolute",
               left: `${m.left}%`,
@@ -176,12 +179,12 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
       </div>
 
       {/* Chart area */}
-      <div className="relative bg-background/50" style={{ height: `${chartHeight + 12}px` }}>
+      <div className="relative bg-background/50" style={{ height: `${chartHeight + (compact ? 6 : 12)}px` }}>
         {/* Vertical grid lines */}
         {months.map((m, i) => (
           <div
             key={`grid-${i}`}
-            className="absolute top-0 bottom-0 border-l border-border/15"
+            className="absolute top-0 bottom-0 border-l border-border/10"
             style={{ left: `${m.left}%` }}
           />
         ))}
@@ -189,36 +192,38 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
         {/* Bars */}
         {bars.map((bar) => {
           const row = rowAssignments[bar.index];
-          const top = row * ROW_HEIGHT + 6;
+          const top = row * ROW_HEIGHT + (compact ? 3 : 6);
+          const barH = compact ? 16 : 22;
           const assignee = getAssigneeMember(bar.assigneeId);
           return (
             <div
               key={bar.taskId}
-              className="absolute h-[22px] rounded-md flex items-center overflow-visible shadow-sm cursor-default transition-opacity hover:opacity-100"
+              className="absolute rounded-md flex items-center overflow-visible shadow-sm cursor-default transition-opacity hover:opacity-100"
               style={{
                 left: `${bar.left}%`,
                 width: `${bar.width}%`,
                 top: `${top}px`,
+                height: `${barH}px`,
               }}
               title={bar.label}
             >
               {/* Avatar positioned before the bar */}
               {assignee && (
-                <Avatar className="h-[18px] w-[18px] border border-background shrink-0 -ml-[10px] mr-0.5 z-10">
+                <Avatar className={`border border-background shrink-0 -ml-[8px] mr-0.5 z-10 ${compact ? "h-[14px] w-[14px]" : "h-[18px] w-[18px]"}`}>
                   <AvatarImage src={assignee.avatarUrl || undefined} />
-                  <AvatarFallback className="text-[7px] font-bold bg-muted text-muted-foreground">
+                  <AvatarFallback className={`font-bold bg-muted text-muted-foreground ${compact ? "text-[5px]" : "text-[7px]"}`}>
                     {getInitials(assignee.name)}
                   </AvatarFallback>
                 </Avatar>
               )}
               <div
-                className="flex-1 h-full rounded-md flex items-center px-2 overflow-hidden"
+                className="flex-1 h-full rounded-md flex items-center px-1 overflow-hidden"
                 style={{
                   backgroundColor: bar.color,
                   opacity: 0.88,
                 }}
               >
-                <span className="text-[9px] text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm">
+                <span className={`text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm ${compact ? "text-[7px]" : "text-[9px]"}`}>
                   {bar.label}
                 </span>
               </div>
@@ -228,17 +233,19 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) 
       </div>
 
       {/* Legend - Deliverable date ranges */}
-      <div className="border-t border-border pt-3 mt-1">
-        <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-          📋 Project Deliverables
-        </h4>
-        <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+      <div className={`${compact ? "pt-1.5 mt-0.5" : "border-t border-border pt-3 mt-1"}`}>
+        {!compact && (
+          <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+            📋 Project Deliverables
+          </h4>
+        )}
+        <div className={`flex flex-wrap ${compact ? "gap-x-3 gap-y-1" : "gap-x-5 gap-y-1.5"}`}>
           {deliverableDateRanges.map((item) => {
             if (!item) return null;
             return (
-              <div key={item.deliverable.id} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div key={item.deliverable.id} className={`flex items-center gap-1 text-muted-foreground ${compact ? "text-[8px]" : "text-[11px]"}`}>
                 <div
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className={`rounded-full shrink-0 ${compact ? "w-1.5 h-1.5" : "w-2.5 h-2.5"}`}
                   style={{ backgroundColor: item.deliverable.color || "hsl(var(--primary))" }}
                 />
                 <span className="font-medium text-foreground">{item.deliverable.name}:</span>

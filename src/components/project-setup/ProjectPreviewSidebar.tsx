@@ -217,11 +217,12 @@ const ProjectPreviewSidebar = () => {
                     <CalendarClock className="w-3 h-3" />
                     Timeline
                   </p>
-                  <div className="rounded-lg border border-border overflow-hidden">
+                  <div className="overflow-hidden">
                     <GanttChart
                       deliverables={store.projectDeliverables}
                       tasks={store.projectTasks}
                       teamMembers={store.teamMembers}
+                      compact
                     />
                   </div>
                 </div>

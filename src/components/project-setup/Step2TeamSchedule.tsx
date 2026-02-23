@@ -22,6 +22,8 @@ import TeamMemberModal from "./TeamMemberModal";
 import DeliverableScheduleCard from "./DeliverableScheduleCard";
 import GanttChart from "./GanttChart";
 import AddDeliverableModal from "./AddDeliverableModal";
+import AddAgentTaskModal from "./AddAgentTaskModal";
+import AssignMemberModal from "./AssignMemberModal";
 import { supabase } from "@/integrations/supabase/client";
 
 const Step2TeamSchedule = () => {
@@ -29,7 +31,9 @@ const Step2TeamSchedule = () => {
   const { toast } = useToast();
   const [showMemberModal, setShowMemberModal] = useState(false);
   const [showDeliverableModal, setShowDeliverableModal] = useState(false);
-  const [assignDeliverableId, setAssignDeliverableId] = useState<string | null>(null);
+  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [activeDeliverableId, setActiveDeliverableId] = useState<string | null>(null);
   const [isGeneratingDates, setIsGeneratingDates] = useState(false);
 
   // === AI Auto-fill dates ===
@@ -62,7 +66,6 @@ const Step2TeamSchedule = () => {
       if (error) throw error;
       if (!data?.success || !data?.taskDates) throw new Error("Invalid response");
 
-      // Apply dates to store
       const taskDates: { taskId: string; startDate: string; endDate: string }[] = data.taskDates;
       taskDates.forEach(({ taskId, startDate, endDate }) => {
         store.updateTask(taskId, { startDate, endDate });
@@ -87,7 +90,6 @@ const Step2TeamSchedule = () => {
       return;
     }
 
-    // Fetch profile photo
     let avatarUrl: string | undefined;
     let profileId: string | undefined;
     try {
@@ -125,9 +127,10 @@ const Step2TeamSchedule = () => {
     toast({ title: "Deliverable removed", description: "Deliverable and its tasks were removed." });
   };
 
+  // Opens the assign member modal (only project team members)
   const handleAddMemberToDeliverable = (deliverableId: string) => {
-    setAssignDeliverableId(deliverableId);
-    setShowMemberModal(true);
+    setActiveDeliverableId(deliverableId);
+    setShowAssignModal(true);
   };
 
   const handleDeleteTask = (taskId: string) => {
@@ -135,20 +138,28 @@ const Step2TeamSchedule = () => {
     toast({ title: "Task removed" });
   };
 
-  const handleAddTask = (deliverableId: string, taskName: string) => {
+  // Opens agent selection modal for adding a task
+  const handleAddTask = (deliverableId: string) => {
+    setActiveDeliverableId(deliverableId);
+    setShowAgentModal(true);
+  };
+
+  const handleAgentSelected = (agent: { id: string; name: string; description: string | null; is_plus: boolean }) => {
+    if (!activeDeliverableId) return;
     store.addTask({
       id: crypto.randomUUID(),
-      templateAgentId: "",
-      deliverableId,
-      name: taskName,
-      isPlus: false,
+      templateAgentId: agent.id,
+      deliverableId: activeDeliverableId,
+      name: agent.name,
+      description: agent.description || undefined,
+      isPlus: agent.is_plus,
       isExternal: false,
-      order: store.projectTasks.filter(t => t.deliverableId === deliverableId).length,
+      order: store.projectTasks.filter(t => t.deliverableId === activeDeliverableId).length,
       assigneeId: null,
       startDate: null,
       endDate: null,
     });
-    toast({ title: "Task added" });
+    toast({ title: "Task added", description: `Agent "${agent.name}" added as task.` });
   };
 
   const handleUpdateDeliverable = (id: string, updates: Partial<typeof store.projectDeliverables[0]>) => {
@@ -174,7 +185,6 @@ const Step2TeamSchedule = () => {
       iconUrl: cat.icon_url || undefined,
     });
 
-    // Also load associated tasks (stages + agents) for this category
     try {
       const { data: stages } = await supabase
         .from("stages")
@@ -189,27 +199,11 @@ const Step2TeamSchedule = () => {
           .select("stage_id, agent_id, agents(id, name, icon, is_plus, agent_type)")
           .in("stage_id", stageIds);
 
-        // Create tasks from stage agents
-        const tasksToAdd: Array<{
-          id: string;
-          templateStageId: string;
-          templateAgentId: string;
-          deliverableId: string;
-          name: string;
-          description?: string;
-          isPlus: boolean;
-          isExternal: boolean;
-          order: number;
-          assigneeId: null;
-          startDate: null;
-          endDate: null;
-        }> = [];
-
         let order = 0;
         stageAgents?.forEach((sa: any) => {
           const agent = sa.agents;
           if (agent) {
-            tasksToAdd.push({
+            store.addTask({
               id: crypto.randomUUID(),
               templateStageId: sa.stage_id,
               templateAgentId: agent.id,
@@ -224,8 +218,6 @@ const Step2TeamSchedule = () => {
             });
           }
         });
-
-        tasksToAdd.forEach(t => store.addTask(t));
       }
     } catch (err) {
       console.error("Error loading tasks for deliverable:", err);
@@ -234,43 +226,19 @@ const Step2TeamSchedule = () => {
     toast({ title: "Deliverable added", description: `"${cat.name}" was added with its tasks.` });
   };
 
-  const handleMemberSelected = async (member: { nome: string; email: string; cargo: string }) => {
-    if (assignDeliverableId) {
-      const normalizedEmail = member.email.toLowerCase().trim();
-      const existing = store.teamMembers.find(m => m.email.toLowerCase() === normalizedEmail);
-      if (!existing) {
-        // Fetch profile photo
-        let avatarUrl: string | undefined;
-        let profileId: string | undefined;
-        try {
-          const { data: profiles } = await supabase
-            .from("profiles")
-            .select("id, foto_perfil")
-            .eq("email", normalizedEmail)
-            .limit(1);
-          if (profiles && profiles.length > 0) {
-            avatarUrl = profiles[0].foto_perfil || undefined;
-            profileId = profiles[0].id;
-          }
-        } catch { /* ignore */ }
-
-        store.addTeamMember({
-          id: crypto.randomUUID(),
-          profileId,
-          name: member.nome,
-          email: normalizedEmail,
-          role: "Especialista",
-          avatarUrl,
-        });
+  // Assign member from project team to deliverable tasks
+  const handleAssignMember = (member: typeof store.teamMembers[0]) => {
+    if (!activeDeliverableId) return;
+    // Assign this member to all tasks in this deliverable that don't have an assignee
+    const delivTasks = store.projectTasks.filter(t => t.deliverableId === activeDeliverableId);
+    delivTasks.forEach(t => {
+      if (!t.assigneeId) {
+        store.updateTask(t.id, { assigneeId: member.id });
       }
-      toast({ title: "Member assigned", description: `${member.nome} assigned to deliverable tasks.` });
-      setAssignDeliverableId(null);
-    } else {
-      await handleAddTeamMember(member);
-    }
+    });
+    toast({ title: "Member assigned", description: `${member.name} assigned to deliverable tasks.` });
   };
 
-  // Compute date range for project completion
   const allEndDates = store.projectTasks
     .filter(t => t.endDate)
     .map(t => new Date(t.endDate!).getTime());
@@ -293,10 +261,7 @@ const Step2TeamSchedule = () => {
           </CardHeader>
           <CardContent className="space-y-4">
             <Button
-              onClick={() => {
-                setAssignDeliverableId(null);
-                setShowMemberModal(true);
-              }}
+              onClick={() => setShowMemberModal(true)}
               className="gap-2"
             >
               <UserPlus className="w-4 h-4" />
@@ -570,12 +535,20 @@ const Step2TeamSchedule = () => {
         <ProjectPreviewSidebar />
       </div>
 
-      {/* Team Member Modal */}
+      {/* Team Member Modal (full directory - for top-level team) */}
       <TeamMemberModal
         open={showMemberModal}
         onOpenChange={setShowMemberModal}
-        onSelect={handleMemberSelected}
+        onSelect={handleAddTeamMember}
         selectedEmails={store.teamMembers.map(m => m.email.toLowerCase())}
+      />
+
+      {/* Assign Member Modal (only project team members) */}
+      <AssignMemberModal
+        open={showAssignModal}
+        onOpenChange={setShowAssignModal}
+        teamMembers={store.teamMembers}
+        onSelect={handleAssignMember}
       />
 
       {/* Add Deliverable Modal */}
@@ -585,6 +558,13 @@ const Step2TeamSchedule = () => {
         methodologyIds={store.selectedMethodologyIds}
         alreadySelectedCategoryIds={store.projectDeliverables.map(d => d.templateCategoryId).filter(Boolean)}
         onSelect={handleDeliverableSelected}
+      />
+
+      {/* Add Agent Task Modal */}
+      <AddAgentTaskModal
+        open={showAgentModal}
+        onOpenChange={setShowAgentModal}
+        onSelect={handleAgentSelected}
       />
     </div>
   );

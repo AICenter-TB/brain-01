@@ -47,16 +47,18 @@ const AddDeliverableModal = ({
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
-    if (!open || methodologyIds.length === 0) return;
+    if (!open) return;
 
     const fetchCategories = async () => {
       setLoading(true);
 
-      const { data: cats, error } = await supabase
+      // Fetch ALL stage categories (any methodology)
+      let query = supabase
         .from("stage_categories")
         .select("id, name, description, color, icon, icon_url, methodology_id, order_index")
-        .in("methodology_id", methodologyIds)
         .order("order_index", { ascending: true });
+
+      const { data: cats, error } = await query;
 
       if (error || !cats) {
         setCategories([]);
