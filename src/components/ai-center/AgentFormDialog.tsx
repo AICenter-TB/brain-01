@@ -8,10 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ExternalLink, Upload, X, Trash2, Zap } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Loader2, ExternalLink, Upload, X, Trash2 } from "lucide-react";
 
 interface Agent {
   id: string;
@@ -25,8 +22,6 @@ interface Agent {
   prompt: string | null;
   icone_url: string | null;
   agent_type: string;
-  is_plus?: boolean;
-  plus_dependencies?: string[];
 }
 
 interface AgentFormDialogProps {
@@ -62,26 +57,10 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
     capabilities: '',
     status: 'available',
     agent_type: 'internal',
-    is_plus: false,
-    plus_dependencies: [] as string[],
   });
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [currentIconUrl, setCurrentIconUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-
-  // Fetch all agents for plus_dependencies selection
-  const { data: allAgents } = useQuery({
-    queryKey: ['all-agents-for-deps'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('agents')
-        .select('id, name, category')
-        .order('name');
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: isOpen,
-  });
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -98,8 +77,6 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         capabilities: agent.capabilities?.join(', ') || '',
         status: agent.status,
         agent_type: agent.agent_type || 'internal',
-        is_plus: agent.is_plus || false,
-        plus_dependencies: agent.plus_dependencies || [],
       });
       setCurrentIconUrl(agent.icone_url);
       setSelectedFile(null);
@@ -114,8 +91,6 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         capabilities: '',
         status: 'available',
         agent_type: 'internal',
-        is_plus: false,
-        plus_dependencies: [],
       });
       setCurrentIconUrl(null);
       setSelectedFile(null);
@@ -158,8 +133,6 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         status: data.status,
         icone_url: iconUrl,
         agent_type: data.agent_type,
-        is_plus: data.is_plus,
-        plus_dependencies: data.is_plus ? data.plus_dependencies : [],
       };
 
       if (agent) {
@@ -500,54 +473,6 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
             </div>
           </div>
 
-          {/* Agent Plus Section */}
-          <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-500" />
-                <Label className="text-base font-semibold">Agent Plus</Label>
-              </div>
-              <Switch
-                checked={formData.is_plus}
-                onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_plus: checked, plus_dependencies: checked ? prev.plus_dependencies : [] }))}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Plus agents require other agents to have completed their stages before they can act in a project.
-            </p>
-
-            {formData.is_plus && (
-              <div className="space-y-2 mt-2">
-                <Label className="text-sm">Required agents (dependencies)</Label>
-                <div className="max-h-48 overflow-y-auto space-y-1 border rounded-md p-2 bg-background">
-                  {allAgents
-                    ?.filter(a => a.id !== agent?.id)
-                    .map(a => (
-                      <label key={a.id} className="flex items-center gap-2 p-1.5 rounded hover:bg-muted cursor-pointer">
-                        <Checkbox
-                          checked={formData.plus_dependencies.includes(a.id)}
-                          onCheckedChange={(checked) => {
-                            setFormData(prev => ({
-                              ...prev,
-                              plus_dependencies: checked
-                                ? [...prev.plus_dependencies, a.id]
-                                : prev.plus_dependencies.filter(id => id !== a.id)
-                            }));
-                          }}
-                        />
-                        <span className="text-sm">{a.name}</span>
-                        <Badge variant="outline" className="text-[10px] ml-auto">{a.category}</Badge>
-                      </label>
-                    ))}
-                </div>
-                {formData.plus_dependencies.length > 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {formData.plus_dependencies.length} agent(s) selected as dependencies
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
 
           <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={onClose}>

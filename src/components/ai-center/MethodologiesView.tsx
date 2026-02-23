@@ -362,6 +362,52 @@ export function MethodologiesView() {
     },
   });
 
+  const moveTaskMutation = useMutation({
+    mutationFn: async ({ stageAgentId, targetDeliverableId }: { stageAgentId: string; targetDeliverableId: string | null }) => {
+      if (targetDeliverableId === null) {
+        // Move to free tasks: create a stage with no category_id, then move the stage_agent there
+        const { data: freeStage, error: stageError } = await supabase
+          .from("stages")
+          .insert({ name: "Free Tasks Container", category_id: null, order_index: 0, status: "active" })
+          .select("id")
+          .single();
+        if (stageError) throw stageError;
+        const { error } = await supabase.from("stage_agents").update({ stage_id: freeStage.id }).eq("id", stageAgentId);
+        if (error) throw error;
+      } else {
+        // Find or create a stage in the target deliverable
+        const { data: existingStages } = await supabase
+          .from("stages")
+          .select("id")
+          .eq("category_id", targetDeliverableId)
+          .limit(1);
+
+        let stageId: string;
+        if (existingStages && existingStages.length > 0) {
+          stageId = existingStages[0].id;
+        } else {
+          const { data: newStage, error: stageError } = await supabase
+            .from("stages")
+            .insert({ name: "Tasks Container", category_id: targetDeliverableId, order_index: 0, status: "active" })
+            .select("id")
+            .single();
+          if (stageError) throw stageError;
+          stageId = newStage.id;
+        }
+
+        const { error } = await supabase.from("stage_agents").update({ stage_id: stageId }).eq("id", stageAgentId);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
+      toast({ title: "Task moved successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error moving task", description: error.message, variant: "destructive" });
+    },
+  });
+
   // ============= DND =============
 
   const sensors = useSensors(
@@ -545,7 +591,64 @@ export function MethodologiesView() {
     );
   };
 
-  // ============= RENDER ADD TASK BUTTON =============
+  // ============= RENDER MOVE TASK BUTTON =============
+
+  const renderMoveTaskButton = (sa: StageAgent, currentDeliverableId: string | null) => {
+    const allDeliverables = [
+      ...methodologies.flatMap(m => m.deliverables.map(d => ({ id: d.id, name: d.name, methodologyName: m.name }))),
+      ...orphanDeliverables.map(d => ({ id: d.id, name: d.name, methodologyName: "Standalone" })),
+    ];
+
+    const destinations = [
+      { id: null as string | null, name: "None (Free Task)", methodologyName: null as string | null },
+      ...allDeliverables
+        .filter(d => d.id !== currentDeliverableId)
+        .map(d => ({ id: d.id as string | null, name: d.name, methodologyName: d.methodologyName })),
+    ];
+
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-72 p-0" align="end" onClick={(e) => e.stopPropagation()}>
+          <div className="px-3 py-2 border-b">
+            <p className="text-xs font-semibold text-muted-foreground">Move to Deliverable</p>
+          </div>
+          <ScrollArea className="max-h-56">
+            <div className="p-1.5 space-y-0.5">
+              {destinations.map((dest) => (
+                <button
+                  key={dest.id ?? "none"}
+                  className={cn(
+                    "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-muted/60 transition-colors text-left text-sm",
+                    (dest.id === null && !currentDeliverableId) && "bg-muted/40 font-medium"
+                  )}
+                  disabled={dest.id === null && !currentDeliverableId}
+                  onClick={() => moveTaskMutation.mutate({ stageAgentId: sa.id, targetDeliverableId: dest.id })}
+                >
+                  {dest.id ? (
+                    <FileBox className="w-4 h-4 text-muted-foreground shrink-0" />
+                  ) : (
+                    <Unlink className="w-4 h-4 text-muted-foreground shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <span className="truncate block text-sm">{dest.name}</span>
+                    {dest.methodologyName && (
+                      <span className="text-[10px] text-muted-foreground">{dest.methodologyName}</span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </ScrollArea>
+        </PopoverContent>
+      </Popover>
+    );
+  };
+
 
   const renderAddTaskButton = (deliverable: Deliverable, size: "sm" | "xs" = "sm") => {
     const isOpen = addTaskDeliverableId === deliverable.id;
@@ -625,7 +728,7 @@ export function MethodologiesView() {
 
   // ============= RENDER TASK ITEM (Tree) =============
 
-  const renderTaskItem = (sa: StageAgent, parentColor: string, taskIndex: number) => (
+  const renderTaskItem = (sa: StageAgent, parentColor: string, taskIndex: number, deliverableId: string | null) => (
     <SortableStageItem key={sa.id} id={sa.id}>
       <div className="absolute left-[13px] top-[16px] z-[2]">
         <div className="w-3 h-3 rounded-full border-2 border-card" style={{ backgroundColor: parentColor || "#6366f1" }} />
@@ -647,36 +750,12 @@ export function MethodologiesView() {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-mono text-muted-foreground">#{taskIndex + 1}</span>
                 <h5 className="font-semibold text-sm text-foreground">{sa.agent.name}</h5>
-                {sa.agent.is_plus && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Badge className="text-[10px] px-1.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 cursor-help shrink-0">
-                        <Zap className="w-2.5 h-2.5 mr-0.5" />
-                        Plus
-                      </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs">
-                      <p className="font-semibold mb-1">Agent Plus — Dependencies</p>
-                      {sa.agent.plus_dependencies?.length > 0 ? (
-                        <ul className="text-xs space-y-0.5">
-                          {sa.agent.plus_dependencies.map(depId => (
-                            <li key={depId} className="flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                              {allAgentsMap.get(depId) || depId}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">No dependencies configured</p>
-                      )}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
                 <Badge variant="outline" className="text-[10px] shrink-0">{sa.agent.category}</Badge>
               </div>
               {sa.agent.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{sa.agent.description}</p>}
             </div>
             <div className="flex gap-0.5 ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+              {renderMoveTaskButton(sa, deliverableId)}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditAgent(sa.agent.id)}>
@@ -767,7 +846,7 @@ export function MethodologiesView() {
                         <div className="absolute left-[18px] top-4 bottom-12 border-l-2 border-dashed opacity-40" style={{ borderColor: parentColor || "#6366f1" }} />
                       )}
                       <div className="space-y-2.5">
-                        {sortedTasks.map((task, tIdx) => renderTaskItem(task, parentColor, tIdx))}
+                        {sortedTasks.map((task, tIdx) => renderTaskItem(task, parentColor, tIdx, deliverable.id))}
                       </div>
                     </div>
                   </SortableContext>
@@ -1010,12 +1089,8 @@ export function MethodologiesView() {
                           <p className="text-sm font-medium truncate">{sa.agent.name}</p>
                           <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
                         </div>
-                        {sa.agent.is_plus && (
-                          <Badge className="text-[8px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                            <Zap className="w-2 h-2" />
-                          </Badge>
-                        )}
                         <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {renderMoveTaskButton(sa, null)}
                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditAgent(sa.agent.id)}>
                             <Pencil className="w-2.5 h-2.5" />
                           </Button>
@@ -1115,7 +1190,7 @@ export function MethodologiesView() {
                         <SortableContext items={sortedTasks.map(t => t.id)} strategy={horizontalListSortingStrategy}>
                           <div className="flex items-stretch gap-2 p-3 min-h-[72px]">
                             {sortedTasks.map((sa, tIdx) => (
-                              <SortableAgentItem key={sa.id} id={sa.id} isPlus={sa.agent.is_plus}>
+                              <SortableAgentItem key={sa.id} id={sa.id} isPlus={false}>
                                 <div className="flex flex-col items-center gap-2 text-center">
                                   <div
                                     className="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden shrink-0 shadow-sm"
@@ -1134,13 +1209,9 @@ export function MethodologiesView() {
                                     <h5 className="font-semibold text-xs leading-tight line-clamp-2">{sa.agent.name}</h5>
                                     <p className="text-[10px] text-muted-foreground mt-0.5">{sa.agent.category}</p>
                                   </div>
-                                  {sa.agent.is_plus && (
-                                    <Badge className="text-[7px] px-1 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400">
-                                      <Zap className="w-2 h-2 mr-0.5" /> Plus
-                                    </Badge>
-                                  )}
                                 </div>
                                 <div className="flex gap-0.5 justify-center mt-auto pt-2 opacity-0 group-hover/task:opacity-100 transition-opacity">
+                                  {renderMoveTaskButton(sa, deliverable.id)}
                                   <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditAgent(sa.agent.id)}>
                                     <Pencil className="w-3 h-3" />
                                   </Button>
@@ -1277,11 +1348,9 @@ export function MethodologiesView() {
                         <h5 className="font-medium text-xs truncate">{sa.agent.name}</h5>
                         <p className="text-[10px] text-muted-foreground">{sa.agent.category}</p>
                       </div>
-                      {sa.agent.is_plus && (
-                        <Badge className="text-[7px] px-0.5 py-0 bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-400 shrink-0">
-                          <Zap className="w-1.5 h-1.5" />
-                        </Badge>
-                      )}
+                      <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                        {renderMoveTaskButton(sa, null)}
+                      </div>
                     </div>
                   ))}
                 </div>
