@@ -557,6 +557,9 @@ export const entityApi = {
     create: (data: Record<string, any>) => entityApi.call('projects-api', 'criar', data),
     update: (id: string, data: Record<string, any>) => entityApi.call('projects-api', 'atualizar', { id, ...data }),
     delete: (id: string) => entityApi.call('projects-api', 'deletar', { id }),
+    listAdmin: (params?: { page?: number; limit?: number; busca?: string }) =>
+      entityApi.call('projects-api', 'listar_admin', params || {}),
+    deleteAdmin: (id: string) => entityApi.call('projects-api', 'deletar_admin', { id }),
   },
   
   // Profiles API (ações em português: ler, atualizar, listar)

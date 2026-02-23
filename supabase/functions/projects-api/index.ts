@@ -256,20 +256,128 @@ async function handleListarAdmin(context: RequestContext): Promise<Response> {
     return createErrorResponse('Acesso negado', 403);
   }
 
-  const limit = Math.min(1000, Math.max(1, body.limit || 500));
+  const page = Math.max(1, body.page || 1);
+  const limit = Math.min(100, Math.max(1, body.limit || 20));
+  const offset = (page - 1) * limit;
 
-  const { data, error } = await supabaseAdmin
+  let query = supabaseAdmin
     .from('projects')
-    .select('id, nome, cliente')
-    .order('nome', { ascending: true })
-    .limit(limit);
+    .select('id, nome, cliente, status, tipo_projeto, created_at, user_id, pm_po_id, project_team_members(id, nome, email, cargo, papel)', { count: 'exact' });
+
+  // Filtro de busca
+  if (body.busca) {
+    query = query.or(`nome.ilike.%${body.busca}%,cliente.ilike.%${body.busca}%`);
+  }
+
+  query = query.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
+
+  const { data, error, count } = await query;
 
   if (error) {
     secureLog('projects-api: Erro ao listar projetos (admin)', { errorCode: error.code });
     return createErrorResponse(error.message, 400);
   }
 
-  return createSuccessResponse({ data });
+  // Buscar perfis dos owners e pm/po para exibir nome/foto
+  const userIds = new Set<string>();
+  (data || []).forEach((p: any) => {
+    if (p.user_id) userIds.add(p.user_id);
+    if (p.pm_po_id) userIds.add(p.pm_po_id);
+    // Buscar perfis dos team members por email
+  });
+
+  let profilesMap: Record<string, any> = {};
+  if (userIds.size > 0) {
+    const { data: profiles } = await supabaseAdmin
+      .from('profiles')
+      .select('id, display_name, email, foto_perfil')
+      .in('id', Array.from(userIds));
+    
+    (profiles || []).forEach((p: any) => {
+      profilesMap[p.id] = p;
+    });
+  }
+
+  // Buscar fotos dos team members por email
+  const teamEmails = new Set<string>();
+  (data || []).forEach((p: any) => {
+    (p.project_team_members || []).forEach((m: any) => {
+      if (m.email) teamEmails.add(m.email);
+    });
+  });
+
+  let emailProfilesMap: Record<string, any> = {};
+  if (teamEmails.size > 0) {
+    const { data: emailProfiles } = await supabaseAdmin
+      .from('profiles')
+      .select('email, display_name, foto_perfil')
+      .in('email', Array.from(teamEmails));
+    
+    (emailProfiles || []).forEach((p: any) => {
+      if (p.email) emailProfilesMap[p.email] = p;
+    });
+  }
+
+  // Enriquecer dados
+  const enrichedData = (data || []).map((project: any) => ({
+    ...project,
+    owner_profile: profilesMap[project.user_id] || null,
+    pm_po_profile: project.pm_po_id ? profilesMap[project.pm_po_id] || null : null,
+    project_team_members: (project.project_team_members || []).map((m: any) => ({
+      ...m,
+      foto_perfil: emailProfilesMap[m.email]?.foto_perfil || null,
+    })),
+  }));
+
+  return createSuccessResponse({
+    data: enrichedData,
+    pagination: {
+      page,
+      limit,
+      total: count || 0,
+      totalPages: Math.ceil((count || 0) / limit),
+    },
+  });
+}
+
+// ============= HANDLER: DELETAR_ADMIN =============
+
+async function handleDeletarAdmin(context: RequestContext): Promise<Response> {
+  const { supabaseAdmin, userId, body } = context;
+
+  // Validar ID
+  if (!body.id || !isValidUUID(body.id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  // Verificar se usuário é admin
+  const { data: roles, error: rolesError } = await supabaseAdmin
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId);
+
+  if (rolesError) {
+    return createErrorResponse('Erro ao verificar permissões', 400);
+  }
+
+  const isAdmin = (roles || []).some((r: any) => r.role === 'admin');
+  if (!isAdmin) {
+    return createErrorResponse('Acesso negado: apenas administradores podem usar esta ação', 403);
+  }
+
+  // Deletar projeto usando supabaseAdmin (ignora RLS)
+  const { error } = await supabaseAdmin
+    .from('projects')
+    .delete()
+    .eq('id', body.id);
+
+  if (error) {
+    secureLog('projects-api: Erro ao deletar projeto (admin)', { errorCode: error.code });
+    return createErrorResponse(error.message, 400);
+  }
+
+  secureLog('projects-api: Projeto deletado por admin', { projectId: body.id, adminUserId: userId });
+  return createSuccessResponse({ message: 'Projeto excluído com sucesso pelo administrador' });
 }
 
 // ============= HANDLERS: ATUALIZAR DADOS RELACIONADOS =============
@@ -557,6 +665,7 @@ const handler = createEntityHandler({
     ler: handleLer,
     atualizar: handleAtualizar,
     deletar: handleDeletar,
+    deletar_admin: handleDeletarAdmin,
     listar: handleListar,
     listar_admin: handleListarAdmin,
     // Atualizar dados relacionados

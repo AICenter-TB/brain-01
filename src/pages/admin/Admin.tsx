@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban } from 'lucide-react';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -26,6 +26,7 @@ import { ProjectTypesManagement } from '@/components/admin/ProjectTypesManagemen
 import { ClientsManagement } from '@/components/admin/ClientsManagement';
 import { SectorsManagement } from '@/components/admin/SectorsManagement';
 import { AuthLogsManagement } from '@/components/admin/AuthLogsManagement';
+import { ProjectsManagement } from '@/components/admin/ProjectsManagement';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -242,6 +243,10 @@ export default function Admin() {
             <Button variant={activeTab === 'ai-center' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('ai-center')}>
               <Bot className="mr-2 h-4 w-4" />
               AI Center
+            </Button>
+            <Button variant={activeTab === 'projects' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('projects')}>
+              <FolderKanban className="mr-2 h-4 w-4" />
+              Projects
             </Button>
             <Button variant={activeTab === 'data' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => handleTabChange('data')}>
               <Database className="mr-2 h-4 w-4" />
@@ -469,6 +474,11 @@ export default function Admin() {
                 </div>
 
                 <MethodologiesView />
+              </TabsContent>
+
+              {/* Projects Tab */}
+              <TabsContent value="projects" className="space-y-6">
+                <ProjectsManagement />
               </TabsContent>
 
               {/* Data Management Tab */}
