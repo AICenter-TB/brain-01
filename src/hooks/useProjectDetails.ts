@@ -81,6 +81,7 @@ export interface ProjectDetails {
     email: string;
     cargo: string;
     papel: string;
+    foto_perfil?: string | null;
   }>;
   stages: Array<{
     id: string;
@@ -287,9 +288,37 @@ export function useProjectDetails(projectId: string) {
         project_tasks: (d.project_tasks || []).sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
       }));
 
+    // Fetch profile photos for team members
+    const rawTeamMembers = projectData.project_team_members || [];
+    let enrichedTeamMembers = rawTeamMembers;
+    if (rawTeamMembers.length > 0) {
+      const emails = rawTeamMembers.map((m: any) => m.email).filter(Boolean);
+      if (emails.length > 0) {
+        const { data: profilesData } = await secureClient
+          .from('profiles')
+          .select('email, foto_perfil, display_name')
+          .in('email', emails)
+          .execute();
+        
+        const profileMap = new Map<string, any>();
+        (profilesData || []).forEach((p: any) => {
+          if (p.email) profileMap.set(p.email, p);
+        });
+        
+        enrichedTeamMembers = rawTeamMembers.map((m: any) => {
+          const profile = profileMap.get(m.email);
+          return {
+            ...m,
+            foto_perfil: profile?.foto_perfil || null,
+            nome: m.nome || profile?.display_name || m.email
+          };
+        });
+      }
+    }
+
     const transformedProject: ProjectDetails = {
       ...projectData,
-      team_members: projectData.project_team_members || [],
+      team_members: enrichedTeamMembers,
       stages: (projectData.project_stages || []).sort((a: any, b: any) => a.ordem - b.ordem),
       objectives: projectData.project_objectives || [],
       scope_areas: projectData.project_scope_areas || [],
