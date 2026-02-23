@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { Sparkles, Loader2, Mic, MicOff } from "lucide-react";
 import {
   Dialog,
@@ -6,7 +6,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -52,30 +51,38 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const clickCountRef = useRef(0);
+  const clickTimerRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
 
-  const handleClick = () => {
-    if (clickTimeoutRef.current) {
-      // Double click detected - clear timeout and show clear dialog
-      clearTimeout(clickTimeoutRef.current);
-      clickTimeoutRef.current = null;
-      setClearDialogOpen(true);
-    } else {
-      // First click - set timeout
-      clickTimeoutRef.current = setTimeout(() => {
-        clickTimeoutRef.current = null;
-        setOpen(true);
-      }, 250);
+  const handleClick = useCallback(() => {
+    clickCountRef.current += 1;
+
+    if (clickTimerRef.current) {
+      clearTimeout(clickTimerRef.current);
     }
-  };
+
+    clickTimerRef.current = setTimeout(() => {
+      const clicks = clickCountRef.current;
+      clickCountRef.current = 0;
+
+      if (clicks >= 3) {
+        // Triple click → clear all
+        setClearDialogOpen(true);
+      } else if (clicks === 2) {
+        // Double click → open modal
+        setOpen(true);
+      }
+      // Single click → nothing (hidden icon)
+    }, 300);
+  }, []);
 
   const handleClearConfirm = () => {
     if (onClearData) {
       onClearData();
       toast({
         title: "Data cleared",
-        description: "All AI-generated fields have been reset.",
+        description: "All fields have been reset.",
       });
     }
     setClearDialogOpen(false);
@@ -93,7 +100,6 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
 
     setIsLoading(true);
 
-    // Timeout de 5 minutos (300 segundos) no frontend
     const timeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error("Request timed out. Please try again.")), 300000);
     });
@@ -103,12 +109,9 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
         body: { projectDescription: description },
       });
 
-      // Race entre a chamada e o timeout
       const { data, error } = await Promise.race([invokePromise, timeoutPromise]) as any;
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       if (!data?.success || !data?.data) {
         throw new Error(data?.error || "Failed to generate project data");
@@ -120,7 +123,7 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
 
       toast({
         title: "Project data generated!",
-        description: "Steps 1 and 2 have been filled. Complete the remaining steps manually.",
+        description: "All steps have been filled with AI. Review and adjust as needed.",
       });
     } catch (error) {
       console.error("Error generating project:", error);
@@ -145,75 +148,44 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
         }
       });
 
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm'
-      });
-
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
       const chunks: Blob[] = [];
 
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunks.push(event.data);
-        }
+        if (event.data.size > 0) chunks.push(event.data);
       };
 
       mediaRecorder.onstop = async () => {
         setIsTranscribing(true);
         const audioBlob = new Blob(chunks, { type: 'audio/webm' });
-        
-        // Stop all tracks
         stream.getTracks().forEach(track => track.stop());
 
         try {
-          // Convert blob to base64
           const reader = new FileReader();
           reader.onload = async () => {
             const base64Audio = (reader.result as string).split(',')[1];
-
             const { data, error } = await supabase.functions.invoke('transcribe-audio', {
               body: { audio: base64Audio }
             });
-
             if (error) throw error;
-
-            if (data.text && data.text.trim()) {
+            if (data.text?.trim()) {
               setDescription(prev => prev ? `${prev} ${data.text}` : data.text);
             }
-
             setIsTranscribing(false);
           };
-
-          reader.onerror = () => {
-            throw new Error('Error processing audio');
-          };
-
+          reader.onerror = () => { throw new Error('Error processing audio'); };
           reader.readAsDataURL(audioBlob);
-
         } catch (error: any) {
-          console.error('Error transcribing audio:', error);
-          toast({
-            title: "Transcription error",
-            description: error.message || "Error transcribing audio",
-            variant: "destructive",
-          });
+          toast({ title: "Transcription error", description: error.message, variant: "destructive" });
           setIsTranscribing(false);
         }
       };
 
-      // Store mediaRecorder reference for stopping
       (window as any).__mediaRecorder = mediaRecorder;
-      (window as any).__mediaStream = stream;
-
       mediaRecorder.start(250);
       setIsRecording(true);
-
     } catch (error) {
-      console.error('Error starting recording:', error);
-      toast({
-        title: "Error",
-        description: "Could not access microphone. Check permissions.",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Could not access microphone.", variant: "destructive" });
     }
   };
 
@@ -226,11 +198,7 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
   };
 
   const toggleRecording = () => {
-    if (isRecording) {
-      stopRecording();
-    } else {
-      startRecording();
-    }
+    if (isRecording) stopRecording(); else startRecording();
   };
 
   return (
@@ -239,97 +207,97 @@ export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDia
         <button
           type="button"
           onClick={handleClick}
-          className="inline-flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-          title="Click: AI Auto-fill | Double-click: Clear data"
+          className="inline-flex items-center justify-center w-5 h-5 rounded text-muted-foreground/40 hover:text-primary/60 transition-colors"
+          title="Double-click: AI Auto-fill | Triple-click: Clear all"
         >
-          <Sparkles className="w-4 h-4" />
+          <Sparkles className="w-3 h-3" />
         </button>
         <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
-            AI Project Assistant
-          </DialogTitle>
-          <DialogDescription>
-            Describe your project idea and our AI will fill in Steps 1 (Basic Info) and 2 (Scope & Objectives) for you. Complete the remaining steps manually.
-          </DialogDescription>
-        </DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary" />
+              AI Project Assistant
+            </DialogTitle>
+            <DialogDescription>
+              Describe your project and our AI will fill in all steps for you. Review and adjust as needed.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <label htmlFor="project-description" className="text-sm font-medium">
-              What is your project about?
-            </label>
-            <div className="relative">
-              <Textarea
-                id="project-description"
-                placeholder="Example: A digital transformation project for a retail company to implement e-commerce and improve customer experience through AI-powered recommendations..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={5}
-                className="resize-none pr-12"
-                disabled={isLoading || isTranscribing}
-              />
-              <Button
-                type="button"
-                variant={isRecording ? "destructive" : "ghost"}
-                size="icon"
-                className="absolute right-2 top-2"
-                onClick={toggleRecording}
-                disabled={isLoading || isTranscribing}
-                title={isRecording ? "Stop recording" : "Start voice input"}
-              >
-                {isTranscribing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : isRecording ? (
-                  <MicOff className="w-4 h-4" />
-                ) : (
-                  <Mic className="w-4 h-4" />
-                )}
-              </Button>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label htmlFor="project-description" className="text-sm font-medium">
+                What is your project about?
+              </label>
+              <div className="relative">
+                <Textarea
+                  id="project-description"
+                  placeholder="Example: A digital transformation project for a retail company to implement e-commerce and improve customer experience..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  rows={5}
+                  className="resize-none pr-12"
+                  disabled={isLoading || isTranscribing}
+                />
+                <Button
+                  type="button"
+                  variant={isRecording ? "destructive" : "ghost"}
+                  size="icon"
+                  className="absolute right-2 top-2"
+                  onClick={toggleRecording}
+                  disabled={isLoading || isTranscribing}
+                  title={isRecording ? "Stop recording" : "Start voice input"}
+                >
+                  {isTranscribing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isRecording ? (
+                    <MicOff className="w-4 h-4" />
+                  ) : (
+                    <Mic className="w-4 h-4" />
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Type or use voice input. Be as detailed as possible for better results.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Type or use voice input. Be as detailed as possible for better results.
-            </p>
+
+            <Button
+              onClick={handleGenerate}
+              disabled={isLoading || isTranscribing || description.trim().length < 10}
+              className="w-full"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  Generate Project
+                </>
+              )}
+            </Button>
           </div>
+        </DialogContent>
+      </Dialog>
 
-          <Button
-            onClick={handleGenerate}
-            disabled={isLoading || isTranscribing || description.trim().length < 10}
-            className="w-full"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Generate Project
-              </>
-            )}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-
-    <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Clear AI-generated data?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This will reset all fields that were filled by the AI assistant (Basic Info and Scope & Objectives). This action cannot be undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={handleClearConfirm}>
-            Clear Data
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  </>
+      <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all project data?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will reset ALL fields across all steps (Basic Info, Team, Structure). This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleClearConfirm}>
+              Clear All Data
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

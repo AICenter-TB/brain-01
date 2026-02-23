@@ -6,12 +6,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { useClients } from "@/hooks/useClients";
 import { useSectors } from "@/hooks/useSectors";
 import { clientService } from "@/lib/services/clientService";
 import {
-  Building2, FileText, Layers, Package, Bot, Upload, Sparkles, Plus, X, File
+  Building2, FileText, Layers, Package, Bot, Upload, Sparkles, Plus, X, File, Unlink
 } from "lucide-react";
 import MethodologySelector from "./MethodologySelector";
 import DeliverableSelector from "./DeliverableSelector";
@@ -19,6 +20,7 @@ import TaskSelector from "./TaskSelector";
 import StandaloneDeliverablesSection from "./StandaloneDeliverablesSection";
 import FreeTasksSection from "./FreeTasksSection";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
+import { AIAutofillDialog, GeneratedProjectData } from "./AIAutofillDialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,23 +78,41 @@ const Step1BasicInfo = () => {
   };
 
   const getFileExtension = (name: string) => {
-    const ext = name.split('.').pop()?.toUpperCase() || '';
-    return ext;
+    return name.split('.').pop()?.toUpperCase() || '';
+  };
+
+  const handleAIDataGenerated = (data: GeneratedProjectData) => {
+    if (data.basicInfo) {
+      if (data.basicInfo.nomeProjeto) store.setProjectName(data.basicInfo.nomeProjeto);
+      if (data.basicInfo.descricao) store.setDescription(data.basicInfo.descricao);
+    }
+  };
+
+  const handleClearAllData = () => {
+    store.reset();
   };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
       {/* Left column - Main form */}
       <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h2 className="text-xl font-bold text-foreground">Create New Project</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            First, define the core identity of the project and choose framework the scope of the project in more detail.
-          </p>
+        {/* Header with hidden AI icon */}
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Create New Project</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Define the core identity and choose the framework scope of the project.
+            </p>
+          </div>
+          <AIAutofillDialog
+            onDataGenerated={handleAIDataGenerated}
+            onClearData={handleClearAllData}
+          />
         </div>
 
-        {/* Basic Info + Description — side by side */}
+        {/* ═══════════════════════════════════════════ */}
+        {/* SECTION 1: Basic Info + Description */}
+        {/* ═══════════════════════════════════════════ */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Basic Info Card */}
           <Card className="border-border/60">
@@ -212,7 +232,6 @@ const Step1BasicInfo = () => {
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    // For now, extract text and set as description
                     const reader = new FileReader();
                     reader.onload = () => {
                       const text = reader.result as string;
@@ -255,7 +274,7 @@ const Step1BasicInfo = () => {
                         store.setDescription(data.refinedDescription);
                         toast.success("Description refined successfully!");
                       }
-                    } catch (err) {
+                    } catch {
                       toast.error("Failed to refine description. Please try again.");
                     } finally {
                       setIsRefining(false);
@@ -274,7 +293,9 @@ const Step1BasicInfo = () => {
           </Card>
         </div>
 
-        {/* Upload Documents */}
+        {/* ═══════════════════════════════════════════ */}
+        {/* SECTION 2: Upload Documents */}
+        {/* ═══════════════════════════════════════════ */}
         <Card className="border-border/60">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -283,7 +304,6 @@ const Step1BasicInfo = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {/* Upload area */}
             <label className="flex items-center justify-center gap-2 border-2 border-dashed border-border rounded-lg py-6 cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors">
               <input
                 type="file"
@@ -298,7 +318,6 @@ const Step1BasicInfo = () => {
               </span>
             </label>
 
-            {/* Uploaded documents list */}
             {store.uploadedDocuments.length > 0 && (
               <div>
                 <p className="text-xs font-medium text-muted-foreground mb-2">
@@ -334,42 +353,78 @@ const Step1BasicInfo = () => {
           </CardContent>
         </Card>
 
-        {/* Select Methodology */}
-        <div className="space-y-3">
-          <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-            <Layers className="w-4 h-4 text-primary" />
-            Select Methodology
-          </h3>
-          <MethodologySelector />
+        {/* ═══════════════════════════════════════════ */}
+        {/* SECTION 3: Project Structure */}
+        {/* ═══════════════════════════════════════════ */}
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold text-foreground">Project Structure</h3>
+          <p className="text-xs text-muted-foreground">
+            Select methodologies, deliverables, and tasks to define the project scope.
+          </p>
         </div>
 
-        {/* Deliverables */}
+        {/* 3a. Methodologies */}
+        <Card className="border-border/60">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Layers className="w-4 h-4 text-primary" />
+              Methodologies
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <MethodologySelector />
+          </CardContent>
+        </Card>
+
+        {/* 3b. Deliverables (from selected methodologies) */}
         {store.selectedMethodologyIds.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-              <Package className="w-4 h-4 text-primary" />
-              Deliverables
-            </h3>
-            <DeliverableSelector />
-          </div>
+          <Card className="border-border/60">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Package className="w-4 h-4 text-primary" />
+                Deliverables
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DeliverableSelector />
+            </CardContent>
+          </Card>
         )}
 
-        {/* Tasks */}
+        {/* 3c. Tasks (from selected deliverables) */}
         {store.projectDeliverables.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-              <Bot className="w-4 h-4 text-primary" />
-              Tasks
-            </h3>
-            <TaskSelector />
-          </div>
+          <Card className="border-border/60">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Bot className="w-4 h-4 text-primary" />
+                Tasks
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TaskSelector />
+            </CardContent>
+          </Card>
         )}
 
-        {/* Standalone Deliverables */}
-        <StandaloneDeliverablesSection />
+        {/* ═══════════════════════════════════════════ */}
+        {/* SECTION 4: Standalone Items */}
+        {/* ═══════════════════════════════════════════ */}
+        <Separator />
 
-        {/* Free Tasks */}
-        <FreeTasksSection />
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <Unlink className="w-4 h-4 text-muted-foreground" />
+            Independent Items
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Deliverables and tasks not attached to any methodology — add them independently.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6">
+          <StandaloneDeliverablesSection />
+          <FreeTasksSection />
+        </div>
       </div>
 
       {/* Right column - Preview Sidebar */}
