@@ -1,28 +1,28 @@
 import { useMemo } from "react";
-import type { ProjectDeliverable, ProjectTask } from "@/lib/stores/newProjectSetupStore";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import type { ProjectDeliverable, ProjectTask, TeamMember } from "@/lib/stores/newProjectSetupStore";
 
 interface GanttChartProps {
   deliverables: ProjectDeliverable[];
   tasks: ProjectTask[];
+  teamMembers?: TeamMember[];
 }
 
 const MONTH_NAMES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
-const GanttChart = ({ deliverables, tasks }: GanttChartProps) => {
-  const { months, bars, startMs, totalMs } = useMemo(() => {
-    // Collect all dates
+const GanttChart = ({ deliverables, tasks, teamMembers = [] }: GanttChartProps) => {
+  const { months, rows, startMs, totalMs } = useMemo(() => {
     const allDates: number[] = [];
     tasks.forEach((t) => {
       if (t.startDate) allDates.push(new Date(t.startDate).getTime());
       if (t.endDate) allDates.push(new Date(t.endDate).getTime());
     });
 
-    if (allDates.length < 2) return { months: [], bars: [], startMs: 0, totalMs: 1 };
+    if (allDates.length < 2) return { months: [], rows: [], startMs: 0, totalMs: 1 };
 
     const minDate = Math.min(...allDates);
     const maxDate = Math.max(...allDates);
-    // Pad 15 days on each side
-    const padded = 15 * 24 * 60 * 60 * 1000;
+    const padded = 10 * 24 * 60 * 60 * 1000;
     const sMs = minDate - padded;
     const eMs = maxDate + padded;
     const tMs = eMs - sMs;
@@ -30,61 +30,64 @@ const GanttChart = ({ deliverables, tasks }: GanttChartProps) => {
     // Generate month markers
     const sDate = new Date(sMs);
     const eDate = new Date(eMs);
-    const monthList: { label: string; left: number }[] = [];
+    const monthList: { label: string; left: number; width: number }[] = [];
     const cursor = new Date(sDate.getFullYear(), sDate.getMonth(), 1);
+
     while (cursor.getTime() <= eDate.getTime()) {
-      const pos = ((cursor.getTime() - sMs) / tMs) * 100;
-      if (pos >= 0 && pos <= 100) {
-        monthList.push({ label: MONTH_NAMES[cursor.getMonth()], left: pos });
+      const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+      const mStart = Math.max(cursor.getTime(), sMs);
+      const mEnd = Math.min(nextMonth.getTime(), eMs);
+      const left = ((mStart - sMs) / tMs) * 100;
+      const width = ((mEnd - mStart) / tMs) * 100;
+
+      if (width > 0) {
+        monthList.push({ label: MONTH_NAMES[cursor.getMonth()], left, width });
       }
       cursor.setMonth(cursor.getMonth() + 1);
     }
 
-    // Build bars grouped by deliverable
-    const barList: {
+    // Build only task rows (no deliverable macro bars) for compactness
+    const rowList: {
+      taskId: string;
       label: string;
       left: number;
       width: number;
       color: string;
-      isDeliverable: boolean;
+      assigneeId: string | null;
     }[] = [];
 
     deliverables.forEach((d) => {
-      const dTasks = tasks.filter((t) => t.deliverableId === d.id && t.startDate && t.endDate);
-      if (dTasks.length === 0) return;
+      const dTasks = tasks
+        .filter((t) => t.deliverableId === d.id && t.startDate && t.endDate)
+        .sort((a, b) => new Date(a.startDate!).getTime() - new Date(b.startDate!).getTime());
 
-      // Deliverable macro bar
-      const starts = dTasks.map((t) => new Date(t.startDate!).getTime());
-      const ends = dTasks.map((t) => new Date(t.endDate!).getTime());
-      const dStart = Math.min(...starts);
-      const dEnd = Math.max(...ends);
-
-      barList.push({
-        label: d.name,
-        left: ((dStart - sMs) / tMs) * 100,
-        width: ((dEnd - dStart) / tMs) * 100,
-        color: d.color || "hsl(var(--primary))",
-        isDeliverable: true,
-      });
-
-      // Individual task bars
       dTasks.forEach((t) => {
         const tStart = new Date(t.startDate!).getTime();
         const tEnd = new Date(t.endDate!).getTime();
-        barList.push({
+        rowList.push({
+          taskId: t.id,
           label: t.name,
           left: ((tStart - sMs) / tMs) * 100,
-          width: ((tEnd - tStart) / tMs) * 100,
+          width: Math.max(((tEnd - tStart) / tMs) * 100, 1.5),
           color: d.color || "hsl(var(--primary))",
-          isDeliverable: false,
+          assigneeId: t.assigneeId,
         });
       });
     });
 
-    return { months: monthList, bars: barList, startMs: sMs, totalMs: tMs };
+    return { months: monthList, rows: rowList, startMs: sMs, totalMs: tMs };
   }, [deliverables, tasks]);
 
-  if (bars.length === 0) {
+  const getAssigneeMember = (assigneeId: string | null) => {
+    if (!assigneeId) return null;
+    return teamMembers.find(m => m.id === assigneeId || m.profileId === assigneeId) || null;
+  };
+
+  const getInitials = (name: string) => {
+    return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+  };
+
+  if (rows.length === 0) {
     return (
       <div className="text-center py-8 text-sm text-muted-foreground italic">
         Set dates on tasks to see the timeline
@@ -93,62 +96,87 @@ const GanttChart = ({ deliverables, tasks }: GanttChartProps) => {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Month headers */}
-      <div className="relative h-8 border-b border-border">
+    <div className="space-y-0">
+      {/* Month header row */}
+      <div className="relative flex h-8 border-b border-border mb-1">
         {months.map((m, i) => (
-          <span
+          <div
             key={i}
-            className="absolute text-[10px] text-muted-foreground font-medium"
-            style={{ left: `${m.left}%`, transform: "translateX(-50%)" }}
+            className="flex items-center justify-center text-[11px] font-semibold text-muted-foreground border-r border-border/40 last:border-r-0"
+            style={{
+              position: "absolute",
+              left: `${m.left}%`,
+              width: `${m.width}%`,
+            }}
           >
             {m.label}
-          </span>
-        ))}
-      </div>
-
-      {/* Bars */}
-      <div className="space-y-1.5">
-        {bars.map((bar, i) => (
-          <div key={i} className="relative h-7 flex items-center">
-            <div
-              className="absolute h-full rounded-md flex items-center px-2 overflow-hidden"
-              style={{
-                left: `${bar.left}%`,
-                width: `${Math.max(bar.width, 2)}%`,
-                backgroundColor: bar.color,
-                opacity: bar.isDeliverable ? 0.85 : 0.6,
-              }}
-            >
-              <span className="text-[9px] text-white font-medium truncate whitespace-nowrap">
-                {bar.label}
-              </span>
-            </div>
           </div>
         ))}
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-wrap gap-4 pt-2 border-t border-border">
+      {/* Task rows - compact */}
+      <div className="relative space-y-[3px]">
+        {/* Vertical grid lines */}
+        {months.map((m, i) => (
+          <div
+            key={`grid-${i}`}
+            className="absolute top-0 bottom-0 border-l border-border/20"
+            style={{ left: `${m.left}%` }}
+          />
+        ))}
+
+        {rows.map((row) => {
+          const member = getAssigneeMember(row.assigneeId);
+          return (
+            <div key={row.taskId} className="relative h-[26px] flex items-center">
+              {/* Avatar positioned at bar start */}
+              {member && (
+                <div
+                  className="absolute z-10"
+                  style={{ left: `${Math.max(row.left - 1.2, 0)}%` }}
+                >
+                  <Avatar className="h-5 w-5 border border-background shadow-sm">
+                    <AvatarImage src={member.avatarUrl || undefined} />
+                    <AvatarFallback className="text-[7px] font-bold bg-muted">
+                      {getInitials(member.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+              )}
+
+              {/* Bar */}
+              <div
+                className="absolute h-[20px] rounded-md flex items-center px-1.5 overflow-hidden shadow-sm"
+                style={{
+                  left: `${row.left}%`,
+                  width: `${row.width}%`,
+                  backgroundColor: row.color,
+                  opacity: 0.85,
+                }}
+                title={row.label}
+              >
+                <span className="text-[8px] text-white font-semibold truncate whitespace-nowrap leading-none">
+                  {row.label}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Legend - compact colored dots */}
+      <div className="flex flex-wrap gap-3 pt-3 mt-2 border-t border-border">
         {deliverables.map((d) => {
           const dTasks = tasks.filter((t) => t.deliverableId === d.id && t.startDate && t.endDate);
           if (dTasks.length === 0) return null;
-          const starts = dTasks.map((t) => new Date(t.startDate!).getTime());
-          const ends = dTasks.map((t) => new Date(t.endDate!).getTime());
-          const dStart = new Date(Math.min(...starts));
-          const dEnd = new Date(Math.max(...ends));
-          const fmt = (dt: Date) =>
-            `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`;
 
           return (
-            <div key={d.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div key={d.id} className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
               <div
-                className="w-2.5 h-2.5 rounded-full"
+                className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: d.color || "hsl(var(--primary))" }}
               />
-              <span>
-                {d.name}: {fmt(dStart)} a {fmt(dEnd)}
-              </span>
+              <span className="font-medium">{d.name}</span>
             </div>
           );
         })}

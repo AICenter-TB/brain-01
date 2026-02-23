@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +76,7 @@ const Step2TeamSchedule = () => {
   };
 
   // === Team handlers ===
-  const handleAddTeamMember = (member: { nome: string; email: string; cargo: string }) => {
+  const handleAddTeamMember = async (member: { nome: string; email: string; cargo: string }) => {
     const normalizedEmail = member.email.toLowerCase().trim();
     const isDuplicate = store.teamMembers.some(m => m.email.toLowerCase() === normalizedEmail);
 
@@ -84,11 +85,28 @@ const Step2TeamSchedule = () => {
       return;
     }
 
+    // Fetch profile photo
+    let avatarUrl: string | undefined;
+    let profileId: string | undefined;
+    try {
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, foto_perfil")
+        .eq("email", normalizedEmail)
+        .limit(1);
+      if (profiles && profiles.length > 0) {
+        avatarUrl = profiles[0].foto_perfil || undefined;
+        profileId = profiles[0].id;
+      }
+    } catch { /* ignore */ }
+
     store.addTeamMember({
       id: crypto.randomUUID(),
+      profileId,
       name: member.nome,
       email: normalizedEmail,
       role: "Especialista",
+      avatarUrl,
     });
 
     toast({ title: "Member added", description: `${member.nome} was added to the team.` });
@@ -110,23 +128,39 @@ const Step2TeamSchedule = () => {
     setShowMemberModal(true);
   };
 
-  const handleMemberSelected = (member: { nome: string; email: string; cargo: string }) => {
+  const handleMemberSelected = async (member: { nome: string; email: string; cargo: string }) => {
     if (assignDeliverableId) {
-      // Assign member to deliverable tasks (add to team if not already)
       const normalizedEmail = member.email.toLowerCase().trim();
       const existing = store.teamMembers.find(m => m.email.toLowerCase() === normalizedEmail);
       if (!existing) {
+        // Fetch profile photo
+        let avatarUrl: string | undefined;
+        let profileId: string | undefined;
+        try {
+          const { data: profiles } = await supabase
+            .from("profiles")
+            .select("id, foto_perfil")
+            .eq("email", normalizedEmail)
+            .limit(1);
+          if (profiles && profiles.length > 0) {
+            avatarUrl = profiles[0].foto_perfil || undefined;
+            profileId = profiles[0].id;
+          }
+        } catch { /* ignore */ }
+
         store.addTeamMember({
           id: crypto.randomUUID(),
+          profileId,
           name: member.nome,
           email: normalizedEmail,
           role: "Especialista",
+          avatarUrl,
         });
       }
       toast({ title: "Member assigned", description: `${member.nome} assigned to deliverable tasks.` });
       setAssignDeliverableId(null);
     } else {
-      handleAddTeamMember(member);
+      await handleAddTeamMember(member);
     }
   };
 
@@ -196,8 +230,13 @@ const Step2TeamSchedule = () => {
                           key={member.id}
                           className="bg-card border border-border rounded-lg p-3 grid grid-cols-12 gap-4 items-center hover:bg-muted/50 transition-colors"
                         >
-                          <div className="col-span-4 flex items-center gap-2">
-                            <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                          <div className="col-span-4 flex items-center gap-2.5">
+                            <Avatar className="h-8 w-8 border border-border shrink-0">
+                              <AvatarImage src={member.avatarUrl || undefined} />
+                              <AvatarFallback className="text-[10px] font-bold bg-muted text-muted-foreground">
+                                {member.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
                             <span className="font-medium text-foreground text-sm truncate">{member.name}</span>
                           </div>
                           <div className="col-span-4 flex items-center gap-2">
@@ -250,7 +289,12 @@ const Step2TeamSchedule = () => {
                         <div className="flex items-start justify-between">
                           <div className="space-y-1 flex-1 min-w-0">
                             <div className="flex items-center gap-2">
-                              <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <Avatar className="h-8 w-8 border border-border shrink-0">
+                                <AvatarImage src={member.avatarUrl || undefined} />
+                                <AvatarFallback className="text-[10px] font-bold bg-muted text-muted-foreground">
+                                  {member.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
+                                </AvatarFallback>
+                              </Avatar>
                               <span className="font-medium text-foreground text-sm truncate">{member.name}</span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -380,6 +424,7 @@ const Step2TeamSchedule = () => {
                 <GanttChart
                   deliverables={store.projectDeliverables}
                   tasks={store.projectTasks}
+                  teamMembers={store.teamMembers}
                 />
               </div>
 
