@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { entityApi } from '@/lib/secureClient';
+import { entityApi, TokenManager, SUPABASE_FUNCTIONS_URL } from '@/lib/secureClient';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -66,13 +66,33 @@ export function ProjectsManagement() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['admin-projects', page, searchTerm],
     queryFn: async () => {
-      const { data, error } = await entityApi.projects.listAdmin({
-        page,
-        limit,
-        busca: searchTerm || undefined,
-      });
-      if (error) throw new Error(error.message);
-      return data as { data: AdminProject[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
+      // entityApi.call retorna { data, error } onde data é o payload
+      // Para listar_admin, o backend retorna { success, data: [...], pagination: {...} }
+      // mas createSuccessResponse espalha o objeto, e entityApi.call extrai result.data (o array)
+      // Precisamos acessar a resposta raw para obter a paginação
+      const tokens = TokenManager.getTokens();
+      if (!tokens) throw new Error('Not authenticated');
+      
+      const response = await fetch(
+        `${SUPABASE_FUNCTIONS_URL}/projects-api`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-opaque-token': tokens.opaqueToken,
+            'x-csrf-token': tokens.csrfToken,
+          },
+          body: JSON.stringify({ action: 'listar_admin', page, limit, busca: searchTerm || undefined }),
+        }
+      );
+      
+      const result = await response.json();
+      if (!result.success) throw new Error(result.error || 'Failed to load projects');
+      
+      return {
+        data: (result.data || []) as AdminProject[],
+        pagination: result.pagination || { page: 1, limit, total: 0, totalPages: 1 },
+      };
     },
   });
 
