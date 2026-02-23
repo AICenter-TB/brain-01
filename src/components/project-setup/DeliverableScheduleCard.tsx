@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { ChevronDown, ChevronUp, Trash2, Users, Calendar, Plus, Bot, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,43 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { ProjectDeliverable, ProjectTask } from "@/lib/stores/newProjectSetupStore";
+
+/** Date input that only commits to store on blur, avoiding re-renders on every keystroke */
+const DebouncedDateInput = ({
+  value,
+  onChange,
+  label,
+}: {
+  value: string | null;
+  onChange: (val: string | null) => void;
+  label: string;
+}) => {
+  const [localValue, setLocalValue] = useState(value || "");
+
+  // Sync from parent when value changes externally (e.g. AI autofill)
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setLocalValue(value || "");
+  }
+
+  const handleBlur = useCallback(() => {
+    onChange(localValue || null);
+  }, [localValue, onChange]);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Label className="text-[10px] text-muted-foreground">{label}</Label>
+      <Input
+        type="date"
+        value={localValue}
+        onChange={(e) => setLocalValue(e.target.value)}
+        onBlur={handleBlur}
+        className="h-8 text-xs w-[130px]"
+      />
+    </div>
+  );
+};
 
 interface DeliverableScheduleCardProps {
   deliverable: ProjectDeliverable;
@@ -178,24 +215,16 @@ const DeliverableScheduleCard = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="flex flex-col gap-1">
-                    <Label className="text-[10px] text-muted-foreground">Start</Label>
-                    <Input
-                      type="date"
-                      value={task.startDate || ""}
-                      onChange={(e) => onUpdateTask(task.id, { startDate: e.target.value || null })}
-                      className="h-8 text-xs w-[130px]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <Label className="text-[10px] text-muted-foreground">End</Label>
-                    <Input
-                      type="date"
-                      value={task.endDate || ""}
-                      onChange={(e) => onUpdateTask(task.id, { endDate: e.target.value || null })}
-                      className="h-8 text-xs w-[130px]"
-                    />
-                  </div>
+                  <DebouncedDateInput
+                    value={task.startDate}
+                    onChange={(val) => onUpdateTask(task.id, { startDate: val })}
+                    label="Start"
+                  />
+                  <DebouncedDateInput
+                    value={task.endDate}
+                    onChange={(val) => onUpdateTask(task.id, { endDate: val })}
+                    label="End"
+                  />
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button
