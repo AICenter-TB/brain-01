@@ -172,15 +172,29 @@ const Step2TeamSchedule = () => {
     setShowDeliverableModal(true);
   };
 
+  // Palette of distinct colors for deliverables
+  const DELIVERABLE_COLORS = [
+    "#7c3aed", "#2563eb", "#059669", "#d97706", "#dc2626",
+    "#0891b2", "#c026d3", "#4f46e5", "#ea580c", "#16a34a",
+    "#6d28d9", "#0284c7", "#b91c1c", "#ca8a04", "#9333ea",
+  ];
+
+  const getNextDeliverableColor = () => {
+    const usedColors = store.projectDeliverables.map(d => d.color).filter(Boolean);
+    const available = DELIVERABLE_COLORS.find(c => !usedColors.includes(c));
+    return available || DELIVERABLE_COLORS[store.projectDeliverables.length % DELIVERABLE_COLORS.length];
+  };
+
   const handleDeliverableSelected = async (cat: { id: string; name: string; description: string | null; color: string | null; icon: string | null; icon_url: string | null; methodology_id: string | null; taskCount: number }) => {
     const newDelivId = crypto.randomUUID();
+    const assignedColor = cat.color || getNextDeliverableColor();
     store.addDeliverable({
       id: newDelivId,
       templateCategoryId: cat.id,
       methodologyId: cat.methodology_id || store.selectedMethodologyIds[0] || "",
       name: cat.name,
       description: cat.description || undefined,
-      color: cat.color || undefined,
+      color: assignedColor,
       icon: cat.icon || undefined,
       iconUrl: cat.icon_url || undefined,
     });
