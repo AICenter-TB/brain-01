@@ -62,7 +62,7 @@ export async function saveNewProject(
         descricao: payload.description,
         tipoProjeto: payload.sectorName,
         status: payload.status,
-        pmPoId: null, // Será atribuído depois se houver PM/PO no time
+        pmPoId: userId, // O criador do projeto é automaticamente o PM/PO
       }
     );
 
