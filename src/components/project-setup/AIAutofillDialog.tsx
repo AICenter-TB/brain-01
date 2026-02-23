@@ -42,6 +42,29 @@ export interface GeneratedProjectData {
     dataInicio: string;
     dataFimPrevista: string;
   };
+  structure?: {
+    methodologyIds: string[];
+    deliverables: Array<{
+      templateCategoryId: string;
+      methodologyId: string;
+      name: string;
+      description?: string;
+      color?: string;
+      icon?: string;
+      iconUrl?: string;
+    }>;
+    tasks: Array<{
+      templateStageId: string;
+      templateAgentId: string;
+      templateCategoryId: string;
+      name: string;
+      description?: string;
+      isPlus: boolean;
+      color?: string;
+      icon?: string;
+      orderIndex: number;
+    }>;
+  };
 }
 
 export function AIAutofillDialog({ onDataGenerated, onClearData }: AIAutofillDialogProps) {
