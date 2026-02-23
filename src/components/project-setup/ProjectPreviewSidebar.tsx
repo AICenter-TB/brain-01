@@ -1,0 +1,178 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
+import {
+  Building2, FileText, Layers, Package, Bot, Users, FolderOpen, Sparkles
+} from "lucide-react";
+
+const ProjectPreviewSidebar = () => {
+  const store = useNewProjectSetupStore();
+
+  const selectedSimilar = store.similarProjects.filter(p => p.selected);
+  const taskCount = store.projectTasks.length;
+  const plusTasks = store.projectTasks.filter(t => t.isPlus);
+
+  return (
+    <Card className="border border-border/60 bg-card/80 backdrop-blur-sm sticky top-6">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-primary" />
+          Preview Project
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <ScrollArea className="max-h-[calc(100vh-200px)]">
+          <div className="px-4 pb-4 space-y-4">
+            {/* Identity */}
+            <div className="space-y-2">
+              {store.projectName ? (
+                <h3 className="font-semibold text-foreground text-sm">{store.projectName}</h3>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">No project name yet</p>
+              )}
+
+              {store.clientName && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Building2 className="w-3 h-3" />
+                  {store.clientName}
+                </div>
+              )}
+
+              {store.sectorName && (
+                <Badge variant="secondary" className="text-[10px] h-5">
+                  {store.sectorName}
+                </Badge>
+              )}
+            </div>
+
+            {/* Methodologies */}
+            {store.selectedMethodologyIds.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Layers className="w-3 h-3" />
+                    Methodologies ({store.selectedMethodologyIds.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {store.selectedMethodologyIds.map(id => (
+                      <Badge key={id} variant="outline" className="text-[10px] h-5">
+                        {id.substring(0, 8)}...
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Deliverables */}
+            {store.projectDeliverables.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Package className="w-3 h-3" />
+                    Deliverables ({store.projectDeliverables.length})
+                  </p>
+                  <div className="space-y-1">
+                    {store.projectDeliverables.map(d => (
+                      <div key={d.id} className="flex items-center gap-1.5">
+                        <div
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: d.color || 'hsl(var(--primary))' }}
+                        />
+                        <span className="text-xs text-foreground truncate">{d.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Tasks */}
+            {taskCount > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                    <Bot className="w-3 h-3" />
+                    Tasks ({taskCount})
+                  </p>
+                  {plusTasks.length > 0 && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Including {plusTasks.length} Tasks Plus
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Documents */}
+            {store.uploadedDocuments.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                    <FolderOpen className="w-3 h-3" />
+                    Documents ({store.uploadedDocuments.length})
+                  </p>
+                  <div className="space-y-0.5">
+                    {store.uploadedDocuments.map(doc => (
+                      <p key={doc.id} className="text-[10px] text-muted-foreground truncate">
+                        {doc.name}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Team */}
+            {store.teamMembers.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                    <Users className="w-3 h-3" />
+                    Team ({store.teamMembers.length})
+                  </p>
+                  <div className="space-y-0.5">
+                    {store.teamMembers.map(m => (
+                      <p key={m.id} className="text-[10px] text-muted-foreground truncate">
+                        {m.name} — {m.role}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Similar Projects */}
+            {selectedSimilar.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                    <FileText className="w-3 h-3" />
+                    Similar Projects ({selectedSimilar.length})
+                  </p>
+                  <div className="space-y-0.5">
+                    {selectedSimilar.map(p => (
+                      <p key={p.id} className="text-[10px] text-muted-foreground truncate">
+                        {p.name}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default ProjectPreviewSidebar;
