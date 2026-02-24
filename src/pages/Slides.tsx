@@ -13,7 +13,8 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import {
   ArrowLeft, Sparkles, Download, Loader2, Send, Presentation,
-  ChevronLeft, ChevronRight, Save, Lightbulb, Image as ImageIcon
+  ChevronLeft, ChevronRight, Save, Lightbulb, Image as ImageIcon,
+  Zap, Layers, Type, Palette
 } from "lucide-react";
 
 // ─── Types ───
@@ -24,6 +25,7 @@ interface Slide {
   notes?: string;
   image_prompt?: string;
   image_url?: string;
+  image_position?: 'left' | 'right' | 'none';
 }
 
 interface SlideIdea {
@@ -39,97 +41,281 @@ interface SlideSet {
   created_at?: string;
 }
 
-// ─── Slide Colors ───
-const SLIDE_COLORS = [
-  { bg: 'from-indigo-600 to-purple-700', text: 'text-white' },
-  { bg: 'from-slate-700 to-slate-900', text: 'text-white' },
-  { bg: 'from-emerald-600 to-teal-700', text: 'text-white' },
-  { bg: 'from-orange-500 to-red-600', text: 'text-white' },
-  { bg: 'from-sky-600 to-blue-700', text: 'text-white' },
+// ─── Design Categories ───
+type DesignCategory = 'neon_tech' | 'corporate_glass' | 'minimalist_mono' | 'gradient_flow';
+
+interface DesignCategoryInfo {
+  id: DesignCategory;
+  name: string;
+  description: string;
+  icon: React.ReactNode;
+  preview: {
+    bg: string;
+    accent: string;
+    text: string;
+    border: string;
+  };
+}
+
+const DESIGN_CATEGORIES: DesignCategoryInfo[] = [
+  {
+    id: 'neon_tech',
+    name: 'Neon Tech',
+    description: 'Dark backgrounds with neon accents, glowing borders, and circuit-like patterns.',
+    icon: <Zap className="h-5 w-5" />,
+    preview: {
+      bg: 'bg-[#0a0e1a]',
+      accent: 'text-cyan-400',
+      text: 'text-cyan-50',
+      border: 'border-cyan-500/30',
+    },
+  },
+  {
+    id: 'corporate_glass',
+    name: 'Corporate Glass',
+    description: 'Frosted glass panels, subtle blur effects, and refined corporate elegance.',
+    icon: <Layers className="h-5 w-5" />,
+    preview: {
+      bg: 'bg-gradient-to-br from-slate-800 to-slate-900',
+      accent: 'text-blue-300',
+      text: 'text-white',
+      border: 'border-white/10',
+    },
+  },
+  {
+    id: 'minimalist_mono',
+    name: 'Minimalist Mono',
+    description: 'Clean black & white with bold typography and geometric accents.',
+    icon: <Type className="h-5 w-5" />,
+    preview: {
+      bg: 'bg-white',
+      accent: 'text-black',
+      text: 'text-gray-900',
+      border: 'border-gray-200',
+    },
+  },
+  {
+    id: 'gradient_flow',
+    name: 'Gradient Flow',
+    description: 'Vibrant mesh gradients, flowing shapes, and modern color transitions.',
+    icon: <Palette className="h-5 w-5" />,
+    preview: {
+      bg: 'bg-gradient-to-br from-violet-900 via-purple-800 to-fuchsia-900',
+      accent: 'text-fuchsia-300',
+      text: 'text-white',
+      border: 'border-fuchsia-500/20',
+    },
+  },
 ];
 
-// ─── Single Slide Thumbnail ───
-function SlidePreview({ slide, index, isActive, onClick }: {
-  slide: Slide; index: number; isActive: boolean; onClick: () => void;
+// ─── Slide Style Helpers ───
+function getSlideStyles(category: DesignCategory, index: number) {
+  switch (category) {
+    case 'neon_tech':
+      return {
+        container: 'bg-[#0a0e1a] relative overflow-hidden',
+        title: 'text-cyan-50 font-extrabold tracking-tight',
+        subtitle: 'text-cyan-300/80',
+        bullet: 'text-cyan-100/90',
+        bulletDot: 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.6)]',
+        accent: 'from-cyan-500/20 to-blue-600/10',
+        slideNumber: 'text-cyan-500/40',
+        decoration: (
+          <>
+            {/* Grid pattern */}
+            <div className="absolute inset-0 opacity-[0.04]" style={{
+              backgroundImage: 'linear-gradient(rgba(34,211,238,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.3) 1px, transparent 1px)',
+              backgroundSize: '40px 40px'
+            }} />
+            {/* Glow corner */}
+            <div className="absolute -top-20 -right-20 w-60 h-60 rounded-full bg-cyan-500/10 blur-[80px]" />
+            <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-blue-600/8 blur-[60px]" />
+            {/* Neon line */}
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent" />
+          </>
+        ),
+        imageBorder: 'border-2 border-cyan-500/20 shadow-[0_0_30px_rgba(34,211,238,0.15)] rounded-xl',
+      };
+    case 'corporate_glass':
+      return {
+        container: 'bg-gradient-to-br from-slate-800 via-slate-850 to-slate-900 relative overflow-hidden',
+        title: 'text-white font-bold',
+        subtitle: 'text-blue-200/70',
+        bullet: 'text-slate-200/90',
+        bulletDot: 'bg-blue-400/80',
+        accent: 'from-white/5 to-white/0',
+        slideNumber: 'text-white/20',
+        decoration: (
+          <>
+            {/* Subtle glass reflections */}
+            <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-white/[0.02] to-transparent" />
+            <div className="absolute -top-32 -right-32 w-80 h-80 rounded-full bg-blue-500/5 blur-[100px]" />
+          </>
+        ),
+        imageBorder: 'border border-white/10 rounded-2xl backdrop-blur-sm bg-white/[0.03] p-2 shadow-2xl',
+      };
+    case 'minimalist_mono':
+      return {
+        container: 'bg-white relative overflow-hidden',
+        title: 'text-gray-900 font-black tracking-tight',
+        subtitle: 'text-gray-500',
+        bullet: 'text-gray-700',
+        bulletDot: 'bg-gray-900',
+        accent: 'from-gray-100 to-gray-50',
+        slideNumber: 'text-gray-300',
+        decoration: (
+          <>
+            {/* Geometric accent */}
+            <div className="absolute top-0 left-0 w-2 h-full bg-gray-900" />
+            <div className="absolute bottom-8 right-8 w-16 h-16 border-4 border-gray-200 rotate-45" />
+          </>
+        ),
+        imageBorder: 'border-2 border-gray-100 rounded-lg shadow-xl',
+      };
+    case 'gradient_flow':
+      return {
+        container: 'relative overflow-hidden',
+        title: 'text-white font-extrabold',
+        subtitle: 'text-fuchsia-200/70',
+        bullet: 'text-white/90',
+        bulletDot: 'bg-fuchsia-400',
+        accent: 'from-fuchsia-500/10 to-violet-500/5',
+        slideNumber: 'text-white/20',
+        decoration: (
+          <>
+            {/* Mesh gradient background */}
+            <div className="absolute inset-0 bg-gradient-to-br from-violet-900 via-purple-800 to-fuchsia-900" />
+            <div className="absolute top-0 right-1/4 w-96 h-96 rounded-full bg-pink-500/20 blur-[120px]" />
+            <div className="absolute bottom-0 left-1/4 w-80 h-80 rounded-full bg-violet-400/15 blur-[100px]" />
+            {/* Flowing shape */}
+            <div className="absolute top-1/2 -translate-y-1/2 -right-20 w-64 h-[200%] bg-gradient-to-b from-fuchsia-500/10 via-transparent to-purple-500/10 rotate-12 rounded-full blur-2xl" />
+          </>
+        ),
+        imageBorder: 'border border-white/15 rounded-2xl shadow-[0_20px_60px_rgba(168,85,247,0.25)] bg-white/5 p-1.5',
+      };
+  }
+}
+
+// ─── Slide Thumbnail ───
+function SlidePreview({ slide, index, isActive, onClick, category }: {
+  slide: Slide; index: number; isActive: boolean; onClick: () => void; category: DesignCategory;
 }) {
-  const colorScheme = SLIDE_COLORS[index % SLIDE_COLORS.length];
+  const styles = getSlideStyles(category, index);
   return (
     <button
       onClick={onClick}
-      className={`w-full aspect-[16/9] rounded-lg overflow-hidden border-2 transition-all ${
+      className={`w-full aspect-[16/9] rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 ${
         isActive ? 'border-primary ring-2 ring-primary/30 scale-[1.02]' : 'border-border hover:border-primary/50'
       }`}
     >
-      <div className={`w-full h-full bg-gradient-to-br ${colorScheme.bg} p-4 flex flex-col justify-center relative`}>
-        {slide.image_url && (
-          <div className="absolute inset-0 opacity-20">
-            <img src={slide.image_url} alt="" className="w-full h-full object-cover" />
+      <div className={`w-full h-full ${styles.container} p-3 flex flex-col justify-center relative`}>
+        {styles.decoration}
+        <div className="relative z-10 flex items-center gap-2">
+          {/* Image indicator */}
+          {slide.image_url && slide.image_position === 'left' && (
+            <div className="w-1/3 h-full flex-shrink-0">
+              <img src={slide.image_url} alt="" className="w-full h-8 object-cover rounded opacity-70" />
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className={`text-[9px] font-bold ${styles.title} leading-tight truncate`}>{slide.title}</p>
+            {slide.subtitle && <p className={`text-[7px] ${styles.subtitle} mt-0.5 truncate`}>{slide.subtitle}</p>}
+            {slide.bullets?.slice(0, 2).map((b, i) => (
+              <p key={i} className={`text-[5px] ${styles.bullet} mt-0.5 truncate`}>• {b}</p>
+            ))}
           </div>
-        )}
-        <div className="relative z-10">
-          <p className={`text-[10px] font-bold ${colorScheme.text} leading-tight truncate`}>{slide.title}</p>
-          {slide.subtitle && <p className={`text-[8px] ${colorScheme.text} opacity-80 mt-1 truncate`}>{slide.subtitle}</p>}
-          {slide.bullets?.slice(0, 3).map((b, i) => (
-            <p key={i} className={`text-[6px] ${colorScheme.text} opacity-70 mt-0.5 truncate`}>• {b}</p>
-          ))}
+          {slide.image_url && slide.image_position === 'right' && (
+            <div className="w-1/3 h-full flex-shrink-0">
+              <img src={slide.image_url} alt="" className="w-full h-8 object-cover rounded opacity-70" />
+            </div>
+          )}
         </div>
-        {slide.image_prompt && (
-          <div className="absolute top-1 right-1">
-            <ImageIcon className="h-2.5 w-2.5 text-white/50" />
-          </div>
-        )}
+        <div className={`absolute bottom-1 right-2 text-[7px] ${styles.slideNumber}`}>{index + 1}</div>
       </div>
     </button>
   );
 }
 
 // ─── Full Slide Display ───
-function SlideDisplay({ slide, index, isLoadingImage }: { slide: Slide; index: number; isLoadingImage?: boolean }) {
-  const colorScheme = SLIDE_COLORS[index % SLIDE_COLORS.length];
+function SlideDisplay({ slide, index, isLoadingImage, category }: {
+  slide: Slide; index: number; isLoadingImage?: boolean; category: DesignCategory;
+}) {
+  const styles = getSlideStyles(category, index);
   const hasImage = !!slide.image_url;
+  const imageOnLeft = slide.image_position === 'left';
+  const imageOnRight = slide.image_position === 'right';
+  const showImage = hasImage && (imageOnLeft || imageOnRight);
 
-  return (
-    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden bg-gradient-to-br ${colorScheme.bg} shadow-2xl relative`}>
-      {/* Background image overlay */}
-      {hasImage && (
-        <div className="absolute inset-0">
-          <img src={slide.image_url} alt="" className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/50 to-transparent" />
-        </div>
-      )}
+  const imageElement = showImage ? (
+    <div className={`w-[40%] flex-shrink-0 flex items-center justify-center p-6 md:p-10`}>
+      <div className={styles.imageBorder}>
+        <img
+          src={slide.image_url}
+          alt={slide.title}
+          className="w-full h-auto max-h-[280px] object-contain rounded-lg"
+        />
+      </div>
+    </div>
+  ) : null;
 
-      {/* Content */}
-      <div className={`relative z-10 w-full h-full p-8 md:p-12 flex flex-col justify-center ${hasImage ? 'max-w-[65%]' : ''}`}>
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-2xl md:text-4xl font-bold text-white leading-tight">{slide.title}</h2>
-            {slide.subtitle && (
-              <p className="text-base md:text-xl text-white opacity-80 mt-2">{slide.subtitle}</p>
-            )}
-          </div>
-          {slide.bullets && slide.bullets.length > 0 && (
-            <ul className="space-y-2 mt-6">
-              {slide.bullets.map((bullet, i) => (
-                <li key={i} className="flex items-start gap-3 text-white">
-                  <span className="w-2 h-2 rounded-full bg-white/60 mt-2 flex-shrink-0" />
-                  <span className="text-sm md:text-lg opacity-90">{bullet}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+  const loadingImageElement = isLoadingImage && !hasImage && (slide.image_position === 'left' || slide.image_position === 'right') ? (
+    <div className="w-[40%] flex-shrink-0 flex items-center justify-center p-6 md:p-10">
+      <div className={`${styles.imageBorder} w-full aspect-square max-h-[280px] flex items-center justify-center`}>
+        <div className="flex flex-col items-center gap-2">
+          <Loader2 className="h-6 w-6 animate-spin text-white/40" />
+          <span className="text-[10px] text-white/30">Generating...</span>
         </div>
       </div>
+    </div>
+  ) : null;
 
-      {/* Image loading indicator */}
-      {isLoadingImage && (
+  const contentElement = (
+    <div className={`flex-1 min-w-0 p-8 md:p-12 flex flex-col justify-center ${showImage || loadingImageElement ? '' : 'max-w-[80%] mx-auto'}`}>
+      <div className="space-y-5">
+        <div>
+          <h2 className={`text-2xl md:text-4xl ${styles.title} leading-tight`}>{slide.title}</h2>
+          {slide.subtitle && (
+            <p className={`text-sm md:text-xl ${styles.subtitle} mt-3`}>{slide.subtitle}</p>
+          )}
+        </div>
+        {slide.bullets && slide.bullets.length > 0 && (
+          <ul className="space-y-3 mt-6">
+            {slide.bullets.map((bullet, i) => (
+              <li key={i} className={`flex items-start gap-3 ${styles.bullet}`}>
+                <span className={`w-2 h-2 rounded-full ${styles.bulletDot} mt-2 flex-shrink-0`} />
+                <span className="text-sm md:text-lg leading-relaxed">{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl relative ${styles.container}`}>
+      {styles.decoration}
+      
+      <div className="relative z-10 w-full h-full flex items-stretch">
+        {imageOnLeft ? (
+          <>{imageElement || loadingImageElement}{contentElement}</>
+        ) : imageOnRight ? (
+          <>{contentElement}{imageElement || loadingImageElement}</>
+        ) : (
+          contentElement
+        )}
+      </div>
+
+      {/* Loading indicator for current slide */}
+      {isLoadingImage && hasImage && (
         <div className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
-          <span className="text-[10px] text-white">Generating image...</span>
+          <span className="text-[10px] text-white">Refining...</span>
         </div>
       )}
 
       {/* Slide number */}
-      <div className="absolute bottom-4 right-6 text-xs text-white opacity-40 z-10">
+      <div className={`absolute bottom-4 right-6 text-xs ${styles.slideNumber} z-10`}>
         {index + 1}
       </div>
     </div>
@@ -159,6 +345,45 @@ function IdeaCard({ idea, index, onClick, disabled }: {
   );
 }
 
+// ─── Design Category Selector ───
+function DesignCategoryCard({ cat, isSelected, onClick }: {
+  cat: DesignCategoryInfo; isSelected: boolean; onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full text-left rounded-xl border-2 overflow-hidden transition-all hover:scale-[1.02] ${
+        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/40'
+      }`}
+    >
+      {/* Mini preview */}
+      <div className={`h-20 ${cat.preview.bg} ${cat.preview.border} relative flex items-center justify-center`}>
+        <div className="text-center space-y-1 px-3">
+          <p className={`text-[10px] font-bold ${cat.preview.accent}`}>{cat.name}</p>
+          <div className="flex items-center justify-center gap-1.5">
+            <div className={`w-6 h-1 rounded ${cat.id === 'minimalist_mono' ? 'bg-gray-800' : 'bg-white/30'}`} />
+            <div className={`w-4 h-1 rounded ${cat.id === 'minimalist_mono' ? 'bg-gray-400' : 'bg-white/15'}`} />
+          </div>
+        </div>
+        {isSelected && (
+          <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
+            <svg className="w-2.5 h-2.5 text-primary-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+        )}
+      </div>
+      <div className="p-3 bg-card">
+        <div className="flex items-center gap-2">
+          <span className="text-primary">{cat.icon}</span>
+          <h4 className="text-xs font-semibold text-foreground">{cat.name}</h4>
+        </div>
+        <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{cat.description}</p>
+      </div>
+    </button>
+  );
+}
+
 // ─── Main Component ───
 export default function Slides() {
   const { id } = useParams<{ id: string }>();
@@ -173,6 +398,7 @@ export default function Slides() {
   const [slideSetTitle, setSlideSetTitle] = useState("Project Presentation");
   const [savedSlideSetId, setSavedSlideSetId] = useState<string | null>(null);
   const [loadingImageIndices, setLoadingImageIndices] = useState<Set<number>>(new Set());
+  const [selectedCategory, setSelectedCategory] = useState<DesignCategory>('neon_tech');
 
   // Fetch project data
   const { data: project } = useQuery({
@@ -239,14 +465,11 @@ export default function Slides() {
   const generateSlideImage = useCallback(async (slideIndex: number, imagePrompt: string) => {
     try {
       setLoadingImageIndices(prev => new Set(prev).add(slideIndex));
-
       const { data, error } = await supabase.functions.invoke('generate-slide-image', {
         body: { prompt: imagePrompt },
       });
-
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-
       if (data?.imageUrl) {
         setSlides(prev => prev.map((s, i) =>
           i === slideIndex ? { ...s, image_url: data.imageUrl } : s
@@ -254,7 +477,6 @@ export default function Slides() {
       }
     } catch (err) {
       console.error(`Error generating image for slide ${slideIndex}:`, err);
-      // Silently fail - slides work without images
     } finally {
       setLoadingImageIndices(prev => {
         const next = new Set(prev);
@@ -270,36 +492,27 @@ export default function Slides() {
       .map((s, i) => ({ index: i, prompt: s.image_prompt }))
       .filter(s => s.prompt);
 
-    // Generate images sequentially to avoid rate limiting
-    for (const { index, prompt } of slidesWithPrompts) {
+    for (let idx = 0; idx < slidesWithPrompts.length; idx++) {
+      const { index, prompt } = slidesWithPrompts[idx];
       await generateSlideImage(index, prompt!);
-      // Small delay between requests to respect rate limits
-      if (slidesWithPrompts.indexOf({ index, prompt }) < slidesWithPrompts.length - 1) {
+      if (idx < slidesWithPrompts.length - 1) {
         await new Promise(r => setTimeout(r, 1500));
       }
     }
   }, [generateSlideImage]);
 
-  // Suggest 5 ideas on load
+  // Suggest 5 ideas
   const handleSuggestIdeas = useCallback(async () => {
     setIsSuggestingIdeas(true);
     try {
       const projectContext = await fetchProjectContext();
-      if (!projectContext) {
-        toast.error("Could not load project context");
-        return;
-      }
-
+      if (!projectContext) { toast.error("Could not load project context"); return; }
       const { data, error } = await supabase.functions.invoke('generate-slides', {
         body: { action: 'suggest', projectContext },
       });
-
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-
-      if (data?.ideas?.length) {
-        setIdeas(data.ideas);
-      }
+      if (data?.ideas?.length) setIdeas(data.ideas);
     } catch (err) {
       console.error("Error suggesting ideas:", err);
       toast.error(err instanceof Error ? err.message : "Failed to suggest ideas");
@@ -315,20 +528,18 @@ export default function Slides() {
     }
   }, [project]);
 
-  // Generate slides from chosen idea or custom prompt
+  // Generate slides
   const handleGenerate = useCallback(async (ideaIndex?: number) => {
     setIsGenerating(true);
     try {
       const projectContext = await fetchProjectContext();
-      if (!projectContext) {
-        toast.error("Could not load project context");
-        return;
-      }
+      if (!projectContext) { toast.error("Could not load project context"); return; }
 
       const body: Record<string, unknown> = {
         action: 'generate',
         projectContext,
         customPrompt: customPrompt || undefined,
+        customDesignCategory: selectedCategory,
       };
 
       if (ideaIndex !== undefined && ideas.length > 0) {
@@ -337,7 +548,6 @@ export default function Slides() {
       }
 
       const { data, error } = await supabase.functions.invoke('generate-slides', { body });
-
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
@@ -349,9 +559,7 @@ export default function Slides() {
             ? ideas[ideaIndex].title
             : project?.nome ? `${project.nome} - Apresentação` : "Project Presentation"
         );
-        toast.success(`${data.slides.length} slides generated! Generating images...`);
-
-        // Start generating images in background
+        toast.success(`${data.slides.length} slides generated!`);
         generateAllSlideImages(data.slides);
       }
     } catch (err) {
@@ -360,7 +568,7 @@ export default function Slides() {
     } finally {
       setIsGenerating(false);
     }
-  }, [fetchProjectContext, customPrompt, project, ideas, generateAllSlideImages]);
+  }, [fetchProjectContext, customPrompt, project, ideas, generateAllSlideImages, selectedCategory]);
 
   // Save slides
   const handleSave = useCallback(async () => {
@@ -375,11 +583,7 @@ export default function Slides() {
       } else {
         const result = await secureClient
           .from('project_slides')
-          .insert({
-            project_id: id,
-            title: slideSetTitle,
-            slides: JSON.stringify(slides),
-          });
+          .insert({ project_id: id, title: slideSetTitle, slides: JSON.stringify(slides) });
         if (result?.data?.[0]?.id) setSavedSlideSetId(result.data[0].id);
       }
       toast.success("Slides saved!");
@@ -401,74 +605,85 @@ export default function Slides() {
     setCurrentSlide(0);
   }, []);
 
-  // Export to PDF
+  // Export PDF
   const handleExportPDF = useCallback(async () => {
     if (!slides.length) return;
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const w = 297;
     const h = 210;
 
-    const gradientColors: [number, number, number][] = [
-      [79, 70, 229], [51, 65, 85], [5, 150, 105], [249, 115, 22], [2, 132, 199],
-    ];
+    const bgColors: Record<DesignCategory, [number, number, number]> = {
+      neon_tech: [10, 14, 26],
+      corporate_glass: [30, 41, 59],
+      minimalist_mono: [255, 255, 255],
+      gradient_flow: [76, 29, 149],
+    };
+    const textColors: Record<DesignCategory, [number, number, number]> = {
+      neon_tech: [207, 250, 254],
+      corporate_glass: [255, 255, 255],
+      minimalist_mono: [17, 24, 39],
+      gradient_flow: [255, 255, 255],
+    };
+
+    const [bgR, bgG, bgB] = bgColors[selectedCategory];
+    const [txR, txG, txB] = textColors[selectedCategory];
 
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i];
       if (i > 0) pdf.addPage();
-      const [r, g, b] = gradientColors[i % gradientColors.length];
-      pdf.setFillColor(r, g, b);
+      pdf.setFillColor(bgR, bgG, bgB);
       pdf.rect(0, 0, w, h, 'F');
 
-      // Add image to PDF if available
-      if (slide.image_url && slide.image_url.startsWith('data:')) {
+      const hasImg = slide.image_url?.startsWith('data:');
+      const imgLeft = slide.image_position === 'left';
+      let textX = 30;
+      let textMaxW = w - 60;
+
+      if (hasImg) {
         try {
-          pdf.addImage(slide.image_url, 'PNG', w * 0.45, 10, w * 0.52, h - 20, undefined, 'FAST');
-          // Dark overlay on left side for text readability
-          pdf.setFillColor(0, 0, 0);
-          pdf.setGState(new (pdf as any).GState({ opacity: 0.5 }));
-          pdf.rect(0, 0, w * 0.55, h, 'F');
-          pdf.setGState(new (pdf as any).GState({ opacity: 1 }));
+          const imgX = imgLeft ? 10 : w * 0.55;
+          const imgW = w * 0.38;
+          pdf.addImage(slide.image_url!, 'PNG', imgX, 30, imgW, h - 60, undefined, 'FAST');
+          textX = imgLeft ? w * 0.5 : 30;
+          textMaxW = w * 0.42;
         } catch (err) {
-          console.warn("Could not add image to PDF slide", i, err);
+          console.warn("Could not add image to PDF", i, err);
         }
       }
 
       pdf.setFontSize(10);
-      pdf.setTextColor(255, 255, 255);
+      pdf.setTextColor(txR, txG, txB);
       pdf.text(`${i + 1} / ${slides.length}`, w - 15, h - 8);
-
-      const textMaxWidth = slide.image_url ? w * 0.45 : w - 60;
 
       pdf.setFontSize(28);
       pdf.setFont('helvetica', 'bold');
-      const titleLines = pdf.splitTextToSize(slide.title, textMaxWidth);
-      pdf.text(titleLines, 30, 50);
+      pdf.setTextColor(txR, txG, txB);
+      const titleLines = pdf.splitTextToSize(slide.title, textMaxW);
+      pdf.text(titleLines, textX, 50);
 
       let yPos = 50 + titleLines.length * 12;
       if (slide.subtitle) {
         pdf.setFontSize(16);
         pdf.setFont('helvetica', 'normal');
-        const subLines = pdf.splitTextToSize(slide.subtitle, textMaxWidth);
-        pdf.text(subLines, 30, yPos + 5);
+        const subLines = pdf.splitTextToSize(slide.subtitle, textMaxW);
+        pdf.text(subLines, textX, yPos + 5);
         yPos += subLines.length * 8 + 10;
       }
-
       if (slide.bullets?.length) {
         pdf.setFontSize(13);
         pdf.setFont('helvetica', 'normal');
         yPos += 10;
         slide.bullets.forEach((bullet) => {
           if (yPos > h - 20) return;
-          const bulletLines = pdf.splitTextToSize(`•  ${bullet}`, textMaxWidth);
-          pdf.text(bulletLines, 35, yPos);
+          const bulletLines = pdf.splitTextToSize(`•  ${bullet}`, textMaxW);
+          pdf.text(bulletLines, textX + 5, yPos);
           yPos += bulletLines.length * 7 + 4;
         });
       }
     }
-
     pdf.save(`${slideSetTitle.replace(/\s+/g, '_')}.pdf`);
     toast.success("PDF exported!");
-  }, [slides, slideSetTitle]);
+  }, [slides, slideSetTitle, selectedCategory]);
 
   // Keyboard nav
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -481,12 +696,10 @@ export default function Slides() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // Handle audio transcription
   const handleTranscription = useCallback((text: string) => {
     setCustomPrompt(prev => prev ? `${prev}\n${text}` : text);
   }, []);
 
-  // Handle textarea key
   const handleTextareaKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && customPrompt.trim()) {
       e.preventDefault();
@@ -534,14 +747,32 @@ export default function Slides() {
         <div className="flex flex-col lg:flex-row gap-4">
           {/* Left sidebar */}
           <div className="w-full lg:w-72 space-y-4 flex-shrink-0">
-            {/* Custom prompt input */}
+            {/* Design category selector */}
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
+                <Palette className="h-4 w-4 text-primary" />
+                Design Style
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                {DESIGN_CATEGORIES.map(cat => (
+                  <DesignCategoryCard
+                    key={cat.id}
+                    cat={cat}
+                    isSelected={selectedCategory === cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Custom prompt */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-3">
               <h3 className="font-semibold text-sm flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
                 Create with AI
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                Describe what kind of presentation you want, or choose from the suggestions below.
+                Describe your presentation or choose from the suggestions.
               </p>
               <div className="space-y-2">
                 <Textarea
@@ -561,25 +792,23 @@ export default function Slides() {
                     {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                     {isGenerating ? "Generating..." : "Generate"}
                   </Button>
-                  <AudioRecorder
-                    onTranscription={handleTranscription}
-                    disabled={isGenerating}
-                  />
+                  <AudioRecorder onTranscription={handleTranscription} disabled={isGenerating} />
                 </div>
               </div>
             </div>
 
-            {/* Slide thumbnails */}
+            {/* Slide thumbnails - FIXED with proper scroll */}
             {slides.length > 0 && (
               <div className="rounded-xl border border-border bg-card p-3 space-y-2">
                 <h4 className="text-xs font-semibold text-muted-foreground">Slides ({slides.length})</h4>
-                <ScrollArea className="max-h-[400px]">
-                  <div className="space-y-2 pr-2">
+                <ScrollArea className="h-[340px]">
+                  <div className="space-y-2 pr-3">
                     {slides.map((slide, i) => (
                       <SlidePreview
                         key={i} slide={slide} index={i}
                         isActive={i === currentSlide}
                         onClick={() => setCurrentSlide(i)}
+                        category={selectedCategory}
                       />
                     ))}
                   </div>
@@ -608,7 +837,7 @@ export default function Slides() {
 
           {/* Main area */}
           <div className="flex-1 min-w-0">
-            {/* Show ideas when no slides yet */}
+            {/* Ideas */}
             {showIdeas && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
@@ -620,11 +849,7 @@ export default function Slides() {
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {ideas.map((idea, i) => (
-                    <IdeaCard
-                      key={i} idea={idea} index={i}
-                      onClick={() => handleGenerate(i)}
-                      disabled={isGenerating}
-                    />
+                    <IdeaCard key={i} idea={idea} index={i} onClick={() => handleGenerate(i)} disabled={isGenerating} />
                   ))}
                 </div>
                 {isGenerating && (
@@ -643,9 +868,7 @@ export default function Slides() {
                   <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
                   <div>
                     <h3 className="text-lg font-semibold">Analyzing your project...</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      AI is reading the project data to suggest presentation ideas.
-                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">AI is reading the project data to suggest presentation ideas.</p>
                   </div>
                 </div>
               </div>
@@ -660,9 +883,7 @@ export default function Slides() {
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold">Create your presentation</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Click below to get AI suggestions or type custom instructions on the left.
-                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">Click below to get AI suggestions or type custom instructions.</p>
                   </div>
                   <Button className="gap-2" onClick={handleSuggestIdeas} disabled={isSuggestingIdeas}>
                     {isSuggestingIdeas ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
@@ -680,6 +901,7 @@ export default function Slides() {
                     slide={slides[currentSlide]}
                     index={currentSlide}
                     isLoadingImage={loadingImageIndices.has(currentSlide)}
+                    category={selectedCategory}
                   />
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-background/80 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg border border-border">
                     <Button variant="ghost" size="icon" className="h-7 w-7" disabled={currentSlide === 0}
@@ -696,7 +918,6 @@ export default function Slides() {
                   </div>
                 </div>
 
-                {/* Image generation status */}
                 {loadingImageIndices.size > 0 && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
