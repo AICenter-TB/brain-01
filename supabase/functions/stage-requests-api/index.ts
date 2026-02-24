@@ -358,14 +358,53 @@ async function aprovarDocumento(context: RequestContext): Promise<Response> {
             .eq('id', docData.project_id);
         }
 
-        // Converter conteúdo do documento para texto limpo (sem Markdown) e fazer upload
-        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.txt`;
-        const cleanContent = markdownToCleanText(docData.content);
-        const encoder = new TextEncoder();
-        const fileContent = encoder.encode(cleanContent);
+        // Gerar PDF formatado e fazer upload
+        const { PDFDocument: PDFDoc, StandardFonts: StdFonts, rgb: pdfRgb } = await import('https://esm.sh/pdf-lib@1.17.1');
+        const pdfDoc = await PDFDoc.create();
+        const helvetica = await pdfDoc.embedFont(StdFonts.Helvetica);
+        const helveticaBold = await pdfDoc.embedFont(StdFonts.HelveticaBold);
+        const pw = 595.28; const ph = 841.89; const pm = 50; const plh = 14; const pmw = pw - pm * 2;
 
+        function wrapPdfText(text: string, font: any, fs: number, mw: number): string[] {
+          const words = text.split(' '); const lines: string[] = []; let cur = '';
+          for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (font.widthOfTextAtSize(t, fs) > mw && cur) { lines.push(cur); cur = w; } else { cur = t; } }
+          if (cur) lines.push(cur); return lines;
+        }
+
+        const paragraphs = docData.content.split('\n');
+        let pdfPage = pdfDoc.addPage([pw, ph]);
+        let py = ph - pm;
+        pdfPage.drawText(docData.title.replace(/[^\x00-\x7F\xA0-\xFF]/g, ''), { x: pm, y: py, size: 16, font: helveticaBold, color: pdfRgb(0, 0, 0) });
+        py -= 24;
+        pdfPage.drawText(`Approved: ${new Date().toLocaleDateString('pt-BR')}`, { x: pm, y: py, size: 10, font: helvetica });
+        py -= 24;
+
+        for (const para of paragraphs) {
+          if (!para.trim()) { py -= plh; continue; }
+          const h1 = para.match(/^#\s+(.+)$/); const h2 = para.match(/^##\s+(.+)$/); const h3 = para.match(/^###\s+(.+)$/);
+          const bullet = para.match(/^[\s]*[-*+]\s+(.+)$/);
+          let cf = helvetica; let fs = 10; let xo = pm; let lt = para;
+          if (h3) { cf = helveticaBold; fs = 12; lt = h3[1]; py -= 6; }
+          else if (h2) { cf = helveticaBold; fs = 14; lt = h2[1]; py -= 8; }
+          else if (h1) { cf = helveticaBold; fs = 16; lt = h1[1]; py -= 10; }
+          else if (bullet) { lt = `•  ${bullet[1]}`; xo = pm + 10; }
+          lt = lt.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/\*(.+?)\*/g, '$1')
+            .replace(/_(.+?)_/g, '$1').replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\(.+?\)/g, '$1')
+            .replace(/[^\x00-\x7F\xA0-\xFF]/g, '');
+          if (/^[-*_]{3,}$/.test(lt.trim())) { py -= 6; continue; }
+          const lines = wrapPdfText(lt, cf, fs, pmw - (xo - pm));
+          for (const line of lines) {
+            if (py < pm + plh) { pdfPage = pdfDoc.addPage([pw, ph]); py = ph - pm; }
+            pdfPage.drawText(line, { x: xo, y: py, size: fs, font: cf, color: pdfRgb(0, 0, 0) });
+            py -= plh + (fs > 12 ? 4 : 0);
+          }
+          py -= 2;
+        }
+
+        const pdfBytes = await pdfDoc.save();
+        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`;
         const accessToken = await getSharePointAccessToken();
-        await uploadFileToSharePoint(accessToken, driveId, fileName, fileContent, folderId);
+        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfBytes, folderId);
 
         secureLog('stage-requests-api: Documento enviado ao SharePoint', { 
           documentId: docData.id, 
@@ -545,15 +584,49 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
           secureLog('stage-requests-api: Não foi possível baixar PDF do Storage', { error: downloadError?.message });
         }
       } else {
-        // Documento de texto - enviar como texto limpo (sem Markdown)
-        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.txt`;
-        const cleanContent = markdownToCleanText(docData.content);
-        const encoder = new TextEncoder();
-        const fileContent = encoder.encode(cleanContent);
+        // Documento de texto - gerar PDF formatado e enviar
+        const { PDFDocument: PDFDoc2, StandardFonts: StdFonts2, rgb: pdfRgb2 } = await import('https://esm.sh/pdf-lib@1.17.1');
+        const pdfDoc2 = await PDFDoc2.create();
+        const helvN = await pdfDoc2.embedFont(StdFonts2.Helvetica);
+        const helvB = await pdfDoc2.embedFont(StdFonts2.HelveticaBold);
+        const pw2 = 595.28; const ph2 = 841.89; const pm2 = 50; const plh2 = 14; const pmw2 = pw2 - pm2 * 2;
+        function wrapT(text: string, font: any, fs: number, mw: number): string[] {
+          const words = text.split(' '); const lines: string[] = []; let cur = '';
+          for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (font.widthOfTextAtSize(t, fs) > mw && cur) { lines.push(cur); cur = w; } else { cur = t; } }
+          if (cur) lines.push(cur); return lines;
+        }
+        const paras = docData.content.split('\n');
+        let pg = pdfDoc2.addPage([pw2, ph2]); let yy = ph2 - pm2;
+        pg.drawText(docData.title.replace(/[^\x00-\x7F\xA0-\xFF]/g, ''), { x: pm2, y: yy, size: 16, font: helvB, color: pdfRgb2(0, 0, 0) });
+        yy -= 24;
+        pg.drawText(`Approved: ${new Date().toLocaleDateString('pt-BR')}`, { x: pm2, y: yy, size: 10, font: helvN }); yy -= 24;
+        for (const p of paras) {
+          if (!p.trim()) { yy -= plh2; continue; }
+          const h1 = p.match(/^#\s+(.+)$/); const h2 = p.match(/^##\s+(.+)$/); const h3 = p.match(/^###\s+(.+)$/);
+          const bul = p.match(/^[\s]*[-*+]\s+(.+)$/);
+          let cf2 = helvN; let fs2 = 10; let xo2 = pm2; let lt2 = p;
+          if (h3) { cf2 = helvB; fs2 = 12; lt2 = h3[1]; yy -= 6; }
+          else if (h2) { cf2 = helvB; fs2 = 14; lt2 = h2[1]; yy -= 8; }
+          else if (h1) { cf2 = helvB; fs2 = 16; lt2 = h1[1]; yy -= 10; }
+          else if (bul) { lt2 = `•  ${bul[1]}`; xo2 = pm2 + 10; }
+          lt2 = lt2.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/\*(.+?)\*/g, '$1')
+            .replace(/_(.+?)_/g, '$1').replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\(.+?\)/g, '$1')
+            .replace(/[^\x00-\x7F\xA0-\xFF]/g, '');
+          if (/^[-*_]{3,}$/.test(lt2.trim())) { yy -= 6; continue; }
+          const ls = wrapT(lt2, cf2, fs2, pmw2 - (xo2 - pm2));
+          for (const l of ls) {
+            if (yy < pm2 + plh2) { pg = pdfDoc2.addPage([pw2, ph2]); yy = ph2 - pm2; }
+            pg.drawText(l, { x: xo2, y: yy, size: fs2, font: cf2, color: pdfRgb2(0, 0, 0) });
+            yy -= plh2 + (fs2 > 12 ? 4 : 0);
+          }
+          yy -= 2;
+        }
+        const pdfB = await pdfDoc2.save();
+        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`;
         const accessToken = await getSharePointAccessToken();
-        await uploadFileToSharePoint(accessToken, driveId, fileName, fileContent, folderId);
+        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfB, folderId);
         sharepointUploaded = true;
-        secureLog('stage-requests-api: Documento MD enviado ao SharePoint', { documentId: docData.id, fileName });
+        secureLog('stage-requests-api: Documento PDF enviado ao SharePoint', { documentId: docData.id, fileName });
       }
     }
   } catch (spError) {
