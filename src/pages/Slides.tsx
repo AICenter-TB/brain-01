@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import {
   ArrowLeft, Sparkles, Download, Loader2, Send, Presentation,
-  ChevronLeft, ChevronRight, Save, Lightbulb
+  ChevronLeft, ChevronRight, Save, Lightbulb, Image as ImageIcon
 } from "lucide-react";
 
 // ─── Types ───
@@ -22,6 +22,8 @@ interface Slide {
   subtitle?: string;
   bullets: string[];
   notes?: string;
+  image_prompt?: string;
+  image_url?: string;
 }
 
 interface SlideIdea {
@@ -58,41 +60,76 @@ function SlidePreview({ slide, index, isActive, onClick }: {
         isActive ? 'border-primary ring-2 ring-primary/30 scale-[1.02]' : 'border-border hover:border-primary/50'
       }`}
     >
-      <div className={`w-full h-full bg-gradient-to-br ${colorScheme.bg} p-4 flex flex-col justify-center`}>
-        <p className={`text-[10px] font-bold ${colorScheme.text} leading-tight truncate`}>{slide.title}</p>
-        {slide.subtitle && <p className={`text-[8px] ${colorScheme.text} opacity-80 mt-1 truncate`}>{slide.subtitle}</p>}
-        {slide.bullets?.slice(0, 3).map((b, i) => (
-          <p key={i} className={`text-[6px] ${colorScheme.text} opacity-70 mt-0.5 truncate`}>• {b}</p>
-        ))}
+      <div className={`w-full h-full bg-gradient-to-br ${colorScheme.bg} p-4 flex flex-col justify-center relative`}>
+        {slide.image_url && (
+          <div className="absolute inset-0 opacity-20">
+            <img src={slide.image_url} alt="" className="w-full h-full object-cover" />
+          </div>
+        )}
+        <div className="relative z-10">
+          <p className={`text-[10px] font-bold ${colorScheme.text} leading-tight truncate`}>{slide.title}</p>
+          {slide.subtitle && <p className={`text-[8px] ${colorScheme.text} opacity-80 mt-1 truncate`}>{slide.subtitle}</p>}
+          {slide.bullets?.slice(0, 3).map((b, i) => (
+            <p key={i} className={`text-[6px] ${colorScheme.text} opacity-70 mt-0.5 truncate`}>• {b}</p>
+          ))}
+        </div>
+        {slide.image_prompt && (
+          <div className="absolute top-1 right-1">
+            <ImageIcon className="h-2.5 w-2.5 text-white/50" />
+          </div>
+        )}
       </div>
     </button>
   );
 }
 
 // ─── Full Slide Display ───
-function SlideDisplay({ slide, index }: { slide: Slide; index: number }) {
+function SlideDisplay({ slide, index, isLoadingImage }: { slide: Slide; index: number; isLoadingImage?: boolean }) {
   const colorScheme = SLIDE_COLORS[index % SLIDE_COLORS.length];
+  const hasImage = !!slide.image_url;
+
   return (
-    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden bg-gradient-to-br ${colorScheme.bg} p-8 md:p-12 flex flex-col justify-center shadow-2xl relative`}>
-      <div className="space-y-4">
-        <div>
-          <h2 className={`text-2xl md:text-4xl font-bold ${colorScheme.text} leading-tight`}>{slide.title}</h2>
-          {slide.subtitle && (
-            <p className={`text-base md:text-xl ${colorScheme.text} opacity-80 mt-2`}>{slide.subtitle}</p>
+    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden bg-gradient-to-br ${colorScheme.bg} shadow-2xl relative`}>
+      {/* Background image overlay */}
+      {hasImage && (
+        <div className="absolute inset-0">
+          <img src={slide.image_url} alt="" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/50 to-transparent" />
+        </div>
+      )}
+
+      {/* Content */}
+      <div className={`relative z-10 w-full h-full p-8 md:p-12 flex flex-col justify-center ${hasImage ? 'max-w-[65%]' : ''}`}>
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-2xl md:text-4xl font-bold text-white leading-tight">{slide.title}</h2>
+            {slide.subtitle && (
+              <p className="text-base md:text-xl text-white opacity-80 mt-2">{slide.subtitle}</p>
+            )}
+          </div>
+          {slide.bullets && slide.bullets.length > 0 && (
+            <ul className="space-y-2 mt-6">
+              {slide.bullets.map((bullet, i) => (
+                <li key={i} className="flex items-start gap-3 text-white">
+                  <span className="w-2 h-2 rounded-full bg-white/60 mt-2 flex-shrink-0" />
+                  <span className="text-sm md:text-lg opacity-90">{bullet}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-        {slide.bullets && slide.bullets.length > 0 && (
-          <ul className="space-y-2 mt-6">
-            {slide.bullets.map((bullet, i) => (
-              <li key={i} className={`flex items-start gap-3 ${colorScheme.text}`}>
-                <span className="w-2 h-2 rounded-full bg-white/60 mt-2 flex-shrink-0" />
-                <span className="text-sm md:text-lg opacity-90">{bullet}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
-      <div className={`absolute bottom-4 right-6 text-xs ${colorScheme.text} opacity-40`}>
+
+      {/* Image loading indicator */}
+      {isLoadingImage && (
+        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+          <span className="text-[10px] text-white">Generating image...</span>
+        </div>
+      )}
+
+      {/* Slide number */}
+      <div className="absolute bottom-4 right-6 text-xs text-white opacity-40 z-10">
         {index + 1}
       </div>
     </div>
@@ -135,6 +172,7 @@ export default function Slides() {
   const [ideas, setIdeas] = useState<SlideIdea[]>([]);
   const [slideSetTitle, setSlideSetTitle] = useState("Project Presentation");
   const [savedSlideSetId, setSavedSlideSetId] = useState<string | null>(null);
+  const [loadingImageIndices, setLoadingImageIndices] = useState<Set<number>>(new Set());
 
   // Fetch project data
   const { data: project } = useQuery({
@@ -196,6 +234,51 @@ export default function Slides() {
 
     return parts.join('\n');
   }, [id, project]);
+
+  // Generate image for a specific slide
+  const generateSlideImage = useCallback(async (slideIndex: number, imagePrompt: string) => {
+    try {
+      setLoadingImageIndices(prev => new Set(prev).add(slideIndex));
+
+      const { data, error } = await supabase.functions.invoke('generate-slide-image', {
+        body: { prompt: imagePrompt },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      if (data?.imageUrl) {
+        setSlides(prev => prev.map((s, i) =>
+          i === slideIndex ? { ...s, image_url: data.imageUrl } : s
+        ));
+      }
+    } catch (err) {
+      console.error(`Error generating image for slide ${slideIndex}:`, err);
+      // Silently fail - slides work without images
+    } finally {
+      setLoadingImageIndices(prev => {
+        const next = new Set(prev);
+        next.delete(slideIndex);
+        return next;
+      });
+    }
+  }, []);
+
+  // Generate images for all slides that have image_prompt
+  const generateAllSlideImages = useCallback(async (slidesData: Slide[]) => {
+    const slidesWithPrompts = slidesData
+      .map((s, i) => ({ index: i, prompt: s.image_prompt }))
+      .filter(s => s.prompt);
+
+    // Generate images sequentially to avoid rate limiting
+    for (const { index, prompt } of slidesWithPrompts) {
+      await generateSlideImage(index, prompt!);
+      // Small delay between requests to respect rate limits
+      if (slidesWithPrompts.indexOf({ index, prompt }) < slidesWithPrompts.length - 1) {
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+  }, [generateSlideImage]);
 
   // Suggest 5 ideas on load
   const handleSuggestIdeas = useCallback(async () => {
@@ -266,7 +349,10 @@ export default function Slides() {
             ? ideas[ideaIndex].title
             : project?.nome ? `${project.nome} - Apresentação` : "Project Presentation"
         );
-        toast.success(`${data.slides.length} slides generated!`);
+        toast.success(`${data.slides.length} slides generated! Generating images...`);
+
+        // Start generating images in background
+        generateAllSlideImages(data.slides);
       }
     } catch (err) {
       console.error("Error generating slides:", err);
@@ -274,7 +360,7 @@ export default function Slides() {
     } finally {
       setIsGenerating(false);
     }
-  }, [fetchProjectContext, customPrompt, project, ideas]);
+  }, [fetchProjectContext, customPrompt, project, ideas, generateAllSlideImages]);
 
   // Save slides
   const handleSave = useCallback(async () => {
@@ -316,7 +402,7 @@ export default function Slides() {
   }, []);
 
   // Export to PDF
-  const handleExportPDF = useCallback(() => {
+  const handleExportPDF = useCallback(async () => {
     if (!slides.length) return;
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const w = 297;
@@ -326,26 +412,43 @@ export default function Slides() {
       [79, 70, 229], [51, 65, 85], [5, 150, 105], [249, 115, 22], [2, 132, 199],
     ];
 
-    slides.forEach((slide, i) => {
+    for (let i = 0; i < slides.length; i++) {
+      const slide = slides[i];
       if (i > 0) pdf.addPage();
       const [r, g, b] = gradientColors[i % gradientColors.length];
       pdf.setFillColor(r, g, b);
       pdf.rect(0, 0, w, h, 'F');
 
+      // Add image to PDF if available
+      if (slide.image_url && slide.image_url.startsWith('data:')) {
+        try {
+          pdf.addImage(slide.image_url, 'PNG', w * 0.45, 10, w * 0.52, h - 20, undefined, 'FAST');
+          // Dark overlay on left side for text readability
+          pdf.setFillColor(0, 0, 0);
+          pdf.setGState(new (pdf as any).GState({ opacity: 0.5 }));
+          pdf.rect(0, 0, w * 0.55, h, 'F');
+          pdf.setGState(new (pdf as any).GState({ opacity: 1 }));
+        } catch (err) {
+          console.warn("Could not add image to PDF slide", i, err);
+        }
+      }
+
       pdf.setFontSize(10);
       pdf.setTextColor(255, 255, 255);
       pdf.text(`${i + 1} / ${slides.length}`, w - 15, h - 8);
 
+      const textMaxWidth = slide.image_url ? w * 0.45 : w - 60;
+
       pdf.setFontSize(28);
       pdf.setFont('helvetica', 'bold');
-      const titleLines = pdf.splitTextToSize(slide.title, w - 60);
+      const titleLines = pdf.splitTextToSize(slide.title, textMaxWidth);
       pdf.text(titleLines, 30, 50);
 
       let yPos = 50 + titleLines.length * 12;
       if (slide.subtitle) {
         pdf.setFontSize(16);
         pdf.setFont('helvetica', 'normal');
-        const subLines = pdf.splitTextToSize(slide.subtitle, w - 60);
+        const subLines = pdf.splitTextToSize(slide.subtitle, textMaxWidth);
         pdf.text(subLines, 30, yPos + 5);
         yPos += subLines.length * 8 + 10;
       }
@@ -356,12 +459,12 @@ export default function Slides() {
         yPos += 10;
         slide.bullets.forEach((bullet) => {
           if (yPos > h - 20) return;
-          const bulletLines = pdf.splitTextToSize(`•  ${bullet}`, w - 70);
+          const bulletLines = pdf.splitTextToSize(`•  ${bullet}`, textMaxWidth);
           pdf.text(bulletLines, 35, yPos);
           yPos += bulletLines.length * 7 + 4;
         });
       }
-    });
+    }
 
     pdf.save(`${slideSetTitle.replace(/\s+/g, '_')}.pdf`);
     toast.success("PDF exported!");
@@ -548,7 +651,7 @@ export default function Slides() {
               </div>
             )}
 
-            {/* Empty state (no ideas, no slides, not loading) */}
+            {/* Empty state */}
             {!isSuggestingIdeas && ideas.length === 0 && slides.length === 0 && (
               <div className="flex-1 flex items-center justify-center min-h-[400px] rounded-xl border-2 border-dashed border-border bg-card/50">
                 <div className="text-center space-y-4 px-8">
@@ -573,7 +676,11 @@ export default function Slides() {
             {slides.length > 0 && (
               <div className="space-y-4">
                 <div className="relative">
-                  <SlideDisplay slide={slides[currentSlide]} index={currentSlide} />
+                  <SlideDisplay
+                    slide={slides[currentSlide]}
+                    index={currentSlide}
+                    isLoadingImage={loadingImageIndices.has(currentSlide)}
+                  />
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-background/80 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg border border-border">
                     <Button variant="ghost" size="icon" className="h-7 w-7" disabled={currentSlide === 0}
                       onClick={() => setCurrentSlide(c => c - 1)}>
@@ -588,6 +695,14 @@ export default function Slides() {
                     </Button>
                   </div>
                 </div>
+
+                {/* Image generation status */}
+                {loadingImageIndices.size > 0 && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    <span>Generating images for {loadingImageIndices.size} slide(s)...</span>
+                  </div>
+                )}
 
                 {slides[currentSlide]?.notes && (
                   <div className="rounded-xl border border-border bg-card p-4">

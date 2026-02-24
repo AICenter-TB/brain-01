@@ -86,8 +86,19 @@ REGRAS:
 - Slide 1: Capa com nome do projeto e contexto
 - Últimos slides: próximos passos e encerramento
 - Textos concisos e impactantes, estilo consultoria
+
+IMAGENS NOS SLIDES (IMPORTANTE):
+- Para ALGUNS slides (não todos, entre 2 e 4 slides), adicione o campo "image_prompt" com uma descrição em INGLÊS para gerar uma imagem relevante via IA.
+- O image_prompt deve descrever uma imagem profissional, abstrata ou conceitual que complemente o conteúdo do slide.
+- NÃO adicione image_prompt no slide de capa (slide 1) nem no slide de encerramento.
+- Exemplos de bons prompts de imagem:
+  - "Professional team collaborating around a modern conference table, aerial view, soft lighting"
+  - "Abstract data visualization with flowing blue and purple particles, dark background"
+  - "Clean timeline roadmap with milestones, isometric 3D style, white background"
+- O image_prompt deve ser descritivo, visual e adequado para um contexto corporativo.
+
 - Responda APENAS com JSON válido no formato: { "slides": [...] }
-- Todos os textos em Português do Brasil`;
+- Todos os textos em Português do Brasil (exceto image_prompt que deve ser em inglês)`;
 
     const userContent = `Contexto do projeto:\n${projectContext}\n\n${contextInstruction}\n${customInstruction}`.trim();
 
