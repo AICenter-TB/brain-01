@@ -221,6 +221,9 @@ verify_jwt = false
 [functions.generate-slides]
 verify_jwt = false
 
+[functions.generate-slide-image]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
