@@ -49,6 +49,7 @@ export interface ProjectTask {
   start_date?: string;
   end_date?: string;
   order: number;
+  template_agent_id?: string;
 }
 
 export interface ProjectMethodology {
@@ -188,7 +189,7 @@ export function useProjectDetails(projectId: string) {
         ),
         project_deliverables(
           id, name, description, color, icon, icon_url, order, methodology_id,
-          project_tasks(id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, "order")
+          project_tasks(id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, "order", template_agent_id)
         )
       `)
       .eq('id', projectId)
