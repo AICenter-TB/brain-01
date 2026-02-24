@@ -134,6 +134,7 @@ const ALLOWED_TABLES = [
   'project_uploaded_documents',
   'stage_completion_requests',
   'documents',
+  'project_slides',
 ];
 
 // RPCs permitidas

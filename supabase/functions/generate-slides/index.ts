@@ -80,21 +80,26 @@ REGRAS:
 
     const designCategory = chosenIdea?.design_category || customDesignCategory || 'neon_tech';
     
+    // Detectar se o usuário pediu uma quantidade específica de slides
+    const slideCountMatch = customPrompt?.match(/(\d+)\s*slides?/i);
+    const requestedCount = slideCountMatch ? parseInt(slideCountMatch[1], 10) : null;
+    const minSlides = requestedCount ? Math.max(1, requestedCount) : 5;
+    const maxSlides = requestedCount ? Math.max(1, requestedCount) : 7;
+
     const systemPrompt = `Você é um designer de apresentações corporativas sênior. 
-Gere entre 5 e 7 slides profissionais sobre o projeto fornecido.
+Gere exatamente ${minSlides === maxSlides ? minSlides : `entre ${minSlides} e ${maxSlides}`} slide(s) profissional(is) sobre o projeto fornecido.
 
 REGRAS:
 - Cada slide deve ter: title (string), subtitle (string opcional), bullets (array de strings, max 5), notes (string opcional para notas do apresentador)
 - Cada slide deve ter "image_position": "left", "right" ou "none" (alterne entre left/right nos slides com imagem)
-- Slide 1: Capa com nome do projeto e contexto (sem imagem, image_position: "none")
-- Último slide: próximos passos/encerramento (sem imagem, image_position: "none")
+${minSlides >= 3 ? '- Slide 1: Capa com nome do projeto e contexto (sem imagem, image_position: "none")\n- Último slide: próximos passos/encerramento (sem imagem, image_position: "none")' : '- Para apresentações curtas (1-2 slides), foque no conteúdo mais relevante sem capa separada'}
 - Textos concisos e impactantes, estilo consultoria
-- MÁXIMO 7 slides
+- GERE EXATAMENTE ${minSlides === maxSlides ? minSlides : `entre ${minSlides} e ${maxSlides}`} slide(s). NÃO gere mais do que o solicitado.
 
 IMAGENS (IMPORTANTE):
-- Para 2 a 3 slides do meio, adicione "image_prompt" com uma descrição em INGLÊS para gerar uma imagem.
+${minSlides <= 2 ? '- Para apresentações curtas, adicione "image_prompt" em no máximo 1 slide se fizer sentido.' : '- Para 2 a 3 slides do meio, adicione "image_prompt" com uma descrição em INGLÊS para gerar uma imagem.'}
 - Alterne image_position entre "left" e "right" nos slides com imagem.
-- NÃO coloque imagem no slide de capa nem no de encerramento.
+- NÃO coloque imagem no slide de capa nem no de encerramento (quando houver).
 - O image_prompt deve descrever uma imagem profissional, limpa, com fundo SÓLIDO (NUNCA transparente). Use fundo ${designCategory === 'minimalist_mono' || designCategory === 'brutalist_bold' ? 'branco ou cinza claro' : designCategory === 'pastel_dream' ? 'rosa claro ou lavanda suave' : 'escuro (#1a1a2e ou similar)'}.
 - IMPORTANTE: NUNCA peça "transparent background" ou "PNG with transparency". Sempre especifique uma cor de fundo sólida.
 - Exemplos: "Isometric 3D data dashboard with charts, clean style, solid dark background #1a1a2e", "Abstract network nodes connected by glowing lines, minimal style, solid navy background"
