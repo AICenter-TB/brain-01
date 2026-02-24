@@ -19,6 +19,11 @@ import {
   secureLog,
   truncateString,
 } from '../_shared/security.ts';
+import {
+  ensureProjectFolder,
+  getSharePointAccessToken,
+  uploadFileToSharePoint,
+} from '../_shared/sharepointHelper.ts';
 
 function slugifyFilename(input: string): string {
   return input
@@ -230,6 +235,41 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
     if (!notifError) approvalRequested = true;
   }
 
+  // Upload do PDF para o SharePoint (pasta do projeto dentro de "20. Brain")
+  let sharepointUploaded = false;
+  try {
+    const { data: spProjectData } = await supabaseUser
+      .from('projects')
+      .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+      .eq('id', projectId)
+      .single();
+
+    if (spProjectData) {
+      let driveId = spProjectData.sharepoint_drive_id;
+      let folderId = spProjectData.sharepoint_folder_id;
+
+      if (!driveId || !folderId) {
+        const spResult = await ensureProjectFolder(spProjectData.nome);
+        driveId = spResult.driveId;
+        folderId = spResult.projectFolderId;
+
+        await supabaseUser
+          .from('projects')
+          .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+          .eq('id', projectId);
+      }
+
+      const accessToken = await getSharePointAccessToken();
+      await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, folderId);
+      sharepointUploaded = true;
+      secureLog('generate-agent-pdf: PDF enviado ao SharePoint', { filename });
+    }
+  } catch (spError) {
+    secureLog('generate-agent-pdf: AVISO - Erro ao enviar PDF ao SharePoint (não-crítico)', {
+      error: (spError as Error).message,
+    });
+  }
+
   // Registrar log de geração de documento
   try {
     const { data: profileData } = await supabaseUser
@@ -254,6 +294,7 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
     file_url: publicUrl,
     filename,
     approval_requested: approvalRequested,
+    sharepoint_uploaded: sharepointUploaded,
   });
 }
 

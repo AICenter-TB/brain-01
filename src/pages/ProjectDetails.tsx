@@ -15,7 +15,7 @@ import { AgentProjectChat } from "@/components/AgentProjectChat";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { secureClient } from "@/lib/secureClient";
+import { secureClient, entityApi } from "@/lib/secureClient";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -398,18 +398,21 @@ export default function ProjectDetails() {
     }
   }, [refetch]);
 
-  // ─── Approve document directly ───
+  // ─── Approve document directly (with SharePoint upload) ───
   const handleApproveDoc = useCallback(async (doc: any) => {
     setApprovingDocId(doc.id);
     try {
-      const { error } = await secureClient
-        .from('agent_documents')
-        .eq('id', doc.id)
-        .update({ status: 'approved' });
+      const result = await entityApi.call('stage-requests-api', 'aprovar_documento_direto', {
+        document_id: doc.id,
+        project_id: project?.id || '',
+      });
 
-      if (error) throw error;
+      if (result?.error) throw new Error(typeof result.error === 'string' ? result.error : result.error?.message);
 
-      toast.success('Document approved successfully!');
+      const sharepointMsg = result?.data?.sharepoint_uploaded 
+        ? ' (uploaded to SharePoint)' 
+        : '';
+      toast.success(`Document approved successfully!${sharepointMsg}`);
       refetchDocs();
     } catch (err) {
       console.error('Error approving document:', err);
@@ -417,7 +420,7 @@ export default function ProjectDetails() {
     } finally {
       setApprovingDocId(null);
     }
-  }, [refetchDocs]);
+  }, [refetchDocs, project?.id]);
 
   useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);
