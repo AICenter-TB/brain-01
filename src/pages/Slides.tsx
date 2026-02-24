@@ -802,6 +802,22 @@ export default function Slides() {
           .insert({ project_id: id, title: slideSetTitle, slides: JSON.stringify(slides) });
         if (result?.data?.[0]?.id) setSavedSlideSetId(result.data[0].id);
       }
+
+      // Exportar PDF e enviar ao SharePoint
+      try {
+        // Gerar o PDF em memória (mesmo lógica do export) e enviar via edge function
+        await supabase.functions.invoke('generate-agent-pdf', {
+          body: {
+            action: 'sync_slides_sharepoint',
+            project_id: id,
+            title: slideSetTitle,
+            slides: slides.map(s => ({ title: s.title, subtitle: s.subtitle, bullets: s.bullets, notes: s.notes })),
+          },
+        });
+      } catch (spErr) {
+        console.warn('SharePoint slides sync failed (non-critical):', spErr);
+      }
+
       toast.success("Slides saved!");
       refetchSlides();
     } catch (err) {

@@ -352,10 +352,284 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
   });
 }
 
+/**
+ * Sincroniza um documento existente com o SharePoint (gera PDF formatado e envia).
+ * Usado quando o documento é editado via DocumentEditModal.
+ * Se já existir no SharePoint, envia como nova versão.
+ */
+async function syncToSharePoint(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+
+  if (!body.document_id) {
+    return createErrorResponse('document_id é obrigatório', 400);
+  }
+
+  const documentId = body.document_id as string;
+
+  // Buscar documento
+  const { data: docData, error: docError } = await supabaseUser
+    .from('agent_documents')
+    .select('id, title, content, project_id, agent_id, metadata')
+    .eq('id', documentId)
+    .single();
+
+  if (docError || !docData) {
+    return createErrorResponse('Documento não encontrado', 404);
+  }
+
+  // Buscar dados do projeto
+  const { data: projectData } = await supabaseUser
+    .from('projects')
+    .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+    .eq('id', docData.project_id)
+    .single();
+
+  if (!projectData) {
+    return createErrorResponse('Projeto não encontrado', 404);
+  }
+
+  // Buscar nome do agente
+  const { data: agentData } = await supabaseUser
+    .from('agents')
+    .select('name')
+    .eq('id', docData.agent_id)
+    .single();
+
+  const agentName = sanitizeTextForPdf(agentData?.name || 'Agent');
+  const contentSanitized = sanitizeTextForPdf(docData.content);
+
+  // Gerar PDF com formatação
+  const { PDFDocument, StandardFonts, rgb } = await import('https://esm.sh/pdf-lib@1.17.1');
+  const pdfDoc = await PDFDocument.create();
+  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  const pageWidth = 595.28;
+  const pageHeight = 841.89;
+  const margin = 50;
+  const lineHeight = 14;
+  const maxWidth = pageWidth - margin * 2;
+
+  function wrapText(text: string, font: typeof helvetica, fontSize: number, maxW: number): string[] {
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let currentLine = '';
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const testWidth = font.widthOfTextAtSize(testLine, fontSize);
+      if (testWidth > maxW && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
+    return lines;
+  }
+
+  const paragraphs = contentSanitized.split('\n');
+  let page = pdfDoc.addPage([pageWidth, pageHeight]);
+  let y = pageHeight - margin;
+
+  const title = `${agentName} - ${sanitizeTextForPdf(docData.title)}`;
+  page.drawText(title, { x: margin, y, size: 16, font: helveticaBold, color: rgb(0, 0, 0) });
+  y -= 24;
+  page.drawText(`Updated: ${new Date().toLocaleDateString('pt-BR')}`, { x: margin, y, size: 10, font: helvetica });
+  y -= 14;
+  page.drawText(`Project: ${sanitizeTextForPdf(projectData.nome)}`, { x: margin, y, size: 10, font: helvetica });
+  y -= 24;
+
+  for (const para of paragraphs) {
+    if (!para.trim()) { y -= lineHeight; continue; }
+
+    const h1Match = para.match(/^#\s+(.+)$/);
+    const h2Match = para.match(/^##\s+(.+)$/);
+    const h3Match = para.match(/^###\s+(.+)$/);
+    const h4Match = para.match(/^#{4,6}\s+(.+)$/);
+    const bulletMatch = para.match(/^[\s]*[-*+]\s+(.+)$/);
+
+    let currentFont = helvetica;
+    let fontSize = 10;
+    let xOffset = margin;
+    let extraSpaceBefore = 0;
+    let extraSpaceAfter = 0;
+    let lineText = para;
+
+    if (h4Match) { currentFont = helveticaBold; fontSize = 11; lineText = h4Match[1]; extraSpaceBefore = 4; extraSpaceAfter = 2; }
+    else if (h3Match) { currentFont = helveticaBold; fontSize = 12; lineText = h3Match[1]; extraSpaceBefore = 6; extraSpaceAfter = 3; }
+    else if (h2Match) { currentFont = helveticaBold; fontSize = 14; lineText = h2Match[1]; extraSpaceBefore = 8; extraSpaceAfter = 4; }
+    else if (h1Match) { currentFont = helveticaBold; fontSize = 16; lineText = h1Match[1]; extraSpaceBefore = 10; extraSpaceAfter = 5; }
+    else if (bulletMatch) { lineText = `•  ${bulletMatch[1]}`; xOffset = margin + 10; }
+
+    lineText = lineText
+      .replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
+      .replace(/\*(.+?)\*/g, '$1').replace(/_(.+?)_/g, '$1')
+      .replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\(.+?\)/g, '$1')
+      .replace(/~~(.+?)~~/g, '$1');
+
+    if (/^[-*_]{3,}$/.test(lineText.trim())) { y -= 6; continue; }
+
+    y -= extraSpaceBefore;
+    const lines = wrapText(lineText, currentFont, fontSize, maxWidth - (xOffset - margin));
+    for (const line of lines) {
+      if (y < margin + lineHeight) { page = pdfDoc.addPage([pageWidth, pageHeight]); y = pageHeight - margin; }
+      page.drawText(line, { x: xOffset, y, size: fontSize, font: currentFont, color: rgb(0, 0, 0) });
+      y -= lineHeight + (fontSize > 12 ? 4 : 0);
+    }
+    y -= extraSpaceAfter;
+  }
+
+  const pdfBuffer = await pdfDoc.save();
+
+  // Upload para SharePoint
+  let sharepointUploaded = false;
+  try {
+    let driveId = projectData.sharepoint_drive_id;
+    let folderId = projectData.sharepoint_folder_id;
+
+    if (!driveId || !folderId) {
+      const spResult = await ensureProjectFolder(projectData.nome);
+      driveId = spResult.driveId;
+      folderId = spResult.projectFolderId;
+      await supabaseUser
+        .from('projects')
+        .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+        .eq('id', docData.project_id);
+    }
+
+    const safeTitle = slugifyFilename(docData.title) || 'document';
+    const filename = `${safeTitle}.pdf`;
+
+    const accessToken = await getSharePointAccessToken();
+    await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, folderId);
+    sharepointUploaded = true;
+    secureLog('sync_to_sharepoint: PDF enviado ao SharePoint', { documentId, filename });
+  } catch (spError) {
+    secureLog('sync_to_sharepoint: AVISO - Erro ao enviar ao SharePoint', { error: (spError as Error).message });
+  }
+
+  return createSuccessResponse({ message: 'Documento sincronizado', sharepoint_uploaded: sharepointUploaded });
+}
+
+/**
+ * Gera PDF dos slides e envia ao SharePoint
+ */
+async function syncSlidesSharePoint(context: RequestContext): Promise<Response> {
+  const { supabaseUser, body } = context;
+
+  if (!body.project_id || !body.title || !body.slides) {
+    return createErrorResponse('project_id, title e slides são obrigatórios', 400);
+  }
+
+  const projectId = body.project_id as string;
+  const slideTitle = sanitizeTextForPdf(body.title as string);
+  const slides = body.slides as Array<{ title: string; subtitle?: string; bullets?: string[]; notes?: string }>;
+
+  // Buscar projeto
+  const { data: projectData } = await supabaseUser
+    .from('projects')
+    .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+    .eq('id', projectId)
+    .single();
+
+  if (!projectData) {
+    return createErrorResponse('Projeto não encontrado', 404);
+  }
+
+  // Gerar PDF landscape dos slides
+  const { PDFDocument, StandardFonts, rgb } = await import('https://esm.sh/pdf-lib@1.17.1');
+  const pdfDoc = await PDFDocument.create();
+  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  const pw = 841.89; // A4 landscape
+  const ph = 595.28;
+  const margin = 50;
+
+  for (let i = 0; i < slides.length; i++) {
+    const slide = slides[i];
+    const page = pdfDoc.addPage([pw, ph]);
+    let y = ph - margin;
+
+    // Slide number
+    page.drawText(`${i + 1} / ${slides.length}`, { x: pw - margin - 40, y: margin / 2, size: 9, font: helvetica, color: rgb(0.5, 0.5, 0.5) });
+
+    // Title
+    const titleText = sanitizeTextForPdf(slide.title || '');
+    page.drawText(titleText, { x: margin, y, size: 28, font: helveticaBold, color: rgb(0, 0, 0) });
+    y -= 40;
+
+    // Subtitle
+    if (slide.subtitle) {
+      const subText = sanitizeTextForPdf(slide.subtitle);
+      page.drawText(subText, { x: margin, y, size: 16, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
+      y -= 30;
+    }
+
+    // Bullets
+    if (slide.bullets?.length) {
+      y -= 10;
+      for (const bullet of slide.bullets) {
+        if (y < margin + 20) break;
+        const bulletText = sanitizeTextForPdf(`•  ${bullet}`);
+        // Word wrap
+        const words = bulletText.split(' ');
+        let line = '';
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (helvetica.widthOfTextAtSize(test, 13) > pw - margin * 2 - 20 && line) {
+            page.drawText(line, { x: margin + 15, y, size: 13, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
+            y -= 20;
+            line = word;
+          } else {
+            line = test;
+          }
+        }
+        if (line) {
+          page.drawText(line, { x: margin + 15, y, size: 13, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
+          y -= 22;
+        }
+      }
+    }
+  }
+
+  const pdfBuffer = await pdfDoc.save();
+
+  // Upload ao SharePoint
+  let sharepointUploaded = false;
+  try {
+    let driveId = projectData.sharepoint_drive_id;
+    let folderId = projectData.sharepoint_folder_id;
+
+    if (!driveId || !folderId) {
+      const spResult = await ensureProjectFolder(projectData.nome);
+      driveId = spResult.driveId;
+      folderId = spResult.projectFolderId;
+      await supabaseUser
+        .from('projects')
+        .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+        .eq('id', projectId);
+    }
+
+    const filename = `${slugifyFilename(slideTitle) || 'slides'}-presentation.pdf`;
+    const accessToken = await getSharePointAccessToken();
+    await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, folderId);
+    sharepointUploaded = true;
+    secureLog('sync_slides_sharepoint: PDF enviado', { filename });
+  } catch (spError) {
+    secureLog('sync_slides_sharepoint: erro', { error: (spError as Error).message });
+  }
+
+  return createSuccessResponse({ message: 'Slides sincronizados', sharepoint_uploaded: sharepointUploaded });
+}
+
 const handler = createEntityHandler({
   entityName: 'generate-agent-pdf',
   handlers: {
     gerar: gerarPdf,
+    sync_sharepoint: syncToSharePoint,
+    sync_slides_sharepoint: syncSlidesSharePoint,
   },
 });
 

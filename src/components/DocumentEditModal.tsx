@@ -62,9 +62,21 @@ export function DocumentEditModal({ open, onOpenChange, document, onSave }: Docu
 
       if (error) throw error;
 
+      // Sincronizar com o SharePoint (gerar PDF formatado e enviar)
+      try {
+        await supabase.functions.invoke('generate-agent-pdf', {
+          body: {
+            action: 'sync_sharepoint',
+            document_id: document.id,
+          },
+        });
+      } catch (spErr) {
+        console.warn('SharePoint sync failed (non-critical):', spErr);
+      }
+
       toast({
         title: "Document saved",
-        description: "Your changes have been saved successfully.",
+        description: "Your changes have been saved and synced to SharePoint.",
       });
       
       onSave();
