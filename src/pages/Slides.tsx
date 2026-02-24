@@ -294,9 +294,9 @@ function SlideDisplay({ slide, index, isLoadingImage, category }: {
 
   return (
     <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl relative ${styles.container}`}>
-      {styles.decoration}
+      <div className="pointer-events-none">{styles.decoration}</div>
       
-      <div className="relative z-10 w-full h-full flex items-stretch">
+      <div className="relative z-10 w-full h-full flex items-stretch pointer-events-none">
         {imageOnLeft ? (
           <>{imageElement || loadingImageElement}{contentElement}</>
         ) : imageOnRight ? (
@@ -308,14 +308,14 @@ function SlideDisplay({ slide, index, isLoadingImage, category }: {
 
       {/* Loading indicator for current slide */}
       {isLoadingImage && hasImage && (
-        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5">
+        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5 pointer-events-none">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
           <span className="text-[10px] text-white">Refining...</span>
         </div>
       )}
 
       {/* Slide number */}
-      <div className={`absolute bottom-4 right-6 text-xs ${styles.slideNumber} z-10`}>
+      <div className={`absolute bottom-4 right-6 text-xs ${styles.slideNumber} z-10 pointer-events-none`}>
         {index + 1}
       </div>
     </div>

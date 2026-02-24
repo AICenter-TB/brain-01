@@ -150,22 +150,76 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
   }
   y -= 20;
 
-  // Conteúdo
+  // Conteúdo - renderiza Markdown com formatação adequada
   for (const para of paragraphs) {
     if (!para.trim()) {
       y -= lineHeight;
       continue;
     }
-    const lines = wrapText(para, helvetica, 10, maxWidth);
+
+    // Detectar headers Markdown
+    const h1Match = para.match(/^#\s+(.+)$/);
+    const h2Match = para.match(/^##\s+(.+)$/);
+    const h3Match = para.match(/^###\s+(.+)$/);
+    const h4Match = para.match(/^#{4,6}\s+(.+)$/);
+    const bulletMatch = para.match(/^[\s]*[-*+]\s+(.+)$/);
+    const numberedMatch = para.match(/^[\s]*\d+\.\s+(.+)$/);
+
+    let currentFont = helvetica;
+    let fontSize = 10;
+    let xOffset = margin;
+    let extraSpaceBefore = 0;
+    let extraSpaceAfter = 0;
+    let lineText = para;
+
+    if (h4Match) {
+      currentFont = helveticaBold; fontSize = 11; lineText = h4Match[1];
+      extraSpaceBefore = 4; extraSpaceAfter = 2;
+    } else if (h3Match) {
+      currentFont = helveticaBold; fontSize = 12; lineText = h3Match[1];
+      extraSpaceBefore = 6; extraSpaceAfter = 3;
+    } else if (h2Match) {
+      currentFont = helveticaBold; fontSize = 14; lineText = h2Match[1];
+      extraSpaceBefore = 8; extraSpaceAfter = 4;
+    } else if (h1Match) {
+      currentFont = helveticaBold; fontSize = 16; lineText = h1Match[1];
+      extraSpaceBefore = 10; extraSpaceAfter = 5;
+    } else if (bulletMatch) {
+      lineText = `•  ${bulletMatch[1]}`;
+      xOffset = margin + 10;
+    } else if (numberedMatch) {
+      lineText = numberedMatch[0];
+      xOffset = margin + 10;
+    }
+
+    // Strip remaining Markdown: bold, italic, inline code, links
+    lineText = lineText
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/__(.+?)__/g, '$1')
+      .replace(/\*(.+?)\*/g, '$1')
+      .replace(/_(.+?)_/g, '$1')
+      .replace(/`(.+?)`/g, '$1')
+      .replace(/\[(.+?)\]\(.+?\)/g, '$1')
+      .replace(/~~(.+?)~~/g, '$1');
+
+    // Pular linhas de separação (---, ***, ___)
+    if (/^[-*_]{3,}$/.test(lineText.trim())) {
+      y -= 6;
+      continue;
+    }
+
+    y -= extraSpaceBefore;
+
+    const lines = wrapText(lineText, currentFont, fontSize, maxWidth - (xOffset - margin));
     for (const line of lines) {
       if (y < margin + lineHeight) {
         page = pdfDoc.addPage([pageWidth, pageHeight]);
         y = pageHeight - margin;
       }
-      page.drawText(line, { x: margin, y, size: 10, font: helvetica, color: rgb(0, 0, 0) });
-      y -= lineHeight;
+      page.drawText(line, { x: xOffset, y, size: fontSize, font: currentFont, color: rgb(0, 0, 0) });
+      y -= lineHeight + (fontSize > 12 ? 4 : 0);
     }
-    y -= 4; // espaço entre parágrafos
+    y -= extraSpaceAfter;
   }
 
   const pdfBuffer = await pdfDoc.save();

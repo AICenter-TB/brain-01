@@ -27,6 +27,30 @@ import {
   uploadFileToSharePoint,
 } from '../_shared/sharepointHelper.ts';
 
+// ============= HELPERS =============
+
+/**
+ * Converte Markdown para texto limpo para documentos enviados ao SharePoint
+ */
+function markdownToCleanText(md: string): string {
+  return md
+    .replace(/^#{1,6}\s+(.+)$/gm, '$1')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '$1')
+    .replace(/~~(.+?)~~/g, '$1')
+    .replace(/`(.+?)`/g, '$1')
+    .replace(/```[\s\S]*?```/g, (match) => match.replace(/```\w*\n?/g, '').replace(/```/g, '').trim())
+    .replace(/\[(.+?)\]\(.+?\)/g, '$1')
+    .replace(/!\[.*?\]\(.+?\)/g, '')
+    .replace(/^>\s+/gm, '')
+    .replace(/^[-*_]{3,}$/gm, '')
+    .replace(/^[\s]*[-*+]\s+/gm, '• ')
+    .replace(/^[\s]*\d+\.\s+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // ============= HANDLERS =============
 
 /**
@@ -334,10 +358,11 @@ async function aprovarDocumento(context: RequestContext): Promise<Response> {
             .eq('id', docData.project_id);
         }
 
-        // Converter conteúdo do documento para bytes e fazer upload
-        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.md`;
+        // Converter conteúdo do documento para texto limpo (sem Markdown) e fazer upload
+        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.txt`;
+        const cleanContent = markdownToCleanText(docData.content);
         const encoder = new TextEncoder();
-        const fileContent = encoder.encode(docData.content);
+        const fileContent = encoder.encode(cleanContent);
 
         const accessToken = await getSharePointAccessToken();
         await uploadFileToSharePoint(accessToken, driveId, fileName, fileContent, folderId);
@@ -520,10 +545,11 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
           secureLog('stage-requests-api: Não foi possível baixar PDF do Storage', { error: downloadError?.message });
         }
       } else {
-        // Documento de texto - enviar como .md
-        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.md`;
+        // Documento de texto - enviar como texto limpo (sem Markdown)
+        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.txt`;
+        const cleanContent = markdownToCleanText(docData.content);
         const encoder = new TextEncoder();
-        const fileContent = encoder.encode(docData.content);
+        const fileContent = encoder.encode(cleanContent);
         const accessToken = await getSharePointAccessToken();
         await uploadFileToSharePoint(accessToken, driveId, fileName, fileContent, folderId);
         sharepointUploaded = true;
