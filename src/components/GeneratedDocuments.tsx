@@ -5,10 +5,11 @@ import { secureClient, entityApi } from '@/lib/secureClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FileText, Download, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { FileText, Download, ExternalLink, Pencil, Trash2, MessageCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { PDFGenerator } from '@/lib/utils/pdfGenerator';
 import { DocumentEditModal } from './DocumentEditModal';
+import { AgentProjectChat } from './AgentProjectChat';
 import { toast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -46,6 +47,8 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<AgentDocument | null>(null);
+  const [chatAgent, setChatAgent] = useState<{ id: string; name: string; description: string; category: string; icon: string; color: string } | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   const { data: projectData } = useQuery({
     queryKey: ['project-info', projectId],
@@ -218,6 +221,19 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
   const handleEdit = (document: AgentDocument) => {
     setEditingDocument(document);
     setEditModalOpen(true);
+  };
+
+  const handleChat = (document: AgentDocument) => {
+    const agent = document.agents;
+    setChatAgent({
+      id: document.agent_id,
+      name: agent?.name || 'Agent',
+      description: '',
+      category: agent?.category || '',
+      icon: 'brain',
+      color: agent?.color || '#6366f1',
+    });
+    setChatOpen(true);
   };
 
   const handleDeleteClick = (document: AgentDocument) => {
