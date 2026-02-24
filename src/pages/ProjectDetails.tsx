@@ -25,6 +25,7 @@ import {
   RotateCcw
 } from "lucide-react";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
+import { DocumentEditModal } from "@/components/DocumentEditModal";
 
 // ─── Color palette ───
 const COLORS = [
@@ -56,13 +57,16 @@ function CircularProgress({ value, size = 80, color = 'hsl(var(--primary))', lab
 
 // ─── DeliverableCard ───
 function DeliverableCard({
-  deliverable, index, teamMembers, projectId, agentDocs, onRunTask, onUpdateTaskStatus, updatingTaskId
+  deliverable, index, teamMembers, projectId, agentDocs, onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId
 }: {
   deliverable: ProjectDeliverable; index: number; teamMembers: any[];
   projectId: string; agentDocs: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateTaskStatus: (taskId: string, status: string) => void;
   updatingTaskId: string | null;
+  onViewDoc: (doc: any) => void;
+  onApproveDoc: (doc: any) => void;
+  approvingDocId: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -154,7 +158,9 @@ function DeliverableCard({
                 <TaskAgentCard key={task.id} task={task} projectId={projectId}
                   agentDocs={agentDocs} teamMembers={teamMembers}
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
-                  isUpdating={updatingTaskId === task.id} />
+                  isUpdating={updatingTaskId === task.id}
+                  onViewDoc={onViewDoc} onApproveDoc={onApproveDoc}
+                  approvingDocId={approvingDocId} />
               ))}
             </div>
           ) : (
@@ -171,11 +177,14 @@ function DeliverableCard({
 }
 
 // ─── Task/Agent Card inside Deliverable ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onApproveDoc, approvingDocId }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
   isUpdating: boolean;
+  onViewDoc: (doc: any) => void;
+  onApproveDoc: (doc: any) => void;
+  approvingDocId: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
   const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
@@ -244,7 +253,7 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
               </Button>
             </div>
           )}
-          {task.status === 'completed' && hasDocuments && (
+          {hasDocuments && (
             <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
               onClick={() => setExpanded(!expanded)}>
               <FileText className="h-3 w-3" /> {relatedDocs.length} doc{relatedDocs.length > 1 ? 's' : ''}
@@ -265,14 +274,31 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
       {expanded && (
         <div className="border-t border-border px-3 py-2 space-y-1.5 bg-muted/30">
           {relatedDocs.length > 0 ? relatedDocs.map((doc: any) => (
-            <div key={doc.id} className="flex items-center justify-between text-xs p-2 rounded bg-background border border-border">
-              <div className="flex items-center gap-2">
-                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+            <div key={doc.id} className="flex items-center justify-between text-xs p-2 rounded bg-background border border-border group">
+              <button className="flex items-center gap-2 hover:text-primary transition-colors text-left"
+                onClick={() => onViewDoc(doc)}>
+                <FileText className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
                 <span>{doc.title}</span>
-              </div>
+              </button>
               <div className="flex items-center gap-2">
+                {doc.status === 'approved' ? (
+                  <Badge className="text-[9px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Approved
+                  </Badge>
+                ) : (
+                  <Button size="sm" variant="outline"
+                    className="h-6 text-[10px] gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
+                    onClick={() => onApproveDoc(doc)}
+                    disabled={approvingDocId === doc.id}>
+                    {approvingDocId === doc.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                    Approve
+                  </Button>
+                )}
                 <Badge variant="outline" className="text-[9px]">{doc.document_type}</Badge>
                 <span className="text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</span>
+                <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => onViewDoc(doc)}>
+                  <Eye className="h-3 w-3" />
+                </Button>
               </div>
             </div>
           )) : (
@@ -293,6 +319,8 @@ export default function ProjectDetails() {
   const [showPMPOModal, setShowPMPOModal] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [activeAgentChat, setActiveAgentChat] = useState<{ agent: any; task: ProjectTask } | null>(null);
+  const [editingDoc, setEditingDoc] = useState<any>(null);
+  const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -300,7 +328,7 @@ export default function ProjectDetails() {
     queryFn: async () => {
       const { data } = await secureClient
         .from('agent_documents')
-        .select('id, title, status, document_type, created_at, agent_id, agents(name, icon, color, icone_url)')
+        .select('id, title, content, status, document_type, created_at, agent_id, agents(name, icon, color, icone_url)')
         .eq('project_id', id!)
         .order('created_at', { ascending: false })
         .execute();
@@ -369,6 +397,27 @@ export default function ProjectDetails() {
       setUpdatingTaskId(null);
     }
   }, [refetch]);
+
+  // ─── Approve document directly ───
+  const handleApproveDoc = useCallback(async (doc: any) => {
+    setApprovingDocId(doc.id);
+    try {
+      const { error } = await secureClient
+        .from('agent_documents')
+        .eq('id', doc.id)
+        .update({ status: 'approved' });
+
+      if (error) throw error;
+
+      toast.success('Document approved successfully!');
+      refetchDocs();
+    } catch (err) {
+      console.error('Error approving document:', err);
+      toast.error('Failed to approve document');
+    } finally {
+      setApprovingDocId(null);
+    }
+  }, [refetchDocs]);
 
   useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);
@@ -788,7 +837,10 @@ export default function ProjectDetails() {
                       agentDocs={agentDocs}
                       onRunTask={handleRunTask}
                       onUpdateTaskStatus={handleUpdateTaskStatus}
-                      updatingTaskId={updatingTaskId} />
+                      updatingTaskId={updatingTaskId}
+                      onViewDoc={(doc) => setEditingDoc(doc)}
+                      onApproveDoc={handleApproveDoc}
+                      approvingDocId={approvingDocId} />
                   ))}
                 </div>
               ) : (
@@ -943,6 +995,19 @@ export default function ProjectDetails() {
           </div>
         </div>
       </main>
+
+      {/* Document Edit Modal */}
+      <DocumentEditModal
+        open={!!editingDoc}
+        onOpenChange={(open) => { if (!open) setEditingDoc(null); }}
+        document={editingDoc ? {
+          id: editingDoc.id,
+          title: editingDoc.title,
+          content: editingDoc.content || '',
+          agent_id: editingDoc.agent_id,
+        } : null}
+        onSave={() => { refetchDocs(); setEditingDoc(null); }}
+      />
     </div>
   );
 }
