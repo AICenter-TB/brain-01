@@ -356,6 +356,7 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
                             onEdit={() => handleEdit(doc)}
                             onDownload={() => handleDownload(doc)}
                             onDelete={() => handleDeleteClick(doc)}
+                            onChat={() => handleChat(doc)}
                             formatDate={formatDate}
                           />
                         ))}
@@ -391,6 +392,18 @@ export function GeneratedDocuments({ projectId }: GeneratedDocumentsProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {chatAgent && (
+        <AgentProjectChat
+          agent={chatAgent}
+          projectId={projectId}
+          isOpen={chatOpen}
+          onClose={() => {
+            setChatOpen(false);
+            setChatAgent(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -402,10 +415,11 @@ interface DocumentItemProps {
   onEdit: () => void;
   onDownload: () => void;
   onDelete: () => void;
+  onChat: () => void;
   formatDate: (date: string) => string;
 }
 
-function DocumentItem({ doc, onView, onEdit, onDownload, onDelete, formatDate }: DocumentItemProps) {
+function DocumentItem({ doc, onView, onEdit, onDownload, onDelete, onChat, formatDate }: DocumentItemProps) {
   return (
     <div
       className="p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group"
@@ -479,6 +493,18 @@ function DocumentItem({ doc, onView, onEdit, onDownload, onDelete, formatDate }:
             title="Open in new tab"
           >
             <ExternalLink className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-primary hover:text-primary"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChat();
+            }}
+            title="Chat with agent"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="ghost"
