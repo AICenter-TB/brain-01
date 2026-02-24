@@ -3,8 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Loader2, Database, Search, FileText, CheckCircle, XCircle, RefreshCw } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loader2, Database, Search, FileText, CheckCircle, XCircle, RefreshCw, HardDrive } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import SharePointFileManager from "@/components/sharepoint/SharePointFileManager";
 
 interface TestResult {
   name: string;
@@ -216,181 +218,204 @@ export default function BakeryTest() {
 
   return (
     <div className="container mx-auto p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Database className="h-6 w-6" />
-            Teste do Banco The Bakery
-          </h1>
-          <p className="text-muted-foreground">
-            Página de diagnóstico para verificar conexão e estrutura de dados
-          </p>
-        </div>
-        <Button onClick={runAllTests} disabled={isLoading}>
-          {isLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-          ) : (
-            <RefreshCw className="h-4 w-4 mr-2" />
-          )}
-          Executar Todos os Testes
-        </Button>
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <Database className="h-6 w-6" />
+          Lab & Integrations
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Test Bakery connection, SharePoint file management, and semantic search.
+        </p>
       </div>
 
-      {/* Results Grid */}
-      {results.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {results.map((result) => (
-            <Card key={result.name} className="relative">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  {getStatusIcon(result.status)}
-                  {result.name}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">{result.message || "Aguardando..."}</p>
-                {result.count !== undefined && (
-                  <Badge variant="secondary" className="mt-2">
-                    {result.count} registros
-                  </Badge>
-                )}
-                {result.data && (
-                  <details className="mt-2">
-                    <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
-                      Ver amostra de dados
-                    </summary>
-                    <pre className="mt-2 p-2 bg-muted rounded text-xs overflow-auto max-h-40">
-                      {JSON.stringify(result.data, null, 2)}
-                    </pre>
-                  </details>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+      <Tabs defaultValue="sharepoint" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="sharepoint" className="gap-1.5">
+            <HardDrive className="w-4 h-4" />
+            SharePoint
+          </TabsTrigger>
+          <TabsTrigger value="bakery" className="gap-1.5">
+            <Database className="w-4 h-4" />
+            Bakery Tests
+          </TabsTrigger>
+          <TabsTrigger value="search" className="gap-1.5">
+            <Search className="w-4 h-4" />
+            Semantic Search
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Search Test */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Search className="h-5 w-5" />
-            Teste de Busca Semântica
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-2">
-            <Input
-              placeholder="Digite uma consulta para testar..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && runSearch()}
-            />
-            <Button onClick={runSearch} disabled={isSearching}>
-              {isSearching ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+        {/* ═══ TAB: SharePoint ═══ */}
+        <TabsContent value="sharepoint">
+          <SharePointFileManager />
+        </TabsContent>
+
+        {/* ═══ TAB: Bakery Tests ═══ */}
+        <TabsContent value="bakery" className="space-y-4">
+          <div className="flex justify-end">
+            <Button onClick={runAllTests} disabled={isLoading}>
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : (
-                <Search className="h-4 w-4" />
+                <RefreshCw className="h-4 w-4 mr-2" />
               )}
+              Run All Tests
             </Button>
           </div>
 
-          {searchResults.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-medium">
-                Resultados ({searchResults.length})
-              </h3>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">#</TableHead>
-                    <TableHead>Documento</TableHead>
-                    <TableHead className="w-24">Similaridade</TableHead>
-                    <TableHead className="w-24">Fonte</TableHead>
-                    <TableHead>Preview</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {searchResults.map((result: any, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{index + 1}</TableCell>
-                      <TableCell className="font-medium">
-                        {result.item_id || result.id || "N/A"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={
-                          (result.similarity || result.vector_similarity || 0) > 0.7 
-                            ? "default" 
-                            : "secondary"
-                        }>
-                          {((result.similarity || result.vector_similarity || 0) * 100).toFixed(1)}%
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">
-                          {result.search_source || "vector"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="max-w-md truncate text-sm text-muted-foreground">
-                        {(result.text_chunk || result.content || "").substring(0, 150)}...
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-
-              <details>
-                <summary className="text-sm text-muted-foreground cursor-pointer hover:text-foreground">
-                  Ver dados brutos
-                </summary>
-                <pre className="mt-2 p-4 bg-muted rounded text-xs overflow-auto max-h-96">
-                  {JSON.stringify(searchResults, null, 2)}
-                </pre>
-              </details>
+          {results.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {results.map((result) => (
+                <Card key={result.name} className="relative">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      {getStatusIcon(result.status)}
+                      {result.name}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">{result.message || "Aguardando..."}</p>
+                    {result.count !== undefined && (
+                      <Badge variant="secondary" className="mt-2">
+                        {result.count} registros
+                      </Badge>
+                    )}
+                    {result.data && (
+                      <details className="mt-2">
+                        <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                          Ver amostra de dados
+                        </summary>
+                        <pre className="mt-2 p-2 bg-muted rounded text-xs overflow-auto max-h-40">
+                          {JSON.stringify(result.data, null, 2)}
+                        </pre>
+                      </details>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           )}
-        </CardContent>
-      </Card>
 
-      {/* Schema Info */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Estrutura Esperada das Tabelas
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <h4 className="font-medium mb-2">stg_docs_embedded</h4>
-              <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                <li>item_id (text) - ID único do documento</li>
-                <li>file_name (text) - Nome do arquivo</li>
-                <li>tipo_documento (text) - Tipo do documento</li>
-                <li>cliente_guess (text) - Cliente inferido</li>
-                <li>projeto_guess (text) - Projeto inferido</li>
-                <li>word_count (int) - Contagem de palavras</li>
-                <li>created_at (timestamp)</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-medium mb-2">stg_chunks_embedded</h4>
-              <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                <li>id (uuid) - ID único do chunk</li>
-                <li>item_id (text) - FK para documento pai</li>
-                <li>chunk_index (int) - Ordem do fragmento</li>
-                <li>text_chunk (text) - Texto do fragmento</li>
-                <li>clean_text (text) - Texto limpo</li>
-                <li>content (text) - Conteúdo completo</li>
-                <li>word_count (int) - Palavras no chunk</li>
-                <li>embedding (vector) - Vetor 1536d</li>
-                <li>metadata (jsonb) - Metadados extras</li>
-              </ul>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          {/* Schema Info */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <FileText className="h-5 w-5" />
+                Expected Table Structure
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <h4 className="font-medium mb-2">stg_docs_embedded</h4>
+                  <ul className="list-disc list-inside text-muted-foreground space-y-1 text-xs">
+                    <li>item_id (text) - Unique document ID</li>
+                    <li>file_name (text) - File name</li>
+                    <li>tipo_documento (text) - Document type</li>
+                    <li>cliente_guess (text) - Inferred client</li>
+                    <li>projeto_guess (text) - Inferred project</li>
+                    <li>word_count (int) - Word count</li>
+                  </ul>
+                </div>
+                <div>
+                  <h4 className="font-medium mb-2">stg_chunks_embedded</h4>
+                  <ul className="list-disc list-inside text-muted-foreground space-y-1 text-xs">
+                    <li>id (uuid) - Unique chunk ID</li>
+                    <li>item_id (text) - FK to parent doc</li>
+                    <li>chunk_index (int) - Fragment order</li>
+                    <li>text_chunk (text) - Fragment text</li>
+                    <li>embedding (vector) - 1536d vector</li>
+                    <li>metadata (jsonb) - Extra metadata</li>
+                  </ul>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ═══ TAB: Semantic Search ═══ */}
+        <TabsContent value="search" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Search className="h-5 w-5" />
+                Semantic Search Test
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Enter a query to test..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && runSearch()}
+                />
+                <Button onClick={runSearch} disabled={isSearching}>
+                  {isSearching ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Search className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+
+              {searchResults.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="font-medium text-sm">
+                    Results ({searchResults.length})
+                  </h3>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-12">#</TableHead>
+                        <TableHead>Document</TableHead>
+                        <TableHead className="w-24">Similarity</TableHead>
+                        <TableHead className="w-24">Source</TableHead>
+                        <TableHead>Preview</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {searchResults.map((result: any, index) => (
+                        <TableRow key={index}>
+                          <TableCell className="text-xs">{index + 1}</TableCell>
+                          <TableCell className="font-medium text-xs">
+                            {result.item_id || result.id || "N/A"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={
+                              (result.similarity || result.vector_similarity || 0) > 0.7 
+                                ? "default" 
+                                : "secondary"
+                            }>
+                              {((result.similarity || result.vector_similarity || 0) * 100).toFixed(1)}%
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px]">
+                              {result.search_source || "vector"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="max-w-md truncate text-xs text-muted-foreground">
+                            {(result.text_chunk || result.content || "").substring(0, 150)}...
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+
+                  <details>
+                    <summary className="text-sm text-muted-foreground cursor-pointer hover:text-foreground">
+                      Raw data
+                    </summary>
+                    <pre className="mt-2 p-4 bg-muted rounded text-xs overflow-auto max-h-96">
+                      {JSON.stringify(searchResults, null, 2)}
+                    </pre>
+                  </details>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
