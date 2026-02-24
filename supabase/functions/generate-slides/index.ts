@@ -11,7 +11,7 @@ serve(async (req) => {
   }
 
   try {
-    const { projectContext, customPrompt, action, ideaIndex, ideas } = await req.json();
+    const { projectContext, customPrompt, action, ideaIndex, ideas, customDesignCategory } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
@@ -78,24 +78,25 @@ REGRAS:
 
     const customInstruction = customPrompt ? `Instrução adicional do usuário: ${customPrompt}` : '';
 
+    const designCategory = chosenIdea?.design_category || customDesignCategory || 'neon_tech';
+    
     const systemPrompt = `Você é um designer de apresentações corporativas sênior. 
-Gere entre 5 e 8 slides profissionais sobre o projeto fornecido.
+Gere entre 5 e 7 slides profissionais sobre o projeto fornecido.
 
 REGRAS:
 - Cada slide deve ter: title (string), subtitle (string opcional), bullets (array de strings, max 5), notes (string opcional para notas do apresentador)
-- Slide 1: Capa com nome do projeto e contexto
-- Últimos slides: próximos passos e encerramento
+- Cada slide deve ter "image_position": "left", "right" ou "none" (alterne entre left/right nos slides com imagem)
+- Slide 1: Capa com nome do projeto e contexto (sem imagem, image_position: "none")
+- Último slide: próximos passos/encerramento (sem imagem, image_position: "none")
 - Textos concisos e impactantes, estilo consultoria
+- MÁXIMO 7 slides
 
-IMAGENS NOS SLIDES (IMPORTANTE):
-- Para ALGUNS slides (não todos, entre 2 e 4 slides), adicione o campo "image_prompt" com uma descrição em INGLÊS para gerar uma imagem relevante via IA.
-- O image_prompt deve descrever uma imagem profissional, abstrata ou conceitual que complemente o conteúdo do slide.
-- NÃO adicione image_prompt no slide de capa (slide 1) nem no slide de encerramento.
-- Exemplos de bons prompts de imagem:
-  - "Professional team collaborating around a modern conference table, aerial view, soft lighting"
-  - "Abstract data visualization with flowing blue and purple particles, dark background"
-  - "Clean timeline roadmap with milestones, isometric 3D style, white background"
-- O image_prompt deve ser descritivo, visual e adequado para um contexto corporativo.
+IMAGENS (IMPORTANTE):
+- Para 2 a 3 slides do meio, adicione "image_prompt" com uma descrição em INGLÊS para gerar uma imagem.
+- Alterne image_position entre "left" e "right" nos slides com imagem.
+- NÃO coloque imagem no slide de capa nem no de encerramento.
+- O image_prompt deve descrever uma imagem profissional, limpa, com fundo transparente ou ${designCategory === 'minimalist_mono' ? 'branco' : 'escuro'}.
+- Exemplos: "Isometric 3D data dashboard with charts, clean style, transparent background", "Abstract network nodes connected by glowing lines, minimal style"
 
 - Responda APENAS com JSON válido no formato: { "slides": [...] }
 - Todos os textos em Português do Brasil (exceto image_prompt que deve ser em inglês)`;
