@@ -25,6 +25,7 @@ import {
   secureLog,
   type RequestContext,
 } from '../_shared/baseHandler.ts';
+import { ensureProjectFolder } from '../_shared/sharepointHelper.ts';
 
 // ============= HANDLER: CRIAR =============
 
@@ -68,6 +69,33 @@ async function handleCriar(context: RequestContext): Promise<Response> {
     });
 
   secureLog('projects-api: Projeto criado', { projectId: data.id, userId });
+
+  // Criar pasta do projeto no SharePoint dentro de "20. Brain"
+  // Executa de forma assíncrona para não bloquear a resposta
+  try {
+    const spResult = await ensureProjectFolder(body.nome);
+    secureLog('projects-api: Pasta criada no SharePoint', { 
+      projectId: data.id, 
+      driveId: spResult.driveId,
+      projectFolderId: spResult.projectFolderId 
+    });
+
+    // Salvar referência da pasta do SharePoint no projeto
+    await supabaseUser
+      .from('projects')
+      .update({ 
+        sharepoint_folder_id: spResult.projectFolderId,
+        sharepoint_drive_id: spResult.driveId
+      })
+      .eq('id', data.id);
+
+  } catch (spError) {
+    // Não falhar a criação do projeto se o SharePoint der erro
+    secureLog('projects-api: AVISO - Erro ao criar pasta no SharePoint (não-crítico)', { 
+      error: (spError as Error).message 
+    });
+  }
+
   return createSuccessResponse({ data });
 }
 
