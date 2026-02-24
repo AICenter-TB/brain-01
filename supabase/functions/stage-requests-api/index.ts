@@ -21,6 +21,11 @@ import {
   isValidUUID,
   type RequestContext,
 } from '../_shared/baseHandler.ts';
+import {
+  ensureProjectFolder,
+  getSharePointAccessToken,
+  uploadFileToSharePoint,
+} from '../_shared/sharepointHelper.ts';
 
 // ============= HANDLERS =============
 
@@ -291,13 +296,63 @@ async function aprovarDocumento(context: RequestContext): Promise<Response> {
   }
 
   // Atualiza documento
-  const { error: docError } = await supabaseUser
+  const { data: docData, error: docError } = await supabaseUser
     .from('agent_documents')
     .update({ status: 'approved' })
-    .eq('id', notification.document_id);
+    .eq('id', notification.document_id)
+    .select('id, title, content, project_id')
+    .single();
 
   if (docError) {
     secureLog('stage-requests-api: Erro ao atualizar documento', { error: docError.message });
+  }
+
+  // Upload do documento aprovado para o SharePoint ("20. Brain" / NomeDoProjeto)
+  if (docData) {
+    try {
+      // Buscar nome do projeto e referências SharePoint
+      const { data: projectData } = await supabaseUser
+        .from('projects')
+        .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+        .eq('id', docData.project_id)
+        .single();
+
+      if (projectData) {
+        let driveId = projectData.sharepoint_drive_id;
+        let folderId = projectData.sharepoint_folder_id;
+
+        // Se a pasta do SharePoint ainda não foi criada, criar agora
+        if (!driveId || !folderId) {
+          const spResult = await ensureProjectFolder(projectData.nome);
+          driveId = spResult.driveId;
+          folderId = spResult.projectFolderId;
+
+          // Salvar referências para uso futuro
+          await supabaseUser
+            .from('projects')
+            .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+            .eq('id', docData.project_id);
+        }
+
+        // Converter conteúdo do documento para bytes e fazer upload
+        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.md`;
+        const encoder = new TextEncoder();
+        const fileContent = encoder.encode(docData.content);
+
+        const accessToken = await getSharePointAccessToken();
+        await uploadFileToSharePoint(accessToken, driveId, fileName, fileContent, folderId);
+
+        secureLog('stage-requests-api: Documento enviado ao SharePoint', { 
+          documentId: docData.id, 
+          fileName 
+        });
+      }
+    } catch (spError) {
+      // Não falhar a aprovação se o SharePoint der erro
+      secureLog('stage-requests-api: AVISO - Erro ao enviar doc ao SharePoint (não-crítico)', { 
+        error: (spError as Error).message 
+      });
+    }
   }
 
   // Cria notificação de resposta

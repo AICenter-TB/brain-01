@@ -1902,6 +1902,8 @@ export type Database = {
           id: string
           nome: string
           pm_po_id: string | null
+          sharepoint_drive_id: string | null
+          sharepoint_folder_id: string | null
           status: string
           tipo_projeto: string | null
           updated_at: string
@@ -1914,6 +1916,8 @@ export type Database = {
           id?: string
           nome: string
           pm_po_id?: string | null
+          sharepoint_drive_id?: string | null
+          sharepoint_folder_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string
@@ -1926,6 +1930,8 @@ export type Database = {
           id?: string
           nome?: string
           pm_po_id?: string | null
+          sharepoint_drive_id?: string | null
+          sharepoint_folder_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string
