@@ -468,13 +468,21 @@ export default function ProjectDetails() {
 
   const stageNames = project.stages.map(s => s.nome);
 
-  // Cronograma months
-  const allStageDates = project.stages.flatMap(s => [new Date(s.inicio), new Date(s.fim_previsto)]);
-  const cronoStart = allStageDates.length > 0 ? new Date(Math.min(...allStageDates.map(d => d.getTime()))) : new Date();
-  const cronoEnd = allStageDates.length > 0 ? new Date(Math.max(...allStageDates.map(d => d.getTime()))) : new Date();
+  // Cronograma months - use project_tasks dates from deliverables
+  const allTasksWithDates = project.deliverables
+    .flatMap(d => (d.project_tasks || []).map(t => ({ ...t, deliverableName: d.name, deliverableColor: d.color })))
+    .filter(t => t.start_date && t.end_date);
+  
+  const allCronoDates = allTasksWithDates.flatMap(t => [new Date(t.start_date!), new Date(t.end_date!)]);
+  // Fallback to old stages if no task dates exist
+  const fallbackStageDates = project.stages.flatMap(s => [new Date(s.inicio), new Date(s.fim_previsto)]);
+  const effectiveDates = allCronoDates.length > 0 ? allCronoDates : fallbackStageDates;
+  
+  const cronoStart = effectiveDates.length > 0 ? new Date(Math.min(...effectiveDates.map(d => d.getTime()))) : new Date();
+  const cronoEnd = effectiveDates.length > 0 ? new Date(Math.max(...effectiveDates.map(d => d.getTime()))) : new Date();
   
   const months: { label: string; start: Date; end: Date }[] = [];
-  if (allStageDates.length > 0) {
+  if (effectiveDates.length > 0) {
     const cur = new Date(cronoStart.getFullYear(), cronoStart.getMonth(), 1);
     const endMonth = new Date(cronoEnd.getFullYear(), cronoEnd.getMonth() + 1, 0);
     while (cur <= endMonth) {
@@ -488,6 +496,7 @@ export default function ProjectDetails() {
     }
   }
   const totalCronoRange = cronoEnd.getTime() - cronoStart.getTime() || 1;
+  const hasCronoData = allTasksWithDates.length > 0 || project.stages.length > 0;
 
   return (
     <div className="min-h-full bg-muted/30 w-full">
@@ -746,7 +755,7 @@ export default function ProjectDetails() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-5 pb-5">
-                  {project.stages.length > 0 ? (
+                  {hasCronoData ? (
                     <div className="space-y-3">
                       <h4 className="text-sm font-semibold text-center">Strategy Cronograma</h4>
                       
@@ -765,41 +774,81 @@ export default function ProjectDetails() {
                       )}
 
                       <div className="space-y-2">
-                        {project.stages.map((stage, idx) => {
-                          const sStart = new Date(stage.inicio);
-                          const sEnd = new Date(stage.fim_previsto);
-                          const left = ((sStart.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
-                          const width = Math.max(((sEnd.getTime() - sStart.getTime()) / totalCronoRange) * 100, 3);
-                          return (
-                            <div key={stage.id} className="flex items-center gap-3">
-                              <span className="text-[11px] w-32 truncate text-muted-foreground flex-shrink-0">{stage.nome}</span>
-                              <div className="flex-1 h-7 bg-muted/40 rounded relative border border-border/30">
-                                {months.map((m, mi) => {
-                                  const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
-                                  return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
-                                })}
-                                <div className="absolute h-full rounded" style={{
-                                  left: `${left}%`, width: `${width}%`,
-                                  backgroundColor: COLORS[idx % COLORS.length]
-                                }} />
+                        {allTasksWithDates.length > 0 ? (
+                          // New model: render tasks with deliverable colors
+                          allTasksWithDates.map((task, idx) => {
+                            const sStart = new Date(task.start_date!);
+                            const sEnd = new Date(task.end_date!);
+                            const left = ((sStart.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
+                            const width = Math.max(((sEnd.getTime() - sStart.getTime()) / totalCronoRange) * 100, 3);
+                            return (
+                              <div key={task.id} className="flex items-center gap-3">
+                                <span className="text-[11px] w-32 truncate text-muted-foreground flex-shrink-0">{task.name}</span>
+                                <div className="flex-1 h-7 bg-muted/40 rounded relative border border-border/30">
+                                  {months.map((m, mi) => {
+                                    const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
+                                    return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
+                                  })}
+                                  <div className="absolute h-full rounded" style={{
+                                    left: `${left}%`, width: `${width}%`,
+                                    backgroundColor: task.deliverableColor || COLORS[idx % COLORS.length]
+                                  }} />
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })
+                        ) : (
+                          // Fallback: old stages model
+                          project.stages.map((stage, idx) => {
+                            const sStart = new Date(stage.inicio);
+                            const sEnd = new Date(stage.fim_previsto);
+                            const left = ((sStart.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
+                            const width = Math.max(((sEnd.getTime() - sStart.getTime()) / totalCronoRange) * 100, 3);
+                            return (
+                              <div key={stage.id} className="flex items-center gap-3">
+                                <span className="text-[11px] w-32 truncate text-muted-foreground flex-shrink-0">{stage.nome}</span>
+                                <div className="flex-1 h-7 bg-muted/40 rounded relative border border-border/30">
+                                  {months.map((m, mi) => {
+                                    const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
+                                    return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
+                                  })}
+                                  <div className="absolute h-full rounded" style={{
+                                    left: `${left}%`, width: `${width}%`,
+                                    backgroundColor: COLORS[idx % COLORS.length]
+                                  }} />
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
                       </div>
 
                       <div className="flex items-center gap-4 mt-3 flex-wrap">
-                        <span className="text-[10px] text-muted-foreground font-medium">Stages project:</span>
-                        {project.stages.map((s, i) => (
-                          <div key={s.id} className="flex items-center gap-1.5">
-                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
-                            <span className="text-[10px] text-muted-foreground">{s.nome}</span>
-                          </div>
-                        ))}
+                        {allTasksWithDates.length > 0 ? (
+                          <>
+                            <span className="text-[10px] text-muted-foreground font-medium">Deliverables:</span>
+                            {project.deliverables.filter(d => (d.project_tasks || []).some(t => t.start_date && t.end_date)).map((d, i) => (
+                              <div key={d.id} className="flex items-center gap-1.5">
+                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color || COLORS[i % COLORS.length] }} />
+                                <span className="text-[10px] text-muted-foreground">{d.name}</span>
+                              </div>
+                            ))}
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[10px] text-muted-foreground font-medium">Stages project:</span>
+                            {project.stages.map((s, i) => (
+                              <div key={s.id} className="flex items-center gap-1.5">
+                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                <span className="text-[10px] text-muted-foreground">{s.nome}</span>
+                              </div>
+                            ))}
+                          </>
+                        )}
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">No stages defined.</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">No tasks with dates defined yet.</p>
                   )}
                 </AccordionContent>
               </AccordionItem>
