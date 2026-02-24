@@ -42,13 +42,15 @@ interface SlideSet {
 }
 
 // ─── Design Categories ───
-type DesignCategory = 'neon_tech' | 'corporate_glass' | 'minimalist_mono' | 'gradient_flow';
+type DesignCategory = 'neon_tech' | 'corporate_glass' | 'minimalist_mono' | 'gradient_flow' | 'aurora_borealis' | 'sunset_warm' | 'ocean_deep' | 'brutalist_bold' | 'pastel_dream' | 'dark_luxury';
 
 interface DesignCategoryInfo {
   id: DesignCategory;
   name: string;
   description: string;
   icon: React.ReactNode;
+  fontFamily: string;
+  fontLabel: string;
   preview: {
     bg: string;
     accent: string;
@@ -61,8 +63,10 @@ const DESIGN_CATEGORIES: DesignCategoryInfo[] = [
   {
     id: 'neon_tech',
     name: 'Neon Tech',
-    description: 'Dark backgrounds with neon accents, glowing borders, and circuit-like patterns.',
+    description: 'Dark backgrounds with neon accents and circuit-like patterns.',
     icon: <Zap className="h-5 w-5" />,
+    fontFamily: "'Space Grotesk', sans-serif",
+    fontLabel: 'Space Grotesk',
     preview: {
       bg: 'bg-[#0a0e1a]',
       accent: 'text-cyan-400',
@@ -73,8 +77,10 @@ const DESIGN_CATEGORIES: DesignCategoryInfo[] = [
   {
     id: 'corporate_glass',
     name: 'Corporate Glass',
-    description: 'Frosted glass panels, subtle blur effects, and refined corporate elegance.',
+    description: 'Frosted glass panels with refined corporate elegance.',
     icon: <Layers className="h-5 w-5" />,
+    fontFamily: "'DM Sans', sans-serif",
+    fontLabel: 'DM Sans',
     preview: {
       bg: 'bg-gradient-to-br from-slate-800 to-slate-900',
       accent: 'text-blue-300',
@@ -85,8 +91,10 @@ const DESIGN_CATEGORIES: DesignCategoryInfo[] = [
   {
     id: 'minimalist_mono',
     name: 'Minimalist Mono',
-    description: 'Clean black & white with bold typography and geometric accents.',
+    description: 'Clean black & white with bold geometric accents.',
     icon: <Type className="h-5 w-5" />,
+    fontFamily: "'JetBrains Mono', monospace",
+    fontLabel: 'JetBrains Mono',
     preview: {
       bg: 'bg-white',
       accent: 'text-black',
@@ -97,13 +105,99 @@ const DESIGN_CATEGORIES: DesignCategoryInfo[] = [
   {
     id: 'gradient_flow',
     name: 'Gradient Flow',
-    description: 'Vibrant mesh gradients, flowing shapes, and modern color transitions.',
+    description: 'Vibrant mesh gradients and modern color transitions.',
     icon: <Palette className="h-5 w-5" />,
+    fontFamily: "'Sora', sans-serif",
+    fontLabel: 'Sora',
     preview: {
       bg: 'bg-gradient-to-br from-violet-900 via-purple-800 to-fuchsia-900',
       accent: 'text-fuchsia-300',
       text: 'text-white',
       border: 'border-fuchsia-500/20',
+    },
+  },
+  {
+    id: 'aurora_borealis',
+    name: 'Aurora Borealis',
+    description: 'Northern lights inspired with ethereal green and teal glows.',
+    icon: <Sparkles className="h-5 w-5" />,
+    fontFamily: "'Outfit', sans-serif",
+    fontLabel: 'Outfit',
+    preview: {
+      bg: 'bg-gradient-to-br from-[#0a1628] via-[#0d2137] to-[#0a2a2a]',
+      accent: 'text-emerald-400',
+      text: 'text-emerald-50',
+      border: 'border-emerald-500/20',
+    },
+  },
+  {
+    id: 'sunset_warm',
+    name: 'Sunset Warm',
+    description: 'Rich amber and warm tones with golden highlights.',
+    icon: <Palette className="h-5 w-5" />,
+    fontFamily: "'Playfair Display', serif",
+    fontLabel: 'Playfair Display',
+    preview: {
+      bg: 'bg-gradient-to-br from-amber-900 via-orange-900 to-red-950',
+      accent: 'text-amber-300',
+      text: 'text-amber-50',
+      border: 'border-amber-500/20',
+    },
+  },
+  {
+    id: 'ocean_deep',
+    name: 'Ocean Deep',
+    description: 'Deep sea blues with bioluminescent accents.',
+    icon: <Layers className="h-5 w-5" />,
+    fontFamily: "'Poppins', sans-serif",
+    fontLabel: 'Poppins',
+    preview: {
+      bg: 'bg-gradient-to-br from-[#020617] via-[#0c1e3a] to-[#0a1929]',
+      accent: 'text-sky-400',
+      text: 'text-sky-50',
+      border: 'border-sky-500/20',
+    },
+  },
+  {
+    id: 'brutalist_bold',
+    name: 'Brutalist Bold',
+    description: 'Raw, bold typography with high contrast blocks.',
+    icon: <Type className="h-5 w-5" />,
+    fontFamily: "'Bebas Neue', sans-serif",
+    fontLabel: 'Bebas Neue',
+    preview: {
+      bg: 'bg-[#f5f0e8]',
+      accent: 'text-red-600',
+      text: 'text-gray-900',
+      border: 'border-gray-900',
+    },
+  },
+  {
+    id: 'pastel_dream',
+    name: 'Pastel Dream',
+    description: 'Soft pastels with gentle gradients and rounded shapes.',
+    icon: <Sparkles className="h-5 w-5" />,
+    fontFamily: "'Poppins', sans-serif",
+    fontLabel: 'Poppins',
+    preview: {
+      bg: 'bg-gradient-to-br from-pink-100 via-violet-100 to-sky-100',
+      accent: 'text-violet-600',
+      text: 'text-violet-900',
+      border: 'border-violet-200',
+    },
+  },
+  {
+    id: 'dark_luxury',
+    name: 'Dark Luxury',
+    description: 'Premium dark with gold accents and elegant typography.',
+    icon: <Zap className="h-5 w-5" />,
+    fontFamily: "'Playfair Display', serif",
+    fontLabel: 'Playfair Display',
+    preview: {
+      bg: 'bg-gradient-to-br from-[#0a0a0a] via-[#1a1a1a] to-[#0a0a0a]',
+      accent: 'text-amber-400',
+      text: 'text-amber-50',
+      border: 'border-amber-500/20',
     },
   },
 ];
@@ -120,17 +214,15 @@ function getSlideStyles(category: DesignCategory, index: number) {
         bulletDot: 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.6)]',
         accent: 'from-cyan-500/20 to-blue-600/10',
         slideNumber: 'text-cyan-500/40',
+        fontFamily: "'Space Grotesk', sans-serif",
         decoration: (
           <>
-            {/* Grid pattern */}
             <div className="absolute inset-0 opacity-[0.04]" style={{
               backgroundImage: 'linear-gradient(rgba(34,211,238,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.3) 1px, transparent 1px)',
               backgroundSize: '40px 40px'
             }} />
-            {/* Glow corner */}
             <div className="absolute -top-20 -right-20 w-60 h-60 rounded-full bg-cyan-500/10 blur-[80px]" />
             <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-blue-600/8 blur-[60px]" />
-            {/* Neon line */}
             <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent" />
           </>
         ),
@@ -145,9 +237,9 @@ function getSlideStyles(category: DesignCategory, index: number) {
         bulletDot: 'bg-blue-400/80',
         accent: 'from-white/5 to-white/0',
         slideNumber: 'text-white/20',
+        fontFamily: "'DM Sans', sans-serif",
         decoration: (
           <>
-            {/* Subtle glass reflections */}
             <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-white/[0.02] to-transparent" />
             <div className="absolute -top-32 -right-32 w-80 h-80 rounded-full bg-blue-500/5 blur-[100px]" />
           </>
@@ -163,9 +255,9 @@ function getSlideStyles(category: DesignCategory, index: number) {
         bulletDot: 'bg-gray-900',
         accent: 'from-gray-100 to-gray-50',
         slideNumber: 'text-gray-300',
+        fontFamily: "'JetBrains Mono', monospace",
         decoration: (
           <>
-            {/* Geometric accent */}
             <div className="absolute top-0 left-0 w-2 h-full bg-gray-900" />
             <div className="absolute bottom-8 right-8 w-16 h-16 border-4 border-gray-200 rotate-45" />
           </>
@@ -181,17 +273,141 @@ function getSlideStyles(category: DesignCategory, index: number) {
         bulletDot: 'bg-fuchsia-400',
         accent: 'from-fuchsia-500/10 to-violet-500/5',
         slideNumber: 'text-white/20',
+        fontFamily: "'Sora', sans-serif",
         decoration: (
           <>
-            {/* Mesh gradient background */}
             <div className="absolute inset-0 bg-gradient-to-br from-violet-900 via-purple-800 to-fuchsia-900" />
             <div className="absolute top-0 right-1/4 w-96 h-96 rounded-full bg-pink-500/20 blur-[120px]" />
             <div className="absolute bottom-0 left-1/4 w-80 h-80 rounded-full bg-violet-400/15 blur-[100px]" />
-            {/* Flowing shape */}
             <div className="absolute top-1/2 -translate-y-1/2 -right-20 w-64 h-[200%] bg-gradient-to-b from-fuchsia-500/10 via-transparent to-purple-500/10 rotate-12 rounded-full blur-2xl" />
           </>
         ),
         imageBorder: 'border border-white/15 rounded-2xl shadow-[0_20px_60px_rgba(168,85,247,0.25)] bg-white/5 p-1.5',
+      };
+    case 'aurora_borealis':
+      return {
+        container: 'relative overflow-hidden',
+        title: 'text-emerald-50 font-bold tracking-tight',
+        subtitle: 'text-emerald-300/70',
+        bullet: 'text-emerald-100/90',
+        bulletDot: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]',
+        accent: 'from-emerald-500/10 to-teal-500/5',
+        slideNumber: 'text-emerald-500/30',
+        fontFamily: "'Outfit', sans-serif",
+        decoration: (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-br from-[#0a1628] via-[#0d2137] to-[#0a2a2a]" />
+            <div className="absolute top-0 left-1/3 w-[500px] h-[300px] rounded-full bg-emerald-500/15 blur-[120px]" />
+            <div className="absolute top-1/4 right-1/4 w-[400px] h-[200px] rounded-full bg-teal-400/10 blur-[100px]" />
+            <div className="absolute bottom-0 left-1/2 w-[600px] h-[200px] rounded-full bg-cyan-500/8 blur-[140px]" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent" />
+          </>
+        ),
+        imageBorder: 'border border-emerald-500/20 rounded-xl shadow-[0_10px_40px_rgba(52,211,153,0.15)] bg-emerald-900/10 p-1.5',
+      };
+    case 'sunset_warm':
+      return {
+        container: 'relative overflow-hidden',
+        title: 'text-amber-50 font-bold',
+        subtitle: 'text-amber-200/70',
+        bullet: 'text-amber-100/90',
+        bulletDot: 'bg-amber-400',
+        accent: 'from-amber-500/10 to-orange-500/5',
+        slideNumber: 'text-amber-500/30',
+        fontFamily: "'Playfair Display', serif",
+        decoration: (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-br from-amber-900 via-orange-900 to-red-950" />
+            <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-amber-500/20 blur-[120px]" />
+            <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full bg-red-500/15 blur-[100px]" />
+            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent" />
+          </>
+        ),
+        imageBorder: 'border border-amber-500/20 rounded-xl shadow-[0_10px_40px_rgba(245,158,11,0.2)] bg-amber-900/10 p-1.5',
+      };
+    case 'ocean_deep':
+      return {
+        container: 'relative overflow-hidden',
+        title: 'text-sky-50 font-bold tracking-tight',
+        subtitle: 'text-sky-300/70',
+        bullet: 'text-sky-100/90',
+        bulletDot: 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.4)]',
+        accent: 'from-sky-500/10 to-blue-500/5',
+        slideNumber: 'text-sky-500/30',
+        fontFamily: "'Poppins', sans-serif",
+        decoration: (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-br from-[#020617] via-[#0c1e3a] to-[#0a1929]" />
+            <div className="absolute bottom-0 left-1/4 w-[500px] h-[300px] rounded-full bg-sky-500/10 blur-[120px]" />
+            <div className="absolute top-1/3 right-0 w-[300px] h-[200px] rounded-full bg-blue-400/8 blur-[100px]" />
+            <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-sky-900/20 to-transparent" />
+          </>
+        ),
+        imageBorder: 'border border-sky-500/20 rounded-xl shadow-[0_10px_40px_rgba(56,189,248,0.15)] bg-sky-900/10 p-1.5',
+      };
+    case 'brutalist_bold':
+      return {
+        container: 'bg-[#f5f0e8] relative overflow-hidden',
+        title: 'text-gray-900 uppercase tracking-wider',
+        subtitle: 'text-red-600 uppercase tracking-wide',
+        bullet: 'text-gray-800',
+        bulletDot: 'bg-red-600',
+        accent: 'from-red-500/5 to-transparent',
+        slideNumber: 'text-gray-400',
+        fontFamily: "'Bebas Neue', sans-serif",
+        decoration: (
+          <>
+            <div className="absolute top-0 left-0 w-full h-3 bg-red-600" />
+            <div className="absolute bottom-0 right-0 w-32 h-32 bg-gray-900 rotate-12 translate-x-8 translate-y-8" />
+            <div className="absolute top-12 right-8 w-4 h-20 bg-red-600" />
+          </>
+        ),
+        imageBorder: 'border-4 border-gray-900 shadow-[8px_8px_0px_rgba(0,0,0,1)]',
+      };
+    case 'pastel_dream':
+      return {
+        container: 'relative overflow-hidden',
+        title: 'text-violet-900 font-bold',
+        subtitle: 'text-violet-600/70',
+        bullet: 'text-violet-800/90',
+        bulletDot: 'bg-violet-500',
+        accent: 'from-pink-200/20 to-violet-200/10',
+        slideNumber: 'text-violet-400/40',
+        fontFamily: "'Poppins', sans-serif",
+        decoration: (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-br from-pink-100 via-violet-100 to-sky-100" />
+            <div className="absolute top-0 right-1/4 w-[400px] h-[400px] rounded-full bg-pink-200/40 blur-[120px]" />
+            <div className="absolute bottom-0 left-1/4 w-[300px] h-[300px] rounded-full bg-sky-200/40 blur-[100px]" />
+            <div className="absolute top-1/2 left-1/2 w-[200px] h-[200px] rounded-full bg-violet-200/30 blur-[80px]" />
+          </>
+        ),
+        imageBorder: 'border-2 border-violet-200 rounded-2xl shadow-xl bg-white/50 p-2',
+      };
+    case 'dark_luxury':
+      return {
+        container: 'relative overflow-hidden',
+        title: 'text-amber-50 font-bold',
+        subtitle: 'text-amber-400/60',
+        bullet: 'text-amber-100/80',
+        bulletDot: 'bg-amber-400',
+        accent: 'from-amber-500/5 to-transparent',
+        slideNumber: 'text-amber-500/20',
+        fontFamily: "'Playfair Display', serif",
+        decoration: (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-br from-[#0a0a0a] via-[#1a1a1a] to-[#0a0a0a]" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent" />
+            <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/20 to-transparent" />
+            <div className="absolute top-1/4 right-1/4 w-[300px] h-[300px] rounded-full bg-amber-500/5 blur-[120px]" />
+            {/* Gold corner accent */}
+            <div className="absolute top-0 right-0 w-24 h-24">
+              <div className="absolute top-0 right-0 w-[1px] h-16 bg-gradient-to-b from-amber-400/40 to-transparent" />
+              <div className="absolute top-0 right-0 w-16 h-[1px] bg-gradient-to-l from-amber-400/40 to-transparent" />
+            </div>
+          </>
+        ),
+        imageBorder: 'border border-amber-500/20 rounded-xl shadow-[0_10px_40px_rgba(245,158,11,0.1)] bg-amber-900/5 p-1.5',
       };
   }
 }
@@ -208,7 +424,7 @@ function SlidePreview({ slide, index, isActive, onClick, category }: {
         isActive ? 'border-primary ring-2 ring-primary/30 scale-[1.02]' : 'border-border hover:border-primary/50'
       }`}
     >
-      <div className={`w-full h-full ${styles.container} p-3 flex flex-col justify-center relative`}>
+      <div className={`w-full h-full ${styles.container} p-3 flex flex-col justify-center relative`} style={{ fontFamily: styles.fontFamily }}>
         {styles.decoration}
         <div className="relative z-10 flex items-center gap-2">
           {/* Image indicator */}
@@ -293,7 +509,7 @@ function SlideDisplay({ slide, index, isLoadingImage, category }: {
   );
 
   return (
-    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl relative ${styles.container}`}>
+    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl relative ${styles.container}`} style={{ fontFamily: styles.fontFamily }}>
       <div className="pointer-events-none">{styles.decoration}</div>
       
       <div className="relative z-10 w-full h-full flex items-stretch pointer-events-none">
@@ -358,11 +574,11 @@ function DesignCategoryCard({ cat, isSelected, onClick }: {
     >
       {/* Mini preview */}
       <div className={`h-20 ${cat.preview.bg} ${cat.preview.border} relative flex items-center justify-center`}>
-        <div className="text-center space-y-1 px-3">
+        <div className="text-center space-y-1 px-3" style={{ fontFamily: cat.fontFamily }}>
           <p className={`text-[10px] font-bold ${cat.preview.accent}`}>{cat.name}</p>
           <div className="flex items-center justify-center gap-1.5">
-            <div className={`w-6 h-1 rounded ${cat.id === 'minimalist_mono' ? 'bg-gray-800' : 'bg-white/30'}`} />
-            <div className={`w-4 h-1 rounded ${cat.id === 'minimalist_mono' ? 'bg-gray-400' : 'bg-white/15'}`} />
+            <div className={`w-6 h-1 rounded ${cat.id === 'minimalist_mono' || cat.id === 'brutalist_bold' || cat.id === 'pastel_dream' ? 'bg-gray-800' : 'bg-white/30'}`} />
+            <div className={`w-4 h-1 rounded ${cat.id === 'minimalist_mono' || cat.id === 'brutalist_bold' || cat.id === 'pastel_dream' ? 'bg-gray-400' : 'bg-white/15'}`} />
           </div>
         </div>
         {isSelected && (
@@ -373,12 +589,12 @@ function DesignCategoryCard({ cat, isSelected, onClick }: {
           </div>
         )}
       </div>
-      <div className="p-3 bg-card">
+      <div className="p-2.5 bg-card">
         <div className="flex items-center gap-2">
           <span className="text-primary">{cat.icon}</span>
           <h4 className="text-xs font-semibold text-foreground">{cat.name}</h4>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{cat.description}</p>
+        <p className="text-[9px] text-muted-foreground mt-0.5" style={{ fontFamily: cat.fontFamily }}>{cat.fontLabel}</p>
       </div>
     </button>
   );
@@ -617,12 +833,24 @@ export default function Slides() {
       corporate_glass: [30, 41, 59],
       minimalist_mono: [255, 255, 255],
       gradient_flow: [76, 29, 149],
+      aurora_borealis: [10, 22, 40],
+      sunset_warm: [120, 53, 15],
+      ocean_deep: [2, 6, 23],
+      brutalist_bold: [245, 240, 232],
+      pastel_dream: [252, 231, 243],
+      dark_luxury: [10, 10, 10],
     };
     const textColors: Record<DesignCategory, [number, number, number]> = {
       neon_tech: [207, 250, 254],
       corporate_glass: [255, 255, 255],
       minimalist_mono: [17, 24, 39],
       gradient_flow: [255, 255, 255],
+      aurora_borealis: [209, 250, 229],
+      sunset_warm: [255, 251, 235],
+      ocean_deep: [224, 242, 254],
+      brutalist_bold: [17, 24, 39],
+      pastel_dream: [76, 29, 149],
+      dark_luxury: [255, 251, 235],
     };
 
     const [bgR, bgG, bgB] = bgColors[selectedCategory];
@@ -753,16 +981,18 @@ export default function Slides() {
                 <Palette className="h-4 w-4 text-primary" />
                 Design Style
               </h3>
-              <div className="grid grid-cols-2 gap-2">
-                {DESIGN_CATEGORIES.map(cat => (
-                  <DesignCategoryCard
-                    key={cat.id}
-                    cat={cat}
-                    isSelected={selectedCategory === cat.id}
-                    onClick={() => setSelectedCategory(cat.id)}
-                  />
-                ))}
-              </div>
+              <ScrollArea className="h-[280px]">
+                <div className="grid grid-cols-2 gap-2 pr-3">
+                  {DESIGN_CATEGORIES.map(cat => (
+                    <DesignCategoryCard
+                      key={cat.id}
+                      cat={cat}
+                      isSelected={selectedCategory === cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                    />
+                  ))}
+                </div>
+              </ScrollArea>
             </div>
 
             {/* Custom prompt */}
