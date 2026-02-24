@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Calendar, Users, Target, Brain, Kanban as KanbanIcon,
-  MessageSquare, Upload, AlertCircle, ChevronDown, Plus,
+  Presentation, Upload, AlertCircle, ChevronDown, Plus,
   FileText, Layers, Clock, Play, Eye, CheckCircle2, Loader2,
   RotateCcw
 } from "lucide-react";
@@ -526,14 +526,17 @@ export default function ProjectDetails() {
               )}
             </div>
             <div className="flex items-center gap-1.5">
-              <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+              <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
                 <KanbanIcon className="h-3.5 w-3.5" /> Kanban
+                <Badge variant="secondary" className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight">Beta</Badge>
               </Button>
-              <Button onClick={() => navigate(`/projects/${id}/messages`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
-                <MessageSquare className="h-3.5 w-3.5" /> Messages
+              <Button onClick={() => navigate(`/projects/${id}/slides`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
+                <Presentation className="h-3.5 w-3.5" /> Slides
+                <Badge variant="secondary" className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight">Beta</Badge>
               </Button>
-              <Button onClick={() => navigate(`/projects/${id}/mindmap`)} size="sm" className="gap-1.5 h-8 text-xs">
+              <Button onClick={() => navigate(`/projects/${id}/mindmap`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
                 <Brain className="h-3.5 w-3.5" /> Mind Map
+                <Badge variant="secondary" className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight">Beta</Badge>
               </Button>
             </div>
           </div>
