@@ -725,6 +725,8 @@ export const entityApi = {
       entityApi.call('stage-requests-api', 'aprovar_documento', { notification_id: notificationId }),
     rejectDocument: (notificationId: string, reason: string) => 
       entityApi.call('stage-requests-api', 'rejeitar_documento', { notification_id: notificationId, reason }),
+    approveDocumentDirect: (documentId: string, projectId: string) =>
+      entityApi.call('stage-requests-api', 'aprovar_documento_direto', { document_id: documentId, project_id: projectId }),
   },
   
   // Marketing API

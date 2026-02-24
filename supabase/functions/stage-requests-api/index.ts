@@ -443,6 +443,105 @@ async function rejeitarDocumento(context: RequestContext): Promise<Response> {
   return createSuccessResponse({ message: 'Documento rejeitado' });
 }
 
+/**
+ * Aprova um documento diretamente pelo document_id (sem notification_id)
+ * e faz upload para o SharePoint
+ */
+async function aprovarDocumentoDireto(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+
+  if (!body.document_id || !isValidUUID(body.document_id)) {
+    return createErrorResponse('ID do documento inválido', 400);
+  }
+  if (!body.project_id || !isValidUUID(body.project_id)) {
+    return createErrorResponse('ID do projeto inválido', 400);
+  }
+
+  // Atualiza o documento para approved
+  const { data: docData, error: docError } = await supabaseUser
+    .from('agent_documents')
+    .update({ status: 'approved' })
+    .eq('id', body.document_id)
+    .select('id, title, content, project_id, metadata')
+    .single();
+
+  if (docError) {
+    secureLog('stage-requests-api: Erro ao aprovar documento direto', { error: docError.message });
+    return createErrorResponse('Erro ao aprovar documento', 500);
+  }
+
+  // Upload para o SharePoint
+  let sharepointUploaded = false;
+  try {
+    const { data: projectData } = await supabaseUser
+      .from('projects')
+      .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+      .eq('id', body.project_id)
+      .single();
+
+    if (projectData) {
+      let driveId = projectData.sharepoint_drive_id;
+      let folderId = projectData.sharepoint_folder_id;
+
+      if (!driveId || !folderId) {
+        const spResult = await ensureProjectFolder(projectData.nome);
+        driveId = spResult.driveId;
+        folderId = spResult.projectFolderId;
+
+        await supabaseUser
+          .from('projects')
+          .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+          .eq('id', body.project_id);
+      }
+
+      // Determinar se é PDF (tem file_url no metadata) ou texto
+      const metadata = docData.metadata as Record<string, any> | null;
+      const fileUrl = metadata?.file_url as string | undefined;
+
+      if (fileUrl) {
+        // É um PDF - baixar do Storage e enviar ao SharePoint
+        const filePath = metadata?.file_path as string;
+        const pdfFileName = filePath 
+          ? filePath.split('/').pop() || `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`
+          : `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`;
+
+        const { data: fileData, error: downloadError } = await supabaseUser.storage
+          .from('agent-documents')
+          .download(filePath || pdfFileName);
+
+        if (!downloadError && fileData) {
+          const arrayBuffer = await fileData.arrayBuffer();
+          const fileContent = new Uint8Array(arrayBuffer);
+          const accessToken = await getSharePointAccessToken();
+          await uploadFileToSharePoint(accessToken, driveId, pdfFileName, fileContent, folderId);
+          sharepointUploaded = true;
+          secureLog('stage-requests-api: PDF enviado ao SharePoint', { documentId: docData.id, pdfFileName });
+        } else {
+          secureLog('stage-requests-api: Não foi possível baixar PDF do Storage', { error: downloadError?.message });
+        }
+      } else {
+        // Documento de texto - enviar como .md
+        const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.md`;
+        const encoder = new TextEncoder();
+        const fileContent = encoder.encode(docData.content);
+        const accessToken = await getSharePointAccessToken();
+        await uploadFileToSharePoint(accessToken, driveId, fileName, fileContent, folderId);
+        sharepointUploaded = true;
+        secureLog('stage-requests-api: Documento MD enviado ao SharePoint', { documentId: docData.id, fileName });
+      }
+    }
+  } catch (spError) {
+    secureLog('stage-requests-api: AVISO - Erro ao enviar doc ao SharePoint (não-crítico)', {
+      error: (spError as Error).message,
+    });
+  }
+
+  return createSuccessResponse({
+    message: 'Documento aprovado com sucesso',
+    sharepoint_uploaded: sharepointUploaded,
+  });
+}
+
 // ============= HANDLER PRINCIPAL =============
 
 const handler = createEntityHandler({
@@ -454,6 +553,7 @@ const handler = createEntityHandler({
     listar_aprovacoes: listarAprovacoes,
     aprovar_documento: aprovarDocumento,
     rejeitar_documento: rejeitarDocumento,
+    aprovar_documento_direto: aprovarDocumentoDireto,
   },
 });
 
