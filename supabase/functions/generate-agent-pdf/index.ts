@@ -518,13 +518,12 @@ async function syncToSharePoint(context: RequestContext): Promise<Response> {
 async function syncSlidesSharePoint(context: RequestContext): Promise<Response> {
   const { supabaseUser, body } = context;
 
-  if (!body.project_id || !body.title || !body.slides) {
-    return createErrorResponse('project_id, title e slides são obrigatórios', 400);
+  if (!body.project_id || !body.title) {
+    return createErrorResponse('project_id e title são obrigatórios', 400);
   }
 
   const projectId = body.project_id as string;
   const slideTitle = sanitizeTextForPdf(body.title as string);
-  const slides = body.slides as Array<{ title: string; subtitle?: string; bullets?: string[]; notes?: string }>;
 
   // Buscar projeto
   const { data: projectData } = await supabaseUser
@@ -537,64 +536,69 @@ async function syncSlidesSharePoint(context: RequestContext): Promise<Response> 
     return createErrorResponse('Projeto não encontrado', 404);
   }
 
-  // Gerar PDF landscape dos slides
-  const { PDFDocument, StandardFonts, rgb } = await import('https://esm.sh/pdf-lib@1.17.1');
-  const pdfDoc = await PDFDocument.create();
-  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-
-  const pw = 841.89; // A4 landscape
-  const ph = 595.28;
-  const margin = 50;
-
-  for (let i = 0; i < slides.length; i++) {
-    const slide = slides[i];
-    const page = pdfDoc.addPage([pw, ph]);
-    let y = ph - margin;
-
-    // Slide number
-    page.drawText(`${i + 1} / ${slides.length}`, { x: pw - margin - 40, y: margin / 2, size: 9, font: helvetica, color: rgb(0.5, 0.5, 0.5) });
-
-    // Title
-    const titleText = sanitizeTextForPdf(slide.title || '');
-    page.drawText(titleText, { x: margin, y, size: 28, font: helveticaBold, color: rgb(0, 0, 0) });
-    y -= 40;
-
-    // Subtitle
-    if (slide.subtitle) {
-      const subText = sanitizeTextForPdf(slide.subtitle);
-      page.drawText(subText, { x: margin, y, size: 16, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
-      y -= 30;
+  // Se o frontend enviou o PDF pronto em base64, usar diretamente
+  let pdfBuffer: Uint8Array;
+  if (body.pdf_base64) {
+    // Decodificar base64 para Uint8Array
+    const binaryString = atob(body.pdf_base64 as string);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    pdfBuffer = bytes;
+    secureLog('sync_slides_sharepoint: usando PDF gerado pelo frontend', { size: pdfBuffer.length });
+  } else {
+    // Fallback: gerar PDF simples no backend (caso antigo)
+    const slides = body.slides as Array<{ title: string; subtitle?: string; bullets?: string[]; notes?: string }>;
+    if (!slides) {
+      return createErrorResponse('pdf_base64 ou slides são obrigatórios', 400);
     }
 
-    // Bullets
-    if (slide.bullets?.length) {
-      y -= 10;
-      for (const bullet of slide.bullets) {
-        if (y < margin + 20) break;
-        const bulletText = sanitizeTextForPdf(`•  ${bullet}`);
-        // Word wrap
-        const words = bulletText.split(' ');
-        let line = '';
-        for (const word of words) {
-          const test = line ? `${line} ${word}` : word;
-          if (helvetica.widthOfTextAtSize(test, 13) > pw - margin * 2 - 20 && line) {
-            page.drawText(line, { x: margin + 15, y, size: 13, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
-            y -= 20;
-            line = word;
-          } else {
-            line = test;
+    const { PDFDocument, StandardFonts, rgb } = await import('https://esm.sh/pdf-lib@1.17.1');
+    const pdfDoc = await PDFDocument.create();
+    const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const pw = 841.89;
+    const ph = 595.28;
+    const margin = 50;
+
+    for (let i = 0; i < slides.length; i++) {
+      const slide = slides[i];
+      const page = pdfDoc.addPage([pw, ph]);
+      let y = ph - margin;
+      page.drawText(`${i + 1} / ${slides.length}`, { x: pw - margin - 40, y: margin / 2, size: 9, font: helvetica, color: rgb(0.5, 0.5, 0.5) });
+      const titleText = sanitizeTextForPdf(slide.title || '');
+      page.drawText(titleText, { x: margin, y, size: 28, font: helveticaBold, color: rgb(0, 0, 0) });
+      y -= 40;
+      if (slide.subtitle) {
+        page.drawText(sanitizeTextForPdf(slide.subtitle), { x: margin, y, size: 16, font: helvetica, color: rgb(0.3, 0.3, 0.3) });
+        y -= 30;
+      }
+      if (slide.bullets?.length) {
+        y -= 10;
+        for (const bullet of slide.bullets) {
+          if (y < margin + 20) break;
+          const words = sanitizeTextForPdf(`•  ${bullet}`).split(' ');
+          let line = '';
+          for (const word of words) {
+            const test = line ? `${line} ${word}` : word;
+            if (helvetica.widthOfTextAtSize(test, 13) > pw - margin * 2 - 20 && line) {
+              page.drawText(line, { x: margin + 15, y, size: 13, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
+              y -= 20;
+              line = word;
+            } else {
+              line = test;
+            }
           }
-        }
-        if (line) {
-          page.drawText(line, { x: margin + 15, y, size: 13, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
-          y -= 22;
+          if (line) {
+            page.drawText(line, { x: margin + 15, y, size: 13, font: helvetica, color: rgb(0.1, 0.1, 0.1) });
+            y -= 22;
+          }
         }
       }
     }
+    pdfBuffer = await pdfDoc.save();
   }
-
-  const pdfBuffer = await pdfDoc.save();
 
   // Upload ao SharePoint
   let sharepointUploaded = false;
