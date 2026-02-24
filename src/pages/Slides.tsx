@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { AudioRecorder } from "@/components/AudioRecorder";
 import { secureClient } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
@@ -12,14 +13,21 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import {
   ArrowLeft, Sparkles, Download, Loader2, Send, Presentation,
-  ChevronLeft, ChevronRight, Plus, Trash2, Save
+  ChevronLeft, ChevronRight, Save, Lightbulb
 } from "lucide-react";
 
+// ─── Types ───
 interface Slide {
   title: string;
   subtitle?: string;
   bullets: string[];
   notes?: string;
+}
+
+interface SlideIdea {
+  title: string;
+  description: string;
+  icon: string;
 }
 
 interface SlideSet {
@@ -38,7 +46,7 @@ const SLIDE_COLORS = [
   { bg: 'from-sky-600 to-blue-700', text: 'text-white' },
 ];
 
-// ─── Single Slide Render ───
+// ─── Single Slide Thumbnail ───
 function SlidePreview({ slide, index, isActive, onClick }: {
   slide: Slide; index: number; isActive: boolean; onClick: () => void;
 }) {
@@ -65,7 +73,7 @@ function SlidePreview({ slide, index, isActive, onClick }: {
 function SlideDisplay({ slide, index }: { slide: Slide; index: number }) {
   const colorScheme = SLIDE_COLORS[index % SLIDE_COLORS.length];
   return (
-    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden bg-gradient-to-br ${colorScheme.bg} p-8 md:p-12 flex flex-col justify-center shadow-2xl`}>
+    <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden bg-gradient-to-br ${colorScheme.bg} p-8 md:p-12 flex flex-col justify-center shadow-2xl relative`}>
       <div className="space-y-4">
         <div>
           <h2 className={`text-2xl md:text-4xl font-bold ${colorScheme.text} leading-tight`}>{slide.title}</h2>
@@ -91,14 +99,40 @@ function SlideDisplay({ slide, index }: { slide: Slide; index: number }) {
   );
 }
 
+// ─── Idea Card ───
+function IdeaCard({ idea, index, onClick, disabled }: {
+  idea: SlideIdea; index: number; onClick: () => void; disabled: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="w-full text-left p-4 rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-md transition-all group disabled:opacity-50"
+    >
+      <div className="flex items-start gap-3">
+        <span className="text-2xl">{idea.icon}</span>
+        <div className="flex-1 min-w-0">
+          <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+            {idea.title}
+          </h4>
+          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{idea.description}</p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+// ─── Main Component ───
 export default function Slides() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [customPrompt, setCustomPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSuggestingIdeas, setIsSuggestingIdeas] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [slides, setSlides] = useState<Slide[]>([]);
+  const [ideas, setIdeas] = useState<SlideIdea[]>([]);
   const [slideSetTitle, setSlideSetTitle] = useState("Project Presentation");
   const [savedSlideSetId, setSavedSlideSetId] = useState<string | null>(null);
 
@@ -144,22 +178,18 @@ export default function Slides() {
       if (project.tipo_projeto) parts.push(`Tipo: ${project.tipo_projeto}`);
     }
 
-    // Fetch objectives
     const { data: objectives } = await secureClient
       .from('project_objectives').select('objetivo').eq('project_id', id).execute();
     if (objectives?.length) parts.push(`Objetivos: ${objectives.map(o => o.objetivo).join('; ')}`);
 
-    // Fetch stages  
     const { data: stages } = await secureClient
       .from('project_stages').select('nome, descricao, inicio, fim_previsto').eq('project_id', id).execute();
     if (stages?.length) parts.push(`Etapas: ${stages.map(s => `${s.nome} (${s.inicio} - ${s.fim_previsto})`).join('; ')}`);
 
-    // Fetch team
     const { data: team } = await secureClient
       .from('project_team_members').select('nome, papel').eq('project_id', id).execute();
     if (team?.length) parts.push(`Equipe: ${team.map(t => `${t.nome} (${t.papel})`).join('; ')}`);
 
-    // Fetch deliverables
     const { data: deliverables } = await secureClient
       .from('project_deliverables').select('name, description').eq('project_id', id).execute();
     if (deliverables?.length) parts.push(`Entregáveis: ${deliverables.map(d => d.name).join('; ')}`);
@@ -167,9 +197,9 @@ export default function Slides() {
     return parts.join('\n');
   }, [id, project]);
 
-  // Generate slides with AI
-  const handleGenerate = useCallback(async (prompt?: string) => {
-    setIsGenerating(true);
+  // Suggest 5 ideas on load
+  const handleSuggestIdeas = useCallback(async () => {
+    setIsSuggestingIdeas(true);
     try {
       const projectContext = await fetchProjectContext();
       if (!projectContext) {
@@ -178,8 +208,52 @@ export default function Slides() {
       }
 
       const { data, error } = await supabase.functions.invoke('generate-slides', {
-        body: { projectContext, customPrompt: prompt || customPrompt },
+        body: { action: 'suggest', projectContext },
       });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      if (data?.ideas?.length) {
+        setIdeas(data.ideas);
+      }
+    } catch (err) {
+      console.error("Error suggesting ideas:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to suggest ideas");
+    } finally {
+      setIsSuggestingIdeas(false);
+    }
+  }, [fetchProjectContext]);
+
+  // Auto-suggest on mount
+  useEffect(() => {
+    if (project && ideas.length === 0 && slides.length === 0) {
+      handleSuggestIdeas();
+    }
+  }, [project]);
+
+  // Generate slides from chosen idea or custom prompt
+  const handleGenerate = useCallback(async (ideaIndex?: number) => {
+    setIsGenerating(true);
+    try {
+      const projectContext = await fetchProjectContext();
+      if (!projectContext) {
+        toast.error("Could not load project context");
+        return;
+      }
+
+      const body: Record<string, unknown> = {
+        action: 'generate',
+        projectContext,
+        customPrompt: customPrompt || undefined,
+      };
+
+      if (ideaIndex !== undefined && ideas.length > 0) {
+        body.ideaIndex = ideaIndex;
+        body.ideas = ideas;
+      }
+
+      const { data, error } = await supabase.functions.invoke('generate-slides', { body });
 
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -187,7 +261,11 @@ export default function Slides() {
       if (data?.slides?.length) {
         setSlides(data.slides);
         setCurrentSlide(0);
-        setSlideSetTitle(project?.nome ? `${project.nome} - Apresentação` : "Project Presentation");
+        setSlideSetTitle(
+          ideaIndex !== undefined && ideas[ideaIndex]
+            ? ideas[ideaIndex].title
+            : project?.nome ? `${project.nome} - Apresentação` : "Project Presentation"
+        );
         toast.success(`${data.slides.length} slides generated!`);
       }
     } catch (err) {
@@ -196,9 +274,9 @@ export default function Slides() {
     } finally {
       setIsGenerating(false);
     }
-  }, [fetchProjectContext, customPrompt, project]);
+  }, [fetchProjectContext, customPrompt, project, ideas]);
 
-  // Save slides to database
+  // Save slides
   const handleSave = useCallback(async () => {
     if (!slides.length || !id) return;
     setIsSaving(true);
@@ -245,11 +323,7 @@ export default function Slides() {
     const h = 210;
 
     const gradientColors: [number, number, number][] = [
-      [79, 70, 229],   // indigo
-      [51, 65, 85],    // slate
-      [5, 150, 105],   // emerald
-      [249, 115, 22],  // orange
-      [2, 132, 199],   // sky
+      [79, 70, 229], [51, 65, 85], [5, 150, 105], [249, 115, 22], [2, 132, 199],
     ];
 
     slides.forEach((slide, i) => {
@@ -258,30 +332,24 @@ export default function Slides() {
       pdf.setFillColor(r, g, b);
       pdf.rect(0, 0, w, h, 'F');
 
-      // Slide number
       pdf.setFontSize(10);
       pdf.setTextColor(255, 255, 255);
       pdf.text(`${i + 1} / ${slides.length}`, w - 15, h - 8);
 
-      // Title
       pdf.setFontSize(28);
       pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(255, 255, 255);
       const titleLines = pdf.splitTextToSize(slide.title, w - 60);
       pdf.text(titleLines, 30, 50);
 
-      // Subtitle
       let yPos = 50 + titleLines.length * 12;
       if (slide.subtitle) {
         pdf.setFontSize(16);
         pdf.setFont('helvetica', 'normal');
-        pdf.setTextColor(255, 255, 255);
         const subLines = pdf.splitTextToSize(slide.subtitle, w - 60);
         pdf.text(subLines, 30, yPos + 5);
         yPos += subLines.length * 8 + 10;
       }
 
-      // Bullets
       if (slide.bullets?.length) {
         pdf.setFontSize(13);
         pdf.setFont('helvetica', 'normal');
@@ -299,6 +367,7 @@ export default function Slides() {
     toast.success("PDF exported!");
   }, [slides, slideSetTitle]);
 
+  // Keyboard nav
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'ArrowRight' && currentSlide < slides.length - 1) setCurrentSlide(c => c + 1);
     if (e.key === 'ArrowLeft' && currentSlide > 0) setCurrentSlide(c => c - 1);
@@ -308,6 +377,21 @@ export default function Slides() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
+
+  // Handle audio transcription
+  const handleTranscription = useCallback((text: string) => {
+    setCustomPrompt(prev => prev ? `${prev}\n${text}` : text);
+  }, []);
+
+  // Handle textarea key
+  const handleTextareaKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey && customPrompt.trim()) {
+      e.preventDefault();
+      handleGenerate();
+    }
+  };
+
+  const showIdeas = ideas.length > 0 && slides.length === 0;
 
   return (
     <div className="min-h-full bg-muted/30 w-full">
@@ -326,7 +410,7 @@ export default function Slides() {
             <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
               <Presentation className="h-5 w-5" />
               Slides
-              <Badge variant="secondary" className="text-[9px] px-1.5 py-0">Beta</Badge>
+              <Badge className="text-[9px] px-1.5 py-0 bg-primary text-primary-foreground animate-pulse">Beta</Badge>
             </h1>
           </div>
           <div className="flex items-center gap-2">
@@ -345,41 +429,44 @@ export default function Slides() {
         </div>
 
         <div className="flex flex-col lg:flex-row gap-4">
-          {/* Left sidebar - Thumbnails & controls */}
-          <div className="w-full lg:w-64 space-y-4 flex-shrink-0">
-            {/* Generate controls */}
+          {/* Left sidebar */}
+          <div className="w-full lg:w-72 space-y-4 flex-shrink-0">
+            {/* Custom prompt input */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-3">
               <h3 className="font-semibold text-sm flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
-                Generate with AI
+                Create with AI
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                AI will read the project and create 5 slides automatically.
+                Describe what kind of presentation you want, or choose from the suggestions below.
               </p>
-              <Button 
-                className="w-full gap-2 text-sm" size="sm"
-                onClick={() => handleGenerate()}
-                disabled={isGenerating}
-              >
-                {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                {isGenerating ? "Generating..." : "Auto Generate"}
-              </Button>
-
-              <div className="flex gap-1.5">
-                <Input
+              <div className="space-y-2">
+                <Textarea
                   value={customPrompt}
                   onChange={(e) => setCustomPrompt(e.target.value)}
-                  placeholder="Custom instructions..."
-                  className="text-xs h-8"
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleGenerate(); }}
+                  placeholder="Ex: Crie uma apresentação focada nos resultados financeiros e ROI do projeto..."
+                  className="text-xs min-h-[80px] resize-none"
+                  onKeyDown={handleTextareaKeyDown}
+                  rows={3}
                 />
-                <Button size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => handleGenerate()} disabled={isGenerating || !customPrompt.trim()}>
-                  <Send className="h-3.5 w-3.5" />
-                </Button>
+                <div className="flex gap-1.5">
+                  <Button
+                    className="flex-1 gap-2 text-xs" size="sm"
+                    onClick={() => handleGenerate()}
+                    disabled={isGenerating || !customPrompt.trim()}
+                  >
+                    {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                    {isGenerating ? "Generating..." : "Generate"}
+                  </Button>
+                  <AudioRecorder
+                    onTranscription={handleTranscription}
+                    disabled={isGenerating}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Thumbnails */}
+            {/* Slide thumbnails */}
             {slides.length > 0 && (
               <div className="rounded-xl border border-border bg-card p-3 space-y-2">
                 <h4 className="text-xs font-semibold text-muted-foreground">Slides ({slides.length})</h4>
@@ -387,9 +474,7 @@ export default function Slides() {
                   <div className="space-y-2 pr-2">
                     {slides.map((slide, i) => (
                       <SlidePreview
-                        key={i}
-                        slide={slide}
-                        index={i}
+                        key={i} slide={slide} index={i}
                         isActive={i === currentSlide}
                         onClick={() => setCurrentSlide(i)}
                       />
@@ -418,15 +503,77 @@ export default function Slides() {
             )}
           </div>
 
-          {/* Main slide area */}
+          {/* Main area */}
           <div className="flex-1 min-w-0">
-            {slides.length > 0 ? (
+            {/* Show ideas when no slides yet */}
+            {showIdeas && (
               <div className="space-y-4">
-                {/* Slide display */}
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="h-5 w-5 text-primary" />
+                  <h3 className="text-lg font-semibold text-foreground">Choose a presentation style</h3>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Select one of the AI-generated ideas below, or write your own instructions on the left.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {ideas.map((idea, i) => (
+                    <IdeaCard
+                      key={i} idea={idea} index={i}
+                      onClick={() => handleGenerate(i)}
+                      disabled={isGenerating}
+                    />
+                  ))}
+                </div>
+                {isGenerating && (
+                  <div className="flex items-center justify-center gap-2 py-8">
+                    <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                    <span className="text-sm text-muted-foreground">Generating your slides...</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Loading ideas */}
+            {isSuggestingIdeas && ideas.length === 0 && slides.length === 0 && (
+              <div className="flex-1 flex items-center justify-center min-h-[400px] rounded-xl border-2 border-dashed border-border bg-card/50">
+                <div className="text-center space-y-4 px-8">
+                  <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
+                  <div>
+                    <h3 className="text-lg font-semibold">Analyzing your project...</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      AI is reading the project data to suggest presentation ideas.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Empty state (no ideas, no slides, not loading) */}
+            {!isSuggestingIdeas && ideas.length === 0 && slides.length === 0 && (
+              <div className="flex-1 flex items-center justify-center min-h-[400px] rounded-xl border-2 border-dashed border-border bg-card/50">
+                <div className="text-center space-y-4 px-8">
+                  <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
+                    <Presentation className="h-8 w-8 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold">Create your presentation</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Click below to get AI suggestions or type custom instructions on the left.
+                    </p>
+                  </div>
+                  <Button className="gap-2" onClick={handleSuggestIdeas} disabled={isSuggestingIdeas}>
+                    {isSuggestingIdeas ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
+                    Get Suggestions
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Slide viewer */}
+            {slides.length > 0 && (
+              <div className="space-y-4">
                 <div className="relative">
                   <SlideDisplay slide={slides[currentSlide]} index={currentSlide} />
-
-                  {/* Navigation overlay */}
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-background/80 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg border border-border">
                     <Button variant="ghost" size="icon" className="h-7 w-7" disabled={currentSlide === 0}
                       onClick={() => setCurrentSlide(c => c - 1)}>
@@ -442,31 +589,12 @@ export default function Slides() {
                   </div>
                 </div>
 
-                {/* Notes section */}
                 {slides[currentSlide]?.notes && (
                   <div className="rounded-xl border border-border bg-card p-4">
                     <h4 className="text-xs font-semibold text-muted-foreground mb-1">Speaker Notes</h4>
                     <p className="text-sm text-foreground">{slides[currentSlide].notes}</p>
                   </div>
                 )}
-              </div>
-            ) : (
-              <div className="flex-1 flex items-center justify-center min-h-[400px] rounded-xl border-2 border-dashed border-border bg-card/50">
-                <div className="text-center space-y-4 px-8">
-                  <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
-                    <Presentation className="h-8 w-8 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold">Create your presentation</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Click "Auto Generate" to let AI create slides from your project data, or type custom instructions.
-                    </p>
-                  </div>
-                  <Button className="gap-2" onClick={() => handleGenerate()} disabled={isGenerating}>
-                    {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                    {isGenerating ? "Generating..." : "Generate Slides"}
-                  </Button>
-                </div>
               </div>
             )}
           </div>
