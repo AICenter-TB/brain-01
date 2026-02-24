@@ -95,8 +95,9 @@ IMAGENS (IMPORTANTE):
 - Para 2 a 3 slides do meio, adicione "image_prompt" com uma descrição em INGLÊS para gerar uma imagem.
 - Alterne image_position entre "left" e "right" nos slides com imagem.
 - NÃO coloque imagem no slide de capa nem no de encerramento.
-- O image_prompt deve descrever uma imagem profissional, limpa, com fundo transparente ou ${designCategory === 'minimalist_mono' ? 'branco' : 'escuro'}.
-- Exemplos: "Isometric 3D data dashboard with charts, clean style, transparent background", "Abstract network nodes connected by glowing lines, minimal style"
+- O image_prompt deve descrever uma imagem profissional, limpa, com fundo SÓLIDO (NUNCA transparente). Use fundo ${designCategory === 'minimalist_mono' || designCategory === 'brutalist_bold' ? 'branco ou cinza claro' : designCategory === 'pastel_dream' ? 'rosa claro ou lavanda suave' : 'escuro (#1a1a2e ou similar)'}.
+- IMPORTANTE: NUNCA peça "transparent background" ou "PNG with transparency". Sempre especifique uma cor de fundo sólida.
+- Exemplos: "Isometric 3D data dashboard with charts, clean style, solid dark background #1a1a2e", "Abstract network nodes connected by glowing lines, minimal style, solid navy background"
 
 - Responda APENAS com JSON válido no formato: { "slides": [...] }
 - Todos os textos em Português do Brasil (exceto image_prompt que deve ser em inglês)`;

@@ -464,11 +464,11 @@ function SlideDisplay({ slide, index, isLoadingImage, category }: {
 
   const imageElement = showImage ? (
     <div className={`w-[40%] flex-shrink-0 flex items-center justify-center p-6 md:p-10`}>
-      <div className={styles.imageBorder}>
+      <div className={`${styles.imageBorder} overflow-hidden`}>
         <img
           src={slide.image_url}
           alt={slide.title}
-          className="w-full h-auto max-h-[280px] object-contain rounded-lg"
+          className="w-full h-auto max-h-[280px] object-cover rounded-lg bg-black/40"
         />
       </div>
     </div>
