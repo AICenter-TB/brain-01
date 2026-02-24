@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,16 +11,18 @@ import { DocumentUpload } from "@/components/DocumentUpload";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { ProjectChat } from "@/components/pm-dashboard/ProjectChat";
+import { AgentProjectChat } from "@/components/AgentProjectChat";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { secureClient } from "@/lib/secureClient";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Calendar, Users, Target, Brain, Kanban as KanbanIcon,
   MessageSquare, Upload, AlertCircle, ChevronDown, Plus,
-  FileText, Layers, Clock, Play, Eye
+  FileText, Layers, Clock, Play, Eye, CheckCircle2, Loader2,
+  RotateCcw
 } from "lucide-react";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 
@@ -54,29 +56,35 @@ function CircularProgress({ value, size = 80, color = 'hsl(var(--primary))', lab
 
 // ─── DeliverableCard ───
 function DeliverableCard({
-  deliverable, index, teamMembers, projectId, agentDocs, projectActions
+  deliverable, index, teamMembers, projectId, agentDocs, onRunTask, onUpdateTaskStatus, updatingTaskId
 }: {
   deliverable: ProjectDeliverable; index: number; teamMembers: any[];
-  projectId: string; agentDocs: any[]; projectActions: any[];
+  projectId: string; agentDocs: any[];
+  onRunTask: (task: ProjectTask) => void;
+  onUpdateTaskStatus: (taskId: string, status: string) => void;
+  updatingTaskId: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
   const tasks = deliverable.project_tasks || [];
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(t => t.status === 'completed').length;
+  const inProgressTasks = tasks.filter(t => t.status === 'in_progress').length;
+  const validatingTasks = tasks.filter(t => t.status === 'validating').length;
   const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
   
-  // Get assignees from team
   const assigneeIds = [...new Set(tasks.map(t => t.assignee_id).filter(Boolean))];
   const assignees = assigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
 
-  // Filter agent docs for tasks in this deliverable
-  // For now show all docs related to this project since we don't have deliverable-level linking
-  const deliverableTaskIds = tasks.map(t => t.id);
+  const deliverableStatus = totalTasks === 0 ? 'empty' :
+    completedTasks === totalTasks ? 'completed' :
+    (inProgressTasks > 0 || validatingTasks > 0 || completedTasks > 0) ? 'in_progress' : 'pending';
+
+  const statusIcon = deliverableStatus === 'completed' ? <CheckCircle2 className="h-4 w-4 text-green-500" /> :
+    deliverableStatus === 'in_progress' ? <Loader2 className="h-4 w-4 text-blue-500 animate-spin" /> : null;
 
   return (
     <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden" style={{ borderLeftWidth: 4, borderLeftColor: color }}>
-      {/* Header */}
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -92,6 +100,7 @@ function DeliverableCard({
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="font-semibold text-foreground">{deliverable.name}</h4>
                 <Badge variant="secondary" className="text-xs">{totalTasks} tasks</Badge>
+                {statusIcon}
               </div>
             </div>
           </div>
@@ -99,7 +108,7 @@ function DeliverableCard({
             <div className="text-right text-sm">
               <span className="font-semibold">{progress}%</span>
               <span className="text-muted-foreground ml-1 text-xs">complete</span>
-              <p className="text-[11px] text-muted-foreground">{completedTasks}/{totalTasks} deliverable completed</p>
+              <p className="text-[11px] text-muted-foreground">{completedTasks}/{totalTasks} tasks completed</p>
             </div>
             <div className="w-16">
               <Progress value={progress} className="h-2" />
@@ -115,7 +124,6 @@ function DeliverableCard({
           <p className="text-sm text-muted-foreground mt-2 ml-[52px]">{deliverable.description}</p>
         )}
 
-        {/* Team avatars */}
         {assignees.length > 0 && (
           <div className="flex items-center gap-1 mt-3 ml-[52px]">
             {assignees.slice(0, 5).map((m: any, i: number) => (
@@ -129,7 +137,6 @@ function DeliverableCard({
           </div>
         )}
 
-        {/* Upload Document button always visible */}
         <div className="mt-3 ml-[52px]">
           <Button variant="outline" className="w-full gap-2 text-sm" size="sm">
             <Upload className="h-4 w-4" /> Upload Document
@@ -137,17 +144,17 @@ function DeliverableCard({
         </div>
       </div>
 
-      {/* Expanded: Documents + Agent Tasks */}
       {expanded && (
         <div className="border-t border-border px-5 py-4 bg-muted/20 space-y-4">
           <h5 className="font-semibold text-sm">Documents</h5>
 
-          {/* Tasks / Agents inside deliverable */}
           {tasks.length > 0 ? (
             <div className="space-y-3">
               {tasks.map((task) => (
                 <TaskAgentCard key={task.id} task={task} projectId={projectId}
-                  agentDocs={agentDocs} teamMembers={teamMembers} />
+                  agentDocs={agentDocs} teamMembers={teamMembers}
+                  onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
+                  isUpdating={updatingTaskId === task.id} />
               ))}
             </div>
           ) : (
@@ -164,22 +171,37 @@ function DeliverableCard({
 }
 
 // ─── Task/Agent Card inside Deliverable ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
+  onRunTask: (task: ProjectTask) => void;
+  onUpdateStatus: (taskId: string, status: string) => void;
+  isUpdating: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  // Find agent docs that may relate to this task (by template_agent_id matching)
   const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
+  const hasDocuments = relatedDocs.length > 0;
   
-  const statusColor = task.status === 'completed' ? 'bg-green-100 text-green-700' :
-    task.status === 'in_progress' ? 'bg-blue-100 text-blue-700' : 'bg-muted text-muted-foreground';
+  const statusConfig: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
+    completed: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-400', icon: <CheckCircle2 className="h-3 w-3" /> },
+    in_progress: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-400', icon: <Loader2 className="h-3 w-3 animate-spin" /> },
+    pending: { bg: 'bg-muted', text: 'text-muted-foreground', icon: <Clock className="h-3 w-3" /> },
+    validating: { bg: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-700 dark:text-amber-400', icon: <Eye className="h-3 w-3" /> },
+  };
+  const currentStatus = statusConfig[task.status] || statusConfig.pending;
 
   return (
-    <div className="rounded-lg border border-border bg-card overflow-hidden">
+    <div className={`rounded-lg border overflow-hidden transition-all ${
+      task.status === 'completed' ? 'border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/20' : 'border-border bg-card'
+    }`}>
       <div className="p-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <Brain className="h-4 w-4 text-primary" />
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+            task.status === 'completed' ? 'bg-green-100 dark:bg-green-900/40' : 'bg-primary/10'
+          }`}>
+            {task.status === 'completed' ? 
+              <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" /> :
+              <Brain className="h-4 w-4 text-primary" />
+            }
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -189,14 +211,46 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers }: {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Badge className={`text-[10px] ${statusColor} border-0`}>
+          <Badge className={`text-[10px] ${currentStatus.bg} ${currentStatus.text} border-0 gap-1`}>
+            {currentStatus.icon}
             {task.status || 'pending'}
           </Badge>
-          {task.status !== 'completed' && (
-            <Button size="sm" variant="default" className="h-7 text-xs gap-1.5">
-              <Play className="h-3 w-3" /> Run Task
+
+          {/* Action buttons based on status */}
+          {task.status === 'pending' && (
+            <Button size="sm" variant="default" className="h-7 text-xs gap-1.5"
+              onClick={() => onRunTask(task)} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+              Run Task
             </Button>
           )}
+          {task.status === 'in_progress' && (
+            <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-600 dark:text-amber-400 dark:hover:bg-amber-950/30"
+              onClick={() => onUpdateStatus(task.id, 'validating')} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+              Validate
+            </Button>
+          )}
+          {task.status === 'validating' && (
+            <div className="flex items-center gap-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
+                onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
+                {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                Approve
+              </Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+                onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
+                <RotateCcw className="h-3 w-3" /> Redo
+              </Button>
+            </div>
+          )}
+          {task.status === 'completed' && hasDocuments && (
+            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+              onClick={() => setExpanded(!expanded)}>
+              <FileText className="h-3 w-3" /> {relatedDocs.length} doc{relatedDocs.length > 1 ? 's' : ''}
+            </Button>
+          )}
+
           <button onClick={() => setExpanded(!expanded)}
             className="p-1 rounded hover:bg-muted">
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
@@ -208,10 +262,9 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers }: {
         <p className="text-xs text-muted-foreground px-3 pb-2 ml-10">{task.description}</p>
       )}
 
-      {/* Expanded: show generated documents */}
-      {expanded && relatedDocs.length > 0 && (
+      {expanded && (
         <div className="border-t border-border px-3 py-2 space-y-1.5 bg-muted/30">
-          {relatedDocs.map((doc: any) => (
+          {relatedDocs.length > 0 ? relatedDocs.map((doc: any) => (
             <div key={doc.id} className="flex items-center justify-between text-xs p-2 rounded bg-background border border-border">
               <div className="flex items-center gap-2">
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
@@ -222,7 +275,9 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers }: {
                 <span className="text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</span>
               </div>
             </div>
-          ))}
+          )) : (
+            <p className="text-xs text-muted-foreground text-center py-2">No documents generated yet. Run the task to generate.</p>
+          )}
         </div>
       )}
     </div>
@@ -236,9 +291,11 @@ export default function ProjectDetails() {
   const { project, isLoading, error, refetch } = useProjectDetails(id!);
   const { isReadOnly } = useProjectOwnership(id);
   const [showPMPOModal, setShowPMPOModal] = useState(false);
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
+  const [activeAgentChat, setActiveAgentChat] = useState<{ agent: any; task: ProjectTask } | null>(null);
 
   // Fetch agent documents for this project
-  const { data: agentDocs = [] } = useQuery({
+  const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
     queryKey: ['project-agent-docs', id],
     queryFn: async () => {
       const { data } = await secureClient
@@ -251,6 +308,67 @@ export default function ProjectDetails() {
     },
     enabled: !!id,
   });
+
+  // ─── Update task status ───
+  const handleUpdateTaskStatus = useCallback(async (taskId: string, newStatus: string) => {
+    setUpdatingTaskId(taskId);
+    try {
+      const { error } = await secureClient
+        .from('project_tasks')
+        .eq('id', taskId)
+        .update({ status: newStatus });
+
+      if (error) throw error;
+
+      toast.success(`Task status updated to ${newStatus}`);
+      refetch();
+      refetchDocs();
+    } catch (err) {
+      console.error('Error updating task status:', err);
+      toast.error('Failed to update task status');
+    } finally {
+      setUpdatingTaskId(null);
+    }
+  }, [refetch, refetchDocs]);
+
+  // ─── Run task: find agent and open chat ───
+  const handleRunTask = useCallback(async (task: ProjectTask) => {
+    if (!task.template_agent_id) {
+      toast.error('This task has no agent assigned. Cannot run.');
+      return;
+    }
+
+    setUpdatingTaskId(task.id);
+    try {
+      // Fetch agent data
+      const { data: agentData, error: agentError } = await secureClient
+        .from('agents')
+        .select('id, name, description, category, icon, color, icone_url')
+        .eq('id', task.template_agent_id)
+        .maybeSingle()
+        .execute();
+
+      if (agentError || !agentData) {
+        toast.error('Agent not found for this task');
+        return;
+      }
+
+      // Update task status to in_progress
+      await secureClient
+        .from('project_tasks')
+        .eq('id', task.id)
+        .update({ status: 'in_progress' });
+
+      // Open agent chat
+      setActiveAgentChat({ agent: agentData, task });
+      refetch();
+    } catch (err) {
+      console.error('Error running task:', err);
+      toast.error('Failed to start task');
+    } finally {
+      setUpdatingTaskId(null);
+    }
+  }, [refetch]);
 
   useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);
@@ -279,7 +397,6 @@ export default function ProjectDetails() {
 
   // ─── Computed ───
   const allMethodologies = project.methodologies || [];
-  const methodology = allMethodologies[0]?.methodologies;
   const deliverables = project.deliverables || [];
   const allTasks = deliverables.flatMap(d => d.project_tasks || []);
   const allPlusTasks = allTasks.filter(t => t.is_plus);
@@ -304,7 +421,6 @@ export default function ProjectDetails() {
   const cronoStart = allStageDates.length > 0 ? new Date(Math.min(...allStageDates.map(d => d.getTime()))) : new Date();
   const cronoEnd = allStageDates.length > 0 ? new Date(Math.max(...allStageDates.map(d => d.getTime()))) : new Date();
   
-  // Generate month labels
   const months: { label: string; start: Date; end: Date }[] = [];
   if (allStageDates.length > 0) {
     const cur = new Date(cronoStart.getFullYear(), cronoStart.getMonth(), 1);
@@ -326,6 +442,24 @@ export default function ProjectDetails() {
       <SelectPMPOModal open={showPMPOModal} onClose={() => { setShowPMPOModal(false); refetch(); }}
         projectId={id!} currentPMPO={project?.pm_po_id} />
 
+      {/* Agent Chat Dialog */}
+      {activeAgentChat && (
+        <AgentProjectChat
+          agent={activeAgentChat.agent}
+          projectId={id!}
+          isOpen={!!activeAgentChat}
+          onClose={() => {
+            setActiveAgentChat(null);
+            refetch();
+            refetchDocs();
+          }}
+          onNewResult={() => {
+            refetch();
+            refetchDocs();
+          }}
+        />
+      )}
+
       <main className="w-full max-w-7xl mx-auto px-4 py-6 space-y-4">
         <PageBreadcrumb items={[{ label: "Projects", href: "/projects" }, { label: project.nome }]} />
 
@@ -335,6 +469,12 @@ export default function ProjectDetails() {
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-foreground">{project.nome}</h1>
               <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px]">{project.status}</Badge>
+              {overallProgress > 0 && (
+                <div className="flex items-center gap-2">
+                  <Progress value={overallProgress} className="h-2 w-24" />
+                  <span className="text-xs font-medium text-muted-foreground">{overallProgress}%</span>
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-1.5">
               <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
@@ -358,10 +498,9 @@ export default function ProjectDetails() {
         {/* ─── METHODOLOGY & PROGRESS ─── */}
         {allMethodologies.length > 0 ? (
           <div className="space-y-4">
-            {allMethodologies.map((pm, pmIdx) => {
+            {allMethodologies.map((pm) => {
               const meth = pm.methodologies;
               if (!meth) return null;
-              // Get deliverables for this methodology
               const methDeliverables = deliverables.filter(d => d.methodology_id === meth.id);
               const methTasks = methDeliverables.flatMap(d => d.project_tasks || []);
               const methCompletedTasks = methTasks.filter(t => t.status === 'completed');
@@ -371,6 +510,7 @@ export default function ProjectDetails() {
                 const t = d.project_tasks || [];
                 return t.length > 0 && t.every(x => x.status === 'completed');
               });
+              const methProgress = methTasks.length > 0 ? Math.round((methCompletedTasks.length / methTasks.length) * 100) : 0;
 
               return (
                 <div key={pm.id} className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -390,7 +530,13 @@ export default function ProjectDetails() {
                   </div>
 
                   <div className="rounded-xl border border-border bg-card p-4">
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">Delivery Project:</p>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Delivery Project:</p>
+                      <div className="flex items-center gap-2">
+                        <Progress value={methProgress} className="h-2 w-20" />
+                        <span className="text-xs font-bold">{methProgress}%</span>
+                      </div>
+                    </div>
                     <div className="grid grid-cols-3 gap-3">
                       <div className="text-center">
                         <p className="text-sm font-bold">{methCompletedTasks.length}/{methTasks.length}</p>
@@ -435,7 +581,6 @@ export default function ProjectDetails() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-5 pb-5">
-                  {/* Circular progress per deliverable */}
                   {deliverables.length > 0 ? (
                     <div className="space-y-6">
                       <div className="flex items-start gap-6 flex-wrap">
@@ -449,7 +594,6 @@ export default function ProjectDetails() {
                           );
                         })}
 
-                        {/* Stats side */}
                         <div className="flex-1 min-w-[180px] space-y-1 text-sm pt-2">
                           <p><span className="font-bold text-lg">{completedTasks.length}/{allTasks.length}</span> <span className="text-muted-foreground">Tasks Completed</span></p>
                           <p><span className="font-bold text-lg">{completedPlusTasks.length}/{allPlusTasks.length}</span> <span className="text-muted-foreground">Tasks Plus Completed</span></p>
@@ -477,7 +621,10 @@ export default function ProjectDetails() {
                                     <span className="text-xs text-muted-foreground">
                                       {maxEnd ? maxEnd.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'No date'}
                                     </span>
-                                    <Badge variant="outline" className="text-[10px] ml-auto">{pct}%</Badge>
+                                    <div className="flex items-center gap-2 ml-auto">
+                                      <Progress value={pct} className="h-1.5 w-16" />
+                                      <Badge variant="outline" className="text-[10px]">{pct}%</Badge>
+                                    </div>
                                   </div>
                                 </AccordionTrigger>
                                 <AccordionContent className="pt-2 px-3">
@@ -492,18 +639,23 @@ export default function ProjectDetails() {
                                         </TableRow>
                                       </TableHeader>
                                       <TableBody>
-                                        {t.map(task => (
-                                          <TableRow key={task.id}>
-                                            <TableCell className="text-xs font-medium">{task.name}</TableCell>
-                                            <TableCell className="text-xs">{task.start_date ? new Date(task.start_date).toLocaleDateString() : '-'}</TableCell>
-                                            <TableCell className="text-xs">{task.end_date ? new Date(task.end_date).toLocaleDateString() : '-'}</TableCell>
-                                            <TableCell>
-                                              <Badge variant="outline" className={`text-[10px] ${task.status === 'completed' ? 'bg-green-50 text-green-700' : ''}`}>
-                                                {task.status || 'pending'}
-                                              </Badge>
-                                            </TableCell>
-                                          </TableRow>
-                                        ))}
+                                        {t.map(task => {
+                                          const taskStatusColor = task.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
+                                            task.status === 'in_progress' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' :
+                                            task.status === 'validating' ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' : '';
+                                          return (
+                                            <TableRow key={task.id}>
+                                              <TableCell className="text-xs font-medium">{task.name}</TableCell>
+                                              <TableCell className="text-xs">{task.start_date ? new Date(task.start_date).toLocaleDateString() : '-'}</TableCell>
+                                              <TableCell className="text-xs">{task.end_date ? new Date(task.end_date).toLocaleDateString() : '-'}</TableCell>
+                                              <TableCell>
+                                                <Badge variant="outline" className={`text-[10px] ${taskStatusColor}`}>
+                                                  {task.status || 'pending'}
+                                                </Badge>
+                                              </TableCell>
+                                            </TableRow>
+                                          );
+                                        })}
                                       </TableBody>
                                     </Table>
                                   ) : (
@@ -515,7 +667,6 @@ export default function ProjectDetails() {
                           );
                         })}
 
-                        {/* Project completion date */}
                         {deliveryDate && (
                           <p className="text-xs text-muted-foreground mt-2">
                             Project completion date: {deliveryDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
@@ -544,7 +695,6 @@ export default function ProjectDetails() {
                     <div className="space-y-3">
                       <h4 className="text-sm font-semibold text-center">Strategy Cronograma</h4>
                       
-                      {/* Month headers */}
                       {months.length > 0 && (
                         <div className="flex ml-32">
                           {months.map((m, i) => {
@@ -559,7 +709,6 @@ export default function ProjectDetails() {
                         </div>
                       )}
 
-                      {/* Stage bars */}
                       <div className="space-y-2">
                         {project.stages.map((stage, idx) => {
                           const sStart = new Date(stage.inicio);
@@ -570,7 +719,6 @@ export default function ProjectDetails() {
                             <div key={stage.id} className="flex items-center gap-3">
                               <span className="text-[11px] w-32 truncate text-muted-foreground flex-shrink-0">{stage.nome}</span>
                               <div className="flex-1 h-7 bg-muted/40 rounded relative border border-border/30">
-                                {/* Month grid lines */}
                                 {months.map((m, mi) => {
                                   const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
                                   return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
@@ -585,7 +733,6 @@ export default function ProjectDetails() {
                         })}
                       </div>
 
-                      {/* Legend */}
                       <div className="flex items-center gap-4 mt-3 flex-wrap">
                         <span className="text-[10px] text-muted-foreground font-medium">Stages project:</span>
                         {project.stages.map((s, i) => (
@@ -638,7 +785,10 @@ export default function ProjectDetails() {
                   {deliverables.map((d, i) => (
                     <DeliverableCard key={d.id} deliverable={d} index={i}
                       teamMembers={project.team_members} projectId={id!}
-                      agentDocs={agentDocs} projectActions={[]} />
+                      agentDocs={agentDocs}
+                      onRunTask={handleRunTask}
+                      onUpdateTaskStatus={handleUpdateTaskStatus}
+                      updatingTaskId={updatingTaskId} />
                   ))}
                 </div>
               ) : (
@@ -710,12 +860,20 @@ export default function ProjectDetails() {
                   <div>
                     <p className="text-[11px] text-muted-foreground">Deliverables</p>
                     <div className="space-y-1 mt-1">
-                      {deliverables.map((d, i) => (
-                        <div key={d.id} className="flex items-center gap-1.5">
-                          <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: getColor(i, d.color) }} />
-                          <span className="text-xs">{d.name}</span>
-                        </div>
-                      ))}
+                      {deliverables.map((d, i) => {
+                        const t = d.project_tasks || [];
+                        const comp = t.filter(x => x.status === 'completed').length;
+                        const pct = t.length > 0 ? Math.round((comp / t.length) * 100) : 0;
+                        return (
+                          <div key={d.id} className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: getColor(i, d.color) }} />
+                              <span className="text-xs">{d.name}</span>
+                            </div>
+                            <span className="text-[10px] text-muted-foreground">{pct}%</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -725,7 +883,12 @@ export default function ProjectDetails() {
                       <p className="text-[11px] text-muted-foreground">Tasks select</p>
                       <div className="space-y-0.5 mt-1">
                         {allTasks.filter(t => !t.is_plus).slice(0, 5).map(t => (
-                          <p key={t.id} className="text-xs">• {t.name}</p>
+                          <div key={t.id} className="flex items-center justify-between">
+                            <p className="text-xs">• {t.name}</p>
+                            <Badge variant="outline" className={`text-[9px] ${
+                              t.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' : ''
+                            }`}>{t.status || 'pending'}</Badge>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -734,7 +897,12 @@ export default function ProjectDetails() {
                         <p className="text-[11px] text-muted-foreground">Tasks Plus</p>
                         <div className="space-y-0.5 mt-1">
                           {allPlusTasks.slice(0, 5).map(t => (
-                            <p key={t.id} className="text-xs">• {t.name}</p>
+                            <div key={t.id} className="flex items-center justify-between">
+                              <p className="text-xs">• {t.name}</p>
+                              <Badge variant="outline" className={`text-[9px] ${
+                                t.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' : ''
+                              }`}>{t.status || 'pending'}</Badge>
+                            </div>
                           ))}
                         </div>
                       </div>
