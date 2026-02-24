@@ -1603,6 +1603,54 @@ export type Database = {
           },
         ]
       }
+      project_slides: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          custom_prompt: string | null
+          id: string
+          project_id: string
+          slides: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          custom_prompt?: string | null
+          id?: string
+          project_id: string
+          slides?: Json
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          custom_prompt?: string | null
+          id?: string
+          project_id?: string
+          slides?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_slides_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "project_slides_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_stages: {
         Row: {
           agentes_ia: string[] | null

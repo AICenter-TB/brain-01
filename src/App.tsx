@@ -25,6 +25,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import Kanban from "@/pages/Kanban";
 import MindMap from "@/pages/MindMap";
 import Messages from "@/pages/Messages";
+import Slides from "@/pages/Slides";
 import FillingGuide from "@/pages/FillingGuide";
 import PMDashboard from "@/pages/PMDashboard";
 import MarketingDashboard from "@/pages/MarketingDashboard";
@@ -73,6 +74,7 @@ const App: React.FC = () => {
                 <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MainLayout><MindMap /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects/:id/kanban" element={<ProtectedRoute><MainLayout><Kanban /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects/:id/messages" element={<ProtectedRoute><MainLayout><Messages /></MainLayout></ProtectedRoute>} />
+                <Route path="/projects/:id/slides" element={<ProtectedRoute><MainLayout><Slides /></MainLayout></ProtectedRoute>} />
                 <Route path="/projects/:id/setup" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
                 <Route path="/documents/:id" element={<ProtectedRoute><MainLayout><DocumentView /></MainLayout></ProtectedRoute>} />
                 <Route path="/filling-guide" element={<ProtectedRoute><MainLayout><FillingGuide /></MainLayout></ProtectedRoute>} />
