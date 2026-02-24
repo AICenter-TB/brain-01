@@ -903,16 +903,16 @@ export default function Slides() {
                     isLoadingImage={loadingImageIndices.has(currentSlide)}
                     category={selectedCategory}
                   />
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-background/80 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg border border-border">
-                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={currentSlide === 0}
-                      onClick={() => setCurrentSlide(c => c - 1)}>
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-background/80 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg border border-border">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 cursor-pointer" disabled={currentSlide === 0}
+                      onClick={(e) => { e.stopPropagation(); setCurrentSlide(c => c - 1); }}>
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <span className="text-xs font-medium min-w-[60px] text-center">
+                    <span className="text-xs font-medium min-w-[60px] text-center select-none">
                       {currentSlide + 1} / {slides.length}
                     </span>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={currentSlide === slides.length - 1}
-                      onClick={() => setCurrentSlide(c => c + 1)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 cursor-pointer" disabled={currentSlide === slides.length - 1}
+                      onClick={(e) => { e.stopPropagation(); setCurrentSlide(c => c + 1); }}>
                       <ChevronRight className="h-4 w-4" />
                     </Button>
                   </div>
