@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { AudioRecorder } from "@/components/AudioRecorder";
-import { secureClient } from "@/lib/secureClient";
+import { secureClient, entityApi } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -803,16 +803,12 @@ export default function Slides() {
         if (result?.data?.[0]?.id) setSavedSlideSetId(result.data[0].id);
       }
 
-      // Exportar PDF e enviar ao SharePoint
+      // Exportar PDF e enviar ao SharePoint via entityApi (auth segura)
       try {
-        // Gerar o PDF em memória (mesmo lógica do export) e enviar via edge function
-        await supabase.functions.invoke('generate-agent-pdf', {
-          body: {
-            action: 'sync_slides_sharepoint',
-            project_id: id,
-            title: slideSetTitle,
-            slides: slides.map(s => ({ title: s.title, subtitle: s.subtitle, bullets: s.bullets, notes: s.notes })),
-          },
+        await entityApi.call('generate-agent-pdf', 'sync_slides_sharepoint', {
+          project_id: id,
+          title: slideSetTitle,
+          slides: slides.map(s => ({ title: s.title, subtitle: s.subtitle, bullets: s.bullets, notes: s.notes })),
         });
       } catch (spErr) {
         console.warn('SharePoint slides sync failed (non-critical):', spErr);
