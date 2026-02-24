@@ -485,21 +485,25 @@ function SlideDisplay({ slide, index, isLoadingImage, category }: {
     </div>
   ) : null;
 
+  // Limitar bullets para caber na área disponível (max 5 bullets, dependendo do layout)
+  const maxBullets = showImage || loadingImageElement ? 4 : 5;
+  const visibleBullets = slide.bullets?.slice(0, maxBullets) || [];
+
   const contentElement = (
-    <div className={`flex-1 min-w-0 p-8 md:p-12 flex flex-col justify-center ${showImage || loadingImageElement ? '' : 'max-w-[80%] mx-auto'}`}>
-      <div className="space-y-5">
-        <div>
-          <h2 className={`text-2xl md:text-4xl ${styles.title} leading-tight`}>{slide.title}</h2>
+    <div className={`flex-1 min-w-0 p-8 md:p-12 flex flex-col justify-center overflow-hidden ${showImage || loadingImageElement ? '' : 'max-w-[80%] mx-auto'}`}>
+      <div className="space-y-4 overflow-hidden">
+        <div className="flex-shrink-0">
+          <h2 className={`text-2xl md:text-3xl lg:text-4xl ${styles.title} leading-tight line-clamp-3`}>{slide.title}</h2>
           {slide.subtitle && (
-            <p className={`text-sm md:text-xl ${styles.subtitle} mt-3`}>{slide.subtitle}</p>
+            <p className={`text-sm md:text-lg ${styles.subtitle} mt-2 line-clamp-2`}>{slide.subtitle}</p>
           )}
         </div>
-        {slide.bullets && slide.bullets.length > 0 && (
-          <ul className="space-y-3 mt-6">
-            {slide.bullets.map((bullet, i) => (
+        {visibleBullets.length > 0 && (
+          <ul className="space-y-2.5 mt-4 overflow-hidden">
+            {visibleBullets.map((bullet, i) => (
               <li key={i} className={`flex items-start gap-3 ${styles.bullet}`}>
-                <span className={`w-2 h-2 rounded-full ${styles.bulletDot} mt-2 flex-shrink-0`} />
-                <span className="text-sm md:text-lg leading-relaxed">{bullet}</span>
+                <span className={`w-2 h-2 rounded-full ${styles.bulletDot} mt-1.5 flex-shrink-0`} />
+                <span className="text-sm md:text-base leading-relaxed line-clamp-2">{bullet}</span>
               </li>
             ))}
           </ul>
@@ -510,9 +514,9 @@ function SlideDisplay({ slide, index, isLoadingImage, category }: {
 
   return (
     <div className={`w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl relative ${styles.container}`} style={{ fontFamily: styles.fontFamily }}>
-      <div className="pointer-events-none">{styles.decoration}</div>
+      <div className="pointer-events-none absolute inset-0">{styles.decoration}</div>
       
-      <div className="relative z-10 w-full h-full flex items-stretch pointer-events-none">
+      <div className="relative z-10 w-full h-full flex items-stretch pointer-events-none overflow-hidden">
         {imageOnLeft ? (
           <>{imageElement || loadingImageElement}{contentElement}</>
         ) : imageOnRight ? (
@@ -786,82 +790,22 @@ export default function Slides() {
     }
   }, [fetchProjectContext, customPrompt, project, ideas, generateAllSlideImages, selectedCategory]);
 
-  // Save slides
-  const handleSave = useCallback(async () => {
-    if (!slides.length || !id) return;
-    setIsSaving(true);
-    try {
-      if (savedSlideSetId) {
-        await secureClient
-          .from('project_slides')
-          .eq('id', savedSlideSetId)
-          .update({ title: slideSetTitle, slides: JSON.stringify(slides) });
-      } else {
-        const result = await secureClient
-          .from('project_slides')
-          .insert({ project_id: id, title: slideSetTitle, slides: JSON.stringify(slides) });
-        if (result?.data?.[0]?.id) setSavedSlideSetId(result.data[0].id);
-      }
-
-      // Exportar PDF e enviar ao SharePoint via entityApi (auth segura)
-      try {
-        await entityApi.call('generate-agent-pdf', 'sync_slides_sharepoint', {
-          project_id: id,
-          title: slideSetTitle,
-          slides: slides.map(s => ({ title: s.title, subtitle: s.subtitle, bullets: s.bullets, notes: s.notes })),
-        });
-      } catch (spErr) {
-        console.warn('SharePoint slides sync failed (non-critical):', spErr);
-      }
-
-      toast.success("Slides saved!");
-      refetchSlides();
-    } catch (err) {
-      console.error("Error saving slides:", err);
-      toast.error("Failed to save slides");
-    } finally {
-      setIsSaving(false);
-    }
-  }, [slides, id, savedSlideSetId, slideSetTitle, refetchSlides]);
-
-  // Load existing slide set
-  const handleLoadSlideSet = useCallback((slideSet: SlideSet) => {
-    const parsedSlides = typeof slideSet.slides === 'string' ? JSON.parse(slideSet.slides) : slideSet.slides;
-    setSlides(parsedSlides);
-    setSlideSetTitle(slideSet.title);
-    setSavedSlideSetId(slideSet.id || null);
-    setCurrentSlide(0);
-  }, []);
-
-  // Export PDF
-  const handleExportPDF = useCallback(async () => {
-    if (!slides.length) return;
+  // Gera o PDF dos slides com jsPDF (mesmo formato do export)
+  const generateSlidesPdfBuffer = useCallback((): string => {
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const w = 297;
     const h = 210;
 
     const bgColors: Record<DesignCategory, [number, number, number]> = {
-      neon_tech: [10, 14, 26],
-      corporate_glass: [30, 41, 59],
-      minimalist_mono: [255, 255, 255],
-      gradient_flow: [76, 29, 149],
-      aurora_borealis: [10, 22, 40],
-      sunset_warm: [120, 53, 15],
-      ocean_deep: [2, 6, 23],
-      brutalist_bold: [245, 240, 232],
-      pastel_dream: [252, 231, 243],
+      neon_tech: [10, 14, 26], corporate_glass: [30, 41, 59], minimalist_mono: [255, 255, 255],
+      gradient_flow: [76, 29, 149], aurora_borealis: [10, 22, 40], sunset_warm: [120, 53, 15],
+      ocean_deep: [2, 6, 23], brutalist_bold: [245, 240, 232], pastel_dream: [252, 231, 243],
       dark_luxury: [10, 10, 10],
     };
     const textColors: Record<DesignCategory, [number, number, number]> = {
-      neon_tech: [207, 250, 254],
-      corporate_glass: [255, 255, 255],
-      minimalist_mono: [17, 24, 39],
-      gradient_flow: [255, 255, 255],
-      aurora_borealis: [209, 250, 229],
-      sunset_warm: [255, 251, 235],
-      ocean_deep: [224, 242, 254],
-      brutalist_bold: [17, 24, 39],
-      pastel_dream: [76, 29, 149],
+      neon_tech: [207, 250, 254], corporate_glass: [255, 255, 255], minimalist_mono: [17, 24, 39],
+      gradient_flow: [255, 255, 255], aurora_borealis: [209, 250, 229], sunset_warm: [255, 251, 235],
+      ocean_deep: [224, 242, 254], brutalist_bold: [17, 24, 39], pastel_dream: [76, 29, 149],
       dark_luxury: [255, 251, 235],
     };
 
@@ -886,9 +830,7 @@ export default function Slides() {
           pdf.addImage(slide.image_url!, 'PNG', imgX, 30, imgW, h - 60, undefined, 'FAST');
           textX = imgLeft ? w * 0.5 : 30;
           textMaxW = w * 0.42;
-        } catch (err) {
-          console.warn("Could not add image to PDF", i, err);
-        }
+        } catch { /* ignore */ }
       }
 
       pdf.setFontSize(10);
@@ -921,9 +863,78 @@ export default function Slides() {
         });
       }
     }
-    pdf.save(`${slideSetTitle.replace(/\s+/g, '_')}.pdf`);
+
+    // Retorna como base64
+    return pdf.output('datauristring').split(',')[1];
+  }, [slides, selectedCategory]);
+
+  // Save slides
+  const handleSave = useCallback(async () => {
+    if (!slides.length || !id) return;
+    setIsSaving(true);
+    try {
+      if (savedSlideSetId) {
+        await secureClient
+          .from('project_slides')
+          .eq('id', savedSlideSetId)
+          .update({ title: slideSetTitle, slides: JSON.stringify(slides) });
+      } else {
+        const result = await secureClient
+          .from('project_slides')
+          .insert({ project_id: id, title: slideSetTitle, slides: JSON.stringify(slides) });
+        if (result?.data?.[0]?.id) setSavedSlideSetId(result.data[0].id);
+      }
+
+      // Gerar PDF formatado no frontend e enviar ao SharePoint
+      try {
+        const pdfBase64 = generateSlidesPdfBuffer();
+        await entityApi.call('generate-agent-pdf', 'sync_slides_sharepoint', {
+          project_id: id,
+          title: slideSetTitle,
+          pdf_base64: pdfBase64,
+        });
+      } catch (spErr) {
+        console.warn('SharePoint slides sync failed (non-critical):', spErr);
+      }
+
+      toast.success("Slides saved!");
+      refetchSlides();
+    } catch (err) {
+      console.error("Error saving slides:", err);
+      toast.error("Failed to save slides");
+    } finally {
+      setIsSaving(false);
+    }
+  }, [slides, id, savedSlideSetId, slideSetTitle, refetchSlides]);
+
+  // Load existing slide set
+  const handleLoadSlideSet = useCallback((slideSet: SlideSet) => {
+    const parsedSlides = typeof slideSet.slides === 'string' ? JSON.parse(slideSet.slides) : slideSet.slides;
+    setSlides(parsedSlides);
+    setSlideSetTitle(slideSet.title);
+    setSavedSlideSetId(slideSet.id || null);
+    setCurrentSlide(0);
+  }, []);
+
+  // Export PDF - reutiliza o mesmo gerador
+  const handleExportPDF = useCallback(async () => {
+    if (!slides.length) return;
+    const base64 = generateSlidesPdfBuffer();
+    // Converter base64 para blob e baixar
+    const byteCharacters = atob(base64);
+    const byteArray = new Uint8Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteArray[i] = byteCharacters.charCodeAt(i);
+    }
+    const blob = new Blob([byteArray], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slideSetTitle.replace(/\s+/g, '_')}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
     toast.success("PDF exported!");
-  }, [slides, slideSetTitle, selectedCategory]);
+  }, [slides, slideSetTitle, generateSlidesPdfBuffer]);
 
   // Keyboard nav
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
