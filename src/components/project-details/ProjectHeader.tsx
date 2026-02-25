@@ -1,0 +1,280 @@
+import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { secureClient } from "@/lib/secureClient";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Eye, Play, Plus, Layers, Calendar, Pencil, Check, X,
+  KanbanSquare, Presentation, Brain, Loader2
+} from "lucide-react";
+import type { ProjectDetails, ProjectMethodology } from "@/hooks/useProjectDetails";
+
+interface ProjectHeaderProps {
+  project: ProjectDetails;
+  overallProgress: number;
+  deliveryDate: Date | null;
+  isReadOnly: boolean;
+}
+
+const STATUS_MAP: Record<string, { label: string; className: string }> = {
+  draft: { label: "Draft", className: "bg-muted text-muted-foreground border-border" },
+  active: { label: "Active", className: "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-800" },
+  in_progress: { label: "In Progress", className: "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-800" },
+  completed: { label: "Completed", className: "bg-green-100 text-green-700 border-green-200 dark:bg-green-900/40 dark:text-green-300 dark:border-green-800" },
+  cancelled: { label: "Cancelled", className: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800" },
+};
+
+export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly }: ProjectHeaderProps) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editedTitle, setEditedTitle] = useState(project.nome);
+  const [isSaving, setIsSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isEditingTitle && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditingTitle]);
+
+  useEffect(() => {
+    setEditedTitle(project.nome);
+  }, [project.nome]);
+
+  const handleSaveTitle = async () => {
+    const trimmed = editedTitle.trim();
+    if (!trimmed) {
+      toast.error("Project name cannot be empty");
+      return;
+    }
+    if (trimmed === project.nome) {
+      setIsEditingTitle(false);
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const { error } = await secureClient
+        .from("projects")
+        .eq("id", project.id)
+        .update({ nome: trimmed });
+
+      if (error) throw error;
+
+      toast.success("Project name updated");
+      queryClient.invalidateQueries({ queryKey: ["project-details", project.id] });
+      setIsEditingTitle(false);
+    } catch {
+      toast.error("Failed to update project name");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") handleSaveTitle();
+    if (e.key === "Escape") {
+      setEditedTitle(project.nome);
+      setIsEditingTitle(false);
+    }
+  };
+
+  const statusInfo = STATUS_MAP[project.status] || STATUS_MAP.active;
+  const methodologies = project.methodologies || [];
+  const primaryMethodology = methodologies[0]?.methodologies;
+
+  return (
+    <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+      {/* Top accent bar */}
+      <div className="h-1.5 bg-gradient-to-r from-primary via-primary/70 to-accent" />
+
+      <div className="p-6 space-y-5">
+        {/* Row 1: Title + Status + Actions */}
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="space-y-2 flex-1 min-w-0">
+            {/* Title */}
+            <div className="flex items-center gap-2">
+              {isEditingTitle ? (
+                <div className="flex items-center gap-2 flex-1 max-w-lg">
+                  <Input
+                    ref={inputRef}
+                    value={editedTitle}
+                    onChange={(e) => setEditedTitle(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    className="text-2xl font-bold h-10"
+                    disabled={isSaving}
+                  />
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-900/30"
+                    onClick={handleSaveTitle} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setEditedTitle(project.nome); setIsEditingTitle(false); }}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 group">
+                  <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight truncate">{project.nome}</h1>
+                  {!isReadOnly && (
+                    <Button size="icon" variant="ghost" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => setIsEditingTitle(true)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )}
+              <Badge className={`${statusInfo.className} border text-xs font-medium px-2.5 py-0.5 shrink-0`}>
+                {statusInfo.label}
+              </Badge>
+            </div>
+
+            {/* Client */}
+            {project.cliente && (
+              <p className="text-sm text-muted-foreground font-medium">{project.cliente}</p>
+            )}
+
+            {/* Description */}
+            {project.descricao && (
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl line-clamp-2">{project.descricao}</p>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button onClick={() => window.open(`/projects/${project.id}/preview`, "_blank")}
+              variant="outline" size="sm" className="gap-2 h-9">
+              <Eye className="h-4 w-4" /> Preview Project
+            </Button>
+            <Button variant="default" size="sm" className="gap-2 h-9"
+              onClick={() => {
+                const el = document.getElementById("run-project-section");
+                el?.scrollIntoView({ behavior: "smooth" });
+              }}>
+              <Play className="h-4 w-4" /> Run your project now
+            </Button>
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Row 2: Info Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {/* Methodology */}
+          <InfoCard
+            icon={<Layers className="h-4 w-4 text-primary" />}
+            label="Methodology"
+            value={primaryMethodology?.name || "—"}
+            iconUrl={primaryMethodology?.icon_url}
+            action={!primaryMethodology && !isReadOnly ? (
+              <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2 gap-1 text-primary">
+                <Plus className="h-3 w-3" /> Add
+              </Button>
+            ) : undefined}
+          />
+
+          {/* Progress */}
+          <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
+            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Progress</p>
+            <div className="flex items-center gap-3">
+              <span className="text-2xl font-bold text-foreground">{overallProgress}%</span>
+              <Progress value={overallProgress} className="h-2 flex-1" />
+            </div>
+          </div>
+
+          {/* Delivery Date */}
+          <InfoCard
+            icon={<Calendar className="h-4 w-4 text-primary" />}
+            label="Delivery Date"
+            value={deliveryDate
+              ? deliveryDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+              : "Not defined"
+            }
+          />
+
+          {/* Team */}
+          <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
+            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Team</p>
+            <div className="flex items-center gap-2">
+              <div className="flex -space-x-2">
+                {project.team_members.slice(0, 4).map((m) => (
+                  <Avatar key={m.id} className="h-7 w-7 border-2 border-background">
+                    <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
+                    <AvatarFallback className="text-[9px] bg-primary/10 text-primary">
+                      {m.nome?.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                ))}
+                {project.team_members.length > 4 && (
+                  <Avatar className="h-7 w-7 border-2 border-background">
+                    <AvatarFallback className="text-[9px] bg-muted text-muted-foreground">
+                      +{project.team_members.length - 4}
+                    </AvatarFallback>
+                  </Avatar>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground">{project.team_members.length} members</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 3: Quick nav & secondary actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Button onClick={() => navigate(`/projects/${project.id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
+              <KanbanSquare className="h-3.5 w-3.5" /> Kanban
+              <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
+            </Button>
+            <Button onClick={() => navigate(`/projects/${project.id}/slides`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
+              <Presentation className="h-3.5 w-3.5" /> Slides
+              <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
+            </Button>
+            <Button onClick={() => navigate(`/projects/${project.id}/mindmap`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
+              <Brain className="h-3.5 w-3.5" /> Mind Map
+              <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {!isReadOnly && (
+              <>
+                <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+                  <Plus className="h-3.5 w-3.5" /> Add Deliverable
+                </Button>
+                {!primaryMethodology && (
+                  <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+                    <Plus className="h-3.5 w-3.5" /> Add Methodology
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InfoCard({ icon, iconUrl, label, value, action }: {
+  icon: React.ReactNode; iconUrl?: string | null; label: string; value: string; action?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-1.5">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">{label}</p>
+        {action}
+      </div>
+      <div className="flex items-center gap-2">
+        {iconUrl ? <img src={iconUrl} alt="" className="w-5 h-5" /> : icon}
+        <span className="text-sm font-semibold text-foreground truncate">{value}</span>
+      </div>
+    </div>
+  );
+}

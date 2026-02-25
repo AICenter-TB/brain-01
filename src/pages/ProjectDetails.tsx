@@ -24,6 +24,7 @@ import {
   FileText, Layers, Clock, Play, Eye, CheckCircle2, Loader2,
   RotateCcw
 } from "lucide-react";
+import { ProjectHeader } from "@/components/project-details/ProjectHeader";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
 
@@ -521,43 +522,13 @@ export default function ProjectDetails() {
       <main className="w-full max-w-7xl mx-auto px-4 py-6 space-y-4">
         <PageBreadcrumb items={[{ label: "Projects", href: "/projects" }, { label: project.nome }]} />
 
-        {/* ─── HEADER + ACTION BUTTONS INLINE ─── */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-foreground">{project.nome}</h1>
-              <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px]">{project.status}</Badge>
-              {overallProgress > 0 && (
-                <div className="flex items-center gap-2">
-                  <Progress value={overallProgress} className="h-2 w-24" />
-                  <span className="text-xs font-medium text-muted-foreground">{overallProgress}%</span>
-                </div>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button onClick={() => window.open(`/projects/${id}/preview`, '_blank')} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
-                <Eye className="h-3.5 w-3.5" /> Preview
-              </Button>
-              <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
-                <KanbanIcon className="h-3.5 w-3.5" /> Kanban
-                <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
-              </Button>
-              <Button onClick={() => navigate(`/projects/${id}/slides`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
-                <Presentation className="h-3.5 w-3.5" /> Slides
-                <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
-              </Button>
-              <Button onClick={() => navigate(`/projects/${id}/mindmap`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
-                <Brain className="h-3.5 w-3.5" /> Mind Map
-                <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
-              </Button>
-            </div>
-          </div>
-          {project.cliente && <p className="text-sm text-muted-foreground">{project.cliente}</p>}
-          <div className="flex items-center gap-2">
-            {project.tipo_projeto && <Badge variant="secondary" className="text-[10px]">{project.tipo_projeto}</Badge>}
-          </div>
-          {project.descricao && <p className="text-xs text-muted-foreground max-w-3xl leading-relaxed">{project.descricao}</p>}
-        </div>
+        {/* ─── PROJECT HEADER ─── */}
+        <ProjectHeader
+          project={project}
+          overallProgress={overallProgress}
+          deliveryDate={deliveryDate}
+          isReadOnly={isReadOnly}
+        />
 
         {/* ─── METHODOLOGY & PROGRESS ─── */}
         {allMethodologies.length > 0 ? (
@@ -859,7 +830,7 @@ export default function ProjectDetails() {
             </Accordion>
 
             {/* ─── RUN YOUR PROJECT NOW ─── */}
-            <div className="space-y-4">
+            <div className="space-y-4" id="run-project-section">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xl font-bold">Run your project now</h3>
