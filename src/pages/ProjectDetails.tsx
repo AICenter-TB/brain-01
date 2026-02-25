@@ -468,21 +468,18 @@ export default function ProjectDetails() {
 
   const stageNames = project.stages.map(s => s.nome);
 
-  // Cronograma months - use project_tasks dates from deliverables
+  // Cronograma months - use project_tasks dates from deliverables (sem fallback)
   const allTasksWithDates = project.deliverables
     .flatMap(d => (d.project_tasks || []).map(t => ({ ...t, deliverableName: d.name, deliverableColor: d.color })))
     .filter(t => t.start_date && t.end_date);
   
   const allCronoDates = allTasksWithDates.flatMap(t => [new Date(t.start_date!), new Date(t.end_date!)]);
-  // Fallback to old stages if no task dates exist
-  const fallbackStageDates = project.stages.flatMap(s => [new Date(s.inicio), new Date(s.fim_previsto)]);
-  const effectiveDates = allCronoDates.length > 0 ? allCronoDates : fallbackStageDates;
   
-  const cronoStart = effectiveDates.length > 0 ? new Date(Math.min(...effectiveDates.map(d => d.getTime()))) : new Date();
-  const cronoEnd = effectiveDates.length > 0 ? new Date(Math.max(...effectiveDates.map(d => d.getTime()))) : new Date();
+  const cronoStart = allCronoDates.length > 0 ? new Date(Math.min(...allCronoDates.map(d => d.getTime()))) : new Date();
+  const cronoEnd = allCronoDates.length > 0 ? new Date(Math.max(...allCronoDates.map(d => d.getTime()))) : new Date();
   
   const months: { label: string; start: Date; end: Date }[] = [];
-  if (effectiveDates.length > 0) {
+  if (allCronoDates.length > 0) {
     const cur = new Date(cronoStart.getFullYear(), cronoStart.getMonth(), 1);
     const endMonth = new Date(cronoEnd.getFullYear(), cronoEnd.getMonth() + 1, 0);
     while (cur <= endMonth) {
@@ -496,7 +493,7 @@ export default function ProjectDetails() {
     }
   }
   const totalCronoRange = cronoEnd.getTime() - cronoStart.getTime() || 1;
-  const hasCronoData = allTasksWithDates.length > 0 || project.stages.length > 0;
+  const hasCronoData = allTasksWithDates.length > 0;
 
   return (
     <div className="min-h-full bg-muted/30 w-full">
