@@ -11,8 +11,8 @@ interface TasksPlusOverviewProps {
 export function TasksPlusOverview({ allTasks }: TasksPlusOverviewProps) {
   const plusTasks = useMemo(() => allTasks.filter(t => t.is_plus), [allTasks]);
   const completedPlus = useMemo(() => plusTasks.filter(t => t.status === "completed"), [plusTasks]);
-  const inProgressPlus = useMemo(() => plusTasks.filter(t => t.status === "in_progress" || t.status === "validating"), [plusTasks]);
-  const pendingPlus = useMemo(() => plusTasks.filter(t => t.status === "pending"), [plusTasks]);
+  const inProgressPlus = useMemo(() => plusTasks.filter(t => t.status === "in_progress"), [plusTasks]);
+  const pendingPlus = useMemo(() => plusTasks.filter(t => t.status === "not_started"), [plusTasks]);
 
   const progressPercent = plusTasks.length > 0
     ? Math.round((completedPlus.length / plusTasks.length) * 100)
@@ -79,7 +79,7 @@ export function TasksPlusOverview({ allTasks }: TasksPlusOverviewProps) {
             <Clock className="h-3 w-3 text-muted-foreground" />
             <span className="text-lg font-bold tabular-nums">{pendingPlus.length}</span>
           </div>
-          <p className="text-[9px] text-muted-foreground uppercase tracking-wider">Pending</p>
+          <p className="text-[9px] text-muted-foreground uppercase tracking-wider">Not Started</p>
         </div>
       </div>
 

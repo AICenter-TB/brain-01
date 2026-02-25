@@ -1308,7 +1308,7 @@ export type Database = {
           name: string
           order: number
           project_id: string
-          status: string
+          status: Database["public"]["Enums"]["progress_status"]
           template_category_id: string | null
           updated_at: string
         }
@@ -1325,7 +1325,7 @@ export type Database = {
           name: string
           order?: number
           project_id: string
-          status?: string
+          status?: Database["public"]["Enums"]["progress_status"]
           template_category_id?: string | null
           updated_at?: string
         }
@@ -1342,7 +1342,7 @@ export type Database = {
           name?: string
           order?: number
           project_id?: string
-          status?: string
+          status?: Database["public"]["Enums"]["progress_status"]
           template_category_id?: string | null
           updated_at?: string
         }
@@ -1751,7 +1751,7 @@ export type Database = {
           ordem: number
           project_id: string
           responsavel_email: string | null
-          status: string | null
+          status: Database["public"]["Enums"]["progress_status"] | null
         }
         Insert: {
           agentes_ia?: string[] | null
@@ -1766,7 +1766,7 @@ export type Database = {
           ordem?: number
           project_id: string
           responsavel_email?: string | null
-          status?: string | null
+          status?: Database["public"]["Enums"]["progress_status"] | null
         }
         Update: {
           agentes_ia?: string[] | null
@@ -1781,7 +1781,7 @@ export type Database = {
           ordem?: number
           project_id?: string
           responsavel_email?: string | null
-          status?: string | null
+          status?: Database["public"]["Enums"]["progress_status"] | null
         }
         Relationships: [
           {
@@ -1820,7 +1820,7 @@ export type Database = {
           scoring_value: number | null
           scoring_weight: number | null
           start_date: string | null
-          status: string
+          status: Database["public"]["Enums"]["progress_status"]
           template_agent_id: string | null
           template_stage_id: string | null
           updated_at: string
@@ -1844,7 +1844,7 @@ export type Database = {
           scoring_value?: number | null
           scoring_weight?: number | null
           start_date?: string | null
-          status?: string
+          status?: Database["public"]["Enums"]["progress_status"]
           template_agent_id?: string | null
           template_stage_id?: string | null
           updated_at?: string
@@ -1868,7 +1868,7 @@ export type Database = {
           scoring_value?: number | null
           scoring_weight?: number | null
           start_date?: string | null
-          status?: string
+          status?: Database["public"]["Enums"]["progress_status"]
           template_agent_id?: string | null
           template_stage_id?: string | null
           updated_at?: string
@@ -2628,6 +2628,12 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      progress_status:
+        | "not_started"
+        | "in_progress"
+        | "completed"
+        | "delayed"
+        | "blocked"
       project_role_enum: "owner" | "manager" | "member" | "viewer" | "guest"
       user_role: "admin" | "c_level" | "pm_po" | "especialista"
       user_type: "admin" | "project_manager" | "agent_user"
@@ -2759,6 +2765,13 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      progress_status: [
+        "not_started",
+        "in_progress",
+        "completed",
+        "delayed",
+        "blocked",
+      ],
       project_role_enum: ["owner", "manager", "member", "viewer", "guest"],
       user_role: ["admin", "c_level", "pm_po", "especialista"],
       user_type: ["admin", "project_manager", "agent_user"],

@@ -209,7 +209,7 @@ export function StageEditModal({ open, onClose, stage, projectId }: StageEditMod
         inicio: today,
         fim_previsto: nextWeek,
         ordem: nextOrder + index,
-        status: 'pending',
+        status: 'not_started' as const,
         agentes_ia: s.agent_id ? [s.agent_id] : []
       }));
 

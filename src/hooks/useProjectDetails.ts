@@ -33,7 +33,7 @@ export interface ProjectDeliverable {
   icon_url?: string;
   order: number;
   methodology_id?: string;
-  status?: string;
+  status?: 'not_started' | 'in_progress' | 'completed' | 'delayed' | 'blocked';
   due_date?: string;
   completion_percentage?: number;
   project_tasks: ProjectTask[];
@@ -43,7 +43,7 @@ export interface ProjectTask {
   id: string;
   name: string;
   description?: string;
-  status: string;
+  status: 'not_started' | 'in_progress' | 'completed' | 'delayed' | 'blocked';
   assignee_id?: string;
   is_plus: boolean;
   is_external?: boolean;

@@ -22,10 +22,11 @@ import {
 } from "lucide-react";
 
 const STATUS_OPTIONS = [
-  { value: "pending", label: "Not Started", bg: "bg-muted", text: "text-muted-foreground" },
+  { value: "not_started", label: "Not Started", bg: "bg-muted", text: "text-muted-foreground" },
   { value: "in_progress", label: "In Progress", bg: "bg-blue-100 dark:bg-blue-900/30", text: "text-blue-700 dark:text-blue-400" },
-  { value: "validating", label: "Validating", bg: "bg-amber-100 dark:bg-amber-900/30", text: "text-amber-700 dark:text-amber-400" },
   { value: "completed", label: "Completed", bg: "bg-green-100 dark:bg-green-900/30", text: "text-green-700 dark:text-green-400" },
+  { value: "delayed", label: "Delayed", bg: "bg-amber-100 dark:bg-amber-900/30", text: "text-amber-700 dark:text-amber-400" },
+  { value: "blocked", label: "Blocked", bg: "bg-red-100 dark:bg-red-900/30", text: "text-red-700 dark:text-red-400" },
 ];
 
 interface TaskDetailModalProps {
@@ -112,7 +113,6 @@ export function TaskDetailModal({
 
   const statusProgress =
     task.status === "completed" ? 100 :
-    task.status === "validating" ? 75 :
     task.status === "in_progress" ? 50 : 0;
 
   return (
@@ -296,7 +296,7 @@ export function TaskDetailModal({
                 <Save className="h-3.5 w-3.5" /> Edit Task
               </Button>
 
-              {task.status === "pending" && (
+              {task.status === "not_started" && (
                 <Button size="sm" onClick={() => onRunTask(task)} disabled={isUpdating} className="gap-1.5">
                   {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                   Start Task
@@ -304,25 +304,11 @@ export function TaskDetailModal({
               )}
               {task.status === "in_progress" && (
                 <Button size="sm" variant="outline"
-                  className="gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-600 dark:text-amber-400"
-                  onClick={() => onUpdateTaskStatus(task.id, "validating")} disabled={isUpdating}>
-                  {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
-                  Validate
+                  className="gap-1.5 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400"
+                  onClick={() => onUpdateTaskStatus(task.id, "completed")} disabled={isUpdating}>
+                  {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                  Complete
                 </Button>
-              )}
-              {task.status === "validating" && (
-                <>
-                  <Button size="sm" variant="outline"
-                    className="gap-1.5 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400"
-                    onClick={() => onUpdateTaskStatus(task.id, "completed")} disabled={isUpdating}>
-                    {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                    Approve
-                  </Button>
-                  <Button size="sm" variant="ghost" className="gap-1.5 text-muted-foreground"
-                    onClick={() => onUpdateTaskStatus(task.id, "in_progress")} disabled={isUpdating}>
-                    <RotateCcw className="h-3.5 w-3.5" /> Redo
-                  </Button>
-                </>
               )}
 
               {/* Status selector for completed tasks */}

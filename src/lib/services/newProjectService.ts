@@ -109,7 +109,7 @@ export async function saveNewProject(
           icon: d.icon || null,
           icon_url: d.iconUrl || null,
           order: i,
-          status: 'pending',
+          status: 'not_started' as const,
           completion_percentage: 0,
         };
 
@@ -145,7 +145,7 @@ export async function saveNewProject(
           end_date: t.endDate || null,
           color: t.color || null,
           icon: t.icon || null,
-          status: 'pending',
+          status: 'not_started' as const,
         }));
 
       if (tasksToInsert.length > 0) {

@@ -77,7 +77,7 @@ export function CreateTaskPlusDialog({
           name: name.trim(),
           description: description.trim() || null,
           is_plus: true,
-          status: "pending",
+          status: "not_started" as const,
           order: maxOrder + 1,
           scoring_value: scoringValue,
           scoring_criteria: scoringCriteria.trim() || null,
