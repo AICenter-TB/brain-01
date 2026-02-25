@@ -1719,6 +1719,7 @@ export type Database = {
           deliverable_id: string
           description: string | null
           end_date: string | null
+          estimated_time: string | null
           icon: string | null
           id: string
           is_external: boolean
@@ -1739,6 +1740,7 @@ export type Database = {
           deliverable_id: string
           description?: string | null
           end_date?: string | null
+          estimated_time?: string | null
           icon?: string | null
           id?: string
           is_external?: boolean
@@ -1759,6 +1761,7 @@ export type Database = {
           deliverable_id?: string
           description?: string | null
           end_date?: string | null
+          estimated_time?: string | null
           icon?: string | null
           id?: string
           is_external?: boolean

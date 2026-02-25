@@ -20,7 +20,7 @@ function getColor(i: number, c?: string | null) {
 }
 
 // ─── Task/Agent Card inside Stage ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onApproveDoc, approvingDocId }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onApproveDoc, approvingDocId, onTaskClick }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
@@ -28,6 +28,7 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   onViewDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
+  onTaskClick?: (task: ProjectTask) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
@@ -57,8 +58,15 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-medium text-sm">{task.name}</span>
+              <button onClick={() => onTaskClick?.(task)} className="font-medium text-sm hover:text-primary transition-colors text-left">
+                {task.name}
+              </button>
               {task.is_plus && <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/30 text-primary">Plus</Badge>}
+              {task.estimated_time && (
+                <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                  <Clock className="h-3 w-3" /> {task.estimated_time}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -166,11 +174,12 @@ export interface StageCardProps {
   onViewDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
+  onTaskClick?: (task: ProjectTask) => void;
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId, onTaskClick
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -295,7 +304,7 @@ export function StageCard({
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
                   isUpdating={updatingTaskId === task.id}
                   onViewDoc={onViewDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} />
+                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} />
               ))}
             </div>
           ) : (
