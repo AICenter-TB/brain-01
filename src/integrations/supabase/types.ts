@@ -1950,6 +1950,7 @@ export type Database = {
           id: string
           nome: string
           pm_po_id: string | null
+          progress_percentage: number | null
           sharepoint_drive_id: string | null
           sharepoint_folder_id: string | null
           status: string
@@ -1964,6 +1965,7 @@ export type Database = {
           id?: string
           nome: string
           pm_po_id?: string | null
+          progress_percentage?: number | null
           sharepoint_drive_id?: string | null
           sharepoint_folder_id?: string | null
           status?: string
@@ -1978,6 +1980,7 @@ export type Database = {
           id?: string
           nome?: string
           pm_po_id?: string | null
+          progress_percentage?: number | null
           sharepoint_drive_id?: string | null
           sharepoint_folder_id?: string | null
           status?: string
