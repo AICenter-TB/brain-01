@@ -8,6 +8,7 @@ import { useProjectDetails, ProjectDeliverable, ProjectTask } from "@/hooks/useP
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
+import { ProjectFilesManager } from "@/components/project-details/ProjectFilesManager";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { ProjectChat } from "@/components/pm-dashboard/ProjectChat";
@@ -508,11 +509,11 @@ export default function ProjectDetails() {
               )}
             </div>
 
-            {/* Upload Files */}
+            {/* Project Files */}
             <div className="rounded-xl border border-border bg-card p-5 space-y-3">
-              <h3 className="font-semibold text-lg">Upload Files</h3>
-              <p className="text-sm text-muted-foreground">List of bakers involved in similar projects</p>
-              <DocumentUpload projectId={id!} />
+              <h3 className="font-semibold text-lg">Project Files</h3>
+              <p className="text-sm text-muted-foreground">Centralized file management for this project</p>
+              <ProjectFilesManager projectId={id!} deliverables={deliverables} />
             </div>
           </div>
 
