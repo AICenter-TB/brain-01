@@ -25,6 +25,7 @@ import {
   RotateCcw
 } from "lucide-react";
 import { ProjectHeader } from "@/components/project-details/ProjectHeader";
+import { ProgressDashboard } from "@/components/project-details/ProgressDashboard";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
 
@@ -36,25 +37,6 @@ const COLORS = [
 ];
 function getColor(i: number, c?: string | null) { return c || COLORS[i % COLORS.length]; }
 
-// ─── Circular Progress ───
-function CircularProgress({ value, size = 80, color = 'hsl(var(--primary))', label }: {
-  value: number; size?: number; color?: string; label?: string;
-}) {
-  const r = (size - 8) / 2;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (value / 100) * circ;
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(var(--muted))" strokeWidth={6} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={6}
-          strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-500" />
-      </svg>
-      <span className="text-lg font-bold -mt-[calc(50%+10px)] mb-6">{value}%</span>
-      {label && <p className="text-[10px] text-muted-foreground text-center max-w-[90px] leading-tight">{label}</p>}
-    </div>
-  );
-}
 
 // ─── DeliverableCard ───
 function DeliverableCard({
@@ -606,117 +588,11 @@ export default function ProjectDetails() {
           {/* ─── LEFT ─── */}
           <div className="lg:col-span-2 space-y-4">
 
-            {/* PROJECT OVERVIEW */}
-            <Accordion type="multiple" defaultValue={["overview"]}>
-              <AccordionItem value="overview" className="border rounded-xl bg-card">
-                <AccordionTrigger className="px-5 py-4 hover:no-underline">
-                  <div className="text-left">
-                    <h3 className="font-semibold text-lg">Project Overview</h3>
-                    <p className="text-sm text-muted-foreground font-normal">Follow the project's progress.</p>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-5 pb-5">
-                  {deliverables.length > 0 ? (
-                    <div className="space-y-6">
-                      <div className="flex items-start gap-6 flex-wrap">
-                        {deliverables.map((d, i) => {
-                          const t = d.project_tasks || [];
-                          const comp = t.filter(x => x.status === 'completed').length;
-                          const pct = t.length > 0 ? Math.round((comp / t.length) * 100) : 0;
-                          return (
-                            <CircularProgress key={d.id} value={pct}
-                              color={getColor(i, d.color)} label={`${d.name} ${pct}% Completed`} />
-                          );
-                        })}
+            {/* PROGRESS DASHBOARD */}
+            <ProgressDashboard project={project} />
 
-                        <div className="flex-1 min-w-[180px] space-y-1 text-sm pt-2">
-                          <p><span className="font-bold text-lg">{completedTasks.length}/{allTasks.length}</span> <span className="text-muted-foreground">Tasks Completed</span></p>
-                          <p><span className="font-bold text-lg">{completedPlusTasks.length}/{allPlusTasks.length}</span> <span className="text-muted-foreground">Tasks Plus Completed</span></p>
-                          <p><span className="font-bold text-lg">{completedDeliverables.length}/{deliverables.length}</span> <span className="text-muted-foreground">Deliverables Completed</span></p>
-                        </div>
-                      </div>
 
-                      {/* Delivery dates per deliverable */}
-                      <div className="space-y-4">
-                        <h4 className="font-semibold text-sm text-muted-foreground">Delivery date</h4>
-                        {deliverables.map((d, i) => {
-                          const t = d.project_tasks || [];
-                          const endDates = t.map(x => x.end_date).filter(Boolean).map(x => new Date(x!));
-                          const maxEnd = endDates.length > 0 ? new Date(Math.max(...endDates.map(x => x.getTime()))) : null;
-                          const completedCount = t.filter(x => x.status === 'completed').length;
-                          const pct = t.length > 0 ? Math.round((completedCount / t.length) * 100) : 0;
-
-                          return (
-                            <Accordion key={d.id} type="single" collapsible>
-                              <AccordionItem value={d.id} className="border-0">
-                                <AccordionTrigger className="py-2 px-3 rounded-lg hover:no-underline hover:bg-muted/50"
-                                  style={{ borderLeft: `3px solid ${getColor(i, d.color)}` }}>
-                                  <div className="flex items-center gap-4 flex-1">
-                                    <span className="font-medium text-sm">{d.name}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {maxEnd ? maxEnd.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'No date'}
-                                    </span>
-                                    <div className="flex items-center gap-2 ml-auto">
-                                      <Progress value={pct} className="h-1.5 w-16" />
-                                      <Badge variant="outline" className="text-[10px]">{pct}%</Badge>
-                                    </div>
-                                  </div>
-                                </AccordionTrigger>
-                                <AccordionContent className="pt-2 px-3">
-                                  {t.length > 0 ? (
-                                    <Table>
-                                      <TableHeader>
-                                        <TableRow>
-                                          <TableHead className="text-xs">Task</TableHead>
-                                          <TableHead className="text-xs">Start Date</TableHead>
-                                          <TableHead className="text-xs">End Date</TableHead>
-                                          <TableHead className="text-xs">Status</TableHead>
-                                        </TableRow>
-                                      </TableHeader>
-                                      <TableBody>
-                                        {t.map(task => {
-                                          const taskStatusColor = task.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                                            task.status === 'in_progress' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' :
-                                            task.status === 'validating' ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' : '';
-                                          return (
-                                            <TableRow key={task.id}>
-                                              <TableCell className="text-xs font-medium">{task.name}</TableCell>
-                                              <TableCell className="text-xs">{task.start_date ? new Date(task.start_date).toLocaleDateString() : '-'}</TableCell>
-                                              <TableCell className="text-xs">{task.end_date ? new Date(task.end_date).toLocaleDateString() : '-'}</TableCell>
-                                              <TableCell>
-                                                <Badge variant="outline" className={`text-[10px] ${taskStatusColor}`}>
-                                                  {task.status || 'pending'}
-                                                </Badge>
-                                              </TableCell>
-                                            </TableRow>
-                                          );
-                                        })}
-                                      </TableBody>
-                                    </Table>
-                                  ) : (
-                                    <p className="text-xs text-muted-foreground">No tasks</p>
-                                  )}
-                                </AccordionContent>
-                              </AccordionItem>
-                            </Accordion>
-                          );
-                        })}
-
-                        {deliveryDate && (
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Project completion date: {deliveryDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-center py-6 text-muted-foreground">
-                      <p className="text-sm">No deliverables yet. Add deliverables to track progress.</p>
-                    </div>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-
+            <Accordion type="multiple" defaultValue={[]}>
               {/* CRONOGRAMA */}
               <AccordionItem value="cronograma" className="border rounded-xl bg-card mt-4">
                 <AccordionTrigger className="px-5 py-4 hover:no-underline">
