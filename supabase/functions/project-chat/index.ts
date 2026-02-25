@@ -5,6 +5,7 @@
  * - Aceita chamadas via baseHandler (action: 'enviar')
  * - Mantém compatibilidade com chamadas diretas
  * - Valida tokens opacos quando disponíveis
+ * - Contexto enriquecido: tasks, deliverables, status, team
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
@@ -31,6 +32,139 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
 }
 
 /**
+ * Constrói o contexto estruturado do projeto para o LLM
+ */
+function buildProjectContext(projectData: any): string {
+  if (!projectData) return 'No project data available.';
+
+  const enrichedSummary = projectData._enriched_summary || {};
+
+  let context = `You are a project management assistant helping users analyze project details.
+You respond in Portuguese (pt-BR) by default, but match the user's language if they write in English.
+Be concise, professional, and data-driven. Use the structured data below to answer questions.
+
+═══════════════════════════════════
+PROJECT INFORMATION
+═══════════════════════════════════
+- Name: ${projectData.nome || 'N/A'}
+- Client: ${projectData.cliente || 'N/A'}
+- Type: ${projectData.tipo_projeto || 'N/A'}
+- Status: ${projectData.status || 'N/A'}
+- Progress: ${projectData.progress_percentage ?? 'N/A'}%
+- Description: ${projectData.descricao || 'N/A'}
+- Created: ${projectData.created_at || 'N/A'}
+`;
+
+  // ─── Summary Stats ───
+  if (enrichedSummary.total_deliverables || enrichedSummary.total_tasks) {
+    context += `
+═══════════════════════════════════
+QUICK STATS
+═══════════════════════════════════
+- Total Deliverables: ${enrichedSummary.total_deliverables || 0}
+- Total Tasks: ${enrichedSummary.total_tasks || 0}
+- Completed Tasks: ${enrichedSummary.completed_tasks || 0}
+- Team Members: ${enrichedSummary.team_count || 0}
+`;
+  }
+
+  // ─── Stages ───
+  if (projectData.project_stages?.length > 0) {
+    context += `
+═══════════════════════════════════
+STAGES (${projectData.project_stages.length})
+═══════════════════════════════════
+`;
+    projectData.project_stages.forEach((stage: any, i: number) => {
+      context += `${i + 1}. ${stage.nome} [${stage.status || 'pending'}]
+   - Description: ${stage.descricao || 'N/A'}
+   - Start: ${stage.inicio || 'N/A'} | End: ${stage.fim_previsto || 'N/A'}
+   - Responsible: ${stage.responsavel_email || 'N/A'}
+   ${stage.completed_at ? `- Completed: ${stage.completed_at}` : ''}
+`;
+    });
+  }
+
+  // ─── Deliverables + Tasks ───
+  if (projectData.project_deliverables?.length > 0) {
+    context += `
+═══════════════════════════════════
+DELIVERABLES & TASKS
+═══════════════════════════════════
+`;
+    projectData.project_deliverables.forEach((d: any, i: number) => {
+      const tasks = d.project_tasks || [];
+      const completedTasks = tasks.filter((t: any) => t.status === 'completed').length;
+      context += `
+📦 ${i + 1}. ${d.name} [${d.status || 'pending'}] — ${d.completion_percentage ?? 0}% complete
+   - Tasks: ${completedTasks}/${tasks.length} completed
+   ${d.due_date ? `- Due: ${d.due_date}` : ''}
+`;
+      if (tasks.length > 0) {
+        tasks.forEach((t: any) => {
+          context += `     • ${t.name} [${t.status || 'pending'}]${t.assignee_id ? ` → assigned` : ''}${t.start_date ? ` | ${t.start_date}` : ''}${t.end_date ? ` → ${t.end_date}` : ''}
+`;
+        });
+      }
+    });
+  }
+
+  // ─── Team Members ───
+  const teamMembers = projectData.project_team_members || projectData.team_members || [];
+  if (teamMembers.length > 0) {
+    context += `
+═══════════════════════════════════
+TEAM MEMBERS (${teamMembers.length})
+═══════════════════════════════════
+`;
+    teamMembers.forEach((member: any) => {
+      context += `- ${member.nome} (${member.cargo || 'N/A'}) — Role: ${member.papel || 'Member'}
+`;
+    });
+  }
+
+  // ─── Objectives ───
+  if (projectData.project_objectives?.length > 0) {
+    context += `
+═══════════════════════════════════
+OBJECTIVES
+═══════════════════════════════════
+`;
+    projectData.project_objectives.forEach((obj: any, i: number) => {
+      context += `${i + 1}. ${obj.objetivo}
+`;
+    });
+  }
+
+  // ─── Priorities ───
+  if (projectData.project_priorities?.length > 0) {
+    context += `
+PRIORITIES: ${projectData.project_priorities.map((p: any) => p.prioridade).join(', ')}
+`;
+  }
+
+  // ─── Scope Areas ───
+  if (projectData.project_scope_areas?.length > 0) {
+    context += `
+SCOPE AREAS: ${projectData.project_scope_areas.map((a: any) => a.area).join(', ')}
+`;
+  }
+
+  context += `
+═══════════════════════════════════
+INSTRUCTIONS
+═══════════════════════════════════
+- Answer questions about this project based on the structured data above
+- If asked about task progress, reference the deliverable/task breakdown
+- If asked about team, reference team members and their roles
+- Provide insights, risks, and recommendations when appropriate
+- If information is not available, say so clearly
+`;
+
+  return context;
+}
+
+/**
  * Processa a conversa com o assistente IA
  */
 async function processChat(messages: any[], projectData: any): Promise<Response> {
@@ -44,56 +178,7 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
     messagesCount: messages?.length 
   });
 
-  // Build project context from data
-  const projectContext = `
-You are a project management assistant helping supervisors analyze project details.
-
-Project Information:
-- Name: ${projectData?.nome || 'N/A'}
-- Client: ${projectData?.cliente || 'N/A'}
-- Type: ${projectData?.tipo_projeto || 'N/A'}
-- Status: ${projectData?.status || 'N/A'}
-- Description: ${projectData?.descricao || 'N/A'}
-- Created: ${projectData?.created_at || 'N/A'}
-
-${projectData?.project_stages?.length > 0 ? `
-Project Stages (${projectData.project_stages.length} total):
-${projectData.project_stages.map((stage: any, i: number) => `
-${i + 1}. ${stage.nome} (${stage.status || 'pending'})
-   - Description: ${stage.descricao || 'N/A'}
-   - Start: ${stage.inicio || 'N/A'}
-   - End: ${stage.fim_previsto || 'N/A'}
-   - Responsible: ${stage.responsavel_email || 'N/A'}
-   ${stage.completed_at ? `- Completed: ${stage.completed_at}` : ''}
-`).join('\n')}
-` : ''}
-
-${projectData?.project_objectives?.length > 0 ? `
-Objectives:
-${projectData.project_objectives.map((obj: any, i: number) => `${i + 1}. ${obj.objetivo}`).join('\n')}
-` : ''}
-
-${projectData?.project_team_members?.length > 0 ? `
-Team Members (${projectData.project_team_members.length} total):
-${projectData.project_team_members.map((member: any) => `- ${member.nome} (${member.cargo}) - ${member.papel}`).join('\n')}
-` : ''}
-
-${projectData?.project_priorities?.length > 0 ? `
-Priorities: ${projectData.project_priorities.map((p: any) => p.prioridade).join(', ')}
-` : ''}
-
-${projectData?.project_scope_areas?.length > 0 ? `
-Scope Areas: ${projectData.project_scope_areas.map((a: any) => a.area).join(', ')}
-` : ''}
-
-Instructions:
-- Answer questions about this project based on the information provided above
-- Be concise and professional
-- If asked about information not available, say so clearly
-- Provide insights and analysis when appropriate
-- Help supervisors understand project status, risks, and progress
-- Use Portuguese (pt-BR) to respond
-`;
+  const projectContext = buildProjectContext(projectData);
 
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
