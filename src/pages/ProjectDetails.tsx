@@ -36,6 +36,8 @@ import { TaskKanbanBoard } from "@/components/project-details/TaskKanbanBoard";
 import { ProjectTeamManager } from "@/components/project-details/ProjectTeamManager";
 import { CreateTaskPlusDialog } from "@/components/project-details/CreateTaskPlusDialog";
 import { TasksPlusOverview } from "@/components/project-details/TasksPlusOverview";
+import { AddDeliverableDialog } from "@/components/project-details/AddDeliverableDialog";
+import { AddTaskDialog } from "@/components/project-details/AddTaskDialog";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -61,6 +63,8 @@ export default function ProjectDetails() {
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
   const [showCreateTaskPlus, setShowCreateTaskPlus] = useState(false);
+  const [showAddDeliverable, setShowAddDeliverable] = useState(false);
+  const [addTaskTarget, setAddTaskTarget] = useState<{ deliverableId: string; deliverableName: string } | null>(null);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -240,6 +244,7 @@ export default function ProjectDetails() {
           overallProgress={overallProgress}
           deliveryDate={deliveryDate}
           isReadOnly={isReadOnly}
+          onAddDeliverable={() => setShowAddDeliverable(true)}
         />
 
         {/* ─── METHODOLOGY & PROGRESS ─── */}
@@ -376,7 +381,7 @@ export default function ProjectDetails() {
                       <LayoutGrid className="h-3.5 w-3.5" /> Kanban
                     </button>
                   </div>
-                  <Button variant="outline" className="gap-2" size="sm">
+                  <Button variant="outline" className="gap-2" size="sm" onClick={() => setShowAddDeliverable(true)}>
                     <Plus className="h-4 w-4" /> Add Deliverable
                   </Button>
                   <Button
@@ -421,7 +426,8 @@ export default function ProjectDetails() {
                         onViewDoc={(doc) => setEditingDoc(doc)}
                         onApproveDoc={handleApproveDoc}
                         approvingDocId={approvingDocId}
-                        onTaskClick={(task) => setSelectedTask(task)} />
+                        onTaskClick={(task) => setSelectedTask(task)}
+                        onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })} />
                     ))}
                   </div>
                 ) : (
@@ -594,6 +600,32 @@ export default function ProjectDetails() {
         approvingDocId={approvingDocId}
         onRefresh={refetch}
       />
+
+      {/* Add Deliverable Dialog */}
+      <AddDeliverableDialog
+        open={showAddDeliverable}
+        onOpenChange={setShowAddDeliverable}
+        projectId={id!}
+        existingDeliverableIds={deliverables.map(d => d.id)}
+        onAdded={() => { refetch(); refetchDocs(); }}
+      />
+
+      {/* Add Task Dialog */}
+      {addTaskTarget && (
+        <AddTaskDialog
+          open={!!addTaskTarget}
+          onOpenChange={(open) => { if (!open) setAddTaskTarget(null); }}
+          projectId={id!}
+          deliverableId={addTaskTarget.deliverableId}
+          deliverableName={addTaskTarget.deliverableName}
+          existingTaskAgentIds={
+            deliverables
+              .find(d => d.id === addTaskTarget.deliverableId)
+              ?.project_tasks?.map(t => t.template_agent_id || '') || []
+          }
+          onAdded={() => { refetch(); refetchDocs(); }}
+        />
+      )}
     </div>
   );
 }
