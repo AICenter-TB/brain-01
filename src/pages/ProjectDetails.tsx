@@ -786,10 +786,14 @@ export default function ProjectDetails() {
                                     const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
                                     return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
                                   })}
-                                  <div className="absolute h-full rounded" style={{
+                                  <div className="absolute h-full rounded flex items-center justify-center overflow-hidden" style={{
                                     left: `${left}%`, width: `${width}%`,
                                     backgroundColor: task.deliverableColor || COLORS[idx % COLORS.length]
-                                  }} />
+                                  }}>
+                                    <span className="text-[8px] text-white font-medium whitespace-nowrap drop-shadow-sm px-1">
+                                      {sStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} - {sEnd.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
                             );
