@@ -23,7 +23,7 @@ import {
   Calendar, Users, Target, Brain, Kanban as KanbanIcon,
   Presentation, Upload, AlertCircle, ChevronDown, Plus,
   FileText, Layers, Clock, Play, Eye, CheckCircle2, Loader2,
-  RotateCcw, List, LayoutGrid
+  RotateCcw, List, LayoutGrid, Sparkles
 } from "lucide-react";
 import { ProjectHeader } from "@/components/project-details/ProjectHeader";
 import { ProgressDashboard } from "@/components/project-details/ProgressDashboard";
@@ -34,6 +34,8 @@ import { DocumentEditModal } from "@/components/DocumentEditModal";
 import { TaskDetailModal } from "@/components/project-details/TaskDetailModal";
 import { TaskKanbanBoard } from "@/components/project-details/TaskKanbanBoard";
 import { ProjectTeamManager } from "@/components/project-details/ProjectTeamManager";
+import { CreateTaskPlusDialog } from "@/components/project-details/CreateTaskPlusDialog";
+import { TasksPlusOverview } from "@/components/project-details/TasksPlusOverview";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -58,6 +60,7 @@ export default function ProjectDetails() {
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [showCreateTaskPlus, setShowCreateTaskPlus] = useState(false);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -318,6 +321,9 @@ export default function ProjectDetails() {
             {/* PROGRESS DASHBOARD */}
             <ProgressDashboard project={project} />
 
+            {/* TASKS PLUS OVERVIEW */}
+            <TasksPlusOverview allTasks={allTasks} />
+
 
             {/* CRONOGRAMA */}
             <ProjectGanttChart project={project} />
@@ -373,8 +379,26 @@ export default function ProjectDetails() {
                   <Button variant="outline" className="gap-2" size="sm">
                     <Plus className="h-4 w-4" /> Add Deliverable
                   </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => setShowCreateTaskPlus(true)}
+                    disabled={deliverables.length === 0}
+                  >
+                    <Sparkles className="h-4 w-4" /> Task Plus
+                  </Button>
                 </div>
               </div>
+
+              {/* Create Task Plus Dialog */}
+              <CreateTaskPlusDialog
+                open={showCreateTaskPlus}
+                onOpenChange={setShowCreateTaskPlus}
+                projectId={id!}
+                deliverables={deliverables}
+                onCreated={() => { refetch(); refetchDocs(); }}
+              />
 
               {/* KANBAN VIEW */}
               {viewMode === 'kanban' ? (

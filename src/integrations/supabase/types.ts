@@ -1813,6 +1813,9 @@ export type Database = {
           name: string
           order: number
           project_id: string
+          scoring_criteria: string | null
+          scoring_value: number | null
+          scoring_weight: number | null
           start_date: string | null
           status: string
           template_agent_id: string | null
@@ -1834,6 +1837,9 @@ export type Database = {
           name: string
           order?: number
           project_id: string
+          scoring_criteria?: string | null
+          scoring_value?: number | null
+          scoring_weight?: number | null
           start_date?: string | null
           status?: string
           template_agent_id?: string | null
@@ -1855,6 +1861,9 @@ export type Database = {
           name?: string
           order?: number
           project_id?: string
+          scoring_criteria?: string | null
+          scoring_value?: number | null
+          scoring_weight?: number | null
           start_date?: string | null
           status?: string
           template_agent_id?: string | null
