@@ -535,7 +535,7 @@ export default function ProjectDetails() {
               )}
             </div>
             <div className="flex items-center gap-1.5">
-              <Button onClick={() => navigate(`/projects/${id}/preview`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+              <Button onClick={() => window.open(`/projects/${id}/preview`, '_blank')} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
                 <Eye className="h-3.5 w-3.5" /> Preview
               </Button>
               <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
