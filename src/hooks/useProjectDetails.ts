@@ -54,6 +54,10 @@ export interface ProjectTask {
   estimated_time?: string;
   order: number;
   template_agent_id?: string;
+  scoring_value?: number | null;
+  scoring_criteria?: string | null;
+  scoring_weight?: number | null;
+  deliverable_id?: string;
 }
 
 export interface ProjectMethodology {
@@ -193,7 +197,7 @@ export function useProjectDetails(projectId: string) {
         ),
         project_deliverables(
           id, name, description, color, icon, icon_url, order, methodology_id, status, due_date, completion_percentage,
-          project_tasks!project_tasks_deliverable_id_fkey(id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, estimated_time, "order", template_agent_id)
+          project_tasks!project_tasks_deliverable_id_fkey(id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, estimated_time, "order", template_agent_id, scoring_value, scoring_criteria, scoring_weight, deliverable_id)
         )
       `)
       .eq('id', projectId)
