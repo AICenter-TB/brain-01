@@ -13,7 +13,7 @@ import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { ProjectChat } from "@/components/pm-dashboard/ProjectChat";
 import { AgentProjectChat } from "@/components/AgentProjectChat";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { secureClient, entityApi } from "@/lib/secureClient";
@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { ProjectHeader } from "@/components/project-details/ProjectHeader";
 import { ProgressDashboard } from "@/components/project-details/ProgressDashboard";
+import { ProjectGanttChart } from "@/components/project-details/ProjectGanttChart";
 import { StageCard } from "@/components/project-details/StageCard";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
@@ -201,33 +202,6 @@ export default function ProjectDetails() {
 
   const stageNames = project.stages.map(s => s.nome);
 
-  // Cronograma months - use project_tasks dates from deliverables (sem fallback)
-  const allTasksWithDates = project.deliverables
-    .flatMap(d => (d.project_tasks || []).map(t => ({ ...t, deliverableName: d.name, deliverableColor: d.color })))
-    .filter(t => t.start_date && t.end_date);
-  
-  const allCronoDates = allTasksWithDates.flatMap(t => [new Date(t.start_date!), new Date(t.end_date!)]);
-  
-  const cronoStart = allCronoDates.length > 0 ? new Date(Math.min(...allCronoDates.map(d => d.getTime()))) : new Date();
-  const cronoEnd = allCronoDates.length > 0 ? new Date(Math.max(...allCronoDates.map(d => d.getTime()))) : new Date();
-  
-  const months: { label: string; start: Date; end: Date }[] = [];
-  if (allCronoDates.length > 0) {
-    const cur = new Date(cronoStart.getFullYear(), cronoStart.getMonth(), 1);
-    const endMonth = new Date(cronoEnd.getFullYear(), cronoEnd.getMonth() + 1, 0);
-    while (cur <= endMonth) {
-      const mStart = new Date(cur);
-      const mEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
-      months.push({
-        label: cur.toLocaleDateString('en-US', { month: 'short' }),
-        start: mStart, end: mEnd
-      });
-      cur.setMonth(cur.getMonth() + 1);
-    }
-  }
-  const totalCronoRange = cronoEnd.getTime() - cronoStart.getTime() || 1;
-  const hasCronoData = allTasksWithDates.length > 0;
-
   return (
     <div className="min-h-full bg-muted/30 w-full">
       <SelectPMPOModal open={showPMPOModal} onClose={() => { setShowPMPOModal(false); refetch(); }}
@@ -342,118 +316,8 @@ export default function ProjectDetails() {
             <ProgressDashboard project={project} />
 
 
-            <Accordion type="multiple" defaultValue={[]}>
-              {/* CRONOGRAMA */}
-              <AccordionItem value="cronograma" className="border rounded-xl bg-card mt-4">
-                <AccordionTrigger className="px-5 py-4 hover:no-underline">
-                  <div className="text-left">
-                    <h3 className="font-semibold text-lg">Cronograma Project Framework</h3>
-                    <p className="text-sm text-muted-foreground font-normal">Graphic representation of project stages</p>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-5 pb-5">
-                  {hasCronoData ? (
-                    <div className="space-y-3">
-                      <h4 className="text-sm font-semibold text-center">Strategy Cronograma</h4>
-                      
-                      {months.length > 0 && (
-                        <div className="flex ml-32">
-                          {months.map((m, i) => {
-                            const w = ((m.end.getTime() - m.start.getTime()) / totalCronoRange) * 100;
-                            return (
-                              <div key={i} className="text-center text-[10px] text-muted-foreground border-l border-border/60"
-                                style={{ width: `${Math.max(w, 2)}%` }}>
-                                {m.label}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      <div className="space-y-2">
-                        {allTasksWithDates.length > 0 ? (
-                          // New model: render tasks with deliverable colors
-                          allTasksWithDates.map((task, idx) => {
-                            const sStart = new Date(task.start_date!);
-                            const sEnd = new Date(task.end_date!);
-                            const left = ((sStart.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
-                            const width = Math.max(((sEnd.getTime() - sStart.getTime()) / totalCronoRange) * 100, 3);
-                            return (
-                              <div key={task.id} className="flex items-center gap-3">
-                                <span className="text-[11px] w-32 truncate text-muted-foreground flex-shrink-0">{task.name}</span>
-                                <div className="flex-1 h-7 bg-muted/40 rounded relative border border-border/30">
-                                  {months.map((m, mi) => {
-                                    const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
-                                    return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
-                                  })}
-                                  <div className="absolute h-full rounded flex items-center justify-center overflow-hidden" style={{
-                                    left: `${left}%`, width: `${width}%`,
-                                    backgroundColor: task.deliverableColor || COLORS[idx % COLORS.length]
-                                  }}>
-                                    <span className="text-[8px] text-white font-medium whitespace-nowrap drop-shadow-sm px-1">
-                                      {sStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} - {sEnd.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          // Fallback: old stages model
-                          project.stages.map((stage, idx) => {
-                            const sStart = new Date(stage.inicio);
-                            const sEnd = new Date(stage.fim_previsto);
-                            const left = ((sStart.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
-                            const width = Math.max(((sEnd.getTime() - sStart.getTime()) / totalCronoRange) * 100, 3);
-                            return (
-                              <div key={stage.id} className="flex items-center gap-3">
-                                <span className="text-[11px] w-32 truncate text-muted-foreground flex-shrink-0">{stage.nome}</span>
-                                <div className="flex-1 h-7 bg-muted/40 rounded relative border border-border/30">
-                                  {months.map((m, mi) => {
-                                    const mLeft = ((m.start.getTime() - cronoStart.getTime()) / totalCronoRange) * 100;
-                                    return <div key={mi} className="absolute top-0 bottom-0 border-l border-border/40" style={{ left: `${mLeft}%` }} />;
-                                  })}
-                                  <div className="absolute h-full rounded" style={{
-                                    left: `${left}%`, width: `${width}%`,
-                                    backgroundColor: COLORS[idx % COLORS.length]
-                                  }} />
-                                </div>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-4 mt-3 flex-wrap">
-                        {allTasksWithDates.length > 0 ? (
-                          <>
-                            <span className="text-[10px] text-muted-foreground font-medium">Deliverables:</span>
-                            {project.deliverables.filter(d => (d.project_tasks || []).some(t => t.start_date && t.end_date)).map((d, i) => (
-                              <div key={d.id} className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color || COLORS[i % COLORS.length] }} />
-                                <span className="text-[10px] text-muted-foreground">{d.name}</span>
-                              </div>
-                            ))}
-                          </>
-                        ) : (
-                          <>
-                            <span className="text-[10px] text-muted-foreground font-medium">Stages project:</span>
-                            {project.stages.map((s, i) => (
-                              <div key={s.id} className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
-                                <span className="text-[10px] text-muted-foreground">{s.nome}</span>
-                              </div>
-                            ))}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">No tasks with dates defined yet.</p>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
+            {/* CRONOGRAMA */}
+            <ProjectGanttChart project={project} />
 
             {/* ─── RUN YOUR PROJECT NOW ─── */}
             <div className="space-y-4" id="run-project-section">
