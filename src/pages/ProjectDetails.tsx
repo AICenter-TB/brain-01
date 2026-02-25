@@ -535,6 +535,9 @@ export default function ProjectDetails() {
               )}
             </div>
             <div className="flex items-center gap-1.5">
+              <Button onClick={() => navigate(`/projects/${id}/preview`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+                <Eye className="h-3.5 w-3.5" /> Preview
+              </Button>
               <Button onClick={() => navigate(`/projects/${id}/kanban`)} variant="outline" size="sm" className="gap-1.5 h-8 text-xs relative">
                 <KanbanIcon className="h-3.5 w-3.5" /> Kanban
                 <Badge className="absolute -top-2 -right-2 text-[8px] px-1 py-0 leading-tight bg-primary text-primary-foreground animate-pulse">Beta</Badge>
