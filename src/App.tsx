@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,36 +8,48 @@ import { SecureAuthProvider } from "@/hooks/useSecureAuth";
 import { ThemeProvider } from "next-themes";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { MainLayout } from "@/components/MainLayout";
-import Index from "./pages/Index";
+import ScrollToTop from "./components/ScrollToTop";
+import AdminRoute from "./components/AdminRoute";
+import { Loader2 } from "lucide-react";
+
+// Eagerly loaded (critical path)
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
-import DashboardBackOffice from "./pages/DashboardBackOffice";
-import ProjectsDashboard from "./pages/ProjectsDashboard";
-import MyProjects from "./pages/MyProjects";
-import KnowledgeManagement from "./pages/KnowledgeManagement";
-import ProjectDetails from "./pages/ProjectDetails";
-import ProjectPreviewClient from "./pages/ProjectPreviewClient";
-import DocumentView from "./pages/DocumentView";
+import Index from "./pages/Index";
 
-import AdminRoute from "./components/AdminRoute";
-import Admin from "./pages/admin/Admin";
-import ProjectSetup from "./pages/projects/ProjectSetup";
-import ScrollToTop from "./components/ScrollToTop";
-import Kanban from "@/pages/Kanban";
-import MindMap from "@/pages/MindMap";
-import Messages from "@/pages/Messages";
-import Slides from "@/pages/Slides";
-import FillingGuide from "@/pages/FillingGuide";
-import PMDashboard from "@/pages/PMDashboard";
-import MarketingDashboard from "@/pages/MarketingDashboard";
-import BakeryTest from "@/pages/BakeryTest";
-import CopilotTest from "@/pages/CopilotTest";
+// Lazy loaded (non-critical pages)
+const DashboardBackOffice = lazy(() => import("./pages/DashboardBackOffice"));
+const ProjectsDashboard = lazy(() => import("./pages/ProjectsDashboard"));
+const MyProjects = lazy(() => import("./pages/MyProjects"));
+const KnowledgeManagement = lazy(() => import("./pages/KnowledgeManagement"));
+const ProjectDetails = lazy(() => import("./pages/ProjectDetails"));
+const ProjectPreviewClient = lazy(() => import("./pages/ProjectPreviewClient"));
+const DocumentView = lazy(() => import("./pages/DocumentView"));
+const Admin = lazy(() => import("./pages/admin/Admin"));
+const ProjectSetup = lazy(() => import("./pages/projects/ProjectSetup"));
+const Kanban = lazy(() => import("@/pages/Kanban"));
+const MindMap = lazy(() => import("@/pages/MindMap"));
+const Messages = lazy(() => import("@/pages/Messages"));
+const Slides = lazy(() => import("@/pages/Slides"));
+const FillingGuide = lazy(() => import("@/pages/FillingGuide"));
+const PMDashboard = lazy(() => import("@/pages/PMDashboard"));
+const MarketingDashboard = lazy(() => import("@/pages/MarketingDashboard"));
+const BakeryTest = lazy(() => import("@/pages/BakeryTest"));
+const CopilotTest = lazy(() => import("@/pages/CopilotTest"));
+
+const PageFallback = () => (
+  <div className="flex items-center justify-center min-h-[60vh]">
+    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+  </div>
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      staleTime: 2 * 60 * 1000, // 2 min cache por padrão
+      gcTime: 10 * 60 * 1000, // 10 min garbage collection
     }
   }
 });
@@ -63,31 +75,33 @@ const App: React.FC = () => {
             <Sonner />
             <BrowserRouter>
               <ScrollToTop />
-              <Routes>
-                <Route path="/auth" element={<Auth />} />
-                <Route path="/" element={<ProtectedRoute><MainLayout><Index /></MainLayout></ProtectedRoute>} />
-                <Route path="/backoffice" element={<ProtectedRoute><MainLayout><DashboardBackOffice /></MainLayout></ProtectedRoute>} />
-                <Route path="/conhecimento" element={<ProtectedRoute><MainLayout><KnowledgeManagement /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects" element={<ProtectedRoute><MainLayout><ProjectsDashboard /></MainLayout></ProtectedRoute>} />
-                <Route path="/my-projects" element={<ProtectedRoute><MainLayout><MyProjects /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/new" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/:id" element={<ProtectedRoute><MainLayout><ProjectDetails /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/:id/preview" element={<ProjectPreviewClient />} />
-                <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MainLayout><MindMap /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/:id/kanban" element={<ProtectedRoute><MainLayout><Kanban /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/:id/messages" element={<ProtectedRoute><MainLayout><Messages /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/:id/slides" element={<ProtectedRoute><MainLayout><Slides /></MainLayout></ProtectedRoute>} />
-                <Route path="/projects/:id/setup" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
-                <Route path="/documents/:id" element={<ProtectedRoute><MainLayout><DocumentView /></MainLayout></ProtectedRoute>} />
-                <Route path="/filling-guide" element={<ProtectedRoute><MainLayout><FillingGuide /></MainLayout></ProtectedRoute>} />
-                <Route path="/pm-dashboard" element={<ProtectedRoute><MainLayout><PMDashboard /></MainLayout></ProtectedRoute>} />
-                <Route path="/marketing" element={<ProtectedRoute><MainLayout><MarketingDashboard /></MainLayout></ProtectedRoute>} />
-                <Route path="/bakery-test" element={<ProtectedRoute><MainLayout><BakeryTest /></MainLayout></ProtectedRoute>} />
-                <Route path="/copilot-test" element={<ProtectedRoute><MainLayout><CopilotTest /></MainLayout></ProtectedRoute>} />
-                <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
-                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                <Route path="*" element={<NotFound />} />
-              </Routes>
+              <Suspense fallback={<PageFallback />}>
+                <Routes>
+                  <Route path="/auth" element={<Auth />} />
+                  <Route path="/" element={<ProtectedRoute><MainLayout><Index /></MainLayout></ProtectedRoute>} />
+                  <Route path="/backoffice" element={<ProtectedRoute><MainLayout><DashboardBackOffice /></MainLayout></ProtectedRoute>} />
+                  <Route path="/conhecimento" element={<ProtectedRoute><MainLayout><KnowledgeManagement /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects" element={<ProtectedRoute><MainLayout><ProjectsDashboard /></MainLayout></ProtectedRoute>} />
+                  <Route path="/my-projects" element={<ProtectedRoute><MainLayout><MyProjects /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/new" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/:id" element={<ProtectedRoute><MainLayout><ProjectDetails /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/:id/preview" element={<ProjectPreviewClient />} />
+                  <Route path="/projects/:id/mindmap" element={<ProtectedRoute><MainLayout><MindMap /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/:id/kanban" element={<ProtectedRoute><MainLayout><Kanban /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/:id/messages" element={<ProtectedRoute><MainLayout><Messages /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/:id/slides" element={<ProtectedRoute><MainLayout><Slides /></MainLayout></ProtectedRoute>} />
+                  <Route path="/projects/:id/setup" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
+                  <Route path="/documents/:id" element={<ProtectedRoute><MainLayout><DocumentView /></MainLayout></ProtectedRoute>} />
+                  <Route path="/filling-guide" element={<ProtectedRoute><MainLayout><FillingGuide /></MainLayout></ProtectedRoute>} />
+                  <Route path="/pm-dashboard" element={<ProtectedRoute><MainLayout><PMDashboard /></MainLayout></ProtectedRoute>} />
+                  <Route path="/marketing" element={<ProtectedRoute><MainLayout><MarketingDashboard /></MainLayout></ProtectedRoute>} />
+                  <Route path="/bakery-test" element={<ProtectedRoute><MainLayout><BakeryTest /></MainLayout></ProtectedRoute>} />
+                  <Route path="/copilot-test" element={<ProtectedRoute><MainLayout><CopilotTest /></MainLayout></ProtectedRoute>} />
+                  <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
+                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
             </BrowserRouter>
           </TooltipProvider>
         </SecureAuthProvider>
