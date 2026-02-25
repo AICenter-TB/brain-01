@@ -17,25 +17,43 @@ import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import Index from "./pages/Index";
 
+// Retry wrapper for lazy imports — handles stale chunk errors after deploys
+function lazyRetry(factory: () => Promise<{ default: React.ComponentType<any> }>) {
+  return lazy(() =>
+    factory().catch((err) => {
+      // If chunk fails (stale deploy), reload once
+      const key = 'lazy_retry_reload';
+      const hasReloaded = sessionStorage.getItem(key);
+      if (!hasReloaded) {
+        sessionStorage.setItem(key, '1');
+        window.location.reload();
+        return new Promise(() => {}); // never resolves, page reloads
+      }
+      sessionStorage.removeItem(key);
+      throw err;
+    })
+  );
+}
+
 // Lazy loaded (non-critical pages)
-const DashboardBackOffice = lazy(() => import("./pages/DashboardBackOffice"));
-const ProjectsDashboard = lazy(() => import("./pages/ProjectsDashboard"));
-const MyProjects = lazy(() => import("./pages/MyProjects"));
-const KnowledgeManagement = lazy(() => import("./pages/KnowledgeManagement"));
-const ProjectDetails = lazy(() => import("./pages/ProjectDetails"));
-const ProjectPreviewClient = lazy(() => import("./pages/ProjectPreviewClient"));
-const DocumentView = lazy(() => import("./pages/DocumentView"));
-const Admin = lazy(() => import("./pages/admin/Admin"));
-const ProjectSetup = lazy(() => import("./pages/projects/ProjectSetup"));
-const Kanban = lazy(() => import("@/pages/Kanban"));
-const MindMap = lazy(() => import("@/pages/MindMap"));
-const Messages = lazy(() => import("@/pages/Messages"));
-const Slides = lazy(() => import("@/pages/Slides"));
-const FillingGuide = lazy(() => import("@/pages/FillingGuide"));
-const PMDashboard = lazy(() => import("@/pages/PMDashboard"));
-const MarketingDashboard = lazy(() => import("@/pages/MarketingDashboard"));
-const BakeryTest = lazy(() => import("@/pages/BakeryTest"));
-const CopilotTest = lazy(() => import("@/pages/CopilotTest"));
+const DashboardBackOffice = lazyRetry(() => import("./pages/DashboardBackOffice"));
+const ProjectsDashboard = lazyRetry(() => import("./pages/ProjectsDashboard"));
+const MyProjects = lazyRetry(() => import("./pages/MyProjects"));
+const KnowledgeManagement = lazyRetry(() => import("./pages/KnowledgeManagement"));
+const ProjectDetails = lazyRetry(() => import("./pages/ProjectDetails"));
+const ProjectPreviewClient = lazyRetry(() => import("./pages/ProjectPreviewClient"));
+const DocumentView = lazyRetry(() => import("./pages/DocumentView"));
+const Admin = lazyRetry(() => import("./pages/admin/Admin"));
+const ProjectSetup = lazyRetry(() => import("./pages/projects/ProjectSetup"));
+const Kanban = lazyRetry(() => import("@/pages/Kanban"));
+const MindMap = lazyRetry(() => import("@/pages/MindMap"));
+const Messages = lazyRetry(() => import("@/pages/Messages"));
+const Slides = lazyRetry(() => import("@/pages/Slides"));
+const FillingGuide = lazyRetry(() => import("@/pages/FillingGuide"));
+const PMDashboard = lazyRetry(() => import("@/pages/PMDashboard"));
+const MarketingDashboard = lazyRetry(() => import("@/pages/MarketingDashboard"));
+const BakeryTest = lazyRetry(() => import("@/pages/BakeryTest"));
+const CopilotTest = lazyRetry(() => import("@/pages/CopilotTest"));
 
 const PageFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
