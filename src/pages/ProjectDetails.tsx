@@ -112,7 +112,6 @@ export default function ProjectDetails() {
 
     setUpdatingTaskId(task.id);
     try {
-      // Fetch agent data
       const { data: agentData, error: agentError } = await secureClient
         .from('agents')
         .select('id, name, description, category, icon, color, icone_url')
@@ -125,13 +124,11 @@ export default function ProjectDetails() {
         return;
       }
 
-      // Update task status to in_progress
       await secureClient
         .from('project_tasks')
         .eq('id', task.id)
         .update({ status: 'in_progress' });
 
-      // Open agent chat
       setActiveAgentChat({ agent: agentData, task });
       refetch();
     } catch (err) {
@@ -172,10 +169,11 @@ export default function ProjectDetails() {
 
   if (isLoading) {
     return (
-      <div className="min-h-full bg-background">
-        <main className="container mx-auto px-4 py-8 text-center">
-          <p className="text-muted-foreground">Loading project details...</p>
-        </main>
+      <div className="min-h-full bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Loading project details...</p>
+        </div>
       </div>
     );
   }
@@ -197,11 +195,6 @@ export default function ProjectDetails() {
   const allTasks = deliverables.flatMap(d => d.project_tasks || []);
   const allPlusTasks = allTasks.filter(t => t.is_plus);
   const completedTasks = allTasks.filter(t => t.status === 'completed');
-  const completedPlusTasks = allPlusTasks.filter(t => t.status === 'completed');
-  const completedDeliverables = deliverables.filter(d => {
-    const t = d.project_tasks || [];
-    return t.length > 0 && t.every(x => x.status === 'completed');
-  });
   const overallProgress = allTasks.length > 0 ? Math.round((completedTasks.length / allTasks.length) * 100) : 0;
 
   const allEndDates = [
@@ -209,8 +202,6 @@ export default function ProjectDetails() {
     ...project.stages.map(s => s.fim_previsto).filter(Boolean)
   ].map(d => new Date(d!));
   const deliveryDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates.map(d => d.getTime()))) : null;
-
-  const stageNames = project.stages.map(s => s.nome);
 
   return (
     <div className="min-h-full bg-muted/30 w-full">
@@ -235,7 +226,7 @@ export default function ProjectDetails() {
         />
       )}
 
-      <main className="w-full max-w-7xl mx-auto px-4 py-6 space-y-4">
+      <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         <PageBreadcrumb items={[{ label: "Projects", href: "/projects" }, { label: project.nome }]} />
 
         {/* ─── PROJECT HEADER ─── */}
@@ -247,81 +238,11 @@ export default function ProjectDetails() {
           onAddDeliverable={() => setShowAddDeliverable(true)}
         />
 
-        {/* ─── METHODOLOGY & PROGRESS ─── */}
-        {allMethodologies.length > 0 ? (
-          <div className="space-y-4">
-            {allMethodologies.map((pm) => {
-              const meth = pm.methodologies;
-              if (!meth) return null;
-              const methDeliverables = deliverables.filter(d => d.methodology_id === meth.id);
-              const methTasks = methDeliverables.flatMap(d => d.project_tasks || []);
-              const methCompletedTasks = methTasks.filter(t => t.status === 'completed');
-              const methPlusTasks = methTasks.filter(t => t.is_plus);
-              const methCompletedPlus = methPlusTasks.filter(t => t.status === 'completed');
-              const methCompletedDeliverables = methDeliverables.filter(d => {
-                const t = d.project_tasks || [];
-                return t.length > 0 && t.every(x => x.status === 'completed');
-              });
-              const methProgress = methTasks.length > 0 ? Math.round((methCompletedTasks.length / methTasks.length) * 100) : 0;
-
-              return (
-                <div key={pm.id} className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  <div className="rounded-xl border-2 border-primary/30 bg-card p-4">
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Methodology</p>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        {meth.icon_url ? <img src={meth.icon_url} alt="" className="w-5 h-5" /> :
-                          <Layers className="w-4 h-4 text-primary" />}
-                        <span className="text-sm font-bold text-primary">{meth.name}</span>
-                      </div>
-                      {meth.description && <p className="text-xs text-muted-foreground">{meth.description}</p>}
-                      {stageNames.length > 0 && (
-                        <p className="text-[10px] text-muted-foreground">{stageNames.join(' → ')}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Delivery Project:</p>
-                      <div className="flex items-center gap-2">
-                        <Progress value={methProgress} className="h-2 w-20" />
-                        <span className="text-xs font-bold">{methProgress}%</span>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-3">
-                      <div className="text-center">
-                        <p className="text-sm font-bold">{methCompletedTasks.length}/{methTasks.length}</p>
-                        <p className="text-[10px] text-muted-foreground">Tasks Completed</p>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm font-bold">{methCompletedPlus.length}/{methPlusTasks.length}</p>
-                        <p className="text-[10px] text-muted-foreground">Tasks Plus</p>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm font-bold">{methCompletedDeliverables.length}/{methDeliverables.length}</p>
-                        <p className="text-[10px] text-muted-foreground">Deliverables</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-xl border-2 border-dashed border-border bg-card p-5 text-center">
-            <p className="text-sm text-muted-foreground">No methodology assigned</p>
-            <Button variant="outline" className="gap-2 mt-2" size="sm">
-              <Plus className="h-4 w-4" /> Add Methodology
-            </Button>
-          </div>
-        )}
-
         {/* ─── MAIN GRID ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-          {/* ─── LEFT ─── */}
-          <div className="lg:col-span-2 space-y-4">
+          {/* ─── LEFT COLUMN (2/3) ─── */}
+          <div className="lg:col-span-2 space-y-6">
 
             {/* PROGRESS DASHBOARD */}
             <ProgressDashboard project={project} />
@@ -329,134 +250,164 @@ export default function ProjectDetails() {
             {/* TASKS PLUS OVERVIEW */}
             <TasksPlusOverview allTasks={allTasks} />
 
-
             {/* CRONOGRAMA */}
             <ProjectGanttChart project={project} />
 
-            {/* ─── RUN YOUR PROJECT NOW ─── */}
+            {/* ─── RUN YOUR PROJECT ─── */}
             <div className="space-y-4" id="run-project-section">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xl font-bold">Run your project now</h3>
-                  <div className="flex items-center gap-2 mt-2">
-                    <p className="text-sm text-muted-foreground font-medium">Allocated team</p>
-                    <div className="flex -space-x-2 ml-2">
-                      {project.team_members.slice(0, 6).map((m) => (
-                        <Avatar key={m.id} className="h-8 w-8 border-2 border-background">
-                          <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
-                          <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
-                            {m.nome?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                      ))}
-                      {project.team_members.length > 6 && (
-                        <Avatar className="h-8 w-8 border-2 border-background">
-                          <AvatarFallback className="text-[10px] bg-muted text-muted-foreground">+{project.team_members.length - 6}</AvatarFallback>
-                        </Avatar>
-                      )}
+              <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+                {/* Section header */}
+                <div className="px-6 py-4 border-b border-border bg-muted/30">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                        <Play className="h-5 w-5 text-primary" />
+                        Run your project now
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        Manage deliverables, run tasks and generate documents
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {/* View toggle */}
+                      <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+                        <button
+                          onClick={() => setViewMode('list')}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                            viewMode === 'list'
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <List className="h-3.5 w-3.5" /> List
+                        </button>
+                        <button
+                          onClick={() => setViewMode('kanban')}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                            viewMode === 'kanban'
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <LayoutGrid className="h-3.5 w-3.5" /> Kanban
+                        </button>
+                      </div>
+                      <Button variant="outline" className="gap-2" size="sm" onClick={() => setShowAddDeliverable(true)}>
+                        <Plus className="h-4 w-4" /> Add Deliverable
+                      </Button>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="gap-2"
+                        onClick={() => setShowCreateTaskPlus(true)}
+                        disabled={deliverables.length === 0}
+                      >
+                        <Sparkles className="h-4 w-4" /> Task Plus
+                      </Button>
                     </div>
                   </div>
+
+                  {/* Allocated team row */}
+                  {project.team_members.length > 0 && (
+                    <div className="flex items-center gap-3 mt-3 pt-3 border-t border-border/50">
+                      <span className="text-xs text-muted-foreground font-medium">Allocated Team</span>
+                      <div className="flex -space-x-2">
+                        {project.team_members.slice(0, 6).map((m) => (
+                          <Avatar key={m.id} className="h-7 w-7 border-2 border-background">
+                            <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
+                            <AvatarFallback className="text-[9px] bg-primary/10 text-primary">
+                              {m.nome?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                        ))}
+                        {project.team_members.length > 6 && (
+                          <Avatar className="h-7 w-7 border-2 border-background">
+                            <AvatarFallback className="text-[9px] bg-muted text-muted-foreground">+{project.team_members.length - 6}</AvatarFallback>
+                          </Avatar>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">{project.team_members.length} members</span>
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
-                  {/* View toggle */}
-                  <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
-                    <button
-                      onClick={() => setViewMode('list')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                        viewMode === 'list'
-                          ? 'bg-background shadow-sm text-foreground'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <List className="h-3.5 w-3.5" /> List
-                    </button>
-                    <button
-                      onClick={() => setViewMode('kanban')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                        viewMode === 'kanban'
-                          ? 'bg-background shadow-sm text-foreground'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5" /> Kanban
-                    </button>
-                  </div>
-                  <Button variant="outline" className="gap-2" size="sm" onClick={() => setShowAddDeliverable(true)}>
-                    <Plus className="h-4 w-4" /> Add Deliverable
-                  </Button>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="gap-2"
-                    onClick={() => setShowCreateTaskPlus(true)}
-                    disabled={deliverables.length === 0}
-                  >
-                    <Sparkles className="h-4 w-4" /> Task Plus
-                  </Button>
+
+                {/* Content */}
+                <div className="p-5">
+                  {/* Create Task Plus Dialog */}
+                  <CreateTaskPlusDialog
+                    open={showCreateTaskPlus}
+                    onOpenChange={setShowCreateTaskPlus}
+                    projectId={id!}
+                    deliverables={deliverables}
+                    onCreated={() => { refetch(); refetchDocs(); }}
+                  />
+
+                  {/* KANBAN VIEW */}
+                  {viewMode === 'kanban' ? (
+                    <TaskKanbanBoard
+                      deliverables={deliverables}
+                      teamMembers={project.team_members}
+                      onRefresh={() => { refetch(); refetchDocs(); }}
+                    />
+                  ) : (
+                    /* LIST VIEW - DELIVERABLE CARDS */
+                    deliverables.length > 0 ? (
+                      <div className="space-y-4">
+                        {deliverables.map((d, i) => (
+                          <StageCard key={d.id} deliverable={d} index={i}
+                            teamMembers={project.team_members} projectId={id!}
+                            agentDocs={agentDocs}
+                            onRunTask={handleRunTask}
+                            onUpdateTaskStatus={handleUpdateTaskStatus}
+                            updatingTaskId={updatingTaskId}
+                            onViewDoc={(doc) => setEditingDoc(doc)}
+                            onApproveDoc={handleApproveDoc}
+                            approvingDocId={approvingDocId}
+                            onTaskClick={(task) => setSelectedTask(task)}
+                            onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })} />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-10 text-muted-foreground">
+                        <Layers className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                        <p className="font-medium">No deliverables added yet</p>
+                        <p className="text-sm mt-1">Add a deliverable to start running your project.</p>
+                        <Button variant="outline" className="gap-2 mt-4" size="sm" onClick={() => setShowAddDeliverable(true)}>
+                          <Plus className="h-4 w-4" /> Add Deliverable
+                        </Button>
+                      </div>
+                    )
+                  )}
                 </div>
               </div>
-
-              {/* Create Task Plus Dialog */}
-              <CreateTaskPlusDialog
-                open={showCreateTaskPlus}
-                onOpenChange={setShowCreateTaskPlus}
-                projectId={id!}
-                deliverables={deliverables}
-                onCreated={() => { refetch(); refetchDocs(); }}
-              />
-
-              {/* KANBAN VIEW */}
-              {viewMode === 'kanban' ? (
-                <TaskKanbanBoard
-                  deliverables={deliverables}
-                  teamMembers={project.team_members}
-                  onRefresh={() => { refetch(); refetchDocs(); }}
-                />
-              ) : (
-                /* LIST VIEW - DELIVERABLE CARDS */
-                deliverables.length > 0 ? (
-                  <div className="space-y-4">
-                    {deliverables.map((d, i) => (
-                      <StageCard key={d.id} deliverable={d} index={i}
-                        teamMembers={project.team_members} projectId={id!}
-                        agentDocs={agentDocs}
-                        onRunTask={handleRunTask}
-                        onUpdateTaskStatus={handleUpdateTaskStatus}
-                        updatingTaskId={updatingTaskId}
-                        onViewDoc={(doc) => setEditingDoc(doc)}
-                        onApproveDoc={handleApproveDoc}
-                        approvingDocId={approvingDocId}
-                        onTaskClick={(task) => setSelectedTask(task)}
-                        onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground border border-dashed rounded-xl">
-                    <Layers className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p>No deliverables added yet.</p>
-                    <p className="text-sm">Add a deliverable to start running your project.</p>
-                  </div>
-                )
-              )}
             </div>
 
             {/* Project Files */}
-            <div className="rounded-xl border border-border bg-card p-5 space-y-3">
-              <h3 className="font-semibold text-lg">Project Files</h3>
-              <p className="text-sm text-muted-foreground">Centralized file management for this project</p>
-              <ProjectFilesManager projectId={id!} deliverables={deliverables} />
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-border bg-muted/30">
+                <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-primary" />
+                  Project Files
+                </h3>
+                <p className="text-sm text-muted-foreground">Centralized file management for this project</p>
+              </div>
+              <div className="p-5">
+                <ProjectFilesManager projectId={id!} deliverables={deliverables} />
+              </div>
             </div>
           </div>
 
-          {/* ─── RIGHT SIDEBAR ─── */}
-          <div className="lg:col-span-1 space-y-4">
+          {/* ─── RIGHT SIDEBAR (1/3) ─── */}
+          <div className="lg:col-span-1 space-y-5">
 
-            {/* Chat */}
-            <div className="rounded-xl border border-border bg-card overflow-hidden flex flex-col" style={{ height: '520px' }}>
-              <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
-                <Brain className="h-4 w-4 text-primary" />
+            {/* Project Assistant Chat */}
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden flex flex-col" style={{ height: '520px' }}>
+              <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Brain className="h-4 w-4 text-primary" />
+                </div>
                 <div>
-                  <h4 className="font-semibold text-xs">Project Assistant</h4>
+                  <h4 className="font-semibold text-sm">Project Assistant</h4>
                   <p className="text-[10px] text-muted-foreground">Ask questions about this project</p>
                 </div>
               </div>
@@ -465,98 +416,20 @@ export default function ProjectDetails() {
               </div>
             </div>
 
-            {/* Preview Project */}
-            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-              <h4 className="font-semibold">Preview Project</h4>
-              <div className="space-y-2 text-sm">
+            {/* Generated Documents */}
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <FileText className="h-4 w-4 text-primary" />
+                </div>
                 <div>
-                  <p className="text-[11px] text-muted-foreground">Project</p>
-                  <p className="font-medium">{project.nome}</p>
+                  <h4 className="font-semibold text-sm">Generated Documents</h4>
+                  <p className="text-[10px] text-muted-foreground">Documents created by AI agents</p>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">Client</p>
-                    <p className="font-medium">{project.cliente || '-'}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">Sector / Industry</p>
-                    <p className="font-medium">{project.tipo_projeto || '-'}</p>
-                  </div>
-                </div>
-                {allMethodologies.length > 0 && (
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">Methodologies</p>
-                    <div className="space-y-1 mt-0.5">
-                      {allMethodologies.map((pm) => (
-                        <div key={pm.id} className="flex items-center gap-1.5">
-                          <Layers className="h-3.5 w-3.5 text-primary" />
-                          <span className="font-medium text-xs text-primary">{pm.methodologies?.name}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {deliverables.length > 0 && (
-                  <div>
-                    <p className="text-[11px] text-muted-foreground">Deliverables</p>
-                    <div className="space-y-1 mt-1">
-                      {deliverables.map((d, i) => {
-                        const t = d.project_tasks || [];
-                        const comp = t.filter(x => x.status === 'completed').length;
-                        const pct = t.length > 0 ? Math.round((comp / t.length) * 100) : 0;
-                        return (
-                          <div key={d.id} className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: getColor(i, d.color) }} />
-                              <span className="text-xs">{d.name}</span>
-                            </div>
-                            <span className="text-[10px] text-muted-foreground">{pct}%</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                {allTasks.length > 0 && (
-                  <>
-                    <div>
-                      <p className="text-[11px] text-muted-foreground">Tasks select</p>
-                      <div className="space-y-0.5 mt-1">
-                        {allTasks.filter(t => !t.is_plus).slice(0, 5).map(t => (
-                          <div key={t.id} className="flex items-center justify-between">
-                            <p className="text-xs">• {t.name}</p>
-                            <Badge variant="outline" className={`text-[9px] ${
-                              t.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' : ''
-                            }`}>{t.status || 'pending'}</Badge>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    {allPlusTasks.length > 0 && (
-                      <div>
-                        <p className="text-[11px] text-muted-foreground">Tasks Plus</p>
-                        <div className="space-y-0.5 mt-1">
-                          {allPlusTasks.slice(0, 5).map(t => (
-                            <div key={t.id} className="flex items-center justify-between">
-                              <p className="text-xs">• {t.name}</p>
-                              <Badge variant="outline" className={`text-[9px] ${
-                                t.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' : ''
-                              }`}>{t.status || 'pending'}</Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
               </div>
-            </div>
-
-            {/* Upload Files sidebar */}
-            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-              <h4 className="font-semibold">Upload Files</h4>
-              <p className="text-[11px] text-muted-foreground">List of bakers involved in similar projects</p>
-              <GeneratedDocuments projectId={id!} />
+              <div className="p-4">
+                <GeneratedDocuments projectId={id!} />
+              </div>
             </div>
 
             {/* Allocated Team */}
@@ -567,6 +440,71 @@ export default function ProjectDetails() {
               canEdit={!isReadOnly}
               onRefresh={refetch}
             />
+
+            {/* Quick Summary */}
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/30">
+                <h4 className="font-semibold text-sm flex items-center gap-2">
+                  <Eye className="h-4 w-4 text-primary" />
+                  Quick Summary
+                </h4>
+              </div>
+              <div className="p-4 space-y-3 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-muted/40 p-2.5">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Client</p>
+                    <p className="font-medium text-xs mt-0.5">{project.cliente || '—'}</p>
+                  </div>
+                  <div className="rounded-lg bg-muted/40 p-2.5">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Sector</p>
+                    <p className="font-medium text-xs mt-0.5">{project.tipo_projeto || '—'}</p>
+                  </div>
+                </div>
+                {allMethodologies.length > 0 && (
+                  <div className="rounded-lg bg-muted/40 p-2.5">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Methodologies</p>
+                    <div className="space-y-1">
+                      {allMethodologies.map((pm) => (
+                        <div key={pm.id} className="flex items-center gap-1.5">
+                          <Layers className="h-3 w-3 text-primary" />
+                          <span className="font-medium text-xs text-primary">{pm.methodologies?.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {deliverables.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Deliverables</p>
+                    {deliverables.map((d, i) => {
+                      const t = d.project_tasks || [];
+                      const comp = t.filter(x => x.status === 'completed').length;
+                      const pct = t.length > 0 ? Math.round((comp / t.length) * 100) : 0;
+                      return (
+                        <div key={d.id} className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: getColor(i, d.color) }} />
+                            <span className="text-xs truncate">{d.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Progress value={pct} className="h-1.5 w-12" />
+                            <span className="text-[10px] text-muted-foreground font-medium w-8 text-right">{pct}%</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full gap-2 mt-2"
+                  onClick={() => window.open(`/projects/${project.id}/preview`, "_blank")}
+                >
+                  <Eye className="h-3.5 w-3.5" /> Open Client Preview
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </main>
