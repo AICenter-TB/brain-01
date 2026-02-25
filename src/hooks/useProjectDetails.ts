@@ -33,6 +33,9 @@ export interface ProjectDeliverable {
   icon_url?: string;
   order: number;
   methodology_id?: string;
+  status?: string;
+  due_date?: string;
+  completion_percentage?: number;
   project_tasks: ProjectTask[];
 }
 
@@ -189,7 +192,7 @@ export function useProjectDetails(projectId: string) {
           methodologies(id, name, description, icon, icon_url, color)
         ),
         project_deliverables(
-          id, name, description, color, icon, icon_url, order, methodology_id,
+          id, name, description, color, icon, icon_url, order, methodology_id, status, due_date, completion_percentage,
           project_tasks!project_tasks_deliverable_id_fkey(id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, estimated_time, "order", template_agent_id)
         )
       `)

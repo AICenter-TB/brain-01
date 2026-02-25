@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 import {
-  CheckCircle2, ListChecks, Layers, Sparkles, TrendingUp
+  CheckCircle2, ListChecks, Layers, Sparkles, TrendingUp, CalendarIcon
 } from "lucide-react";
 import type { ProjectDetails, ProjectDeliverable } from "@/hooks/useProjectDetails";
 
@@ -89,17 +90,16 @@ export function ProgressDashboard({ project }: ProgressDashboardProps) {
     const allPlusTasks = allTasks.filter(t => t.is_plus);
     const completedTasks = allTasks.filter(t => t.status === 'completed');
     const completedPlusTasks = allPlusTasks.filter(t => t.status === 'completed');
-    const completedDeliverables = deliverables.filter(d => {
-      const t = d.project_tasks || [];
-      return t.length > 0 && t.every(x => x.status === 'completed');
-    });
+    const completedDeliverables = deliverables.filter(d => d.status === 'completed' || (
+      (d.project_tasks || []).length > 0 && (d.project_tasks || []).every(x => x.status === 'completed')
+    ));
     const overallProgress = allTasks.length > 0
       ? Math.round((completedTasks.length / allTasks.length) * 100) : 0;
 
     const deliverableProgress = deliverables.map((d, i) => {
       const tasks = d.project_tasks || [];
       const comp = tasks.filter(x => x.status === 'completed').length;
-      const pct = tasks.length > 0 ? Math.round((comp / tasks.length) * 100) : 0;
+      const pct = d.completion_percentage ?? (tasks.length > 0 ? Math.round((comp / tasks.length) * 100) : 0);
       return { ...d, pct, completed: comp, total: tasks.length, color: getColor(i, d.color) };
     });
 
@@ -192,6 +192,11 @@ export function ProgressDashboard({ project }: ProgressDashboardProps) {
             <div key={d.id} className="flex items-center gap-3">
               <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
               <span className="text-sm font-medium min-w-[140px] truncate">{d.name}</span>
+              {d.due_date && (
+                <span className="text-[10px] text-muted-foreground flex items-center gap-0.5 shrink-0">
+                  <CalendarIcon className="h-3 w-3" /> {format(new Date(d.due_date), 'MMM dd')}
+                </span>
+              )}
               <div className="flex-1">
                 <div className="h-3 w-full bg-muted rounded-full overflow-hidden">
                   <div

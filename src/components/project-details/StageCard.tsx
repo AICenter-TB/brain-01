@@ -4,10 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
+import { format } from "date-fns";
 import {
   ChevronDown, Plus, Upload, Layers, Clock, Play, Eye,
   CheckCircle2, Loader2, RotateCcw, Brain, FileText,
-  ListChecks, Target
+  ListChecks, Target, CalendarIcon
 } from "lucide-react";
 
 // ─── Color palette ───
@@ -189,22 +190,25 @@ export function StageCard({
   const inProgressTasks = tasks.filter(t => t.status === 'in_progress').length;
   const validatingTasks = tasks.filter(t => t.status === 'validating').length;
   const plusTasks = tasks.filter(t => t.is_plus).length;
-  const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const progress = deliverable.completion_percentage ?? (totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0);
 
   const assigneeIds = [...new Set(tasks.map(t => t.assignee_id).filter(Boolean))];
   const assignees = assigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
 
-  // Count documents related to this stage's tasks
   const stageDocCount = agentDocs.filter(d =>
     tasks.some(t => d.agent_name === t.name || d.title?.includes(t.name))
   ).length;
 
-  const deliverableStatus = totalTasks === 0 ? 'empty' :
+  const deliverableStatus = deliverable.status || (totalTasks === 0 ? 'pending' :
     completedTasks === totalTasks ? 'completed' :
-    (inProgressTasks > 0 || validatingTasks > 0 || completedTasks > 0) ? 'in_progress' : 'pending';
+    (inProgressTasks > 0 || validatingTasks > 0 || completedTasks > 0) ? 'in_progress' : 'pending');
 
-  const statusIcon = deliverableStatus === 'completed' ? <CheckCircle2 className="h-4 w-4 text-green-500" /> :
-    deliverableStatus === 'in_progress' ? <Loader2 className="h-4 w-4 text-blue-500 animate-spin" /> : null;
+  const statusConfig: Record<string, { label: string; icon: React.ReactNode; badgeCls: string }> = {
+    completed: { label: 'Completed', icon: <CheckCircle2 className="h-3.5 w-3.5" />, badgeCls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0' },
+    in_progress: { label: 'In Progress', icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, badgeCls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-0' },
+    pending: { label: 'Not Started', icon: <Clock className="h-3.5 w-3.5" />, badgeCls: 'bg-muted text-muted-foreground border-0' },
+  };
+  const currentStatusCfg = statusConfig[deliverableStatus] || statusConfig.pending;
 
   return (
     <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden" style={{ borderLeftWidth: 4, borderLeftColor: color }}>
@@ -223,11 +227,20 @@ export function StageCard({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="font-semibold text-foreground">{deliverable.name}</h4>
-                {statusIcon}
+                <Badge className={`text-[10px] gap-1 ${currentStatusCfg.badgeCls}`}>
+                  {currentStatusCfg.icon} {currentStatusCfg.label}
+                </Badge>
               </div>
-              {deliverable.description && (
-                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{deliverable.description}</p>
-              )}
+              <div className="flex items-center gap-2 mt-0.5">
+                {deliverable.description && (
+                  <p className="text-xs text-muted-foreground line-clamp-1">{deliverable.description}</p>
+                )}
+                {deliverable.due_date && (
+                  <span className="text-[10px] text-muted-foreground flex items-center gap-1 flex-shrink-0">
+                    <CalendarIcon className="h-3 w-3" /> Due: {format(new Date(deliverable.due_date), 'MMM dd, yyyy')}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
