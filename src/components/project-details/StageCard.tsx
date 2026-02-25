@@ -1,0 +1,312 @@
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
+import {
+  ChevronDown, Plus, Upload, Layers, Clock, Play, Eye,
+  CheckCircle2, Loader2, RotateCcw, Brain, FileText,
+  ListChecks, Target
+} from "lucide-react";
+
+// ─── Color palette ───
+const COLORS = [
+  '#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6',
+  '#3B82F6', '#6366F1', '#A855F7', '#EC4899', '#F43F5E',
+];
+function getColor(i: number, c?: string | null) {
+  return c || COLORS[i % COLORS.length];
+}
+
+// ─── Task/Agent Card inside Stage ───
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onApproveDoc, approvingDocId }: {
+  task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
+  onRunTask: (task: ProjectTask) => void;
+  onUpdateStatus: (taskId: string, status: string) => void;
+  isUpdating: boolean;
+  onViewDoc: (doc: any) => void;
+  onApproveDoc: (doc: any) => void;
+  approvingDocId: string | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
+  const hasDocuments = relatedDocs.length > 0;
+
+  const statusConfig: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
+    completed: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-400', icon: <CheckCircle2 className="h-3 w-3" /> },
+    in_progress: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-400', icon: <Loader2 className="h-3 w-3 animate-spin" /> },
+    pending: { bg: 'bg-muted', text: 'text-muted-foreground', icon: <Clock className="h-3 w-3" /> },
+    validating: { bg: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-700 dark:text-amber-400', icon: <Eye className="h-3 w-3" /> },
+  };
+  const currentStatus = statusConfig[task.status] || statusConfig.pending;
+
+  return (
+    <div className={`rounded-lg border overflow-hidden transition-all ${
+      task.status === 'completed' ? 'border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/20' : 'border-border bg-card'
+    }`}>
+      <div className="p-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+            task.status === 'completed' ? 'bg-green-100 dark:bg-green-900/40' : 'bg-primary/10'
+          }`}>
+            {task.status === 'completed' ?
+              <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" /> :
+              <Brain className="h-4 w-4 text-primary" />
+            }
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-medium text-sm">{task.name}</span>
+              {task.is_plus && <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/30 text-primary">Plus</Badge>}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Badge className={`text-[10px] ${currentStatus.bg} ${currentStatus.text} border-0 gap-1`}>
+            {currentStatus.icon}
+            {task.status || 'pending'}
+          </Badge>
+
+          {/* Action buttons based on status */}
+          {task.status === 'pending' && (
+            <Button size="sm" variant="default" className="h-7 text-xs gap-1.5"
+              onClick={() => onRunTask(task)} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+              Run Task
+            </Button>
+          )}
+          {task.status === 'in_progress' && (
+            <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-600 dark:text-amber-400 dark:hover:bg-amber-950/30"
+              onClick={() => onUpdateStatus(task.id, 'validating')} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+              Validate
+            </Button>
+          )}
+          {task.status === 'validating' && (
+            <div className="flex items-center gap-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
+                onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
+                {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                Approve
+              </Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+                onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
+                <RotateCcw className="h-3 w-3" /> Redo
+              </Button>
+            </div>
+          )}
+          {hasDocuments && (
+            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+              onClick={() => setExpanded(!expanded)}>
+              <FileText className="h-3 w-3" /> {relatedDocs.length} doc{relatedDocs.length > 1 ? 's' : ''}
+            </Button>
+          )}
+
+          <button onClick={() => setExpanded(!expanded)}
+            className="p-1 rounded hover:bg-muted">
+            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {task.description && (
+        <p className="text-xs text-muted-foreground px-3 pb-2 ml-10">{task.description}</p>
+      )}
+
+      {expanded && (
+        <div className="border-t border-border px-3 py-2 space-y-1.5 bg-muted/30">
+          {relatedDocs.length > 0 ? relatedDocs.map((doc: any) => (
+            <div key={doc.id} className="flex items-center justify-between text-xs p-2 rounded bg-background border border-border group">
+              <button className="flex items-center gap-2 hover:text-primary transition-colors text-left"
+                onClick={() => onViewDoc(doc)}>
+                <FileText className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+                <span>{doc.title}</span>
+              </button>
+              <div className="flex items-center gap-2">
+                {doc.status === 'approved' ? (
+                  <Badge className="text-[9px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Approved
+                  </Badge>
+                ) : (
+                  <Button size="sm" variant="outline"
+                    className="h-6 text-[10px] gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
+                    onClick={() => onApproveDoc(doc)}
+                    disabled={approvingDocId === doc.id}>
+                    {approvingDocId === doc.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                    Approve
+                  </Button>
+                )}
+                <Badge variant="outline" className="text-[9px]">{doc.document_type}</Badge>
+                <span className="text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</span>
+                <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => onViewDoc(doc)}>
+                  <Eye className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          )) : (
+            <p className="text-xs text-muted-foreground text-center py-2">No documents generated yet. Run the task to generate.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── StageCard (formerly DeliverableCard) ───
+export interface StageCardProps {
+  deliverable: ProjectDeliverable;
+  index: number;
+  teamMembers: any[];
+  projectId: string;
+  agentDocs: any[];
+  onRunTask: (task: ProjectTask) => void;
+  onUpdateTaskStatus: (taskId: string, status: string) => void;
+  updatingTaskId: string | null;
+  onViewDoc: (doc: any) => void;
+  onApproveDoc: (doc: any) => void;
+  approvingDocId: string | null;
+}
+
+export function StageCard({
+  deliverable, index, teamMembers, projectId, agentDocs,
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId
+}: StageCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const color = getColor(index, deliverable.color);
+  const tasks = deliverable.project_tasks || [];
+  const totalTasks = tasks.length;
+  const completedTasks = tasks.filter(t => t.status === 'completed').length;
+  const inProgressTasks = tasks.filter(t => t.status === 'in_progress').length;
+  const validatingTasks = tasks.filter(t => t.status === 'validating').length;
+  const plusTasks = tasks.filter(t => t.is_plus).length;
+  const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+  const assigneeIds = [...new Set(tasks.map(t => t.assignee_id).filter(Boolean))];
+  const assignees = assigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
+
+  // Count documents related to this stage's tasks
+  const stageDocCount = agentDocs.filter(d =>
+    tasks.some(t => d.agent_name === t.name || d.title?.includes(t.name))
+  ).length;
+
+  const deliverableStatus = totalTasks === 0 ? 'empty' :
+    completedTasks === totalTasks ? 'completed' :
+    (inProgressTasks > 0 || validatingTasks > 0 || completedTasks > 0) ? 'in_progress' : 'pending';
+
+  const statusIcon = deliverableStatus === 'completed' ? <CheckCircle2 className="h-4 w-4 text-green-500" /> :
+    deliverableStatus === 'in_progress' ? <Loader2 className="h-4 w-4 text-blue-500 animate-spin" /> : null;
+
+  return (
+    <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden" style={{ borderLeftWidth: 4, borderLeftColor: color }}>
+      {/* Header */}
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: `${color}20` }}>
+              {deliverable.icon_url ? (
+                <img src={deliverable.icon_url} alt="" className="w-6 h-6" />
+              ) : (
+                <Layers className="w-5 h-5" style={{ color }} />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="font-semibold text-foreground">{deliverable.name}</h4>
+                {statusIcon}
+              </div>
+              {deliverable.description && (
+                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{deliverable.description}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <div className="text-right text-sm">
+              <span className="font-semibold">{progress}%</span>
+              <span className="text-muted-foreground ml-1 text-xs">complete</span>
+            </div>
+            <div className="w-16">
+              <Progress value={progress} className="h-2" />
+            </div>
+            <button onClick={() => setExpanded(!expanded)}
+              className="p-1 rounded-md hover:bg-muted transition-colors">
+              <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Counters row */}
+        <div className="flex items-center gap-4 mt-3 ml-[52px] flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ListChecks className="h-3.5 w-3.5" />
+            <span><strong className="text-foreground">{completedTasks}</strong>/{totalTasks} tasks</span>
+          </div>
+          {plusTasks > 0 && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Target className="h-3.5 w-3.5" />
+              <span><strong className="text-foreground">{plusTasks}</strong> plus</span>
+            </div>
+          )}
+          {stageDocCount > 0 && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <FileText className="h-3.5 w-3.5" />
+              <span><strong className="text-foreground">{stageDocCount}</strong> documents</span>
+            </div>
+          )}
+          {assignees.length > 0 && (
+            <div className="flex items-center gap-1">
+              {assignees.slice(0, 4).map((m: any, i: number) => (
+                <Avatar key={i} className="h-6 w-6 border-2 border-background -ml-1 first:ml-0">
+                  <AvatarImage src={m.foto_perfil} alt={m.nome} />
+                  <AvatarFallback className="text-[9px] bg-primary/10 text-primary">
+                    {m.nome?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              ))}
+              {assignees.length > 4 && (
+                <span className="text-[10px] text-muted-foreground ml-1">+{assignees.length - 4}</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Quick actions */}
+        <div className="flex items-center gap-2 mt-3 ml-[52px]">
+          <Button variant="outline" className="gap-2 text-xs h-8" size="sm">
+            <Upload className="h-3.5 w-3.5" /> Upload Document
+          </Button>
+          <Button variant="outline" className="gap-2 text-xs h-8" size="sm">
+            <Plus className="h-3.5 w-3.5" /> Add Task
+          </Button>
+        </div>
+      </div>
+
+      {/* Expanded: task list */}
+      {expanded && (
+        <div className="border-t border-border px-5 py-4 bg-muted/20 space-y-4">
+          <h5 className="font-semibold text-sm">Tasks & Documents</h5>
+
+          {tasks.length > 0 ? (
+            <div className="space-y-3">
+              {tasks.map((task) => (
+                <TaskAgentCard key={task.id} task={task} projectId={projectId}
+                  agentDocs={agentDocs} teamMembers={teamMembers}
+                  onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
+                  isUpdating={updatingTaskId === task.id}
+                  onViewDoc={onViewDoc} onApproveDoc={onApproveDoc}
+                  approvingDocId={approvingDocId} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No tasks yet.</p>
+          )}
+
+          <Button variant="outline" className="gap-2 mx-auto flex" size="sm">
+            <Plus className="h-4 w-4" /> Add Task
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
