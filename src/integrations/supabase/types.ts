@@ -1741,6 +1741,7 @@ export type Database = {
         Row: {
           agentes_ia: string[] | null
           completed_at: string | null
+          completion_percentage: number | null
           created_at: string
           descricao: string | null
           fim_previsto: string
@@ -1755,6 +1756,7 @@ export type Database = {
         Insert: {
           agentes_ia?: string[] | null
           completed_at?: string | null
+          completion_percentage?: number | null
           created_at?: string
           descricao?: string | null
           fim_previsto: string
@@ -1769,6 +1771,7 @@ export type Database = {
         Update: {
           agentes_ia?: string[] | null
           completed_at?: string | null
+          completion_percentage?: number | null
           created_at?: string
           descricao?: string | null
           fim_previsto?: string
