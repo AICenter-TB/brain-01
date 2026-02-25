@@ -33,6 +33,7 @@ import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
 import { TaskDetailModal } from "@/components/project-details/TaskDetailModal";
 import { TaskKanbanBoard } from "@/components/project-details/TaskKanbanBoard";
+import { ProjectTeamManager } from "@/components/project-details/ProjectTeamManager";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -529,26 +530,13 @@ export default function ProjectDetails() {
             </div>
 
             {/* Allocated Team */}
-            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-              <h4 className="font-semibold">Allocated team</h4>
-              <p className="text-[11px] text-muted-foreground">Bakers integrated into the project</p>
-              <div className="space-y-2">
-                {project.team_members.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
-                        <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
-                          {m.nome?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm font-medium">{m.nome}</span>
-                    </div>
-                    <Badge variant="secondary" className="text-[10px]">{m.papel || m.cargo}</Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ProjectTeamManager
+              projectId={id!}
+              teamMembers={project.team_members}
+              deliverables={deliverables}
+              canEdit={!isReadOnly}
+              onRefresh={refetch}
+            />
           </div>
         </div>
       </main>
