@@ -103,6 +103,7 @@ export interface ProjectDetails {
     agentes_ia?: string[];
     status?: string;
     completed_at?: string;
+    completion_percentage?: number;
   }>;
   objectives: Array<{
     id: string;
@@ -183,7 +184,8 @@ export function useProjectDetails(projectId: string) {
           responsavel_email,
           agentes_ia,
           status,
-          completed_at
+          completed_at,
+          completion_percentage
         ),
         project_objectives(*),
         project_scope_areas(*),
