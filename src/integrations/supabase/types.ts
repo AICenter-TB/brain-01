@@ -1297,8 +1297,10 @@ export type Database = {
       project_deliverables: {
         Row: {
           color: string | null
+          completion_percentage: number
           created_at: string
           description: string | null
+          due_date: string | null
           icon: string | null
           icon_url: string | null
           id: string
@@ -1306,13 +1308,16 @@ export type Database = {
           name: string
           order: number
           project_id: string
+          status: string
           template_category_id: string | null
           updated_at: string
         }
         Insert: {
           color?: string | null
+          completion_percentage?: number
           created_at?: string
           description?: string | null
+          due_date?: string | null
           icon?: string | null
           icon_url?: string | null
           id?: string
@@ -1320,13 +1325,16 @@ export type Database = {
           name: string
           order?: number
           project_id: string
+          status?: string
           template_category_id?: string | null
           updated_at?: string
         }
         Update: {
           color?: string | null
+          completion_percentage?: number
           created_at?: string
           description?: string | null
+          due_date?: string | null
           icon?: string | null
           icon_url?: string | null
           id?: string
@@ -1334,6 +1342,7 @@ export type Database = {
           name?: string
           order?: number
           project_id?: string
+          status?: string
           template_category_id?: string | null
           updated_at?: string
         }

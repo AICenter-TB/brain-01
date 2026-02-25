@@ -109,6 +109,8 @@ export async function saveNewProject(
           icon: d.icon || null,
           icon_url: d.iconUrl || null,
           order: i,
+          status: 'pending',
+          completion_percentage: 0,
         };
 
         const { error: dError } = await secureClient
