@@ -20,6 +20,7 @@ interface ProjectHeaderProps {
   overallProgress: number;
   deliveryDate: Date | null;
   isReadOnly: boolean;
+  onAddDeliverable?: () => void;
 }
 
 const STATUS_MAP: Record<string, { label: string; className: string }> = {
@@ -30,7 +31,7 @@ const STATUS_MAP: Record<string, { label: string; className: string }> = {
   cancelled: { label: "Cancelled", className: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800" },
 };
 
-export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly }: ProjectHeaderProps) {
+export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly, onAddDeliverable }: ProjectHeaderProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -245,7 +246,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
           <div className="flex items-center gap-1.5">
             {!isReadOnly && (
               <>
-                <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+                <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs" onClick={onAddDeliverable}>
                   <Plus className="h-3.5 w-3.5" /> Add Deliverable
                 </Button>
                 {!primaryMethodology && (

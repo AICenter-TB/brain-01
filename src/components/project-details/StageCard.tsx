@@ -170,11 +170,12 @@ export interface StageCardProps {
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
   onTaskClick?: (task: ProjectTask) => void;
+  onAddTask?: (deliverableId: string, deliverableName: string) => void;
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId, onTaskClick
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -293,7 +294,8 @@ export function StageCard({
           <Button variant="outline" className="gap-2 text-xs h-8" size="sm">
             <Upload className="h-3.5 w-3.5" /> Upload Document
           </Button>
-          <Button variant="outline" className="gap-2 text-xs h-8" size="sm">
+          <Button variant="outline" className="gap-2 text-xs h-8" size="sm"
+            onClick={() => onAddTask?.(deliverable.id, deliverable.name)}>
             <Plus className="h-3.5 w-3.5" /> Add Task
           </Button>
         </div>
@@ -319,7 +321,8 @@ export function StageCard({
             <p className="text-sm text-muted-foreground">No tasks yet.</p>
           )}
 
-          <Button variant="outline" className="gap-2 mx-auto flex" size="sm">
+          <Button variant="outline" className="gap-2 mx-auto flex" size="sm"
+            onClick={() => onAddTask?.(deliverable.id, deliverable.name)}>
             <Plus className="h-4 w-4" /> Add Task
           </Button>
         </div>
