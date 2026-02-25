@@ -29,6 +29,7 @@ import { ProgressDashboard } from "@/components/project-details/ProgressDashboar
 import { StageCard } from "@/components/project-details/StageCard";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
+import { TaskDetailModal } from "@/components/project-details/TaskDetailModal";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -51,6 +52,7 @@ export default function ProjectDetails() {
   const [activeAgentChat, setActiveAgentChat] = useState<{ agent: any; task: ProjectTask } | null>(null);
   const [editingDoc, setEditingDoc] = useState<any>(null);
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
+  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -493,7 +495,8 @@ export default function ProjectDetails() {
                       updatingTaskId={updatingTaskId}
                       onViewDoc={(doc) => setEditingDoc(doc)}
                       onApproveDoc={handleApproveDoc}
-                      approvingDocId={approvingDocId} />
+                      approvingDocId={approvingDocId}
+                      onTaskClick={(task) => setSelectedTask(task)} />
                   ))}
                 </div>
               ) : (
@@ -660,6 +663,23 @@ export default function ProjectDetails() {
           agent_id: editingDoc.agent_id,
         } : null}
         onSave={() => { refetchDocs(); setEditingDoc(null); }}
+      />
+
+      {/* Task Detail Modal */}
+      <TaskDetailModal
+        open={!!selectedTask}
+        onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
+        task={selectedTask}
+        teamMembers={project?.team_members || []}
+        agentDocs={agentDocs}
+        projectId={id!}
+        onRunTask={handleRunTask}
+        onUpdateTaskStatus={handleUpdateTaskStatus}
+        updatingTaskId={updatingTaskId}
+        onViewDoc={(doc) => setEditingDoc(doc)}
+        onApproveDoc={handleApproveDoc}
+        approvingDocId={approvingDocId}
+        onRefresh={refetch}
       />
     </div>
   );
