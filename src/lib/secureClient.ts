@@ -675,6 +675,16 @@ export const entityApi = {
       entityApi.call('documents-api', 'deletar', { document_type: 'uploaded', id }),
   },
   
+  // Project Files API (centralized file management)
+  projectFiles: {
+    list: (projectId: string, filters?: { deliverable_id?: string; task_id?: string }) =>
+      entityApi.call('project-files-api', 'listar', { project_id: projectId, ...filters }),
+    get: (id: string) => entityApi.call('project-files-api', 'ler', { id }),
+    upload: (data: Record<string, any>) => entityApi.call('project-files-api', 'criar', data),
+    update: (id: string, data: Record<string, any>) => entityApi.call('project-files-api', 'atualizar', { id, ...data }),
+    delete: (id: string) => entityApi.call('project-files-api', 'deletar', { id }),
+  },
+  
   // Stages API (project_stages)
   stages: {
     list: (projectId: string) => entityApi.call('stages-api', 'list', { project_id: projectId }),
