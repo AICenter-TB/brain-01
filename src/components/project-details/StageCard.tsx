@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import {
   ChevronDown, Plus, Upload, Layers, Clock, Play, Eye,
   CheckCircle2, Loader2, RotateCcw, Brain, FileText,
-  ListChecks, Target, CalendarIcon
+  ListChecks, Target, CalendarIcon, AlertCircle
 } from "lucide-react";
 
 // ─── Color palette ───
@@ -38,10 +38,11 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   const statusConfig: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
     completed: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-400', icon: <CheckCircle2 className="h-3 w-3" /> },
     in_progress: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-400', icon: <Loader2 className="h-3 w-3 animate-spin" /> },
-    pending: { bg: 'bg-muted', text: 'text-muted-foreground', icon: <Clock className="h-3 w-3" /> },
-    validating: { bg: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-700 dark:text-amber-400', icon: <Eye className="h-3 w-3" /> },
+    not_started: { bg: 'bg-muted', text: 'text-muted-foreground', icon: <Clock className="h-3 w-3" /> },
+    delayed: { bg: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-700 dark:text-amber-400', icon: <Clock className="h-3 w-3" /> },
+    blocked: { bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-400', icon: <AlertCircle className="h-3 w-3" /> },
   };
-  const currentStatus = statusConfig[task.status] || statusConfig.pending;
+  const currentStatus = statusConfig[task.status] || statusConfig.not_started;
 
   return (
     <div className={`rounded-lg border overflow-hidden transition-all ${
@@ -74,11 +75,11 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
         <div className="flex items-center gap-2 flex-shrink-0">
           <Badge className={`text-[10px] ${currentStatus.bg} ${currentStatus.text} border-0 gap-1`}>
             {currentStatus.icon}
-            {task.status || 'pending'}
+            {task.status === 'not_started' ? 'Not Started' : task.status || 'not_started'}
           </Badge>
 
           {/* Action buttons based on status */}
-          {task.status === 'pending' && (
+          {task.status === 'not_started' && (
             <Button size="sm" variant="default" className="h-7 text-xs gap-1.5"
               onClick={() => onRunTask(task)} disabled={isUpdating}>
               {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
@@ -86,24 +87,17 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
             </Button>
           )}
           {task.status === 'in_progress' && (
-            <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-600 dark:text-amber-400 dark:hover:bg-amber-950/30"
-              onClick={() => onUpdateStatus(task.id, 'validating')} disabled={isUpdating}>
-              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-              Validate
+            <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
+              onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+              Complete
             </Button>
           )}
-          {task.status === 'validating' && (
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
-                onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
-                Approve
-              </Button>
-              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
-                onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
-                <RotateCcw className="h-3 w-3" /> Redo
-              </Button>
-            </div>
+          {task.status === 'completed' && (
+            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+              onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
+              <RotateCcw className="h-3 w-3" /> Reopen
+            </Button>
           )}
           {hasDocuments && (
             <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
@@ -188,7 +182,6 @@ export function StageCard({
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(t => t.status === 'completed').length;
   const inProgressTasks = tasks.filter(t => t.status === 'in_progress').length;
-  const validatingTasks = tasks.filter(t => t.status === 'validating').length;
   const plusTasks = tasks.filter(t => t.is_plus).length;
   const progress = deliverable.completion_percentage ?? (totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0);
 
@@ -199,14 +192,16 @@ export function StageCard({
     tasks.some(t => d.agent_name === t.name || d.title?.includes(t.name))
   ).length;
 
-  const deliverableStatus = deliverable.status || (totalTasks === 0 ? 'pending' :
+  const deliverableStatus = deliverable.status || (totalTasks === 0 ? 'not_started' :
     completedTasks === totalTasks ? 'completed' :
-    (inProgressTasks > 0 || validatingTasks > 0 || completedTasks > 0) ? 'in_progress' : 'pending');
+    (inProgressTasks > 0 || completedTasks > 0) ? 'in_progress' : 'not_started');
 
   const statusConfig: Record<string, { label: string; icon: React.ReactNode; badgeCls: string }> = {
     completed: { label: 'Completed', icon: <CheckCircle2 className="h-3.5 w-3.5" />, badgeCls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0' },
     in_progress: { label: 'In Progress', icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, badgeCls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-0' },
-    pending: { label: 'Not Started', icon: <Clock className="h-3.5 w-3.5" />, badgeCls: 'bg-muted text-muted-foreground border-0' },
+    not_started: { label: 'Not Started', icon: <Clock className="h-3.5 w-3.5" />, badgeCls: 'bg-muted text-muted-foreground border-0' },
+    delayed: { label: 'Delayed', icon: <Clock className="h-3.5 w-3.5" />, badgeCls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-0' },
+    blocked: { label: 'Blocked', icon: <AlertCircle className="h-3.5 w-3.5" />, badgeCls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-0' },
   };
   const currentStatusCfg = statusConfig[deliverableStatus] || statusConfig.pending;
 

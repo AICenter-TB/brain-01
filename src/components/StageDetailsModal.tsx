@@ -127,20 +127,22 @@ export function StageDetailsModal({
   const startDate = new Date(stage.inicio);
   const endDate = new Date(stage.fim_previsto);
   const now = new Date();
-  let status: 'completed' | 'in_progress' | 'pending' = 'pending';
+  let status: 'completed' | 'in_progress' | 'not_started' | 'delayed' | 'blocked' = 'not_started';
   if (stage.status === 'completed') {
     status = 'completed';
-  } else if (stage.status === 'pending') {
-    status = 'pending';
+  } else if (stage.status === 'not_started') {
+    status = 'not_started';
   } else if (endDate < now) {
     status = 'completed';
   } else if (startDate <= now && now <= endDate) {
     status = 'in_progress';
   }
-  const statusColors = {
+  const statusColors: Record<string, string> = {
     completed: "text-green-600 bg-green-50 border-green-200",
     in_progress: "text-blue-600 bg-blue-50 border-blue-200",
-    pending: "text-gray-600 bg-gray-50 border-gray-200"
+    not_started: "text-gray-600 bg-gray-50 border-gray-200",
+    delayed: "text-amber-600 bg-amber-50 border-amber-200",
+    blocked: "text-red-600 bg-red-50 border-red-200",
   };
   return <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-6xl h-[85vh] flex flex-col overflow-hidden">
