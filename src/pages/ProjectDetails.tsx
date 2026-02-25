@@ -23,7 +23,7 @@ import {
   Calendar, Users, Target, Brain, Kanban as KanbanIcon,
   Presentation, Upload, AlertCircle, ChevronDown, Plus,
   FileText, Layers, Clock, Play, Eye, CheckCircle2, Loader2,
-  RotateCcw
+  RotateCcw, List, LayoutGrid
 } from "lucide-react";
 import { ProjectHeader } from "@/components/project-details/ProjectHeader";
 import { ProgressDashboard } from "@/components/project-details/ProgressDashboard";
@@ -32,6 +32,7 @@ import { StageCard } from "@/components/project-details/StageCard";
 import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
 import { TaskDetailModal } from "@/components/project-details/TaskDetailModal";
+import { TaskKanbanBoard } from "@/components/project-details/TaskKanbanBoard";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -55,6 +56,7 @@ export default function ProjectDetails() {
   const [editingDoc, setEditingDoc] = useState<any>(null);
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -343,33 +345,67 @@ export default function ProjectDetails() {
                     </div>
                   </div>
                 </div>
-                <Button variant="outline" className="gap-2" size="sm">
-                  <Plus className="h-4 w-4" /> Add Deliverable
-                </Button>
+                <div className="flex items-center gap-2">
+                  {/* View toggle */}
+                  <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
+                    <button
+                      onClick={() => setViewMode('list')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                        viewMode === 'list'
+                          ? 'bg-background shadow-sm text-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <List className="h-3.5 w-3.5" /> List
+                    </button>
+                    <button
+                      onClick={() => setViewMode('kanban')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                        viewMode === 'kanban'
+                          ? 'bg-background shadow-sm text-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" /> Kanban
+                    </button>
+                  </div>
+                  <Button variant="outline" className="gap-2" size="sm">
+                    <Plus className="h-4 w-4" /> Add Deliverable
+                  </Button>
+                </div>
               </div>
 
-              {/* DELIVERABLE CARDS */}
-              {deliverables.length > 0 ? (
-                <div className="space-y-4">
-                  {deliverables.map((d, i) => (
-                    <StageCard key={d.id} deliverable={d} index={i}
-                      teamMembers={project.team_members} projectId={id!}
-                      agentDocs={agentDocs}
-                      onRunTask={handleRunTask}
-                      onUpdateTaskStatus={handleUpdateTaskStatus}
-                      updatingTaskId={updatingTaskId}
-                      onViewDoc={(doc) => setEditingDoc(doc)}
-                      onApproveDoc={handleApproveDoc}
-                      approvingDocId={approvingDocId}
-                      onTaskClick={(task) => setSelectedTask(task)} />
-                  ))}
-                </div>
+              {/* KANBAN VIEW */}
+              {viewMode === 'kanban' ? (
+                <TaskKanbanBoard
+                  deliverables={deliverables}
+                  teamMembers={project.team_members}
+                  onRefresh={() => { refetch(); refetchDocs(); }}
+                />
               ) : (
-                <div className="text-center py-8 text-muted-foreground border border-dashed rounded-xl">
-                  <Layers className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>No deliverables added yet.</p>
-                  <p className="text-sm">Add a deliverable to start running your project.</p>
-                </div>
+                /* LIST VIEW - DELIVERABLE CARDS */
+                deliverables.length > 0 ? (
+                  <div className="space-y-4">
+                    {deliverables.map((d, i) => (
+                      <StageCard key={d.id} deliverable={d} index={i}
+                        teamMembers={project.team_members} projectId={id!}
+                        agentDocs={agentDocs}
+                        onRunTask={handleRunTask}
+                        onUpdateTaskStatus={handleUpdateTaskStatus}
+                        updatingTaskId={updatingTaskId}
+                        onViewDoc={(doc) => setEditingDoc(doc)}
+                        onApproveDoc={handleApproveDoc}
+                        approvingDocId={approvingDocId}
+                        onTaskClick={(task) => setSelectedTask(task)} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground border border-dashed rounded-xl">
+                    <Layers className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>No deliverables added yet.</p>
+                    <p className="text-sm">Add a deliverable to start running your project.</p>
+                  </div>
+                )
               )}
             </div>
 
