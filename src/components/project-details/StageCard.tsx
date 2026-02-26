@@ -80,26 +80,33 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
           </Badge>
 
           {/* Action buttons based on status */}
-          {task.status === 'not_started' && (
-            <Button size="sm" variant="default" className="h-7 text-xs gap-1.5"
-              onClick={() => onRunTask(task)} disabled={isUpdating}>
-              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
-              Run Task
-            </Button>
-          )}
-          {task.status === 'in_progress' && (
-            <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
-              onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
-              {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
-              Complete
-            </Button>
-          )}
-          {task.status === 'completed' && (
-            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
-              onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
-              <RotateCcw className="h-3 w-3" /> Reopen
-            </Button>
-          )}
+          {(() => {
+            const hasApprovedDoc = relatedDocs.some((d: any) => d.status === 'approved');
+            return (
+              <>
+                {!hasApprovedDoc && (
+                  <Button size="sm" variant="default" className="h-7 text-xs gap-1.5"
+                    onClick={() => onRunTask(task)} disabled={isUpdating}>
+                    {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+                    Run Task
+                  </Button>
+                )}
+                {task.status === 'in_progress' && (
+                  <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
+                    onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
+                    {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                    Complete
+                  </Button>
+                )}
+                {task.status === 'completed' && (
+                  <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+                    onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
+                    <RotateCcw className="h-3 w-3" /> Reopen
+                  </Button>
+                )}
+              </>
+            );
+          })()}
           {hasDocuments && (
             <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
               onClick={() => setExpanded(!expanded)}>
