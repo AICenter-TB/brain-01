@@ -41,14 +41,14 @@ const DebouncedDateInput = ({
   }, [localValue, onChange]);
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       <Label className="text-[10px] text-muted-foreground">{label}</Label>
       <Input
         type="date"
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
         onBlur={handleBlur}
-        className="h-8 text-xs w-[120px] px-1.5 [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:p-0"
+        className="h-7 text-[11px] w-[115px] px-1.5 pr-1 [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-calendar-picker-indicator]:w-3 [&::-webkit-calendar-picker-indicator]:h-3"
       />
     </div>
   );
