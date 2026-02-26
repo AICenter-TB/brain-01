@@ -64,6 +64,7 @@ interface DeliverableScheduleCardProps {
   onAddTask: (deliverableId: string) => void;
   onUpdateDeliverable: (id: string, updates: Partial<ProjectDeliverable>) => void;
   responsibleName?: string;
+  responsibleAvatarUrl?: string;
 }
 
 const DeliverableScheduleCard = ({
@@ -76,6 +77,7 @@ const DeliverableScheduleCard = ({
   onAddTask,
   onUpdateDeliverable,
   responsibleName,
+  responsibleAvatarUrl,
 }: DeliverableScheduleCardProps) => {
   const [expanded, setExpanded] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
@@ -142,10 +144,16 @@ const DeliverableScheduleCard = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-6 px-2 text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 gap-1"
+                className="h-6 px-2 text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 gap-1.5"
                 onClick={() => onAddMember(deliverable.id)}
               >
-                <UserCheck className="w-3 h-3" />
+                {responsibleAvatarUrl ? (
+                  <img src={responsibleAvatarUrl} alt={responsibleName} className="w-5 h-5 rounded-full object-cover ring-1 ring-emerald-300 dark:ring-emerald-600" />
+                ) : (
+                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-semibold ring-1 ring-emerald-300 dark:ring-emerald-600">
+                    {responsibleName.charAt(0).toUpperCase()}
+                  </span>
+                )}
                 {responsibleName}
               </Button>
             ) : (

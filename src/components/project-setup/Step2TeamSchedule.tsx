@@ -497,6 +497,7 @@ const Step2TeamSchedule = () => {
                       onAddTask={handleAddTask}
                       onUpdateDeliverable={handleUpdateDeliverable}
                       responsibleName={responsible?.name}
+                      responsibleAvatarUrl={responsible?.avatarUrl}
                     />
                   );
                 })}
