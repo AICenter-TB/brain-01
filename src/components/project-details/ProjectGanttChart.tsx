@@ -346,33 +346,35 @@ export function ProjectGanttChart({ project }: ProjectGanttChartProps) {
     <>
       <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-border bg-muted/30 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-primary" />
-              Cronograma Project Framework
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Graphic representation of deliverables and tasks timeline
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {dateSummary && (
-              <div className="hidden md:flex items-center gap-4 text-xs text-muted-foreground">
-                <span>{dateSummary.totalDeliverables} deliverables</span>
-                <span>{dateSummary.totalTasks} tasks</span>
-                <span>
-                  {fmtDate(dateSummary.start)} → {fmtDate(dateSummary.end)}
-                </span>
-              </div>
-            )}
-            {hasDates && (
-              <Button variant="outline" size="sm" className="gap-2"
-                onClick={() => setShowFullscreen(true)}>
-                <Expand className="h-4 w-4" />
-                View macro cronogram
-              </Button>
-            )}
+        <div className="px-6 py-4 border-b border-border bg-muted/30">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-primary" />
+                Cronograma Project Framework
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Graphic representation of deliverables and tasks timeline
+              </p>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              {dateSummary && (
+                <div className="hidden md:flex items-center gap-4 text-xs text-muted-foreground">
+                  <span>{dateSummary.totalDeliverables} deliverables</span>
+                  <span>{dateSummary.totalTasks} tasks</span>
+                  <span>
+                    {fmtDate(dateSummary.start)} → {fmtDate(dateSummary.end)}
+                  </span>
+                </div>
+              )}
+              {hasDates && (
+                <Button variant="default" size="sm" className="gap-2 shrink-0"
+                  onClick={() => setShowFullscreen(true)}>
+                  <Expand className="h-4 w-4" />
+                  View macro cronogram
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
