@@ -17,7 +17,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { ProjectTask } from "@/hooks/useProjectDetails";
 import {
-  CalendarIcon, Clock, Play, Eye, CheckCircle2, Loader2, RotateCcw,
+  CalendarIcon, Clock, Play, Eye, Pencil, CheckCircle2, Loader2, RotateCcw,
   Brain, FileText, Upload, User, Timer, Save, X
 } from "lucide-react";
 
@@ -40,6 +40,7 @@ interface TaskDetailModalProps {
   onUpdateTaskStatus: (taskId: string, status: string) => void;
   updatingTaskId: string | null;
   onViewDoc: (doc: any) => void;
+  onEditDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
   onRefresh: () => void;
@@ -47,7 +48,7 @@ interface TaskDetailModalProps {
 
 export function TaskDetailModal({
   open, onOpenChange, task, teamMembers, agentDocs, projectId,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc,
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc,
   approvingDocId, onRefresh
 }: TaskDetailModalProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -349,8 +350,11 @@ export function TaskDetailModal({
                           </Button>
                         )}
                         <Badge variant="outline" className="text-xs">{doc.document_type}</Badge>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => onViewDoc(doc)}>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => onViewDoc(doc)} title="View document">
                           <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => onEditDoc(doc)} title="Edit document">
+                          <Pencil className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>

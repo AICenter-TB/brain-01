@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import { format } from "date-fns";
 import {
-  ChevronDown, Plus, Upload, Layers, Clock, Play, Eye,
+  ChevronDown, Plus, Upload, Layers, Clock, Play, Eye, Pencil,
   CheckCircle2, Loader2, RotateCcw, Brain, FileText,
   ListChecks, Target, CalendarIcon, AlertCircle
 } from "lucide-react";
@@ -21,12 +21,13 @@ function getColor(i: number, c?: string | null) {
 }
 
 // ─── Task/Agent Card inside Stage ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onApproveDoc, approvingDocId, onTaskClick }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
   isUpdating: boolean;
   onViewDoc: (doc: any) => void;
+  onEditDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
   onTaskClick?: (task: ProjectTask) => void;
@@ -142,8 +143,11 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
                 )}
                 <Badge variant="outline" className="text-[9px]">{doc.document_type}</Badge>
                 <span className="text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</span>
-                <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => onViewDoc(doc)}>
+                <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => onViewDoc(doc)} title="View document">
                   <Eye className="h-3 w-3" />
+                </Button>
+                <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => onEditDoc(doc)} title="Edit document">
+                  <Pencil className="h-3 w-3" />
                 </Button>
               </div>
             </div>
@@ -167,6 +171,7 @@ export interface StageCardProps {
   onUpdateTaskStatus: (taskId: string, status: string) => void;
   updatingTaskId: string | null;
   onViewDoc: (doc: any) => void;
+  onEditDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
   onTaskClick?: (task: ProjectTask) => void;
@@ -175,7 +180,7 @@ export interface StageCardProps {
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -313,7 +318,7 @@ export function StageCard({
                   agentDocs={agentDocs} teamMembers={teamMembers}
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
                   isUpdating={updatingTaskId === task.id}
-                  onViewDoc={onViewDoc} onApproveDoc={onApproveDoc}
+                  onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
                   approvingDocId={approvingDocId} onTaskClick={onTaskClick} />
               ))}
             </div>
