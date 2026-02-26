@@ -80,31 +80,19 @@ export function useProjectVectorization() {
     try {
       console.log('Buscando projetos similares para:', query);
       
-      // Primeiro, criar embedding da query
-      const { data: embeddingData, error: embeddingError } = await supabase.functions.invoke('create-embedding', {
-        body: { text: query }
-      });
-
-      if (embeddingError) {
-        throw embeddingError;
-      }
-
-      // Usar o secureClient.rpc para buscar projetos similares via proxy
-      const { data, error } = await secureClient.rpc('match_documents', {
-        query_embedding: embeddingData.embedding,
-        match_count: limit,
-        filter: { document_type: 'project' },
-        user_id_param: userId
+      // Usar a edge function semantic-search que já faz embedding + busca vetorial
+      const { data, error } = await supabase.functions.invoke('semantic-search', {
+        body: { query, matchCount: limit }
       });
 
       if (error) {
-        console.error('Erro na busca de similaridade:', error);
+        console.error('Erro na busca semântica:', error);
         throw error;
       }
 
-      console.log('Projetos similares encontrados:', data?.length || 0);
+      console.log('Projetos similares encontrados:', data?.results?.length || 0);
       
-      return data || [];
+      return data?.results || [];
     } catch (error: any) {
       console.error('Erro ao buscar projetos similares:', error);
       
