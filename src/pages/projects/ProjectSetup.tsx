@@ -169,6 +169,7 @@ const ProjectSetup = () => {
               completedSteps={completedSteps}
               onStepClick={handleStepClick}
               canProceedToNext={canProceed()}
+              onPrevious={currentStep > 1 ? handlePrevious : undefined}
             />
           </div>
 
