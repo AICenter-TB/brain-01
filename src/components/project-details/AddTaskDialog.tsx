@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { secureClient } from "@/lib/secureClient";
 import {
@@ -7,8 +7,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Search, Brain, Check } from "lucide-react";
+import { Loader2, Search, Brain, Check, Filter } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 interface AddTaskDialogProps {
   open: boolean;
@@ -20,39 +21,123 @@ interface AddTaskDialogProps {
   onAdded: () => void;
 }
 
+interface AgentWithCategory {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  icone_url: string | null;
+  color: string | null;
+  is_plus: boolean;
+  category: string;
+  deliverable_name: string | null;
+  methodology_name: string | null;
+}
+
 export function AddTaskDialog({
   open, onOpenChange, projectId, deliverableId, deliverableName,
   existingTaskAgentIds, onAdded
 }: AddTaskDialogProps) {
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
+  const [activeFilter, setActiveFilter] = useState<string>("all");
 
-  const { data: agents = [], isLoading } = useQuery({
-    queryKey: ['agents-catalog'],
+  // Fetch agents with their deliverable (stage_category) info
+  const { data: agentsData = [], isLoading } = useQuery({
+    queryKey: ['agents-catalog-with-categories'],
     queryFn: async () => {
-      const { data, error } = await secureClient
+      // Fetch agents
+      const { data: agents, error: agentsErr } = await secureClient
         .from('agents')
         .select('id, name, description, icon, icone_url, color, is_plus, category')
         .eq('status', 'available')
         .order('name')
         .execute();
-      if (error) throw error;
-      return data || [];
+      if (agentsErr) throw agentsErr;
+
+      // Fetch stage_agents → stages → stage_categories → methodologies mapping
+      const { data: mappings } = await secureClient
+        .from('stage_agents')
+        .select('agent_id, stages!inner(category_id, stage_categories:stage_categories!inner(name, methodology_id, methodologies:methodologies!inner(name)))')
+        .execute();
+
+      // Build agent→category map
+      const agentCategoryMap: Record<string, { deliverable_name: string; methodology_name: string }> = {};
+      if (mappings) {
+        for (const m of mappings as any[]) {
+          const sc = m.stages?.stage_categories;
+          const meth = sc?.methodologies;
+          if (sc && meth) {
+            agentCategoryMap[m.agent_id] = {
+              deliverable_name: sc.name,
+              methodology_name: meth.name,
+            };
+          }
+        }
+      }
+
+      return (agents || []).map((a: any) => ({
+        ...a,
+        deliverable_name: agentCategoryMap[a.id]?.deliverable_name || null,
+        methodology_name: agentCategoryMap[a.id]?.methodology_name || null,
+      })) as AgentWithCategory[];
     },
     enabled: open,
     staleTime: 5 * 60 * 1000,
   });
 
-  const filtered = agents.filter((a: any) => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return a.name?.toLowerCase().includes(q) || a.description?.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q);
-  });
+  // Build filter options from methodologies
+  const filterOptions = useMemo(() => {
+    const methodologies = new Set<string>();
+    agentsData.forEach(a => {
+      if (a.methodology_name) methodologies.add(a.methodology_name);
+    });
+    return Array.from(methodologies).sort();
+  }, [agentsData]);
 
-  const handleAdd = async (agent: any) => {
+  // Filter and search
+  const filtered = useMemo(() => {
+    return agentsData.filter(a => {
+      // Apply methodology filter
+      if (activeFilter !== "all") {
+        if (activeFilter === "uncategorized") {
+          if (a.methodology_name) return false;
+        } else {
+          if (a.methodology_name !== activeFilter) return false;
+        }
+      }
+      // Apply search
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return a.name?.toLowerCase().includes(q) || 
+               a.description?.toLowerCase().includes(q) || 
+               a.deliverable_name?.toLowerCase().includes(q) ||
+               a.methodology_name?.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }, [agentsData, activeFilter, search]);
+
+  // Group by deliverable
+  const grouped = useMemo(() => {
+    const groups: Record<string, AgentWithCategory[]> = {};
+    filtered.forEach(a => {
+      const key = a.deliverable_name || "Uncategorized";
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(a);
+    });
+    // Sort groups: categorized first, then uncategorized
+    const sorted = Object.entries(groups).sort(([a], [b]) => {
+      if (a === "Uncategorized") return 1;
+      if (b === "Uncategorized") return -1;
+      return a.localeCompare(b);
+    });
+    return sorted;
+  }, [filtered]);
+
+  const handleAdd = async (agent: AgentWithCategory) => {
     setAdding(agent.id);
     try {
-      // Get current max order for this deliverable
       const { data: existing } = await secureClient
         .from('project_tasks')
         .select('order')
@@ -89,6 +174,8 @@ export function AddTaskDialog({
     }
   };
 
+  const hasUncategorized = agentsData.some(a => !a.methodology_name);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
@@ -99,6 +186,7 @@ export function AddTaskDialog({
           </DialogTitle>
         </DialogHeader>
 
+        {/* Search */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -109,61 +197,123 @@ export function AddTaskDialog({
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5 min-h-0 max-h-[50vh] pr-1" style={{ scrollbarWidth: 'thin' }}>
+        {/* Filter tabs */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          <button
+            onClick={() => setActiveFilter("all")}
+            className={cn(
+              "px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors border",
+              activeFilter === "all"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+            )}
+          >
+            All ({agentsData.length})
+          </button>
+          {filterOptions.map(m => {
+            const count = agentsData.filter(a => a.methodology_name === m).length;
+            return (
+              <button
+                key={m}
+                onClick={() => setActiveFilter(m)}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors border",
+                  activeFilter === m
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+                )}
+              >
+                {m} ({count})
+              </button>
+            );
+          })}
+          {hasUncategorized && (
+            <button
+              onClick={() => setActiveFilter("uncategorized")}
+              className={cn(
+                "px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors border",
+                activeFilter === "uncategorized"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+              )}
+            >
+              Other
+            </button>
+          )}
+        </div>
+
+        {/* Agent list grouped by deliverable */}
+        <div className="flex-1 overflow-y-auto space-y-4 min-h-0 max-h-[50vh] pr-1" style={{ scrollbarWidth: 'thin' }}>
           {isLoading ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
-          ) : filtered.length === 0 ? (
+          ) : grouped.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No agents found.</p>
           ) : (
-            filtered.map((agent: any) => {
-              const alreadyAdded = existingTaskAgentIds.includes(agent.id);
-              return (
-                <div
-                  key={agent.id}
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
-                    alreadyAdded ? 'opacity-50 bg-muted/30' : 'hover:bg-muted/50'
-                  }`}
-                >
-                  <div
-                    className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${agent.color || '#6366f1'}20` }}
-                  >
-                    {agent.icone_url ? (
-                      <img src={agent.icone_url} alt="" className="w-5 h-5" />
-                    ) : (
-                      <Brain className="w-4 h-4" style={{ color: agent.color || '#6366f1' }} />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-medium truncate">{agent.name}</p>
-                      {agent.is_plus && (
-                        <Badge variant="secondary" className="text-[8px] h-3.5 px-1">Plus</Badge>
-                      )}
-                    </div>
-                    {agent.description && (
-                      <p className="text-xs text-muted-foreground line-clamp-1">{agent.description}</p>
-                    )}
-                    <p className="text-[10px] text-muted-foreground/70 capitalize">{agent.category}</p>
-                  </div>
-                  {alreadyAdded ? (
-                    <Check className="h-4 w-4 text-green-500 shrink-0" />
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs shrink-0"
-                      disabled={!!adding}
-                      onClick={() => handleAdd(agent)}
-                    >
-                      {adding === agent.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Add'}
-                    </Button>
-                  )}
+            grouped.map(([groupName, agents]) => (
+              <div key={groupName}>
+                <div className="flex items-center gap-2 mb-2 sticky top-0 bg-background/95 backdrop-blur-sm py-1 z-10">
+                  <Badge variant="outline" className="text-[10px] font-semibold capitalize">
+                    {groupName}
+                  </Badge>
+                  <span className="text-[10px] text-muted-foreground">({agents.length})</span>
                 </div>
-              );
-            })
+                <div className="space-y-1.5">
+                  {agents.map((agent) => {
+                    const alreadyAdded = existingTaskAgentIds.includes(agent.id);
+                    return (
+                      <div
+                        key={agent.id}
+                        className={cn(
+                          "flex items-center gap-3 p-3 rounded-lg border transition-colors",
+                          alreadyAdded ? "opacity-50 bg-muted/30" : "hover:bg-muted/50"
+                        )}
+                      >
+                        <div
+                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: `${agent.color || '#6366f1'}20` }}
+                        >
+                          {agent.icone_url ? (
+                            <img src={agent.icone_url} alt="" className="w-5 h-5" />
+                          ) : (
+                            <Brain className="w-4 h-4" style={{ color: agent.color || '#6366f1' }} />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-sm font-medium truncate">{agent.name}</p>
+                            {agent.is_plus && (
+                              <Badge variant="secondary" className="text-[8px] h-3.5 px-1">Plus</Badge>
+                            )}
+                          </div>
+                          {agent.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-1">{agent.description}</p>
+                          )}
+                          {agent.methodology_name && (
+                            <p className="text-[10px] text-muted-foreground/70">{agent.methodology_name}</p>
+                          )}
+                        </div>
+                        {alreadyAdded ? (
+                          <Check className="h-4 w-4 text-green-500 shrink-0" />
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs shrink-0"
+                            disabled={!!adding}
+                            onClick={() => handleAdd(agent)}
+                          >
+                            {adding === agent.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Add'}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
           )}
         </div>
       </DialogContent>
