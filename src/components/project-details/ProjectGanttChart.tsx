@@ -283,17 +283,11 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [], onView
 
       {/* Legend + View macro button */}
       <div className={`${compact ? "pt-2 mt-1" : "border-t border-border pt-3 mt-1"}`}>
-        <div className={`flex items-start justify-between ${compact ? "" : "mb-2"}`}>
+        <div className="flex items-center justify-between mb-2">
           {!compact && (
             <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               📋 Project Deliverables
             </h4>
-          )}
-          {!compact && onViewMacro && (
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7" onClick={onViewMacro}>
-              <Expand className="h-3.5 w-3.5" />
-              View macro cronogram
-            </Button>
           )}
         </div>
         <div className={`flex flex-wrap ${compact ? "gap-x-3 gap-y-1" : "gap-x-5 gap-y-2"}`}>
@@ -375,8 +369,8 @@ export function ProjectGanttChart({ project }: ProjectGanttChartProps) {
             {hasDates && (
               <Button variant="outline" size="sm" className="gap-2"
                 onClick={() => setShowFullscreen(true)}>
-                <Eye className="h-4 w-4" />
-                View Deliverable Cronogram
+                <Expand className="h-4 w-4" />
+                View macro cronogram
               </Button>
             )}
           </div>

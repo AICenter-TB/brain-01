@@ -419,6 +419,9 @@ const Step1BasicInfo = () => {
               <Layers className="w-4 h-4 text-primary" />
               Methodologies
             </CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              Select the strategic frameworks that will guide your project execution.
+            </p>
           </CardHeader>
           <CardContent>
             <MethodologySelector />
@@ -437,6 +440,9 @@ const Step1BasicInfo = () => {
                 </span>
               )}
             </CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              Choose the deliverables to include — each one groups related tasks and outputs.
+            </p>
           </CardHeader>
           <CardContent>
             <DeliverableSelector />
@@ -455,6 +461,9 @@ const Step1BasicInfo = () => {
                 </span>
               )}
             </CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              Select the AI-powered tasks (agents) that will execute within each deliverable.
+            </p>
           </CardHeader>
           <CardContent>
             <TaskSelector />
