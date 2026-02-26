@@ -17,20 +17,20 @@ serve(async (req) => {
 
     // ─── ACTION: suggest (gera 5 ideias de apresentação) ───
     if (action === 'suggest') {
-      const systemPrompt = `Você é um designer de apresentações corporativas sênior.
-Com base no contexto do projeto fornecido, sugira exatamente 5 ideias diferentes de apresentação.
+    const systemPrompt = `You are a senior corporate presentation designer.
+Based on the provided project context, suggest exactly 5 different presentation ideas.
 
-REGRAS:
-- Cada ideia deve ter: title (string curta e impactante), description (1-2 frases explicando o foco da apresentação), icon (um emoji representativo)
-- As 5 ideias devem cobrir ângulos diferentes, por exemplo:
-  1. Visão Executiva (resumo para diretoria)
-  2. Status Operacional (andamento detalhado)
-  3. Pitch de Projeto (venda da ideia)
-  4. Retrospectiva (lições aprendidas e conquistas)
-  5. Roadmap Futuro (próximos passos e visão)
-- Adapte ao contexto real do projeto
-- Responda APENAS com JSON válido: { "ideas": [...] }
-- Todos os textos em Português do Brasil`;
+RULES:
+- Each idea must have: title (short impactful string), description (1-2 sentences explaining the presentation focus), icon (a representative emoji)
+- The 5 ideas must cover different angles, for example:
+  1. Executive Overview (summary for leadership)
+  2. Operational Status (detailed progress)
+  3. Project Pitch (selling the idea)
+  4. Retrospective (lessons learned and achievements)
+  5. Future Roadmap (next steps and vision)
+- Adapt to the actual project context
+- Respond ONLY with valid JSON: { "ideas": [...] }
+- All texts must be in English`;
 
       const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -86,26 +86,26 @@ REGRAS:
     const minSlides = requestedCount ? Math.max(1, requestedCount) : 5;
     const maxSlides = requestedCount ? Math.max(1, requestedCount) : 7;
 
-    const systemPrompt = `Você é um designer de apresentações corporativas sênior. 
-Gere exatamente ${minSlides === maxSlides ? minSlides : `entre ${minSlides} e ${maxSlides}`} slide(s) profissional(is) sobre o projeto fornecido.
+    const systemPrompt = `You are a senior corporate presentation designer. 
+Generate exactly ${minSlides === maxSlides ? minSlides : `between ${minSlides} and ${maxSlides}`} professional slide(s) about the provided project.
 
-REGRAS:
-- Cada slide deve ter: title (string), subtitle (string opcional), bullets (array de strings, max 5), notes (string opcional para notas do apresentador)
-- Cada slide deve ter "image_position": "left", "right" ou "none" (alterne entre left/right nos slides com imagem)
-${minSlides >= 3 ? '- Slide 1: Capa com nome do projeto e contexto (sem imagem, image_position: "none")\n- Último slide: próximos passos/encerramento (sem imagem, image_position: "none")' : '- Para apresentações curtas (1-2 slides), foque no conteúdo mais relevante sem capa separada'}
-- Textos concisos e impactantes, estilo consultoria
-- GERE EXATAMENTE ${minSlides === maxSlides ? minSlides : `entre ${minSlides} e ${maxSlides}`} slide(s). NÃO gere mais do que o solicitado.
+RULES:
+- Each slide must have: title (string), subtitle (optional string), bullets (array of strings, max 5), notes (optional string for speaker notes)
+- Each slide must have "image_position": "left", "right" or "none" (alternate between left/right on slides with images)
+${minSlides >= 3 ? '- Slide 1: Cover with project name and context (no image, image_position: "none")\n- Last slide: next steps/closing (no image, image_position: "none")' : '- For short presentations (1-2 slides), focus on the most relevant content without a separate cover'}
+- Concise and impactful text, consulting style
+- GENERATE EXACTLY ${minSlides === maxSlides ? minSlides : `between ${minSlides} and ${maxSlides}`} slide(s). DO NOT generate more than requested.
 
-IMAGENS (IMPORTANTE):
-${minSlides <= 2 ? '- Para apresentações curtas, adicione "image_prompt" em no máximo 1 slide se fizer sentido.' : '- Para 2 a 3 slides do meio, adicione "image_prompt" com uma descrição em INGLÊS para gerar uma imagem.'}
-- Alterne image_position entre "left" e "right" nos slides com imagem.
-- NÃO coloque imagem no slide de capa nem no de encerramento (quando houver).
-- O image_prompt deve descrever uma imagem profissional, limpa, com fundo SÓLIDO (NUNCA transparente). Use fundo ${designCategory === 'minimalist_mono' || designCategory === 'brutalist_bold' ? 'branco ou cinza claro' : designCategory === 'pastel_dream' ? 'rosa claro ou lavanda suave' : 'escuro (#1a1a2e ou similar)'}.
-- IMPORTANTE: NUNCA peça "transparent background" ou "PNG with transparency". Sempre especifique uma cor de fundo sólida.
-- Exemplos: "Isometric 3D data dashboard with charts, clean style, solid dark background #1a1a2e", "Abstract network nodes connected by glowing lines, minimal style, solid navy background"
+IMAGES (IMPORTANT):
+${minSlides <= 2 ? '- For short presentations, add "image_prompt" to at most 1 slide if it makes sense.' : '- For 2 to 3 middle slides, add "image_prompt" with a description in ENGLISH to generate an image.'}
+- Alternate image_position between "left" and "right" on slides with images.
+- DO NOT place an image on the cover slide or the closing slide (when applicable).
+- The image_prompt must describe a professional, clean image with a SOLID background (NEVER transparent). Use ${designCategory === 'minimalist_mono' || designCategory === 'brutalist_bold' ? 'white or light gray' : designCategory === 'pastel_dream' ? 'light pink or soft lavender' : 'dark (#1a1a2e or similar)'} background.
+- IMPORTANT: NEVER request "transparent background" or "PNG with transparency". Always specify a solid background color.
+- Examples: "Isometric 3D data dashboard with charts, clean style, solid dark background #1a1a2e", "Abstract network nodes connected by glowing lines, minimal style, solid navy background"
 
-- Responda APENAS com JSON válido no formato: { "slides": [...] }
-- Todos os textos em Português do Brasil (exceto image_prompt que deve ser em inglês)`;
+- Respond ONLY with valid JSON in the format: { "slides": [...] }
+- All texts must be in English (including image_prompt)`;
 
     const userContent = `Contexto do projeto:\n${projectContext}\n\n${contextInstruction}\n${customInstruction}`.trim();
 

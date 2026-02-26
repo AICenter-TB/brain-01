@@ -777,7 +777,7 @@ export default function Slides() {
         setSlideSetTitle(
           ideaIndex !== undefined && ideas[ideaIndex]
             ? ideas[ideaIndex].title
-            : project?.nome ? `${project.nome} - Apresentação` : "Project Presentation"
+            : project?.nome ? `${project.nome} - Presentation` : "Project Presentation"
         );
         toast.success(`${data.slides.length} slides generated!`);
         generateAllSlideImages(data.slides);
@@ -1031,7 +1031,7 @@ export default function Slides() {
                 <Textarea
                   value={customPrompt}
                   onChange={(e) => setCustomPrompt(e.target.value)}
-                  placeholder="Ex: Crie uma apresentação focada nos resultados financeiros e ROI do projeto..."
+                  placeholder="E.g.: Create a presentation focused on financial results and project ROI..."
                   className="text-xs min-h-[80px] resize-none"
                   onKeyDown={handleTextareaKeyDown}
                   rows={3}
