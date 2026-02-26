@@ -32,6 +32,7 @@ interface AgentFormDialogProps {
   isOpen: boolean;
   onClose: () => void;
   agent: Agent | null;
+  onCreated?: (agentId: string) => void;
 }
 
 const AGENT_CATEGORIES = [
@@ -50,7 +51,7 @@ const AVAILABLE_COLORS = [
   '#f59e0b', '#ef4444', '#ec4899', '#84cc16'
 ];
 
-export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps) {
+export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentFormDialogProps) {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -177,13 +178,18 @@ export function AgentFormDialog({ isOpen, onClose, agent }: AgentFormDialogProps
         return insertData;
       }
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       queryClient.invalidateQueries({ queryKey: ['ai-center-agents'] });
       queryClient.invalidateQueries({ queryKey: ['methodologies-hierarchy'] });
+      queryClient.invalidateQueries({ queryKey: ['all-agents-list'] });
       toast({
         title: agent ? "Agent updated" : "Agent created",
         description: agent ? "Agent has been updated successfully" : "New agent has been created successfully",
       });
+      // If newly created and callback provided, pass the new agent ID
+      if (!agent && result?.id && onCreated) {
+        onCreated(result.id);
+      }
       onClose();
     },
     onError: () => {
