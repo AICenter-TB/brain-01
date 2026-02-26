@@ -240,17 +240,23 @@ const Step2TeamSchedule = () => {
     toast({ title: "Deliverable added", description: `"${cat.name}" was added with its tasks.` });
   };
 
-  // Assign member from project team to deliverable tasks
+  // Assign member from project team as responsible for the deliverable
   const handleAssignMember = (member: typeof store.teamMembers[0]) => {
     if (!activeDeliverableId) return;
-    // Assign this member to all tasks in this deliverable that don't have an assignee
+    // Assign as deliverable responsible
+    store.setProjectDeliverables(
+      store.projectDeliverables.map(d =>
+        d.id === activeDeliverableId ? { ...d, assigneeId: member.id } : d
+      )
+    );
+    // Also assign to all unassigned tasks in this deliverable
     const delivTasks = store.projectTasks.filter(t => t.deliverableId === activeDeliverableId);
     delivTasks.forEach(t => {
       if (!t.assigneeId) {
         store.updateTask(t.id, { assigneeId: member.id });
       }
     });
-    toast({ title: "Member assigned", description: `${member.name} assigned to deliverable tasks.` });
+    toast({ title: "Responsible assigned", description: `${member.name} assigned as responsible.` });
   };
 
   const allEndDates = store.projectTasks
@@ -476,6 +482,9 @@ const Step2TeamSchedule = () => {
                   const tasks = store.projectTasks.filter(
                     (t) => t.deliverableId === deliverable.id
                   );
+                  const responsible = deliverable.assigneeId
+                    ? store.teamMembers.find(m => m.id === deliverable.assigneeId)
+                    : null;
                   return (
                     <DeliverableScheduleCard
                       key={deliverable.id}
@@ -487,6 +496,7 @@ const Step2TeamSchedule = () => {
                       onDeleteTask={handleDeleteTask}
                       onAddTask={handleAddTask}
                       onUpdateDeliverable={handleUpdateDeliverable}
+                      responsibleName={responsible?.name}
                     />
                   );
                 })}
