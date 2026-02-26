@@ -368,10 +368,10 @@ export function ProjectGanttChart({ project }: ProjectGanttChartProps) {
                 </div>
               )}
               {hasDates && (
-                <Button variant="default" size="sm" className="gap-2 shrink-0"
+                <Button variant="outline" size="sm" className="gap-1.5 shrink-0"
                   onClick={() => setShowFullscreen(true)}>
-                  <Expand className="h-4 w-4" />
-                  View macro cronogram
+                  <Expand className="h-3.5 w-3.5" />
+                  Expand
                 </Button>
               )}
             </div>

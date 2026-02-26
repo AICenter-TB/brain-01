@@ -1,5 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ProjectDeliverable, ProjectTask, TeamMember } from "@/lib/stores/newProjectSetupStore";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Expand, Calendar } from "lucide-react";
 
 interface GanttChartProps {
   deliverables: ProjectDeliverable[];
@@ -44,7 +47,7 @@ const FALLBACK_COLORS = [
   "#6d28d9", "#0284c7", "#b91c1c", "#ca8a04", "#9333ea",
 ];
 
-const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false, showAvatars = true }: GanttChartProps) => {
+const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = false, showAvatars = true }: GanttChartProps) => {
   // Build a color map: ensure each deliverable gets a unique color
   const deliverableColorMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -290,6 +293,46 @@ const GanttChart = ({ deliverables, tasks, teamMembers = [], compact = false, sh
         </div>
       </div>
     </div>
+  );
+};
+
+const GanttChart = (props: GanttChartProps) => {
+  const [showFullscreen, setShowFullscreen] = useState(false);
+  const hasDates = props.tasks.some(t => t.startDate && t.endDate);
+
+  return (
+    <>
+      <div className="relative">
+        {hasDates && !props.compact && (
+          <div className="flex justify-end mb-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-xs text-muted-foreground hover:text-foreground h-7 px-2"
+              onClick={() => setShowFullscreen(true)}
+            >
+              <Expand className="h-3.5 w-3.5" />
+              Expand
+            </Button>
+          </div>
+        )}
+        <GanttChartInner {...props} />
+      </div>
+
+      <Dialog open={showFullscreen} onOpenChange={setShowFullscreen}>
+        <DialogContent className="max-w-6xl w-[95vw] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" />
+              Cronograma — Macro View
+            </DialogTitle>
+          </DialogHeader>
+          <div className="mt-4">
+            <GanttChartInner {...props} compact={false} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
 
