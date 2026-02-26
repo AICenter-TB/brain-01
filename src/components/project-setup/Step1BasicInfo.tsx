@@ -19,6 +19,7 @@ import DeliverableSelector from "./DeliverableSelector";
 import TaskSelector from "./TaskSelector";
 import StandaloneDeliverablesSection from "./StandaloneDeliverablesSection";
 import FreeTasksSection from "./FreeTasksSection";
+import SimilarProjectsSection from "./SimilarProjectsSection";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import { AIAutofillDialog, GeneratedProjectData } from "./AIAutofillDialog";
 import { toast } from "sonner";
@@ -461,7 +462,13 @@ const Step1BasicInfo = () => {
         </Card>
 
         {/* ═══════════════════════════════════════════ */}
-        {/* SECTION 4: Standalone Items */}
+        {/* SECTION 4: Similar Projects */}
+        {/* ═══════════════════════════════════════════ */}
+        <Separator />
+        <SimilarProjectsSection />
+
+        {/* ═══════════════════════════════════════════ */}
+        {/* SECTION 5: Standalone Items */}
         {/* ═══════════════════════════════════════════ */}
         <Separator />
 
