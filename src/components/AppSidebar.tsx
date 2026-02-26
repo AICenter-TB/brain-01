@@ -113,13 +113,13 @@ export function AppSidebar() {
       title: "PM/PO Dashboard",
       icon: LayoutDashboard,
       href: "/pm-dashboard",
-      show: canAccessPMDashboard,
+      show: false, // Temporarily hidden
     },
     {
       title: "Marketing",
       icon: LayoutDashboard,
       href: "/marketing",
-      show: canExecuteFullSearch, // Marketing uses EXECUTA_BUSCAS_COMPLETAS permission
+      show: false, // Temporarily hidden
     },
     {
       title: "Admin Panel",
