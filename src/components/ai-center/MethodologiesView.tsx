@@ -159,6 +159,9 @@ export function MethodologiesView() {
   const [addTaskDeliverableId, setAddTaskDeliverableId] = useState<string | null>(null);
   const [taskSearchTerm, setTaskSearchTerm] = useState("");
 
+  // Track deliverable context for creating new agent
+  const [pendingDeliverableForNewAgent, setPendingDeliverableForNewAgent] = useState<string | null>(null);
+
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -721,6 +724,24 @@ export function MethodologiesView() {
               </div>
             )}
           </ScrollArea>
+          {/* Create New Agent */}
+          <div className="border-t p-1.5">
+            <button
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-primary/10 transition-colors text-left text-primary"
+              onClick={() => {
+                setPendingDeliverableForNewAgent(deliverable.id);
+                setAddTaskDeliverableId(null);
+                setTaskSearchTerm("");
+                setEditingAgent(null);
+                setIsAgentDialogOpen(true);
+              }}
+            >
+              <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 border-2 border-dashed border-primary/40">
+                <Plus className="w-3.5 h-3.5" />
+              </div>
+              <span className="text-sm font-medium">Create New Agent</span>
+            </button>
+          </div>
         </PopoverContent>
       </Popover>
     );
@@ -1037,10 +1058,21 @@ export function MethodologiesView() {
             {filtered.orphanDeliverables.length > 0 && (
               <div className="rounded-xl border border-dashed border-muted-foreground/30 overflow-hidden">
                 <div className="bg-muted/30 px-5 py-3">
-                  <div className="flex items-center gap-3">
-                    <Unlink className="w-5 h-5 text-muted-foreground" />
-                    <h3 className="font-semibold text-base text-muted-foreground">Standalone Deliverables</h3>
-                    <Badge variant="secondary" className="text-xs">{filtered.orphanDeliverables.length}</Badge>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Unlink className="w-5 h-5 text-muted-foreground" />
+                      <h3 className="font-semibold text-base text-muted-foreground">Standalone Deliverables</h3>
+                      <Badge variant="secondary" className="text-xs">{filtered.orphanDeliverables.length}</Badge>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs border-dashed"
+                      onClick={() => handleCreateDeliverable("")}
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1.5" />
+                      Create Deliverable
+                    </Button>
                   </div>
                 </div>
                 <div className="p-5 space-y-3">
@@ -1388,9 +1420,16 @@ export function MethodologiesView() {
           onClose={() => {
             setIsAgentDialogOpen(false);
             setEditingAgent(null);
+            setPendingDeliverableForNewAgent(null);
             queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
           }}
           agent={editingAgent}
+          onCreated={(agentId) => {
+            if (pendingDeliverableForNewAgent) {
+              addTaskMutation.mutate({ deliverableId: pendingDeliverableForNewAgent, agentId });
+              setPendingDeliverableForNewAgent(null);
+            }
+          }}
         />
 
         {/* Delete Confirmation */}
