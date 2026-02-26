@@ -48,7 +48,7 @@ const DebouncedDateInput = ({
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
         onBlur={handleBlur}
-        className="h-7 text-[11px] w-[115px] px-1.5 pr-1 [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-calendar-picker-indicator]:w-3 [&::-webkit-calendar-picker-indicator]:h-3"
+        className="h-8 text-xs w-[140px] px-2"
       />
     </div>
   );
