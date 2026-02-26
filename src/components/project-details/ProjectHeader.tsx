@@ -103,35 +103,9 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
           <div className="space-y-2 flex-1 min-w-0">
             {/* Title */}
             <div className="flex items-center gap-2">
-              {isEditingTitle ? (
-                <div className="flex items-center gap-2 flex-1 max-w-lg">
-                  <Input
-                    ref={inputRef}
-                    value={editedTitle}
-                    onChange={(e) => setEditedTitle(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    className="text-2xl font-bold h-10"
-                    disabled={isSaving}
-                  />
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-900/30"
-                    onClick={handleSaveTitle} disabled={isSaving}>
-                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setEditedTitle(project.nome); setIsEditingTitle(false); }}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 group">
-                  <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight truncate">{project.nome}</h1>
-                  {!isReadOnly && (
-                    <Button size="icon" variant="ghost" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={() => setIsEditingTitle(true)}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center gap-2 group">
+                <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight truncate">{project.nome}</h1>
+              </div>
               <Badge className={`${statusInfo.className} border text-xs font-medium px-2.5 py-0.5 shrink-0`}>
                 {statusInfo.label}
               </Badge>
