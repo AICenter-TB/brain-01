@@ -48,7 +48,7 @@ const DebouncedDateInput = ({
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
         onBlur={handleBlur}
-        className="h-8 text-xs w-[130px]"
+        className="h-8 text-xs w-[120px] px-1.5 [&::-webkit-calendar-picker-indicator]:ml-0 [&::-webkit-calendar-picker-indicator]:p-0"
       />
     </div>
   );
@@ -228,7 +228,7 @@ const DeliverableScheduleCard = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <DebouncedDateInput
                     value={task.startDate}
                     onChange={(val) => onUpdateTask(task.id, { startDate: val })}
