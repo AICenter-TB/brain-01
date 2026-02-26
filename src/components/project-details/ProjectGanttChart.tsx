@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Eye, Users } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Calendar, Eye, Expand } from "lucide-react";
 import type { ProjectDetails, ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 
 // ─── Constants ───
@@ -48,9 +49,10 @@ interface GanttRendererProps {
   deliverables: ProjectDeliverable[];
   compact?: boolean;
   teamMembers?: ProjectDetails["team_members"];
+  onViewMacro?: () => void;
 }
 
-function GanttRenderer({ deliverables, compact = false, teamMembers = [] }: GanttRendererProps) {
+function GanttRenderer({ deliverables, compact = false, teamMembers = [], onViewMacro }: GanttRendererProps) {
   // Build unique color map
   const deliverableColorMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -220,43 +222,80 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [] }: Gant
         })()}
 
         {/* Bars */}
-        {bars.map((bar) => {
-          const row = rowAssignments[bar.index];
-          const top = row * ROW_HEIGHT + (compact ? 4 : 7);
-          const barH = compact ? 20 : 28;
+        <TooltipProvider delayDuration={200}>
+          {bars.map((bar) => {
+            const row = rowAssignments[bar.index];
+            const top = row * ROW_HEIGHT + (compact ? 4 : 7);
+            const barH = compact ? 20 : 28;
+            const assignee = bar.assigneeId
+              ? teamMembers.find(m => m.id === bar.assigneeId)
+              : null;
 
-          return (
-            <div
-              key={bar.taskId}
-              className="absolute flex items-center overflow-visible group cursor-default"
-              style={{ left: `${bar.left}%`, width: `${bar.width}%`, top: `${top}px`, height: `${barH}px` }}
-              title={`${bar.deliverableName} → ${bar.label}\n${fmtDate(bar.startDate)} – ${fmtDate(bar.endDate)}`}
-            >
-              <div
-                className="flex-1 h-full rounded-md flex items-center px-1.5 overflow-hidden shadow-sm transition-shadow group-hover:shadow-md"
-                style={{ backgroundColor: bar.color }}
-              >
-                <span className={`text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm ${compact ? "text-[8px]" : "text-[10px]"}`}>
-                  {bar.label}
-                </span>
-                {!compact && (
-                  <span className="ml-auto text-white/80 text-[8px] font-medium whitespace-nowrap drop-shadow-sm pl-1">
-                    {fmtDate(bar.startDate)} – {fmtDate(bar.endDate)}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+            return (
+              <Tooltip key={bar.taskId}>
+                <TooltipTrigger asChild>
+                  <div
+                    className="absolute flex items-center overflow-visible group cursor-pointer"
+                    style={{ left: `${bar.left}%`, width: `${bar.width}%`, top: `${top}px`, height: `${barH}px` }}
+                  >
+                    <div
+                      className="flex-1 h-full rounded-md flex items-center px-1.5 overflow-hidden shadow-sm transition-all group-hover:shadow-lg group-hover:brightness-110 group-hover:scale-y-110"
+                      style={{ backgroundColor: bar.color }}
+                    >
+                      <span className={`text-white font-semibold truncate whitespace-nowrap leading-none drop-shadow-sm ${compact ? "text-[8px]" : "text-[10px]"}`}>
+                        {bar.label}
+                      </span>
+                      {!compact && (
+                        <span className="ml-auto text-white/80 text-[8px] font-medium whitespace-nowrap drop-shadow-sm pl-1">
+                          {fmtDate(bar.startDate)} – {fmtDate(bar.endDate)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs p-3 space-y-1.5">
+                  <p className="font-semibold text-sm">{bar.label}</p>
+                  <p className="text-xs text-muted-foreground">{bar.deliverableName}</p>
+                  <p className="text-xs">{fmtDate(bar.startDate)} → {fmtDate(bar.endDate)}</p>
+                  {assignee ? (
+                    <div className="flex items-center gap-2 pt-1 border-t border-border">
+                      {assignee.foto_perfil ? (
+                        <img src={assignee.foto_perfil} alt={assignee.nome} className="w-6 h-6 rounded-full object-cover ring-1 ring-border" />
+                      ) : (
+                        <span className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold">
+                          {assignee.nome.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <div>
+                        <p className="text-xs font-medium">{assignee.nome}</p>
+                        <p className="text-[10px] text-muted-foreground">{assignee.cargo || assignee.papel}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-muted-foreground italic pt-1 border-t border-border">No responsible assigned</p>
+                  )}
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </TooltipProvider>
       </div>
 
-      {/* Legend */}
+      {/* Legend + View macro button */}
       <div className={`${compact ? "pt-2 mt-1" : "border-t border-border pt-3 mt-1"}`}>
-        {!compact && (
-          <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            📋 Deliverables Timeline
-          </h4>
-        )}
+        <div className={`flex items-start justify-between ${compact ? "" : "mb-2"}`}>
+          {!compact && (
+            <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              📋 Project Deliverables
+            </h4>
+          )}
+          {!compact && onViewMacro && (
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7" onClick={onViewMacro}>
+              <Expand className="h-3.5 w-3.5" />
+              View macro cronogram
+            </Button>
+          )}
+        </div>
         <div className={`flex flex-wrap ${compact ? "gap-x-3 gap-y-1" : "gap-x-5 gap-y-2"}`}>
           {deliverableDateRanges.map((item) => {
             const dotColor = deliverableColorMap[item.deliverable.id] || FALLBACK_COLORS[0];
@@ -265,11 +304,10 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [] }: Gant
                 className={`flex items-center gap-1.5 text-muted-foreground ${compact ? "text-[9px]" : "text-[11px]"}`}>
                 <div className={`rounded-full shrink-0 ${compact ? "w-2 h-2" : "w-2.5 h-2.5"}`}
                   style={{ backgroundColor: dotColor }} />
-                <span className="font-medium text-foreground">{item.deliverable.name}</span>
+                <span className="font-medium text-foreground">{item.deliverable.name}:</span>
                 <span className="text-muted-foreground">
-                  {fmtDate(item.start)} → {fmtDate(item.end)}
+                  {fmtDate(item.start)} à {fmtDate(item.end)}
                 </span>
-                <Badge variant="outline" className="text-[9px] h-4 px-1">{item.taskCount} tasks</Badge>
               </div>
             );
           })}
@@ -346,7 +384,7 @@ export function ProjectGanttChart({ project }: ProjectGanttChartProps) {
 
         {/* Chart */}
         <div className="p-5">
-          <GanttRenderer deliverables={deliverables} teamMembers={project.team_members} />
+          <GanttRenderer deliverables={deliverables} teamMembers={project.team_members} onViewMacro={() => setShowFullscreen(true)} />
         </div>
       </div>
 
