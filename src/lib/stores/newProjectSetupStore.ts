@@ -12,6 +12,7 @@ export interface ProjectDeliverable {
   color?: string;
   icon?: string;
   iconUrl?: string;
+  assigneeId?: string | null;
 }
 
 export interface ProjectTask {

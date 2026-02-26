@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { ChevronDown, ChevronUp, Trash2, Users, Calendar, Plus, Bot, Pencil, Check, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2, Users, Calendar, Plus, Bot, Pencil, Check, X, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -63,6 +63,7 @@ interface DeliverableScheduleCardProps {
   onDeleteTask: (taskId: string) => void;
   onAddTask: (deliverableId: string) => void;
   onUpdateDeliverable: (id: string, updates: Partial<ProjectDeliverable>) => void;
+  responsibleName?: string;
 }
 
 const DeliverableScheduleCard = ({
@@ -74,6 +75,7 @@ const DeliverableScheduleCard = ({
   onDeleteTask,
   onAddTask,
   onUpdateDeliverable,
+  responsibleName,
 }: DeliverableScheduleCardProps) => {
   const [expanded, setExpanded] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
@@ -136,15 +138,27 @@ const DeliverableScheduleCard = ({
             <Badge variant="secondary" className="text-[10px] h-5">
               {tasks.length} tasks
             </Badge>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-xs text-primary hover:text-primary/80 gap-1"
-              onClick={() => onAddMember(deliverable.id)}
-            >
-              <Users className="w-3 h-3" />
-              Add member
-            </Button>
+            {responsibleName ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 gap-1"
+                onClick={() => onAddMember(deliverable.id)}
+              >
+                <UserCheck className="w-3 h-3" />
+                {responsibleName}
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-primary hover:text-primary/80 gap-1"
+                onClick={() => onAddMember(deliverable.id)}
+              >
+                <Users className="w-3 h-3" />
+                + Add responsible
+              </Button>
+            )}
           </div>
           {deliverable.description && (
             <p className="text-xs text-muted-foreground leading-relaxed mt-1 line-clamp-2">
