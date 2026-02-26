@@ -360,7 +360,8 @@ export default function ProjectDetails() {
                             onRunTask={handleRunTask}
                             onUpdateTaskStatus={handleUpdateTaskStatus}
                             updatingTaskId={updatingTaskId}
-                            onViewDoc={(doc) => setEditingDoc(doc)}
+                            onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
+                            onEditDoc={(doc) => setEditingDoc(doc)}
                             onApproveDoc={handleApproveDoc}
                             approvingDocId={approvingDocId}
                             onTaskClick={(task) => setSelectedTask(task)}
@@ -533,7 +534,8 @@ export default function ProjectDetails() {
         onRunTask={handleRunTask}
         onUpdateTaskStatus={handleUpdateTaskStatus}
         updatingTaskId={updatingTaskId}
-        onViewDoc={(doc) => setEditingDoc(doc)}
+        onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
+        onEditDoc={(doc) => setEditingDoc(doc)}
         onApproveDoc={handleApproveDoc}
         approvingDocId={approvingDocId}
         onRefresh={refetch}
