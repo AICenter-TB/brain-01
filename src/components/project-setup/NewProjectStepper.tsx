@@ -1,11 +1,13 @@
-import { CheckCircle, ChevronRight } from "lucide-react";
+import { ArrowLeft, CheckCircle, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 interface NewProjectStepperProps {
   currentStep: number;
   completedSteps: number[];
   onStepClick: (step: number) => void;
   canProceedToNext?: boolean;
+  onPrevious?: () => void;
 }
 
 const STEPS = [
@@ -14,9 +16,9 @@ const STEPS = [
   { number: 3, title: "Definition", description: "Review & launch" },
 ];
 
-const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProceedToNext = false }: NewProjectStepperProps) => {
+const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProceedToNext = false, onPrevious }: NewProjectStepperProps) => {
   return (
-    <div className="w-full">
+    <div className="w-full space-y-3">
       {/* Mobile stepper */}
       <div className="block md:hidden">
         <div className="flex items-center justify-between mb-3">
@@ -41,13 +43,11 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProcee
           const isActive = step.number === currentStep;
           const isCompleted = completedSteps.includes(step.number);
           const isNextStep = step.number === currentStep + 1;
-          // Can click: completed steps, previous steps, or next step if canProceed
           const canClick = isCompleted || step.number < currentStep || (isNextStep && canProceedToNext);
           const isFuture = step.number > currentStep && !isCompleted && !canClick;
 
           return (
             <div key={step.number} className="flex items-center">
-              {/* Step pill */}
               <button
                 type="button"
                 disabled={!canClick && !isActive}
@@ -83,7 +83,6 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProcee
                 </div>
               </button>
 
-              {/* Arrow connector */}
               {index < STEPS.length - 1 && (
                 <ChevronRight className={cn(
                   "w-5 h-5 mx-2 shrink-0",
@@ -94,6 +93,21 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProcee
           );
         })}
       </div>
+
+      {/* Previous button below stepper */}
+      {currentStep > 1 && onPrevious && (
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onPrevious}
+            className="text-muted-foreground hover:text-foreground gap-1.5"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Previous
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
