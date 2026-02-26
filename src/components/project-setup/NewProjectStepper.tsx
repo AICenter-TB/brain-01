@@ -18,7 +18,7 @@ const STEPS = [
 
 const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProceedToNext = false, onPrevious }: NewProjectStepperProps) => {
   return (
-    <div className="w-full space-y-3">
+    <div className="w-full space-y-1">
       {/* Mobile stepper */}
       <div className="block md:hidden">
         <div className="flex items-center justify-between mb-3">

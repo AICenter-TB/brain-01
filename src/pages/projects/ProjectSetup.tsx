@@ -163,7 +163,7 @@ const ProjectSetup = () => {
           />
 
           {/* Stepper */}
-          <div className="mt-4 mb-8">
+          <div className="mt-4 mb-4">
             <NewProjectStepper
               currentStep={currentStep}
               completedSteps={completedSteps}
