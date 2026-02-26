@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { Bot, Plus, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import AddAgentTaskModal from "./AddAgentTaskModal";
 
 interface AgentTask {
   agentId: string;
@@ -29,6 +31,8 @@ interface TasksByDeliverable {
 const TaskSelector = () => {
   const [tasksByDeliverable, setTasksByDeliverable] = useState<TasksByDeliverable[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addModalDeliverableId, setAddModalDeliverableId] = useState<string | null>(null);
 
   const {
     projectDeliverables,
@@ -274,9 +278,54 @@ const TaskSelector = () => {
                 </div>
               </div>
             )}
+            {/* Add task button */}
+            <div className="pl-5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs gap-1.5"
+                onClick={() => {
+                  setAddModalDeliverableId(group.deliverableId);
+                  setAddModalOpen(true);
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Task
+              </Button>
+            </div>
           </div>
         );
       })}
+
+      {/* Add Agent Task Modal */}
+      <AddAgentTaskModal
+        open={addModalOpen}
+        onOpenChange={setAddModalOpen}
+        onSelect={(agent) => {
+          if (!addModalDeliverableId) return;
+          const alreadyExists = projectTasks.some(
+            t => t.templateAgentId === agent.id && t.deliverableId === addModalDeliverableId
+          );
+          if (alreadyExists) return;
+          addTask({
+            id: crypto.randomUUID(),
+            templateStageId: '',
+            templateAgentId: agent.id,
+            deliverableId: addModalDeliverableId,
+            name: agent.name,
+            description: agent.description || undefined,
+            isPlus: agent.is_plus,
+            isExternal: false,
+            order: projectTasks.filter(t => t.deliverableId === addModalDeliverableId).length,
+            assigneeId: null,
+            startDate: null,
+            endDate: null,
+            color: agent.color || undefined,
+            icon: agent.icon || undefined,
+          });
+        }}
+      />
     </div>
   );
 };
