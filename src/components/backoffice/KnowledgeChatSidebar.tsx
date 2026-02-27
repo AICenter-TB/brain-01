@@ -106,6 +106,13 @@ export function KnowledgeChatSidebar({
     if (!sessionToDelete) return;
 
     try {
+      // Delete orphan messages first (no FK cascade exists)
+      await supabase
+        .from('knowledge_chat_messages')
+        .delete()
+        .eq('session_id', sessionToDelete.session_id)
+        .eq('user_id', userId || '');
+
       const { error } = await supabase
         .from('knowledge_chat_sessions')
         .delete()
