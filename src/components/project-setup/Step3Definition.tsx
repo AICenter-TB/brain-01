@@ -9,7 +9,7 @@ import GanttChart from "./GanttChart";
 import { jsPDF } from "jspdf";
 import {
   CheckCircle, AlertTriangle, Rocket, Building2, Layers, Package, Bot, Users,
-  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2
+  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2, ArrowLeft
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +75,7 @@ function getProjectSetupWarnings(store: {
 interface Step3DefinitionProps {
   onStartProject: () => void;
   isSubmitting: boolean;
+  onPrevious?: () => void;
 }
 
 // Sanitize text for PDF (Helvetica doesn't support special chars)
@@ -98,7 +99,7 @@ function sanitizeForPdf(text: string): string {
     });
 }
 
-const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps) => {
+const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3DefinitionProps) => {
   const store = useNewProjectSetupStore();
   const warnings = getProjectSetupWarnings(store);
   const errors = warnings.filter(w => w.severity === 'error');
@@ -490,6 +491,15 @@ const Step3Definition = ({ onStartProject, isSubmitting }: Step3DefinitionProps)
           )}
         </CardContent>
       </Card>
+
+      {onPrevious && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={onPrevious} className="gap-2">
+            <ArrowLeft className="w-4 h-4" />
+            Return to edit
+          </Button>
+        </div>
+      )}
 
       {/* Full Preview */}
       <Card>
