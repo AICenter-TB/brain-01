@@ -347,7 +347,7 @@ export function useProjectDetails(projectId: string) {
       if (emails.length > 0) {
         const { data: profilesData } = await secureClient
           .from('profiles')
-          .select('email, foto_perfil, display_name')
+          .select('id, email, foto_perfil, display_name')
           .in('email', emails)
           .execute();
         
@@ -360,6 +360,7 @@ export function useProjectDetails(projectId: string) {
           const profile = profileMap.get(m.email);
           return {
             ...m,
+            profile_id: profile?.id || null,
             foto_perfil: profile?.foto_perfil || null,
             nome: m.nome || profile?.display_name || m.email
           };
