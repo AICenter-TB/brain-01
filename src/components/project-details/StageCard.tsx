@@ -37,7 +37,7 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   const taskAssigneeIds = task.assignee_ids && task.assignee_ids.length > 0
     ? task.assignee_ids
     : task.assignee_id ? [task.assignee_id] : [];
-  const taskAssignees = taskAssigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
+  const taskAssignees = taskAssigneeIds.map(id => teamMembers.find(m => m.profile_id === id || m.id === id || m.email === id)).filter(Boolean);
   const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
   const hasDocuments = relatedDocs.length > 0;
 
@@ -223,7 +223,7 @@ export function StageCard({
   const deliverableAssigneeIds = deliverable.assignee_ids && deliverable.assignee_ids.length > 0
     ? deliverable.assignee_ids
     : [...new Set(tasks.map(t => t.assignee_id).filter(Boolean))] as string[];
-  const assignees = deliverableAssigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
+  const assignees = deliverableAssigneeIds.map(id => teamMembers.find(m => m.profile_id === id || m.id === id || m.email === id)).filter(Boolean);
 
   const stageDocCount = agentDocs.filter(d =>
     tasks.some(t => d.agent_name === t.name || d.title?.includes(t.name))
