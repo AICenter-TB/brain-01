@@ -135,6 +135,8 @@ const ALLOWED_TABLES = [
   'stage_completion_requests',
   'documents',
   'project_slides',
+  'project_deliverable_assignees',
+  'project_task_assignees',
 ];
 
 // RPCs permitidas
