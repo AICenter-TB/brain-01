@@ -155,7 +155,7 @@ const Step2TeamSchedule = () => {
       isPlus: agent.is_plus,
       isExternal: false,
       order: store.projectTasks.filter(t => t.deliverableId === activeDeliverableId).length,
-      assigneeId: null,
+      assigneeIds: [],
       startDate: null,
       endDate: null,
     });
@@ -197,6 +197,7 @@ const Step2TeamSchedule = () => {
       color: assignedColor,
       icon: cat.icon || undefined,
       iconUrl: cat.icon_url || undefined,
+      assigneeIds: [],
     });
 
     try {
@@ -226,7 +227,7 @@ const Step2TeamSchedule = () => {
               isPlus: agent.is_plus || false,
               isExternal: agent.agent_type === "external",
               order: order++,
-              assigneeId: null,
+              assigneeIds: [],
               startDate: null,
               endDate: null,
             });
@@ -243,20 +244,32 @@ const Step2TeamSchedule = () => {
   // Assign member from project team as responsible for the deliverable
   const handleAssignMember = (member: typeof store.teamMembers[0]) => {
     if (!activeDeliverableId) return;
-    // Assign as deliverable responsible
+    // Toggle member in deliverable's assigneeIds
+    const deliv = store.projectDeliverables.find(d => d.id === activeDeliverableId);
+    const currentIds = deliv?.assigneeIds || [];
+    const isAlreadyAssigned = currentIds.includes(member.id);
+    
+    const newIds = isAlreadyAssigned
+      ? currentIds.filter(id => id !== member.id)
+      : [...currentIds, member.id];
+
     store.setProjectDeliverables(
       store.projectDeliverables.map(d =>
-        d.id === activeDeliverableId ? { ...d, assigneeId: member.id } : d
+        d.id === activeDeliverableId ? { ...d, assigneeIds: newIds } : d
       )
     );
-    // Also assign to all unassigned tasks in this deliverable
-    const delivTasks = store.projectTasks.filter(t => t.deliverableId === activeDeliverableId);
-    delivTasks.forEach(t => {
-      if (!t.assigneeId) {
-        store.updateTask(t.id, { assigneeId: member.id });
-      }
-    });
-    toast({ title: "Responsible assigned", description: `${member.name} assigned as responsible.` });
+
+    // If adding (not removing), also assign to all unassigned tasks in this deliverable
+    if (!isAlreadyAssigned) {
+      const delivTasks = store.projectTasks.filter(t => t.deliverableId === activeDeliverableId);
+      delivTasks.forEach(t => {
+        if (t.assigneeIds.length === 0) {
+          store.updateTask(t.id, { assigneeIds: [member.id] });
+        }
+      });
+    }
+    
+    toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned as'} responsible.` });
   };
 
   const allEndDates = store.projectTasks
@@ -482,9 +495,9 @@ const Step2TeamSchedule = () => {
                   const tasks = store.projectTasks.filter(
                     (t) => t.deliverableId === deliverable.id
                   );
-                  const responsible = deliverable.assigneeId
-                    ? store.teamMembers.find(m => m.id === deliverable.assigneeId)
-                    : null;
+                  const responsibles = deliverable.assigneeIds?.length
+                    ? deliverable.assigneeIds.map(id => store.teamMembers.find(m => m.id === id)).filter(Boolean)
+                    : [];
                   return (
                     <DeliverableScheduleCard
                       key={deliverable.id}
@@ -496,8 +509,7 @@ const Step2TeamSchedule = () => {
                       onDeleteTask={handleDeleteTask}
                       onAddTask={handleAddTask}
                       onUpdateDeliverable={handleUpdateDeliverable}
-                      responsibleName={responsible?.name}
-                      responsibleAvatarUrl={responsible?.avatarUrl}
+                      responsibles={responsibles.map(r => ({ name: r!.name, avatarUrl: r!.avatarUrl }))}
                     />
                   );
                 })}
@@ -574,6 +586,11 @@ const Step2TeamSchedule = () => {
         onOpenChange={setShowAssignModal}
         teamMembers={store.teamMembers}
         onSelect={handleAssignMember}
+        alreadyAssignedIds={
+          activeDeliverableId
+            ? store.projectDeliverables.find(d => d.id === activeDeliverableId)?.assigneeIds || []
+            : []
+        }
       />
 
       {/* Add Deliverable Modal */}

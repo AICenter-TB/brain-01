@@ -140,7 +140,7 @@ export async function saveNewProject(
           is_plus: t.isPlus,
           is_external: t.isExternal,
           order: t.order,
-          assignee_id: t.assigneeId || null,
+          assignee_id: t.assigneeIds?.[0] || null,
           start_date: t.startDate || null,
           end_date: t.endDate || null,
           color: t.color || null,

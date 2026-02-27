@@ -109,7 +109,7 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
       width: number;
       right: number;
       color: string;
-      assigneeId: string | null;
+      assigneeIds: string[];
       index: number;
     }[] = [];
 
@@ -133,7 +133,7 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
           width,
           right: left + width,
           color: barColor,
-          assigneeId: t.assigneeId,
+          assigneeIds: t.assigneeIds,
           index: idx,
         });
         idx++;
@@ -146,9 +146,9 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
     return { months: monthList, bars: barList, rowAssignments: assignments, totalRows: maxRow, startMs: sMs, totalMs: tMs };
   }, [deliverables, tasks, deliverableColorMap]);
 
-  const getAssigneeMember = (assigneeId: string | null) => {
-    if (!assigneeId) return null;
-    return teamMembers.find(m => m.id === assigneeId || m.profileId === assigneeId) || null;
+  const getAssigneeMember = (assigneeIds: string[]) => {
+    if (!assigneeIds || assigneeIds.length === 0) return null;
+    return teamMembers.find(m => assigneeIds.includes(m.id) || assigneeIds.includes(m.profileId || '')) || null;
   };
 
   const getInitials = (name: string) => {
@@ -223,7 +223,7 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
           const row = rowAssignments[bar.index];
           const top = row * ROW_HEIGHT + (compact ? 3 : 6);
           const barH = compact ? 18 : 26;
-          const assignee = showAvatars ? getAssigneeMember(bar.assigneeId) : null;
+          const assignee = showAvatars ? getAssigneeMember(bar.assigneeIds) : null;
           const avatarSize = compact ? 14 : 20;
           return (
             <div

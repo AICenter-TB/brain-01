@@ -12,7 +12,7 @@ export interface ProjectDeliverable {
   color?: string;
   icon?: string;
   iconUrl?: string;
-  assigneeId?: string | null;
+  assigneeIds: string[];
 }
 
 export interface ProjectTask {
@@ -25,7 +25,7 @@ export interface ProjectTask {
   isPlus: boolean;
   isExternal: boolean; // imported from another deliverable/methodology
   order: number;
-  assigneeId: string | null;
+  assigneeIds: string[];
   startDate: string | null; // ISO date
   endDate: string | null; // ISO date
   color?: string;
