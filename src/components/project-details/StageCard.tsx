@@ -229,6 +229,23 @@ export function StageCard({
                 <Badge className={`text-[10px] gap-1 ${currentStatusCfg.badgeCls}`}>
                   {currentStatusCfg.icon} {currentStatusCfg.label}
                 </Badge>
+                {assignees.length > 0 && (
+                  <div className="flex items-center -space-x-1.5">
+                    {assignees.slice(0, 3).map((m: any, i: number) => (
+                      <Avatar key={i} className="h-7 w-7 border-2 border-card ring-1 ring-border/50" title={m.nome || m.display_name}>
+                        <AvatarImage src={m.foto_perfil} alt={m.nome} />
+                        <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
+                          {(m.nome || m.display_name || '?').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                    ))}
+                    {assignees.length > 3 && (
+                      <span className="h-7 w-7 rounded-full bg-muted border-2 border-card flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
+                        +{assignees.length - 3}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 {deliverable.description && (
