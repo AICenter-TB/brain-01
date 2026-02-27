@@ -493,8 +493,8 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
       </Card>
 
       {onPrevious && (
-        <div className="flex justify-center">
-          <Button variant="outline" onClick={onPrevious} className="gap-2">
+        <div className="flex justify-start">
+          <Button variant="ghost" size="sm" onClick={onPrevious} className="gap-1.5 text-muted-foreground hover:text-foreground">
             <ArrowLeft className="w-4 h-4" />
             Return to edit
           </Button>
@@ -503,12 +503,6 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
 
       {/* Full Preview */}
       <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <FileText className="w-5 h-5 text-primary" />
-            Preview Project
-          </CardTitle>
-        </CardHeader>
         <CardContent className="space-y-5">
           {/* Identity */}
           <div className="space-y-2">
