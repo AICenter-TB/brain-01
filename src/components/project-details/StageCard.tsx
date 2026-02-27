@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import {
   ChevronDown, Plus, Upload, Layers, Clock, Play, Eye, Pencil,
   CheckCircle2, Loader2, RotateCcw, Brain, FileText,
-  ListChecks, Target, CalendarIcon, AlertCircle
+  ListChecks, Target, CalendarIcon, AlertCircle, UserPlus
 } from "lucide-react";
 
 // ─── Color palette ───
@@ -21,7 +21,7 @@ function getColor(i: number, c?: string | null) {
 }
 
 // ─── Task/Agent Card inside Stage ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
@@ -31,8 +31,13 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
   onTaskClick?: (task: ProjectTask) => void;
+  onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const taskAssigneeIds = task.assignee_ids && task.assignee_ids.length > 0
+    ? task.assignee_ids
+    : task.assignee_id ? [task.assignee_id] : [];
+  const taskAssignees = taskAssigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
   const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
   const hasDocuments = relatedDocs.length > 0;
 
@@ -74,6 +79,30 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Task assignees */}
+          <div className="flex items-center -space-x-1">
+            {taskAssignees.slice(0, 2).map((m: any, i: number) => (
+              <Avatar key={i} className="h-6 w-6 border-2 border-card" title={m.nome || m.display_name}>
+                <AvatarImage src={m.foto_perfil} alt={m.nome} />
+                <AvatarFallback className="text-[9px] bg-primary/10 text-primary">
+                  {(m.nome || m.display_name || '?').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            ))}
+            {taskAssignees.length > 2 && (
+              <span className="h-6 w-6 rounded-full bg-muted border-2 border-card flex items-center justify-center text-[9px] font-semibold text-muted-foreground">
+                +{taskAssignees.length - 2}
+              </span>
+            )}
+            <button
+              onClick={() => onAssignMembers?.("task", task.id, task.name, taskAssigneeIds)}
+              className="h-6 w-6 rounded-full bg-muted border-2 border-card flex items-center justify-center hover:bg-primary/10 transition-colors"
+              title="Add member to task"
+            >
+              <UserPlus className="h-3 w-3 text-muted-foreground" />
+            </button>
+          </div>
+
           <Badge className={`text-[10px] ${currentStatus.bg} ${currentStatus.text} border-0 gap-1`}>
             {currentStatus.icon}
             {task.status === 'not_started' ? 'Not Started' : task.status || 'not_started'}
@@ -174,11 +203,12 @@ export interface StageCardProps {
   approvingDocId: string | null;
   onTaskClick?: (task: ProjectTask) => void;
   onAddTask?: (deliverableId: string, deliverableName: string) => void;
+  onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -189,8 +219,11 @@ export function StageCard({
   const plusTasks = tasks.filter(t => t.is_plus).length;
   const progress = deliverable.completion_percentage ?? (totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0);
 
-  const assigneeIds = [...new Set(tasks.map(t => t.assignee_id).filter(Boolean))];
-  const assignees = assigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
+  // Use assignee_ids from junction table, fallback to legacy assignee_id from tasks
+  const deliverableAssigneeIds = deliverable.assignee_ids && deliverable.assignee_ids.length > 0
+    ? deliverable.assignee_ids
+    : [...new Set(tasks.map(t => t.assignee_id).filter(Boolean))] as string[];
+  const assignees = deliverableAssigneeIds.map(id => teamMembers.find(m => m.id === id || m.email === id)).filter(Boolean);
 
   const stageDocCount = agentDocs.filter(d =>
     tasks.some(t => d.agent_name === t.name || d.title?.includes(t.name))
@@ -229,23 +262,28 @@ export function StageCard({
                 <Badge className={`text-[10px] gap-1 ${currentStatusCfg.badgeCls}`}>
                   {currentStatusCfg.icon} {currentStatusCfg.label}
                 </Badge>
-                {assignees.length > 0 && (
-                  <div className="flex items-center -space-x-1.5">
-                    {assignees.slice(0, 3).map((m: any, i: number) => (
-                      <Avatar key={i} className="h-7 w-7 border-2 border-card ring-1 ring-border/50" title={m.nome || m.display_name}>
-                        <AvatarImage src={m.foto_perfil} alt={m.nome} />
-                        <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
-                          {(m.nome || m.display_name || '?').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                    ))}
-                    {assignees.length > 3 && (
-                      <span className="h-7 w-7 rounded-full bg-muted border-2 border-card flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
-                        +{assignees.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div className="flex items-center -space-x-1.5">
+                  {assignees.slice(0, 3).map((m: any, i: number) => (
+                    <Avatar key={i} className="h-7 w-7 border-2 border-card ring-1 ring-border/50" title={m.nome || m.display_name}>
+                      <AvatarImage src={m.foto_perfil} alt={m.nome} />
+                      <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
+                        {(m.nome || m.display_name || '?').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  ))}
+                  {assignees.length > 3 && (
+                    <span className="h-7 w-7 rounded-full bg-muted border-2 border-card flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
+                      +{assignees.length - 3}
+                    </span>
+                  )}
+                  <button
+                    onClick={() => onAssignMembers?.("deliverable", deliverable.id, deliverable.name, deliverableAssigneeIds)}
+                    className="h-7 w-7 rounded-full bg-muted border-2 border-card flex items-center justify-center hover:bg-primary/10 transition-colors"
+                    title="Add member"
+                  >
+                    <UserPlus className="h-3.5 w-3.5 text-muted-foreground" />
+                  </button>
+                </div>
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 {deliverable.description && (
@@ -293,18 +331,9 @@ export function StageCard({
             </div>
           )}
           {assignees.length > 0 && (
-            <div className="flex items-center gap-1">
-              {assignees.slice(0, 4).map((m: any, i: number) => (
-                <Avatar key={i} className="h-6 w-6 border-2 border-background -ml-1 first:ml-0">
-                  <AvatarImage src={m.foto_perfil} alt={m.nome} />
-                  <AvatarFallback className="text-[9px] bg-primary/10 text-primary">
-                    {m.nome?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-              ))}
-              {assignees.length > 4 && (
-                <span className="text-[10px] text-muted-foreground ml-1">+{assignees.length - 4}</span>
-              )}
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <UserPlus className="h-3.5 w-3.5" />
+              <span><strong className="text-foreground">{assignees.length}</strong> member{assignees.length !== 1 ? 's' : ''}</span>
             </div>
           )}
         </div>
@@ -334,7 +363,7 @@ export function StageCard({
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
                   isUpdating={updatingTaskId === task.id}
                   onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} />
+                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} />
               ))}
             </div>
           ) : (

@@ -38,6 +38,7 @@ import { CreateTaskPlusDialog } from "@/components/project-details/CreateTaskPlu
 import { TasksPlusOverview } from "@/components/project-details/TasksPlusOverview";
 import { AddDeliverableDialog } from "@/components/project-details/AddDeliverableDialog";
 import { AddTaskDialog } from "@/components/project-details/AddTaskDialog";
+import { AssignMembersDialog } from "@/components/project-details/AssignMembersDialog";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -65,6 +66,12 @@ export default function ProjectDetails() {
   const [showCreateTaskPlus, setShowCreateTaskPlus] = useState(false);
   const [showAddDeliverable, setShowAddDeliverable] = useState(false);
   const [addTaskTarget, setAddTaskTarget] = useState<{ deliverableId: string; deliverableName: string } | null>(null);
+  const [assignMembersTarget, setAssignMembersTarget] = useState<{
+    targetType: "deliverable" | "task";
+    targetId: string;
+    targetName: string;
+    currentAssigneeIds: string[];
+  } | null>(null);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -365,7 +372,8 @@ export default function ProjectDetails() {
                             onApproveDoc={handleApproveDoc}
                             approvingDocId={approvingDocId}
                             onTaskClick={(task) => setSelectedTask(task)}
-                            onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })} />
+                            onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
+                            onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })} />
                         ))}
                       </div>
                     ) : (
@@ -564,6 +572,20 @@ export default function ProjectDetails() {
               ?.project_tasks?.map(t => t.template_agent_id || '') || []
           }
           onAdded={() => { refetch(); refetchDocs(); }}
+        />
+      )}
+
+      {/* Assign Members Dialog */}
+      {assignMembersTarget && project && (
+        <AssignMembersDialog
+          open={!!assignMembersTarget}
+          onOpenChange={(open) => { if (!open) setAssignMembersTarget(null); }}
+          targetType={assignMembersTarget.targetType}
+          targetId={assignMembersTarget.targetId}
+          targetName={assignMembersTarget.targetName}
+          teamMembers={project.team_members}
+          currentAssigneeIds={assignMembersTarget.currentAssigneeIds}
+          onRefresh={() => { refetch(); refetchDocs(); }}
         />
       )}
     </div>
