@@ -124,7 +124,7 @@ export function AssignMembersDialog({
             <p className="text-sm text-muted-foreground text-center py-6">No members found</p>
           ) : (
             filteredMembers.map((m: any) => {
-              const memberId = m.id || m.email;
+              const memberId = m.profile_id || m.id || m.email;
               const isSelected = selectedIds.includes(memberId);
               const displayName = m.nome || m.display_name || m.email;
               return (
