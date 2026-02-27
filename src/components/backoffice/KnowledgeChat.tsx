@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft, LogIn, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -22,10 +22,10 @@ interface ChatMessage {
   isSummarizing?: boolean;
   isRegenerating?: boolean;
   originalUserMessage?: string;
+  requiresAuth?: boolean;
+  oauthSignInUrl?: string;
 }
 
-// n8n workflow ID for BRAIN-HÍBRIDO
-const N8N_WORKFLOW_ID = 'OMMJx_razWcCfPcO2RvD0';
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 
 // Helper to get or create session ID
@@ -50,6 +50,14 @@ export function KnowledgeChat() {
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isFirstMessage, setIsFirstMessage] = useState(true);
+
+  // Copilot Direct Line state
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationToken, setConversationToken] = useState<string | null>(null);
+  const [watermark, setWatermark] = useState<string | null>(null);
+  const [isStartingAgent, setIsStartingAgent] = useState(false);
+  const [waitingForCode, setWaitingForCode] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -69,7 +77,33 @@ export function KnowledgeChat() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Load chat history on mount or session change — NOW from local table
+  // Start Copilot conversation on mount
+  const startCopilotConversation = useCallback(async () => {
+    setIsStartingAgent(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('copilot-chat', {
+        body: { action: 'start' },
+      });
+
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Failed to start conversation');
+
+      setConversationId(data.conversationId);
+      setConversationToken(data.token);
+      console.log('[KnowledgeChat] Copilot agent connected via', data.channel || 'directline');
+    } catch (error: any) {
+      console.error('[KnowledgeChat] Failed to start Copilot:', error);
+      toast.error('Failed to connect to the AI agent. Please try refreshing.');
+    } finally {
+      setIsStartingAgent(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    startCopilotConversation();
+  }, [startCopilotConversation]);
+
+  // Load chat history on mount or session change
   useEffect(() => {
     let cancelled = false;
     const loadHistory = async () => {
@@ -81,7 +115,6 @@ export function KnowledgeChat() {
         setIsLoadingHistory(true);
         setMessages([]);
 
-        // Query local messages table (secure via RLS)
         const { data, error } = await supabase
           .from('knowledge_chat_messages')
           .select('id, role, content, created_at')
@@ -105,7 +138,6 @@ export function KnowledgeChat() {
           }));
           setMessages(loadedMessages);
           setIsFirstMessage(false);
-          console.log('[KnowledgeChat] Loaded', loadedMessages.length, 'messages from local table');
         } else {
           setIsFirstMessage(true);
         }
@@ -285,26 +317,37 @@ export function KnowledgeChat() {
     });
   };
 
-  // Expand message (add more content)
+  // Send message to Copilot agent for auxiliary actions (expand, summarize, regenerate)
+  const sendToCopilot = async (message: string): Promise<string> => {
+    if (!conversationId) throw new Error('Agent not connected');
+
+    const { data, error } = await supabase.functions.invoke('copilot-chat', {
+      body: {
+        action: 'send',
+        conversationId,
+        message,
+        token: conversationToken,
+        watermark,
+      },
+    });
+
+    if (error) throw error;
+    if (!data?.success) throw new Error(data?.error || 'Failed to get response');
+
+    if (data.watermark) setWatermark(data.watermark);
+    return data.response || 'No response received.';
+  };
+
+  // Expand message
   const handleExpandMessage = async (messageId: string, content: string) => {
     setMessages(prev => prev.map(m => 
       m.id === messageId ? { ...m, isExpanding: true } : m
     ));
 
     try {
-      const expandPrompt = `Based on this response, please expand and elaborate with more details, examples, and depth:\n\n${content}`;
-      
-      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
-        body: { 
-          message: expandPrompt,
-          workflowId: N8N_WORKFLOW_ID,
-          sessionId: sessionId,
-        }
-      });
-
-      if (error) throw error;
-
-      const expandedContent = data.response || data.output || content;
+      const expandedContent = await sendToCopilot(
+        `Based on this response, please expand and elaborate with more details, examples, and depth:\n\n${content}`
+      );
       
       setMessages(prev => prev.map(m => 
         m.id === messageId ? { ...m, content: expandedContent, isExpanding: false } : m
@@ -312,7 +355,6 @@ export function KnowledgeChat() {
       
       toast.success('Content expanded!');
       scrollToBottom();
-
     } catch (error: any) {
       console.error('Expand error:', error);
       toast.error('Failed to expand content');
@@ -329,19 +371,9 @@ export function KnowledgeChat() {
     ));
 
     try {
-      const summarizePrompt = `Please provide a concise summary of the following content, keeping only the key points:\n\n${content}`;
-      
-      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
-        body: { 
-          message: summarizePrompt,
-          workflowId: N8N_WORKFLOW_ID,
-          sessionId: sessionId,
-        }
-      });
-
-      if (error) throw error;
-
-      const summarizedContent = data.response || data.output || content;
+      const summarizedContent = await sendToCopilot(
+        `Please provide a concise summary of the following content, keeping only the key points:\n\n${content}`
+      );
       
       setMessages(prev => prev.map(m => 
         m.id === messageId ? { ...m, content: summarizedContent, isSummarizing: false } : m
@@ -349,7 +381,6 @@ export function KnowledgeChat() {
       
       toast.success('Content summarized!');
       scrollToBottom();
-
     } catch (error: any) {
       console.error('Summarize error:', error);
       toast.error('Failed to summarize content');
@@ -359,7 +390,7 @@ export function KnowledgeChat() {
     }
   };
 
-  // Regenerate message (get a different response)
+  // Regenerate message
   const handleRegenerateMessage = async (messageId: string) => {
     const messageIndex = messages.findIndex(m => m.id === messageId);
     if (messageIndex <= 0) {
@@ -385,19 +416,9 @@ export function KnowledgeChat() {
     ));
 
     try {
-      const regeneratePrompt = `Please provide a different perspective or alternative response to: ${userMessage.content}`;
-      
-      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
-        body: { 
-          message: regeneratePrompt,
-          workflowId: N8N_WORKFLOW_ID,
-          sessionId: sessionId,
-        }
-      });
-
-      if (error) throw error;
-
-      const newContent = data.response || data.output || 'No response received.';
+      const newContent = await sendToCopilot(
+        `Please provide a different perspective or alternative response to: ${userMessage.content}`
+      );
       
       setMessages(prev => prev.map(m => 
         m.id === messageId ? { ...m, content: newContent, isRegenerating: false, timestamp: new Date() } : m
@@ -405,7 +426,6 @@ export function KnowledgeChat() {
       
       toast.success('Response regenerated!');
       scrollToBottom();
-
     } catch (error: any) {
       console.error('Regenerate error:', error);
       toast.error('Failed to regenerate response');
@@ -481,8 +501,6 @@ export function KnowledgeChat() {
   const handleSessionChange = useCallback((newSessionId: string) => {
     window.speechSynthesis.cancel();
     setSpeakingMessageId(null);
-
-    // Evita “flash” de estado vazio: mostra loading imediatamente
     setIsLoadingHistory(true);
 
     localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
@@ -495,8 +513,6 @@ export function KnowledgeChat() {
   const handleNewChat = useCallback(() => {
     window.speechSynthesis.cancel();
     setSpeakingMessageId(null);
-
-    // Evita “flash” de estado vazio: mostra loading imediatamente
     setIsLoadingHistory(true);
 
     localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -506,8 +522,15 @@ export function KnowledgeChat() {
     setMessages([]);
     setInput('');
     setIsFirstMessage(true);
+
+    // Also restart the Copilot conversation for a fresh context
+    setConversationId(null);
+    setConversationToken(null);
+    setWatermark(null);
+    startCopilotConversation();
+
     inputRef.current?.focus();
-  }, []);
+  }, [startCopilotConversation]);
 
   // Create session in database when first message is sent
   const createSessionInDatabase = useCallback(async (title: string) => {
@@ -529,10 +552,7 @@ export function KnowledgeChat() {
         return;
       }
       
-      // Dispatch event to refresh sessions list in sidebar
       window.dispatchEvent(new CustomEvent('knowledge-chat-refresh-sessions'));
-      
-      // Also update title if session already existed
       window.dispatchEvent(new CustomEvent('knowledge-chat-update-title', {
         detail: { sessionId, title: title.substring(0, 50) }
       }));
@@ -541,11 +561,21 @@ export function KnowledgeChat() {
     }
   }, [userId, sessionId]);
 
+  // Handle Microsoft sign-in for auth flow
+  const handleSignIn = (url: string) => {
+    window.open(url, '_blank', 'width=600,height=700');
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
 
     const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading || !userId) return;
+    if (!trimmedInput || isLoading || !userId || !conversationId) return;
+
+    // If waiting for validation code, just send it
+    if (waitingForCode) {
+      setWaitingForCode(false);
+    }
 
     // Build user message
     const userMessageId = crypto.randomUUID();
@@ -568,30 +598,41 @@ export function KnowledgeChat() {
     }
 
     try {
-      // Call n8n for the response
-      const { data, error } = await supabase.functions.invoke('n8n-brain-chat', {
+      // Send to Copilot agent via Direct Line
+      const { data, error } = await supabase.functions.invoke('copilot-chat', {
         body: {
+          action: 'send',
+          conversationId,
           message: trimmedInput,
-          workflowId: N8N_WORKFLOW_ID,
-          sessionId: sessionId,
+          token: conversationToken,
+          watermark,
         },
       });
 
       if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Failed to send message');
 
-      const assistantContent = data?.response || data?.output || 'No response received.';
+      if (data.watermark) setWatermark(data.watermark);
+
+      const assistantContent = data.response || 'No response received.';
       const assistantMessageId = crypto.randomUUID();
       const assistantMessage: ChatMessage = {
         id: assistantMessageId,
         role: 'assistant',
         content: assistantContent,
         timestamp: new Date(),
+        requiresAuth: data.requiresAuth || false,
+        oauthSignInUrl: data.oauthSignInUrl || undefined,
       };
+
+      if (data.requiresAuth) {
+        setWaitingForCode(true);
+      }
 
       setMessages(prev => [...prev, assistantMessage]);
       scrollToBottom();
 
-      // Persist both messages in local table (no await; don't block)
+      // Persist both messages in local table (non-blocking)
       supabase
         .from('knowledge_chat_messages')
         .insert([
@@ -627,6 +668,8 @@ export function KnowledgeChat() {
       handleSubmit();
     }
   };
+
+  const isAgentReady = !!conversationId;
 
   return (
     <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
@@ -671,10 +714,10 @@ export function KnowledgeChat() {
             <div className="min-w-0">
               <h2 className="flex items-center gap-2 text-lg font-semibold truncate">
                 <Sparkles className="h-5 w-5 text-primary flex-shrink-0" />
-                <span className="truncate">Knowledge Base Chat</span>
+                <span className="truncate">Agente_KM</span>
               </h2>
               <p className="text-sm text-muted-foreground truncate">
-                Chat naturally with the knowledge base
+                {isStartingAgent ? 'Connecting to agent...' : isAgentReady ? 'Connected to Copilot Studio agent' : 'Disconnected'}
               </p>
             </div>
           </div>
@@ -685,17 +728,17 @@ export function KnowledgeChat() {
         <div className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-hidden">
             <ScrollArea ref={scrollRef} className="h-full p-4">
-            {isLoadingHistory ? (
+            {isLoadingHistory || isStartingAgent ? (
               <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
                 <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
                   <Loader2 className="h-8 w-8 text-primary animate-spin" />
                 </div>
                 <div className="space-y-2 max-w-md">
                   <h3 className="font-semibold text-foreground">
-                    Loading history...
+                    {isStartingAgent ? 'Connecting to agent...' : 'Loading history...'}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    Fetching your previous conversations
+                    {isStartingAgent ? 'Starting Copilot Studio session' : 'Fetching your previous conversations'}
                   </p>
                 </div>
               </div>
@@ -706,10 +749,10 @@ export function KnowledgeChat() {
                 </div>
                 <div className="space-y-2 max-w-md">
                   <h3 className="font-semibold text-foreground">
-                    Hello! How can I help?
+                    Hello! I'm Agente_KM
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    Ask about documents, projects, or search for specific information in the knowledge base.
+                    Your Knowledge Management assistant. Ask me about documents, projects, or anything in the knowledge base.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 justify-center mt-4">
@@ -752,13 +795,31 @@ export function KnowledgeChat() {
                       <div
                         className={
                           message.role === 'user'
-                            ? 'rounded-2xl px-4 py-3 bg-primary text-primary-foreground shadow-sm'
-                            : 'rounded-2xl px-4 py-3 bg-card/80 border border-border/60 shadow-sm'
+                            ? 'rounded-2xl px-4 py-3 bg-primary text-primary-foreground shadow-sm overflow-hidden break-words'
+                            : 'rounded-2xl px-4 py-3 bg-card/80 border border-border/60 shadow-sm overflow-hidden break-words'
                         }
                       >
                         {message.role === 'assistant' ? (
-                          <div className="prose prose-sm dark:prose-invert max-w-none">
+                          <div className="prose prose-sm dark:prose-invert max-w-none space-y-3">
                             <FormattedText text={message.content} />
+                            {/* Auth sign-in button if needed */}
+                            {message.requiresAuth && message.oauthSignInUrl && (
+                              <div className="flex flex-col gap-2 pt-2 border-t border-border">
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  className="w-fit gap-2"
+                                  onClick={() => handleSignIn(message.oauthSignInUrl!)}
+                                >
+                                  <LogIn className="w-4 h-4" />
+                                  Sign In with Microsoft
+                                  <ExternalLink className="w-3 h-3" />
+                                </Button>
+                                <p className="text-xs text-muted-foreground">
+                                  After signing in, paste the validation code below to continue.
+                                </p>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <p className="text-sm whitespace-pre-wrap">{message.content}</p>
@@ -964,9 +1025,15 @@ export function KnowledgeChat() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Type your question..."
+                  placeholder={
+                    !isAgentReady
+                      ? 'Connecting to agent...'
+                      : waitingForCode
+                      ? 'Paste the validation code here...'
+                      : 'Type your question...'
+                  }
                   className="min-h-[52px] max-h-32 resize-none pr-12 bg-background/80"
-                  disabled={isLoading || isTranscribing}
+                  disabled={isLoading || isTranscribing || !isAgentReady}
                 />
                 <Button
                   type="button"
@@ -976,7 +1043,7 @@ export function KnowledgeChat() {
                     isRecording ? 'text-destructive animate-pulse' : 'text-muted-foreground'
                   }`}
                   onClick={handleToggleRecording}
-                  disabled={isLoading || isTranscribing}
+                  disabled={isLoading || isTranscribing || !isAgentReady}
                 >
                   {isTranscribing ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -991,7 +1058,7 @@ export function KnowledgeChat() {
                 type="submit"
                 size="icon"
                 className="h-[52px] w-[52px] shadow-sm"
-                disabled={!input.trim() || isLoading}
+                disabled={!input.trim() || isLoading || !isAgentReady}
               >
                 <Send className="h-5 w-5" />
               </Button>
