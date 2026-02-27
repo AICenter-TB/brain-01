@@ -144,7 +144,7 @@ const ProjectSetup = () => {
       case 2:
         return <Step2TeamSchedule />;
       case 3:
-        return <Step3Definition onStartProject={handleStartProject} isSubmitting={isSubmitting} />;
+        return <Step3Definition onStartProject={handleStartProject} isSubmitting={isSubmitting} onPrevious={handlePrevious} />;
       default:
         return null;
     }
@@ -192,14 +192,6 @@ const ProjectSetup = () => {
             </div>
           )}
 
-          {currentStep === 3 && (
-            <div className="flex justify-start pt-4 border-t border-border">
-              <Button variant="outline" onClick={handlePrevious}>
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Previous
-              </Button>
-            </div>
-          )}
         </div>
       </div>
     </div>
