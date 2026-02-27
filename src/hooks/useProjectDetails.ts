@@ -36,6 +36,7 @@ export interface ProjectDeliverable {
   status?: 'not_started' | 'in_progress' | 'completed' | 'delayed' | 'blocked';
   due_date?: string;
   completion_percentage?: number;
+  assignee_ids?: string[];
   project_tasks: ProjectTask[];
 }
 
@@ -45,6 +46,7 @@ export interface ProjectTask {
   description?: string;
   status: 'not_started' | 'in_progress' | 'completed' | 'delayed' | 'blocked';
   assignee_id?: string;
+  assignee_ids?: string[];
   is_plus: boolean;
   is_external?: boolean;
   color?: string;
@@ -291,12 +293,50 @@ export function useProjectDetails(projectId: string) {
       };
     });
 
-    // Sort deliverables and their tasks
+    // Fetch deliverable assignees
+    const deliverableIds = (projectData.project_deliverables || []).map((d: any) => d.id);
+    let deliverableAssigneesMap = new Map<string, string[]>();
+    if (deliverableIds.length > 0) {
+      const { data: delAssignees } = await secureClient
+        .from('project_deliverable_assignees')
+        .select('deliverable_id, user_id')
+        .in('deliverable_id', deliverableIds)
+        .execute();
+      (delAssignees || []).forEach((a: any) => {
+        const existing = deliverableAssigneesMap.get(a.deliverable_id) || [];
+        existing.push(a.user_id);
+        deliverableAssigneesMap.set(a.deliverable_id, existing);
+      });
+    }
+
+    // Fetch task assignees
+    const allTaskIds = (projectData.project_deliverables || []).flatMap((d: any) => (d.project_tasks || []).map((t: any) => t.id));
+    let taskAssigneesMap = new Map<string, string[]>();
+    if (allTaskIds.length > 0) {
+      const { data: taskAssignees } = await secureClient
+        .from('project_task_assignees')
+        .select('task_id, user_id')
+        .in('task_id', allTaskIds)
+        .execute();
+      (taskAssignees || []).forEach((a: any) => {
+        const existing = taskAssigneesMap.get(a.task_id) || [];
+        existing.push(a.user_id);
+        taskAssigneesMap.set(a.task_id, existing);
+      });
+    }
+
+    // Sort deliverables and their tasks, enrich with assignee arrays
     const deliverables = (projectData.project_deliverables || [])
       .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
       .map((d: any) => ({
         ...d,
-        project_tasks: (d.project_tasks || []).sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+        assignee_ids: deliverableAssigneesMap.get(d.id) || [],
+        project_tasks: (d.project_tasks || [])
+          .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+          .map((t: any) => ({
+            ...t,
+            assignee_ids: taskAssigneesMap.get(t.id) || [],
+          }))
       }));
 
     // Fetch profile photos for team members
