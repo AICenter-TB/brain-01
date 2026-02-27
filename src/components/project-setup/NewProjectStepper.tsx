@@ -94,20 +94,6 @@ const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProcee
         })}
       </div>
 
-      {/* Previous button below stepper */}
-      {currentStep > 1 && onPrevious && (
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onPrevious}
-            className="text-muted-foreground hover:text-foreground gap-1.5"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Previous
-          </Button>
-        </div>
-      )}
     </div>
   );
 };
