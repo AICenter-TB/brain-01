@@ -206,7 +206,7 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
   };
 
   return (
-    <div className={`text-sm leading-relaxed space-y-1 ${className}`}>
+    <div className={`text-sm leading-relaxed space-y-1 overflow-hidden break-words [word-break:break-word] ${className}`}>
       {formatText(text)}
     </div>
   );
