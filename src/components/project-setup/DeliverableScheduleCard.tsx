@@ -63,8 +63,7 @@ interface DeliverableScheduleCardProps {
   onDeleteTask: (taskId: string) => void;
   onAddTask: (deliverableId: string) => void;
   onUpdateDeliverable: (id: string, updates: Partial<ProjectDeliverable>) => void;
-  responsibleName?: string;
-  responsibleAvatarUrl?: string;
+  responsibles?: Array<{ name: string; avatarUrl?: string }>;
 }
 
 const DeliverableScheduleCard = ({
@@ -76,8 +75,7 @@ const DeliverableScheduleCard = ({
   onDeleteTask,
   onAddTask,
   onUpdateDeliverable,
-  responsibleName,
-  responsibleAvatarUrl,
+  responsibles = [],
 }: DeliverableScheduleCardProps) => {
   const [expanded, setExpanded] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
@@ -140,21 +138,30 @@ const DeliverableScheduleCard = ({
             <Badge variant="secondary" className="text-[10px] h-5">
               {tasks.length} tasks
             </Badge>
-            {responsibleName ? (
+            {responsibles.length > 0 ? (
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-6 px-2 text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 gap-1.5"
                 onClick={() => onAddMember(deliverable.id)}
               >
-                {responsibleAvatarUrl ? (
-                  <img src={responsibleAvatarUrl} alt={responsibleName} className="w-5 h-5 rounded-full object-cover ring-1 ring-emerald-300 dark:ring-emerald-600" />
-                ) : (
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-semibold ring-1 ring-emerald-300 dark:ring-emerald-600">
-                    {responsibleName.charAt(0).toUpperCase()}
-                  </span>
-                )}
-                {responsibleName}
+                <div className="flex -space-x-1.5">
+                  {responsibles.slice(0, 3).map((r, i) => (
+                    r.avatarUrl ? (
+                      <img key={i} src={r.avatarUrl} alt={r.name} className="w-5 h-5 rounded-full object-cover ring-1 ring-emerald-300 dark:ring-emerald-600" />
+                    ) : (
+                      <span key={i} className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-semibold ring-1 ring-emerald-300 dark:ring-emerald-600">
+                        {r.name.charAt(0).toUpperCase()}
+                      </span>
+                    )
+                  ))}
+                  {responsibles.length > 3 && (
+                    <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-semibold ring-1 ring-emerald-300 dark:ring-emerald-600">
+                      +{responsibles.length - 3}
+                    </span>
+                  )}
+                </div>
+                {responsibles.length === 1 ? responsibles[0].name : `${responsibles.length} members`}
               </Button>
             ) : (
               <Button

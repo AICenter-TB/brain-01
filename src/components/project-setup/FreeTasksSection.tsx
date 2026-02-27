@@ -108,7 +108,7 @@ const FreeTasksSection = () => {
         isPlus: false,
         isExternal: false,
         order: 0,
-        assigneeId: null,
+        assigneeIds: [],
         startDate: null,
         endDate: null,
         color: agent.color || undefined,

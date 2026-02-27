@@ -106,6 +106,7 @@ const Step1BasicInfo = () => {
           color: d.color,
           icon: d.icon,
           iconUrl: d.iconUrl,
+          assigneeIds: [],
         }));
         store.setProjectDeliverables(newDeliverables);
 
@@ -124,7 +125,7 @@ const Step1BasicInfo = () => {
               isPlus: t.isPlus,
               isExternal: false,
               order: t.orderIndex,
-              assigneeId: null,
+              assigneeIds: [],
               startDate: null,
               endDate: null,
               color: t.color,

@@ -24,7 +24,7 @@ function getProjectSetupWarnings(store: {
   sectorId: string | null;
   selectedMethodologyIds: string[];
   projectDeliverables: Array<{ id: string; name: string; color?: string }>;
-  projectTasks: Array<{ id: string; deliverableId: string; assigneeId: string | null; startDate: string | null; endDate: string | null }>;
+  projectTasks: Array<{ id: string; deliverableId: string; assigneeIds: string[]; startDate: string | null; endDate: string | null }>;
   teamMembers: Array<{ id: string; role: string }>;
 }): Warning[] {
   const warnings: Warning[] = [];
@@ -45,7 +45,7 @@ function getProjectSetupWarnings(store: {
   });
 
   // Check for tasks without assignee
-  const unassigned = store.projectTasks.filter(t => !t.assigneeId);
+  const unassigned = store.projectTasks.filter(t => t.assigneeIds.length === 0);
   if (unassigned.length > 0) {
     warnings.push({ message: `${unassigned.length} task(s) without assignee`, severity: 'warning' });
   }

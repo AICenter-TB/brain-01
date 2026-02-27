@@ -127,6 +127,7 @@ const DeliverableSelector = () => {
         color: cat.color || undefined,
         icon: cat.icon || undefined,
         iconUrl: cat.icon_url || undefined,
+        assigneeIds: [],
       });
     }
   };
