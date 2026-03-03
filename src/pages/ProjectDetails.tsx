@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +72,8 @@ export default function ProjectDetails() {
     targetName: string;
     currentAssigneeIds: string[];
   } | null>(null);
+  const [uploadDeliverableId, setUploadDeliverableId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -169,6 +171,45 @@ export default function ProjectDetails() {
       setApprovingDocId(null);
     }
   }, [refetchDocs, project?.id]);
+
+  // ─── Upload document for a specific deliverable ───
+  const handleUploadDocument = useCallback((deliverableId: string) => {
+    setUploadDeliverableId(deliverableId);
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleFileSelected = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !id) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('File too large. Maximum: 10MB');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const base64 = btoa(
+        new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
+      );
+      const { error } = await entityApi.projectFiles.upload({
+        project_id: id,
+        file_name: file.name,
+        file_data: base64,
+        file_type: file.type || 'application/octet-stream',
+        file_size: file.size,
+        description: null,
+        deliverable_id: uploadDeliverableId,
+      });
+      if (error) throw error;
+      toast.success('File uploaded successfully!');
+      refetch();
+    } catch (err: any) {
+      toast.error(err.message || 'Error uploading file');
+    } finally {
+      e.target.value = '';
+      setUploadDeliverableId(null);
+    }
+  }, [id, uploadDeliverableId, refetch]);
 
   useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);
@@ -373,7 +414,8 @@ export default function ProjectDetails() {
                             approvingDocId={approvingDocId}
                             onTaskClick={(task) => setSelectedTask(task)}
                             onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
-                            onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })} />
+                            onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })}
+                            onUploadDocument={handleUploadDocument} />
                         ))}
                       </div>
                     ) : (
@@ -588,6 +630,14 @@ export default function ProjectDetails() {
           onRefresh={() => { refetch(); refetchDocs(); }}
         />
       )}
+
+      {/* Hidden file input for deliverable uploads */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        className="hidden"
+        onChange={handleFileSelected}
+      />
     </div>
   );
 }
