@@ -90,6 +90,17 @@ export default function ProjectDetails() {
     enabled: !!id,
   });
 
+  // Fetch project files (uploaded documents)
+  const { data: projectFiles = [], refetch: refetchFiles } = useQuery({
+    queryKey: ['project-files', id],
+    queryFn: async () => {
+      const { data, error } = await entityApi.projectFiles.list(id!);
+      if (error) throw error;
+      return Array.isArray(data) ? data : data?.files || [];
+    },
+    enabled: !!id,
+  });
+
   // ─── Update task status ───
   const handleUpdateTaskStatus = useCallback(async (taskId: string, newStatus: string) => {
     setUpdatingTaskId(taskId);
@@ -203,6 +214,7 @@ export default function ProjectDetails() {
       if (error) throw error;
       toast.success('File uploaded successfully!');
       refetch();
+      refetchFiles();
     } catch (err: any) {
       toast.error(err.message || 'Error uploading file');
     } finally {
@@ -415,7 +427,8 @@ export default function ProjectDetails() {
                             onTaskClick={(task) => setSelectedTask(task)}
                             onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
                             onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })}
-                            onUploadDocument={handleUploadDocument} />
+                            onUploadDocument={handleUploadDocument}
+                            projectFiles={projectFiles.filter((f: any) => f.deliverable_id === d.id)} />
                         ))}
                       </div>
                     ) : (
