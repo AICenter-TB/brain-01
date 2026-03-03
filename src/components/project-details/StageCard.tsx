@@ -204,11 +204,12 @@ export interface StageCardProps {
   onTaskClick?: (task: ProjectTask) => void;
   onAddTask?: (deliverableId: string, deliverableName: string) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
+  onUploadDocument?: (deliverableId: string) => void;
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers
+  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -340,7 +341,8 @@ export function StageCard({
 
         {/* Quick actions */}
         <div className="flex items-center gap-2 mt-3 ml-[52px]">
-          <Button variant="outline" className="gap-2 text-xs h-8" size="sm">
+          <Button variant="outline" className="gap-2 text-xs h-8" size="sm"
+            onClick={() => onUploadDocument?.(deliverable.id)}>
             <Upload className="h-3.5 w-3.5" /> Upload Document
           </Button>
           <Button variant="outline" className="gap-2 text-xs h-8" size="sm"
