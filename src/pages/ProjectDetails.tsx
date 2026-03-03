@@ -212,7 +212,7 @@ export default function ProjectDetails() {
         deliverable_id: uploadDeliverableId,
       });
       if (error) throw error;
-      toast.success('File uploaded successfully!');
+      toast.success('📄 Document uploaded successfully! You can view and manage it in the Project Files section below.', { duration: 5000 });
       refetch();
       refetchFiles();
     } catch (err: any) {
