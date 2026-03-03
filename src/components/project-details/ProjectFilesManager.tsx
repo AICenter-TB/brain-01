@@ -186,8 +186,10 @@ export function ProjectFilesManager({ projectId, deliverables, deliverableId }: 
     setDeleteDialogOpen(true);
   };
 
+  const [isDeleting, setIsDeleting] = useState(false);
   const handleDeleteConfirm = async () => {
-    if (!fileToDelete) return;
+    if (!fileToDelete || isDeleting) return;
+    setIsDeleting(true);
     try {
       const { error } = await entityApi.projectFiles.delete(fileToDelete.id);
       if (error) throw error;
@@ -198,6 +200,7 @@ export function ProjectFilesManager({ projectId, deliverables, deliverableId }: 
     } finally {
       setDeleteDialogOpen(false);
       setFileToDelete(null);
+      setIsDeleting(false);
     }
   };
 
