@@ -626,7 +626,7 @@ export default function ProjectDetails() {
               .find(d => d.id === addTaskTarget.deliverableId)
               ?.project_tasks?.map(t => t.template_agent_id || '') || []
           }
-          onAdded={() => { refetch(); refetchDocs(); }}
+          onAdded={() => { refetch(); }}
         />
       )}
 
