@@ -195,7 +195,25 @@ const TaskSelector = () => {
     }
   };
 
-  const filteredGroups = tasksByDeliverable.filter(g => g.tasks.length > 0);
+  // Merge manually-added tasks (from modal) that aren't in the template list
+  const mergedGroups = tasksByDeliverable.map(group => {
+    const manualTasks = projectTasks
+      .filter(pt => pt.deliverableId === group.deliverableId && !group.tasks.some(t => t.agentId === pt.templateAgentId))
+      .map(pt => ({
+        agentId: pt.templateAgentId,
+        agentName: pt.name,
+        agentDescription: pt.description || null,
+        agentIcon: pt.icon || null,
+        agentIconUrl: null,
+        agentColor: pt.color || null,
+        isPlus: pt.isPlus,
+        stageId: pt.templateStageId || '',
+        orderIndex: pt.order,
+      } as AgentTask));
+    return { ...group, tasks: [...group.tasks, ...manualTasks] };
+  });
+
+  const filteredGroups = mergedGroups.filter(g => g.tasks.length > 0);
 
   if (filteredGroups.length === 0) {
     return (
