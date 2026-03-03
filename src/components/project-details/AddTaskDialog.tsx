@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { secureClient } from "@/lib/secureClient";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -38,6 +38,7 @@ export function AddTaskDialog({
   open, onOpenChange, projectId, deliverableId, deliverableName,
   existingTaskAgentIds, onAdded
 }: AddTaskDialogProps) {
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>("all");
@@ -147,24 +148,52 @@ export function AddTaskDialog({
         .execute();
       const maxOrder = (existing && existing.length > 0) ? (existing[0] as any).order + 1 : 0;
 
-      const { error } = await secureClient
+      const newTask = {
+        project_id: projectId,
+        deliverable_id: deliverableId,
+        name: agent.name,
+        description: agent.description || null,
+        template_agent_id: agent.id,
+        is_plus: agent.is_plus || false,
+        color: agent.color || '#6366f1',
+        icon: agent.icon || null,
+        order: maxOrder,
+        status: 'not_started' as const,
+      };
+
+      const { data: insertedData, error } = await secureClient
         .from('project_tasks')
-        .insert({
-          project_id: projectId,
-          deliverable_id: deliverableId,
-          name: agent.name,
-          description: agent.description || null,
-          template_agent_id: agent.id,
-          is_plus: agent.is_plus || false,
-          color: agent.color || '#6366f1',
-          icon: agent.icon || null,
-          order: maxOrder,
-          status: 'not_started',
-        });
+        .insert(newTask);
 
       if (error) throw error;
+
+      // Optimistic update: inject the new task directly into the cache
+      const insertedTask = (Array.isArray(insertedData) ? insertedData[0] : insertedData) || { ...newTask, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+      
+      // Use partial key match since queryKey includes userId
+      queryClient.setQueriesData(
+        { queryKey: ['project-details', projectId] },
+        (old: any) => {
+          if (!old?.deliverables) return old;
+          return {
+            ...old,
+            deliverables: old.deliverables.map((d: any) => {
+              if (d.id !== deliverableId) return d;
+              return {
+                ...d,
+                project_tasks: [
+                  ...(d.project_tasks || []),
+                  { ...insertedTask, assignee_ids: [] }
+                ]
+              };
+            })
+          };
+        }
+      );
+
       toast.success(`Task "${agent.name}" added!`);
-      onAdded();
+      // Background refetch to sync with server (non-blocking)
+      queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
       onOpenChange(false);
     } catch (err: any) {
       console.error('Error adding task:', err);
