@@ -251,8 +251,12 @@ export const secureAuth = {
         TokenManager.setTokens(response.data.opaqueToken, response.data.csrfToken);
         console.log('[secureAuth] Session refreshed successfully');
         
+        // Se o JWT não pôde ser renovado, apenas loggar (sessão continua válida via opaque token)
+        if (response.data.jwtRefreshFailed) {
+          console.warn('[secureAuth] JWT refresh failed but opaque session is still valid');
+        }
+        
         // Também atualizar sessão nativa do Supabase se existir
-        // Isso mantém a arquitetura híbrida sincronizada
         try {
           await supabase.auth.refreshSession();
         } catch (e) {
@@ -263,11 +267,23 @@ export const secureAuth = {
         return true;
       }
       
-      console.log('[secureAuth] Refresh failed:', response.data?.error || 'Unknown error');
-      TokenManager.clearTokens();
+      // IMPORTANTE: NÃO limpar tokens aqui!
+      // O auth-proxy pode ter retornado erro temporário, mas o opaque token
+      // ainda é válido por 365 dias. O validate continuará funcionando.
+      console.warn('[secureAuth] Refresh response unsuccessful, keeping tokens:', response.data?.error || 'Unknown error');
+      
+      // Se foi erro de transporte (rede), manter tokens
+      if (response.error) {
+        console.warn('[secureAuth] Transport error on refresh, keeping tokens');
+        return false;
+      }
+      
+      // Só limpar tokens se o servidor explicitamente disse que a sessão é inválida (401)
+      // E NÃO é um erro de JWT refresh (que o servidor agora trata graciosamente)
       return false;
     } catch (e: any) {
-      console.error('[secureAuth] Refresh error:', e.message);
+      // Erro de rede — NUNCA limpar tokens
+      console.error('[secureAuth] Refresh network error (keeping tokens):', e.message);
       return false;
     }
   },

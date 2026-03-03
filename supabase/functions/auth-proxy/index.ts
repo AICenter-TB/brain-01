@@ -602,13 +602,29 @@ async function handleRefresh(
   })
 
   if (refreshError || !refreshData.session) {
-    // Revogar sessão se refresh falhar
-    await supabaseAdmin
-      .from('sessoes_opacas')
-      .update({ is_revoked: true })
-      .eq('id', session.id)
+    // IMPORTANTE: NÃO revogar a sessão opaca aqui!
+    // O refresh_token do Supabase pode ter expirado (~1 semana),
+    // mas o token opaco ainda é válido por 365 dias.
+    // Mantemos a sessão viva e apenas reportamos que o JWT não pôde ser renovado.
+    // O validate continuará funcionando com o opaque_token.
+    secureLog('JWT refresh failed but keeping opaque session alive', { 
+      userId: session.user_id,
+      error: refreshError?.message || 'No session returned'
+    })
     
-    return createErrorResponse('Sessão expirada. Faça login novamente.', 401)
+    // Atualizar last_used_at para manter sessão ativa
+    await updateSession(
+      { 'id': `eq.${session.id}` },
+      { last_used_at: new Date().toISOString() } as any
+    )
+    
+    // Retornar os tokens ATUAIS sem revogar — o frontend mantém a sessão
+    return createSuccessResponse({
+      opaqueToken: session.opaque_token,
+      csrfToken: session.csrf_token,
+      expiresAt: session.expires_at,
+      jwtRefreshFailed: true  // Flag para o frontend saber que o JWT não foi renovado
+    })
   }
 
   // Revogar token antigo e criar novo (rotação)
@@ -622,7 +638,7 @@ async function handleRefresh(
   const newCsrfToken = generateCsrfToken()
   const newExpiresAt = new Date(Date.now() + OPAQUE_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
 
-  // Criar nova sessão
+  // Criar nova sessão com JWT renovado
   await supabaseAdmin.from('sessoes_opacas').insert({
     opaque_token: newOpaqueToken,
     access_token: refreshData.session.access_token,
