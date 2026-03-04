@@ -3,16 +3,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Bot, Send, Loader2, LogIn, ExternalLink } from "lucide-react";
+import { Bot, Send, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useMicrosoftAuth } from "@/hooks/useMicrosoftAuth";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
-  requiresAuth?: boolean;
-  oauthSignInUrl?: string;
 }
 
 export default function CopilotTest() {
@@ -23,9 +22,16 @@ export default function CopilotTest() {
   const [conversationToken, setConversationToken] = useState<string | null>(null);
   const [watermark, setWatermark] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
-  const [waitingForCode, setWaitingForCode] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  const {
+    isAuthenticated: isMsAuthenticated,
+    isLoading: isMsLoading,
+    account: msAccount,
+    signIn: msSignIn,
+    getToken: getMsToken,
+  } = useMicrosoftAuth();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -35,15 +41,21 @@ export default function CopilotTest() {
     scrollToBottom();
   }, [messages]);
 
+  // Start conversation once Microsoft auth is ready
   useEffect(() => {
-    startConversation();
-  }, []);
+    if (!isMsLoading && isMsAuthenticated) {
+      startConversation();
+    }
+  }, [isMsLoading, isMsAuthenticated]);
 
   const startConversation = async () => {
     setIsStarting(true);
     try {
+      // Get fresh Microsoft token
+      const msToken = await getMsToken();
+
       const { data, error } = await supabase.functions.invoke("copilot-chat", {
-        body: { action: "start" },
+        body: { action: "start", microsoftToken: msToken },
       });
 
       if (error) throw error;
@@ -54,7 +66,7 @@ export default function CopilotTest() {
       setMessages([
         {
           role: "assistant",
-          content: "Hello! I'm **Agente_KM**, your Knowledge Management assistant. How can I help you today?",
+          content: "Hello! I'm your Knowledge Management assistant. How can I help you today?",
         },
       ]);
     } catch (error: any) {
@@ -75,6 +87,13 @@ export default function CopilotTest() {
     }
   };
 
+  const handleMsSignIn = async () => {
+    const token = await msSignIn();
+    if (token) {
+      startConversation();
+    }
+  };
+
   const sendMessage = async () => {
     if (!input.trim() || !conversationId || isLoading) return;
 
@@ -82,11 +101,6 @@ export default function CopilotTest() {
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
     setIsLoading(true);
-
-    // If waiting for validation code, just send it as a normal message
-    if (waitingForCode) {
-      setWaitingForCode(false);
-    }
 
     try {
       const { data, error } = await supabase.functions.invoke("copilot-chat", {
@@ -104,23 +118,10 @@ export default function CopilotTest() {
 
       if (data.watermark) setWatermark(data.watermark);
 
-      if (data.requiresAuth) {
-        setWaitingForCode(true);
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: data.response,
-            requiresAuth: true,
-            oauthSignInUrl: data.oauthSignInUrl,
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: data.response },
-        ]);
-      }
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: data.response },
+      ]);
     } catch (error: any) {
       console.error("Send message error:", error);
       setMessages((prev) => [
@@ -135,10 +136,6 @@ export default function CopilotTest() {
     }
   };
 
-  const handleSignIn = (url: string) => {
-    window.open(url, "_blank", "width=600,height=700");
-  };
-
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -146,15 +143,40 @@ export default function CopilotTest() {
     }
   };
 
+  // Show Microsoft sign-in screen if not authenticated
+  if (!isMsLoading && !isMsAuthenticated) {
+    return (
+      <div className="p-6 flex flex-col h-[calc(100vh-3.5rem)] items-center justify-center">
+        <Card className="max-w-md w-full">
+          <CardContent className="p-8 text-center space-y-6">
+            <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <ShieldCheck className="w-8 h-8 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-foreground mb-2">Microsoft Sign-In Required</h2>
+              <p className="text-sm text-muted-foreground">
+                To access the Knowledge Management agent, please sign in with your Microsoft account (@thebakery.com).
+              </p>
+            </div>
+            <Button onClick={handleMsSignIn} className="w-full gap-2" size="lg">
+              <LogIn className="w-5 h-5" />
+              Sign In with Microsoft
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 flex flex-col h-[calc(100vh-3.5rem)]">
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Bot className="w-6 h-6" />
-          Copilot Studio – Agente_KM
+          Copilot Studio – Knowledge Agent
         </h1>
         <p className="text-sm text-muted-foreground">
-          Connected to the Copilot Studio agent via authenticated API.
+          {msAccount ? `Signed in as ${msAccount.username}` : 'Connecting...'}
         </p>
       </div>
 
@@ -162,7 +184,7 @@ export default function CopilotTest() {
         <CardContent className="flex-1 flex flex-col p-4 min-h-0">
           <ScrollArea className="flex-1 pr-2 mb-4">
             <div className="space-y-4">
-              {isStarting && (
+              {(isStarting || isMsLoading) && (
                 <div className="flex justify-center py-8">
                   <div className="flex items-center gap-2 text-muted-foreground">
                     <Loader2 className="w-5 h-5 animate-spin" />
@@ -183,26 +205,7 @@ export default function CopilotTest() {
                     }`}
                   >
                     {msg.role === "assistant" ? (
-                      <div className="space-y-3">
-                        <FormattedText text={msg.content} />
-                        {msg.requiresAuth && msg.oauthSignInUrl && (
-                          <div className="flex flex-col gap-2 pt-2 border-t border-border">
-                            <Button
-                              variant="default"
-                              size="sm"
-                              className="w-fit gap-2"
-                              onClick={() => handleSignIn(msg.oauthSignInUrl!)}
-                            >
-                              <LogIn className="w-4 h-4" />
-                              Sign In with Microsoft
-                              <ExternalLink className="w-3 h-3" />
-                            </Button>
-                            <p className="text-xs text-muted-foreground">
-                              After signing in, paste the validation code below to continue.
-                            </p>
-                          </div>
-                        )}
-                      </div>
+                      <FormattedText text={msg.content} />
                     ) : (
                       <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                     )}
@@ -230,11 +233,7 @@ export default function CopilotTest() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyPress}
               placeholder={
-                !conversationId
-                  ? "Connecting..."
-                  : waitingForCode
-                  ? "Paste the validation code here..."
-                  : "Type your message..."
+                !conversationId ? "Connecting..." : "Type your message..."
               }
               disabled={isLoading || !conversationId}
               className="flex-1"

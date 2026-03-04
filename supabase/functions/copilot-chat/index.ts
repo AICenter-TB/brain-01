@@ -6,46 +6,31 @@ const corsHeaders = {
 /**
  * Copilot Chat Edge Function
  * 
- * Primary: M365 Agents SDK (Dataverse-backed API)
- * Fallback: Direct Line channel (when SDK returns 403 due to missing Power Platform permissions)
+ * Fluxo principal: Microsoft Auth → Token Endpoint → Direct Line autenticado
+ * Fallback: Direct Line com secret (sem autenticação do usuário)
  */
 
-// ==================== M365 Agents SDK ====================
+// ==================== Token Endpoint (Authenticated DL Token) ====================
 
-function parseConnectionString(connectionString: string) {
-  const url = new URL(connectionString);
-  const basePath = url.pathname.replace(/\/conversations\/?$/, '');
-  const apiVersion = url.searchParams.get('api-version') || '2022-03-01-preview';
-  return {
-    baseUrl: `${url.origin}${basePath}`,
-    apiVersion,
-    conversationsUrl: connectionString,
-  };
-}
-
-async function getEntraIdToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
-  const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
-  const body = new URLSearchParams({
-    grant_type: 'client_credentials',
-    client_id: clientId,
-    client_secret: clientSecret,
-    scope: 'https://api.powerplatform.com/.default',
-  });
-
-  const response = await fetch(tokenUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
+async function getAuthenticatedDLToken(tokenEndpoint: string, microsoftToken: string) {
+  console.log('[copilot-chat] Getting authenticated DL token from token endpoint...');
+  
+  const response = await fetch(tokenEndpoint, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${microsoftToken}`,
+    },
   });
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error('Entra ID token error:', response.status, errorText);
-    throw new Error(`Failed to get Entra ID token: ${response.status}`);
+    console.error('[copilot-chat] Token endpoint error:', response.status, errorText);
+    throw new Error(`Token endpoint failed: ${response.status} - ${errorText}`);
   }
 
   const data = await response.json();
-  return data.access_token;
+  console.log('[copilot-chat] Authenticated DL token obtained, conversationId:', data.conversationId);
+  return data;
 }
 
 // ==================== Direct Line ====================
@@ -176,65 +161,45 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { action, conversationId, message, token: clientToken, watermark: clientWatermark } = await req.json();
+    const { action, conversationId, message, token: clientToken, watermark: clientWatermark, microsoftToken } = await req.json();
 
-    const connectionString = Deno.env.get('COPILOT_CONNECTION_STRING');
+    const tokenEndpoint = Deno.env.get('COPILOT_TOKEN_ENDPOINT');
     const directLineSecret = Deno.env.get('COPILOT_DIRECTLINE_SECRET');
-    const tenantId = Deno.env.get('SHAREPOINT_TENANT_ID');
-    const clientId = Deno.env.get('SHAREPOINT_CLIENT_ID');
-    const clientSecret = Deno.env.get('SHAREPOINT_CLIENT_SECRET');
-
-    const canUseSDK = connectionString && tenantId && clientId && clientSecret;
-    const canUseDirectLine = !!directLineSecret;
-
-    if (!canUseSDK && !canUseDirectLine) {
-      return new Response(JSON.stringify({ error: 'No Copilot channel configured. Set COPILOT_CONNECTION_STRING or COPILOT_DIRECTLINE_SECRET.' }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
 
     // ========== START ==========
     if (action === 'start') {
-      // Try SDK first, fallback to Direct Line on 403
-      if (canUseSDK) {
+      // Strategy 1: If Microsoft token provided, use token endpoint for authenticated DL
+      if (microsoftToken && tokenEndpoint) {
         try {
-          console.log('[copilot-chat] Trying M365 Agents SDK...');
-          const entraToken = await getEntraIdToken(tenantId!, clientId!, clientSecret!);
-          const config = parseConnectionString(connectionString!);
-
-          const response = await fetch(config.conversationsUrl, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${entraToken}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({}),
-          });
-
-          if (response.ok) {
-            const data = await response.json();
-            console.log('[copilot-chat] SDK conversation started:', data.conversationId);
-            return new Response(JSON.stringify({
-              success: true, conversationId: data.conversationId, token: null, channel: 'sdk',
-            }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-          }
-
-          console.warn(`[copilot-chat] SDK returned ${response.status}, falling back to Direct Line`);
-          await response.text(); // consume body
-        } catch (sdkErr) {
-          console.warn('[copilot-chat] SDK error, falling back to Direct Line:', sdkErr);
+          console.log('[copilot-chat] Starting authenticated conversation via token endpoint...');
+          const data = await getAuthenticatedDLToken(tokenEndpoint, microsoftToken);
+          return new Response(JSON.stringify({
+            success: true,
+            conversationId: data.conversationId,
+            token: data.token,
+            channel: 'authenticated-directline',
+          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        } catch (tokenErr: any) {
+          console.warn('[copilot-chat] Authenticated token endpoint failed:', tokenErr.message);
+          // Fall through to unauthenticated Direct Line
         }
       }
 
-      // Direct Line fallback
-      if (canUseDirectLine) {
-        console.log('[copilot-chat] Starting via Direct Line...');
-        const data = await directLineStartConversation(directLineSecret!);
+      // Strategy 2: Unauthenticated Direct Line (fallback)
+      if (directLineSecret) {
+        console.log('[copilot-chat] Starting via unauthenticated Direct Line...');
+        const data = await directLineStartConversation(directLineSecret);
         console.log('[copilot-chat] Direct Line conversation started:', data.conversationId);
         return new Response(JSON.stringify({
-          success: true, conversationId: data.conversationId, token: data.token, channel: 'directline',
+          success: true,
+          conversationId: data.conversationId,
+          token: data.token,
+          channel: 'directline',
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      return new Response(JSON.stringify({ error: 'All channels failed to start conversation.' }), {
-        status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      return new Response(JSON.stringify({ error: 'No Copilot channel configured.' }), {
+        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -246,7 +211,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Use Direct Line token if provided, otherwise try SDK
       const dlToken = clientToken || directLineSecret;
 
       if (dlToken) {
