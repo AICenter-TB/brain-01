@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft, LogIn, ExternalLink } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft, LogIn, ExternalLink, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
+import { useMicrosoftAuth } from '@/hooks/useMicrosoftAuth';
 
 interface ChatMessage {
   id: string;
@@ -40,6 +41,7 @@ function getChatSessionId(): string {
 
 export function KnowledgeChat() {
   const { userId } = useSecureAuth();
+  const { isAuthenticated: isMsAuthenticated, isLoading: isMsLoading, account: msAccount, signIn: msSignIn, getToken: getMsToken } = useMicrosoftAuth();
   const [sessionId, setSessionId] = useState<string>(() => getChatSessionId());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -81,8 +83,11 @@ export function KnowledgeChat() {
   const startCopilotConversation = useCallback(async () => {
     setIsStartingAgent(true);
     try {
+      // Get fresh Microsoft token for authenticated Direct Line
+      const msToken = await getMsToken();
+      
       const { data, error } = await supabase.functions.invoke('copilot-chat', {
-        body: { action: 'start' },
+        body: { action: 'start', microsoftToken: msToken },
       });
 
       if (error) throw error;
@@ -97,11 +102,14 @@ export function KnowledgeChat() {
     } finally {
       setIsStartingAgent(false);
     }
-  }, []);
+  }, [getMsToken]);
 
+  // Start conversation only when Microsoft auth is ready
   useEffect(() => {
-    startCopilotConversation();
-  }, [startCopilotConversation]);
+    if (!isMsLoading && isMsAuthenticated) {
+      startCopilotConversation();
+    }
+  }, [isMsLoading, isMsAuthenticated, startCopilotConversation]);
 
   // Load chat history on mount or session change
   useEffect(() => {
@@ -670,6 +678,29 @@ export function KnowledgeChat() {
   };
 
   const isAgentReady = !!conversationId;
+
+  // Show Microsoft sign-in prompt if not authenticated
+  if (!isMsLoading && !isMsAuthenticated) {
+    return (
+      <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-xl border border-border/50 bg-background shadow-sm">
+        <div className="text-center space-y-6 max-w-md px-8">
+          <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+            <ShieldCheck className="w-8 h-8 text-primary" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-foreground mb-2">Microsoft Sign-In Required</h2>
+            <p className="text-sm text-muted-foreground">
+              To access the Knowledge Management agent, please sign in with your Microsoft account (@thebakery.com).
+            </p>
+          </div>
+          <Button onClick={() => msSignIn()} className="w-full gap-2" size="lg">
+            <LogIn className="w-5 h-5" />
+            Sign In with Microsoft
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
