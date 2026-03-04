@@ -54,6 +54,7 @@ const PMDashboard = lazyRetry(() => import("@/pages/PMDashboard"));
 const MarketingDashboard = lazyRetry(() => import("@/pages/MarketingDashboard"));
 const BakeryTest = lazyRetry(() => import("@/pages/BakeryTest"));
 const CopilotTest = lazyRetry(() => import("@/pages/CopilotTest"));
+const AuthCallback = lazyRetry(() => import("@/pages/AuthCallback"));
 
 const PageFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
@@ -96,6 +97,7 @@ const App: React.FC = () => {
               <Suspense fallback={<PageFallback />}>
                 <Routes>
                   <Route path="/auth" element={<Auth />} />
+                  <Route path="/auth/callback" element={<Suspense fallback={<PageFallback />}><AuthCallback /></Suspense>} />
                   <Route path="/" element={<ProtectedRoute><MainLayout><Index /></MainLayout></ProtectedRoute>} />
                   <Route path="/backoffice" element={<ProtectedRoute><MainLayout><DashboardBackOffice /></MainLayout></ProtectedRoute>} />
                   <Route path="/conhecimento" element={<ProtectedRoute><MainLayout><KnowledgeManagement /></MainLayout></ProtectedRoute>} />

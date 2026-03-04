@@ -15,7 +15,7 @@ export const msalConfig: Configuration = {
   auth: {
     clientId: MICROSOFT_CLIENT_ID,
     authority: `https://login.microsoftonline.com/${MICROSOFT_TENANT_ID}`,
-    redirectUri: window.location.origin,
+    redirectUri: `${window.location.origin}/auth/callback`,
     postLogoutRedirectUri: window.location.origin,
   },
   cache: {
