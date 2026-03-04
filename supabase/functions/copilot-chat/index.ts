@@ -6,73 +6,67 @@ const corsHeaders = {
 /**
  * Copilot Chat Edge Function
  * 
- * Fluxo correto do Direct Line conforme documentação Microsoft:
- * 1. POST /tokens/generate (com Secret) → gera Token temporário
- * 2. POST /conversations (com Token) → inicia conversa
- * 3. POST /conversations/{id}/activities (com Token) → envia mensagem
- * 4. GET /conversations/{id}/activities?watermark= (com Token) → recebe resposta
+ * Primary: M365 Agents SDK (Dataverse-backed API)
+ * Fallback: Direct Line channel (when SDK returns 403 due to missing Power Platform permissions)
  */
 
-const DIRECTLINE_BASE = 'https://directline.botframework.com/v3/directline';
+// ==================== M365 Agents SDK ====================
+
+function parseConnectionString(connectionString: string) {
+  const url = new URL(connectionString);
+  const basePath = url.pathname.replace(/\/conversations\/?$/, '');
+  const apiVersion = url.searchParams.get('api-version') || '2022-03-01-preview';
+  return {
+    baseUrl: `${url.origin}${basePath}`,
+    apiVersion,
+    conversationsUrl: connectionString,
+  };
+}
+
+async function getEntraIdToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
+  const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+  const body = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+    scope: 'https://api.powerplatform.com/.default',
+  });
+
+  const response = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Entra ID token error:', response.status, errorText);
+    throw new Error(`Failed to get Entra ID token: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.access_token;
+}
 
 // ==================== Direct Line ====================
 
-/**
- * Passo 1: Gera um token temporário a partir do segredo.
- * O segredo NUNCA deve ser exposto ao frontend — apenas o token gerado.
- */
-async function generateTokenFromSecret(secret: string): Promise<{ token: string; conversationId: string; expiresIn: number }> {
-  console.log('[copilot-chat] Step 1: Generating token from secret...');
-  const response = await fetch(`${DIRECTLINE_BASE}/tokens/generate`, {
+async function directLineStartConversation(secret: string) {
+  const response = await fetch('https://directline.botframework.com/v3/directline/conversations', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${secret}` },
   });
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error('[copilot-chat] Token generation error:', response.status, errorText);
-    throw new Error(`Failed to generate Direct Line token: ${response.status}`);
+    console.error('Direct Line start error:', response.status, errorText);
+    throw new Error(`Direct Line start failed: ${response.status}`);
   }
 
-  const data = await response.json();
-  console.log('[copilot-chat] Token generated successfully. conversationId:', data.conversationId, 'expires_in:', data.expires_in);
-  return {
-    token: data.token,
-    conversationId: data.conversationId,
-    expiresIn: data.expires_in,
-  };
+  return await response.json();
 }
 
-/**
- * Passo 2: Inicia uma conversa usando o token gerado (NÃO o segredo).
- */
-async function startConversationWithToken(token: string): Promise<{ conversationId: string; streamUrl: string }> {
-  console.log('[copilot-chat] Step 2: Starting conversation with token...');
-  const response = await fetch(`${DIRECTLINE_BASE}/conversations`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${token}` },
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error('[copilot-chat] Start conversation error:', response.status, errorText);
-    throw new Error(`Direct Line start conversation failed: ${response.status}`);
-  }
-
-  const data = await response.json();
-  console.log('[copilot-chat] Conversation started:', data.conversationId);
-  return {
-    conversationId: data.conversationId,
-    streamUrl: data.streamUrl || '',
-  };
-}
-
-/**
- * Passo 3: Envia mensagem para o agente usando o token.
- */
-async function sendMessage(token: string, conversationId: string, message: string) {
-  console.log('[copilot-chat] Step 3: Sending message to conversation:', conversationId);
-  const url = `${DIRECTLINE_BASE}/conversations/${conversationId}/activities`;
+async function directLineSendMessage(token: string, conversationId: string, message: string) {
+  const url = `https://directline.botframework.com/v3/directline/conversations/${conversationId}/activities`;
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -94,11 +88,7 @@ async function sendMessage(token: string, conversationId: string, message: strin
   return await response.json();
 }
 
-/**
- * Passo 4: Polling para receber a resposta do agente.
- * Usa watermark para garantir que só mensagens novas sejam retornadas.
- */
-async function pollResponse(token: string, conversationId: string, watermark?: string) {
+async function directLinePollResponse(token: string, conversationId: string, watermark?: string) {
   const maxAttempts = 60;
   let attempts = 0;
   let currentWatermark = watermark;
@@ -107,13 +97,13 @@ async function pollResponse(token: string, conversationId: string, watermark?: s
     await new Promise((r) => setTimeout(r, 1000));
     attempts++;
 
-    const url = `${DIRECTLINE_BASE}/conversations/${conversationId}/activities${currentWatermark ? `?watermark=${currentWatermark}` : ''}`;
+    const url = `https://directline.botframework.com/v3/directline/conversations/${conversationId}/activities${currentWatermark ? `?watermark=${currentWatermark}` : ''}`;
     const response = await fetch(url, {
       headers: { 'Authorization': `Bearer ${token}` },
     });
 
     if (!response.ok) {
-      console.error('[copilot-chat] Poll error:', response.status);
+      console.error('Direct Line poll error:', response.status);
       continue;
     }
 
@@ -121,7 +111,6 @@ async function pollResponse(token: string, conversationId: string, watermark?: s
     currentWatermark = data.watermark;
     const activities = data.activities || [];
 
-    // Filtra apenas mensagens do bot (não do usuário)
     const botMessages = activities.filter(
       (a: any) => a.type === 'message' && a.from?.id !== 'user'
     );
@@ -129,7 +118,7 @@ async function pollResponse(token: string, conversationId: string, watermark?: s
     if (botMessages.length > 0) {
       const latest = botMessages[botMessages.length - 1];
 
-      // Verifica se o bot está pedindo autenticação OAuth
+      // Check for OAuth/sign-in attachments
       let requiresAuth = false;
       let oauthSignInUrl: string | null = null;
 
@@ -152,7 +141,6 @@ async function pollResponse(token: string, conversationId: string, watermark?: s
         }
       }
 
-      // Extrai texto da resposta (pode vir no body de cards adaptivos)
       let botText = latest.text || '';
       if (!botText && latest.attachments?.length > 0) {
         const att = latest.attachments[0];
@@ -177,12 +165,7 @@ async function pollResponse(token: string, conversationId: string, watermark?: s
     }
   }
 
-  return {
-    response: 'The agent is still processing. Please try again.',
-    watermark: currentWatermark,
-    requiresAuth: false,
-    oauthSignInUrl: null,
-  };
+  return { response: 'The agent is still processing. Please try again.', watermark: currentWatermark, requiresAuth: false, oauthSignInUrl: null };
 }
 
 // ==================== Main Handler ====================
@@ -195,34 +178,63 @@ Deno.serve(async (req) => {
   try {
     const { action, conversationId, message, token: clientToken, watermark: clientWatermark } = await req.json();
 
+    const connectionString = Deno.env.get('COPILOT_CONNECTION_STRING');
     const directLineSecret = Deno.env.get('COPILOT_DIRECTLINE_SECRET');
+    const tenantId = Deno.env.get('SHAREPOINT_TENANT_ID');
+    const clientId = Deno.env.get('SHAREPOINT_CLIENT_ID');
+    const clientSecret = Deno.env.get('SHAREPOINT_CLIENT_SECRET');
 
-    if (!directLineSecret) {
-      return new Response(JSON.stringify({
-        error: 'COPILOT_DIRECTLINE_SECRET not configured. Set it in Supabase Edge Function secrets.',
-      }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    const canUseSDK = connectionString && tenantId && clientId && clientSecret;
+    const canUseDirectLine = !!directLineSecret;
+
+    if (!canUseSDK && !canUseDirectLine) {
+      return new Response(JSON.stringify({ error: 'No Copilot channel configured. Set COPILOT_CONNECTION_STRING or COPILOT_DIRECTLINE_SECRET.' }), {
+        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     // ========== START ==========
     if (action === 'start') {
-      // Passo 1: Gera token a partir do segredo (segredo fica no backend)
-      const tokenData = await generateTokenFromSecret(directLineSecret);
+      // Try SDK first, fallback to Direct Line on 403
+      if (canUseSDK) {
+        try {
+          console.log('[copilot-chat] Trying M365 Agents SDK...');
+          const entraToken = await getEntraIdToken(tenantId!, clientId!, clientSecret!);
+          const config = parseConnectionString(connectionString!);
 
-      // Passo 2: Inicia conversa com o token gerado
-      const conversation = await startConversationWithToken(tokenData.token);
+          const response = await fetch(config.conversationsUrl, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${entraToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          });
 
-      console.log('[copilot-chat] Full start flow complete. conversationId:', conversation.conversationId);
+          if (response.ok) {
+            const data = await response.json();
+            console.log('[copilot-chat] SDK conversation started:', data.conversationId);
+            return new Response(JSON.stringify({
+              success: true, conversationId: data.conversationId, token: null, channel: 'sdk',
+            }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
 
-      return new Response(JSON.stringify({
-        success: true,
-        conversationId: conversation.conversationId,
-        token: tokenData.token, // Token temporário (expira em ~30min), seguro para o frontend
-        channel: 'directline',
-      }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          console.warn(`[copilot-chat] SDK returned ${response.status}, falling back to Direct Line`);
+          await response.text(); // consume body
+        } catch (sdkErr) {
+          console.warn('[copilot-chat] SDK error, falling back to Direct Line:', sdkErr);
+        }
+      }
+
+      // Direct Line fallback
+      if (canUseDirectLine) {
+        console.log('[copilot-chat] Starting via Direct Line...');
+        const data = await directLineStartConversation(directLineSecret!);
+        console.log('[copilot-chat] Direct Line conversation started:', data.conversationId);
+        return new Response(JSON.stringify({
+          success: true, conversationId: data.conversationId, token: data.token, channel: 'directline',
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
+      return new Response(JSON.stringify({ error: 'All channels failed to start conversation.' }), {
+        status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -230,49 +242,41 @@ Deno.serve(async (req) => {
     if (action === 'send') {
       if (!conversationId || !message) {
         return new Response(JSON.stringify({ error: 'conversationId and message are required' }), {
-          status: 400,
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      // Use Direct Line token if provided, otherwise try SDK
+      const dlToken = clientToken || directLineSecret;
+
+      if (dlToken) {
+        console.log('[copilot-chat] Sending via Direct Line...');
+        await directLineSendMessage(dlToken, conversationId, message);
+        const result = await directLinePollResponse(dlToken, conversationId, clientWatermark);
+
+        const payload: any = { success: true, response: result.response, watermark: result.watermark };
+        if (result.requiresAuth) {
+          payload.requiresAuth = true;
+          payload.oauthSignInUrl = result.oauthSignInUrl;
+        }
+        return new Response(JSON.stringify(payload), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
-      // Usa o token do cliente (gerado no start). Fallback: gera novo token.
-      let activeToken = clientToken;
-      if (!activeToken) {
-        console.log('[copilot-chat] No client token provided, generating new token...');
-        const tokenData = await generateTokenFromSecret(directLineSecret);
-        activeToken = tokenData.token;
-      }
-
-      console.log('[copilot-chat] Sending message via Direct Line...');
-      await sendMessage(activeToken, conversationId, message);
-      const result = await pollResponse(activeToken, conversationId, clientWatermark);
-
-      const payload: any = {
-        success: true,
-        response: result.response,
-        watermark: result.watermark,
-      };
-
-      if (result.requiresAuth) {
-        payload.requiresAuth = true;
-        payload.oauthSignInUrl = result.oauthSignInUrl;
-      }
-
-      return new Response(JSON.stringify(payload), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      return new Response(JSON.stringify({ error: 'No valid token for sending messages.' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     return new Response(JSON.stringify({ error: 'Invalid action. Use "start" or "send".' }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
   } catch (error) {
     console.error('[copilot-chat] Error:', error);
     return new Response(JSON.stringify({ error: error.message || 'Internal server error' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });
