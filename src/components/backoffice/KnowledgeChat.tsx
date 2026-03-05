@@ -517,7 +517,7 @@ export function KnowledgeChat() {
     setIsFirstMessage(true);
   }, []);
 
-  // Reset session and start new chat
+  // Reset session and start new chat (mantém autenticação Microsoft)
   const handleNewChat = useCallback(() => {
     window.speechSynthesis.cancel();
     setSpeakingMessageId(null);
@@ -531,14 +531,18 @@ export function KnowledgeChat() {
     setInput('');
     setIsFirstMessage(true);
 
-    // Also restart the Copilot conversation for a fresh context
+    // Restart the Direct Line conversation (fresh context) but keep MS auth
     setConversationId(null);
     setConversationToken(null);
     setWatermark(null);
-    startCopilotConversation();
+    
+    // Only restart if Microsoft auth is still valid
+    if (isMsAuthenticated) {
+      startCopilotConversation();
+    }
 
     inputRef.current?.focus();
-  }, [startCopilotConversation]);
+  }, [startCopilotConversation, isMsAuthenticated]);
 
   // Create session in database when first message is sent
   const createSessionInDatabase = useCallback(async (title: string) => {
