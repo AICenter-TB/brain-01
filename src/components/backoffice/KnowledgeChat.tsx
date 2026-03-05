@@ -234,7 +234,16 @@ export function KnowledgeChat() {
       return words.some(word => lowerMsg.includes(word));
     });
 
-    if (!matchedFolder) return null;
+    if (!matchedFolder) {
+      // No project mentioned — if we were inside a project, go back to catalog level
+      if (selectedProjectName) {
+        console.log(`[KnowledgeChat] No project match — returning to catalog view (was: ${selectedProjectName})`);
+        setSelectedProjectName(null);
+        setFolderContext('');
+        return '__BACK_TO_CATALOG__';
+      }
+      return null;
+    }
 
     // Already on this project
     if (selectedProjectName === matchedFolder.name) return null;
@@ -515,17 +524,23 @@ export function KnowledgeChat() {
       // Try to navigate to a project if the user mentions one
       const navigatedProject = await tryNavigateToProject(trimmedInput);
       
-      // Use the latest folderContext — if we just navigated, we need to get the updated one
-      let currentContext = folderContext;
-      if (navigatedProject) {
-        // Re-read from state after navigation (the state was just set in tryNavigateToProject)
+      // Determine context to send
+      let currentContext = '';
+      const wentBackToCatalog = navigatedProject === '__BACK_TO_CATALOG__';
+      
+      if (navigatedProject && !wentBackToCatalog) {
+        // Just navigated to a new project — load its context fresh
         const { data: ctxData } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
           body: { action: 'load-project-context', driveId, folderId: projectFolders.find(f => f.name === navigatedProject)?.id },
         });
         if (ctxData?.success) {
           currentContext = ctxData.context || '';
         }
+      } else if (!wentBackToCatalog && selectedProjectName && folderContext) {
+        // Still inside a project (follow-up question about same project)
+        currentContext = folderContext;
       }
+      // else: wentBackToCatalog or no project — currentContext stays empty, catalog will be used below
       // ── Token budget management ──
       // Model limit: 272k tokens (~1M chars). We budget:
       //   System prompt: ~2k tokens
@@ -538,8 +553,10 @@ export function KnowledgeChat() {
       const MAX_HISTORY_MESSAGES = 10;
       const MAX_MESSAGE_CHARS = 8000; // Truncate individual messages in history
 
-      // If a specific project is selected, prioritize project context over catalog
-      if (selectedProjectName && currentContext && currentContext.length > 200) {
+      // Determine if we're in project mode or catalog mode
+      const isInProjectMode = !wentBackToCatalog && currentContext && currentContext.length > 200;
+      
+      if (isInProjectMode) {
         // Project is selected — send only project context, skip full catalog
         if (currentContext.length > MAX_PROJECT_CONTEXT_CHARS) {
           currentContext = currentContext.substring(0, MAX_PROJECT_CONTEXT_CHARS) + '\n\n[... contexto do projeto truncado ...]';
