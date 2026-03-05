@@ -113,12 +113,12 @@ export function KnowledgeChat() {
     }
   }, [isMsAuthenticated, getMsToken]);
 
-  // Start conversation when MS auth becomes ready
+  // Start conversation when MS auth resolves (authenticated or not)
   useEffect(() => {
-    if (!isMsLoading && isMsAuthenticated && !conversationId && !isStartingAgent) {
+    if (!isMsLoading && !conversationId && !isStartingAgent) {
       startCopilotConversation();
     }
-  }, [isMsLoading, isMsAuthenticated, conversationId, isStartingAgent, startCopilotConversation]);
+  }, [isMsLoading, conversationId, isStartingAgent, startCopilotConversation]);
 
   // Load chat history on mount or session change
   useEffect(() => {
@@ -697,28 +697,8 @@ export function KnowledgeChat() {
     }
   };
 
-  // Show Microsoft sign-in prompt if not authenticated
-  if (!isMsLoading && !isMsAuthenticated) {
-    return (
-      <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-xl border border-border/50 bg-background shadow-sm">
-        <div className="text-center space-y-6 max-w-md px-8">
-          <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-            <ShieldCheck className="w-8 h-8 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-foreground mb-2">Microsoft Sign-In Required</h2>
-            <p className="text-sm text-muted-foreground">
-              To access the Knowledge Management agent, please sign in with your Microsoft account (@thebakery.com).
-            </p>
-          </div>
-          <Button onClick={handleMsSignIn} className="w-full gap-2" size="lg">
-            <LogIn className="w-5 h-5" />
-            Sign In with Microsoft
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // Show Microsoft sign-in prompt inline (non-blocking) if not authenticated
+  const showMsSignInBanner = !isMsLoading && !isMsAuthenticated;
 
   return (
     <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
@@ -772,6 +752,22 @@ export function KnowledgeChat() {
           </div>
           <div className="w-0" />
         </div>
+
+        {/* Optional MS Sign-in Banner */}
+        {showMsSignInBanner && (
+          <div className="mx-4 mt-2 p-3 rounded-lg bg-muted/50 border border-border/50 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <span className="text-xs text-muted-foreground truncate">
+                Sign in with Microsoft for enhanced SSO access
+              </span>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleMsSignIn} className="flex-shrink-0 gap-1 h-7 text-xs">
+              <LogIn className="h-3 w-3" />
+              Sign In
+            </Button>
+          </div>
+        )}
 
         {/* Messages Area */}
         <div className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
