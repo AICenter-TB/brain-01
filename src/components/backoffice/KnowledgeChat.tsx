@@ -526,28 +526,50 @@ export function KnowledgeChat() {
           currentContext = ctxData.context || '';
         }
       }
-      // Always prepend the catalog context so the agent has the full picture
-      // Truncate catalog to avoid exceeding token limits (~80k chars ≈ ~20k tokens)
-      const MAX_CATALOG_CHARS = 80000;
-      const MAX_CONTEXT_CHARS = 120000;
-      let truncatedCatalog = catalogContext;
-      if (truncatedCatalog && truncatedCatalog.length > MAX_CATALOG_CHARS) {
-        truncatedCatalog = truncatedCatalog.substring(0, MAX_CATALOG_CHARS) + '\n\n[... catálogo truncado por limite de tamanho ...]';
-      }
-      if (truncatedCatalog && !currentContext.includes(truncatedCatalog.substring(0, 100))) {
-        currentContext = `## Catálogo de Projetos (catalogo.json):\n${truncatedCatalog}\n\n${currentContext}`;
-      }
-      // Cap total context size
-      if (currentContext.length > MAX_CONTEXT_CHARS) {
-        currentContext = currentContext.substring(0, MAX_CONTEXT_CHARS) + '\n\n[... contexto truncado por limite de tamanho ...]';
+      // ── Token budget management ──
+      // Model limit: 272k tokens (~1M chars). We budget:
+      //   System prompt: ~2k tokens
+      //   Context (catalog + project): ~40k tokens (~160k chars)
+      //   History: ~20k tokens (~80k chars)
+      //   Response: ~8k tokens
+      const MAX_CATALOG_CHARS = 30000;
+      const MAX_PROJECT_CONTEXT_CHARS = 60000;
+      const MAX_TOTAL_CONTEXT_CHARS = 80000;
+      const MAX_HISTORY_MESSAGES = 10;
+      const MAX_MESSAGE_CHARS = 8000; // Truncate individual messages in history
+
+      // If a specific project is selected, prioritize project context over catalog
+      if (selectedProjectName && currentContext && currentContext.length > 200) {
+        // Project is selected — send only project context, skip full catalog
+        if (currentContext.length > MAX_PROJECT_CONTEXT_CHARS) {
+          currentContext = currentContext.substring(0, MAX_PROJECT_CONTEXT_CHARS) + '\n\n[... contexto do projeto truncado ...]';
+        }
+      } else {
+        // No project selected — send catalog summary only
+        let truncatedCatalog = catalogContext;
+        if (truncatedCatalog && truncatedCatalog.length > MAX_CATALOG_CHARS) {
+          truncatedCatalog = truncatedCatalog.substring(0, MAX_CATALOG_CHARS) + '\n\n[... catálogo truncado ...]';
+        }
+        if (truncatedCatalog) {
+          currentContext = `## Catálogo de Projetos (catalogo.json):\n${truncatedCatalog}`;
+        }
       }
 
-      // Build conversation history for AI — limit to last 20 messages to avoid token overflow
-      const MAX_HISTORY_MESSAGES = 20;
+      // Final safety cap on total context
+      if (currentContext.length > MAX_TOTAL_CONTEXT_CHARS) {
+        currentContext = currentContext.substring(0, MAX_TOTAL_CONTEXT_CHARS) + '\n\n[... contexto truncado ...]';
+      }
+
+      // Build conversation history — limit count AND individual message size
       const chatHistory = updatedMessages
         .filter(m => !m.id.startsWith('welcome-') && !m.id.startsWith('error-'))
         .slice(-MAX_HISTORY_MESSAGES)
-        .map(m => ({ role: m.role, content: m.content }));
+        .map(m => ({
+          role: m.role,
+          content: m.content.length > MAX_MESSAGE_CHARS
+            ? m.content.substring(0, MAX_MESSAGE_CHARS) + '\n\n[... mensagem truncada ...]'
+            : m.content,
+        }));
 
       // Streaming fetch
       const supabaseUrl = 'https://dmlbkuaohfxhresubrgo.supabase.co';
