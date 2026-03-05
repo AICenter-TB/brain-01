@@ -489,13 +489,19 @@ export function KnowledgeChat() {
       // Build conversation history for AI
       const chatHistory = updatedMessages.map(m => ({ role: m.role, content: m.content }));
 
-      // Streaming fetch
-      const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/knowledge-sharepoint-chat`;
+      // Streaming fetch — use the same Supabase URL from the client
+      const supabaseUrl = 'https://dmlbkuaohfxhresubrgo.supabase.co';
+      const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtbGJrdWFvaGZ4aHJlc3VicmdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ0MTk5NzEsImV4cCI6MjA2OTk5NTk3MX0.GQDgMX1pRy92dz4bOB19JY0kzaFjeHHJXlt0DtEpdiA';
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = session?.access_token || supabaseAnonKey;
+
+      const CHAT_URL = `${supabaseUrl}/functions/v1/knowledge-sharepoint-chat`;
       const resp = await fetch(CHAT_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          'apikey': supabaseAnonKey,
+          'Authorization': `Bearer ${accessToken}`,
         },
         body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext }),
       });
