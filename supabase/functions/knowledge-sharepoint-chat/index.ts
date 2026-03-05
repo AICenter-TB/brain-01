@@ -271,41 +271,60 @@ serve(async (req) => {
     }
 
     // ── ACTION: load-context ──
-    // Downloads and extracts text from files in a folder
+    // Reads ONLY index.md or index.json from the selected folder (and optionally its sub-folders)
     if (action === 'load-context') {
       if (!driveId) throw new Error('driveId is required');
 
       const token = await getAccessToken();
       const items = await listItems(token, driveId, folderId);
 
-      const files = (items || []).filter((item: any) => !item.folder);
+      const allFiles = (items || []).filter((item: any) => !item.folder);
+      const subFolders = (items || []).filter((item: any) => item.folder);
       const contextParts: string[] = [];
 
-      // Extract content from up to 20 files
-      const filesToProcess = files.slice(0, 20);
-      for (const file of filesToProcess) {
-        const content = await extractFileContent(token, driveId, file);
-        if (content) {
-          contextParts.push(`### File: ${file.name}\n${content}`);
+      // Helper: find and read index file from a list of files
+      async function readIndexFromFiles(files: any[], folderLabel: string): Promise<void> {
+        // Prefer index.md, fallback to index.json
+        const indexMd = files.find((f: any) => f.name?.toLowerCase() === 'index.md');
+        const indexJson = files.find((f: any) => f.name?.toLowerCase() === 'index.json');
+        const indexFile = indexMd || indexJson;
+
+        if (indexFile) {
+          const content = await extractFileContent(token, driveId, indexFile);
+          if (content) {
+            contextParts.push(`### ${folderLabel} — ${indexFile.name}\n${content}`);
+          } else {
+            contextParts.push(`### ${folderLabel} — ${indexFile.name}\n[Could not extract content]`);
+          }
         } else {
-          contextParts.push(`### File: ${file.name}\n[Binary file — no text extracted]`);
+          // No index file: list file names so AI knows what exists
+          const fileNames = files.map((f: any) => f.name).join(', ');
+          contextParts.push(`### ${folderLabel}\n[No index file found. Files present: ${fileNames || 'none'}]`);
         }
       }
 
-      if (files.length > 20) {
-        contextParts.push(`\n[... and ${files.length - 20} more files not shown]`);
-      }
+      // Read index from the current folder
+      const currentFolderName = breadcrumb || 'Selected folder';
+      await readIndexFromFiles(allFiles, currentFolderName);
 
-      const folderList = (items || [])
-        .filter((item: any) => item.folder)
-        .map((item: any) => item.name);
+      // Also read index files from immediate sub-folders (one level deep)
+      for (const folder of subFolders.slice(0, 30)) {
+        try {
+          const subItems = await listItems(token, driveId, folder.id);
+          const subFiles = (subItems || []).filter((item: any) => !item.folder);
+          await readIndexFromFiles(subFiles, folder.name);
+        } catch (err) {
+          console.error(`Error reading sub-folder "${folder.name}":`, err);
+          contextParts.push(`### ${folder.name}\n[Error reading folder]`);
+        }
+      }
 
       return new Response(JSON.stringify({
         success: true,
         context: contextParts.join('\n\n'),
-        fileCount: files.length,
-        folderCount: folderList.length,
-        folders: folderList,
+        fileCount: allFiles.length,
+        folderCount: subFolders.length,
+        folders: subFolders.map((f: any) => f.name),
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
