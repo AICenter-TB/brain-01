@@ -168,14 +168,16 @@ async function streamAIResponse(
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
 
   const systemPrompt = `You are Agente_KM, a Knowledge Management assistant for The Bakery.
-You have access to documents from the company's SharePoint.
+You have access to documents from the company's SharePoint organized by project.
 Answer questions based on the document context provided below.
 If the context doesn't contain relevant information, say so honestly.
 Always respond in the same language as the user's question.
 Be concise but thorough. Use markdown formatting when helpful.
 
+IMPORTANT: When the user is selecting a project, help them identify which project they want based on the available project list in the context. Once a project is selected, answer questions about that specific project using its detailed context.
+
 ## Document Context from SharePoint:
-${documentContext || 'No documents loaded. The user has not selected a folder yet.'}`;
+${documentContext || 'No documents loaded yet.'}`;
 
   const resp = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
@@ -325,6 +327,87 @@ serve(async (req) => {
         fileCount: allFiles.length,
         folderCount: subFolders.length,
         folders: subFolders.map((f: any) => f.name),
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // ── ACTION: find-project ──
+    // Given the projects folder context and a user message, find which subfolder matches
+    if (action === 'find-project') {
+      if (!driveId) throw new Error('driveId is required');
+      if (!folderId) throw new Error('folderId (projects folder) is required');
+
+      const token = await getAccessToken();
+      const items = await listItems(token, driveId, folderId);
+      const subFolders = (items || []).filter((item: any) => item.folder);
+
+      // Return the list of project subfolders so the frontend/AI can match
+      const folderNames = subFolders.map((f: any) => ({ id: f.id, name: f.name }));
+
+      return new Response(JSON.stringify({
+        success: true,
+        folders: folderNames,
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // ── ACTION: load-project-context ──
+    // Navigate into a specific project subfolder and read its index
+    if (action === 'load-project-context') {
+      if (!driveId) throw new Error('driveId is required');
+      const projectFolderId = folderId;
+      if (!projectFolderId) throw new Error('folderId (project folder) is required');
+
+      const token = await getAccessToken();
+      const items = await listItems(token, driveId, projectFolderId);
+      const allFiles = (items || []).filter((item: any) => !item.folder);
+      const subFolders = (items || []).filter((item: any) => item.folder);
+      const contextParts: string[] = [];
+
+      // Read index from the project folder itself
+      const indexMd = allFiles.find((f: any) => f.name?.toLowerCase() === 'index.md');
+      const indexJson = allFiles.find((f: any) => f.name?.toLowerCase() === 'index.json');
+      const indexFile = indexMd || indexJson;
+
+      if (indexFile) {
+        const content = await extractFileContent(token, driveId, indexFile);
+        if (content) {
+          contextParts.push(`### Project Root — ${indexFile.name}\n${content}`);
+        }
+      } else {
+        const fileNames = allFiles.map((f: any) => f.name).join(', ');
+        contextParts.push(`### Project Root\n[No index file. Files: ${fileNames || 'none'}]`);
+      }
+
+      // Also read index from immediate sub-folders
+      for (const folder of subFolders.slice(0, 30)) {
+        try {
+          const subItems = await listItems(token, driveId, folder.id);
+          const subFiles = (subItems || []).filter((item: any) => !item.folder);
+          const subIndexMd = subFiles.find((f: any) => f.name?.toLowerCase() === 'index.md');
+          const subIndexJson = subFiles.find((f: any) => f.name?.toLowerCase() === 'index.json');
+          const subIndex = subIndexMd || subIndexJson;
+          if (subIndex) {
+            const content = await extractFileContent(token, driveId, subIndex);
+            if (content) {
+              contextParts.push(`### ${folder.name} — ${subIndex.name}\n${content}`);
+            }
+          } else {
+            const fileNames = subFiles.map((f: any) => f.name).join(', ');
+            contextParts.push(`### ${folder.name}\n[No index file. Files: ${fileNames || 'none'}]`);
+          }
+        } catch (err) {
+          console.error(`Error reading sub-folder "${folder.name}":`, err);
+        }
+      }
+
+      return new Response(JSON.stringify({
+        success: true,
+        context: contextParts.join('\n\n'),
+        fileCount: allFiles.length,
+        folderCount: subFolders.length,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
