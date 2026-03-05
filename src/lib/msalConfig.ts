@@ -34,8 +34,7 @@ export const msalConfig: Configuration = {
   },
 };
 
-// Scopes para autenticação Microsoft
-// Usa openid para login básico; o token é trocado pelo DL token na Edge Function
+// Scope para SSO com Copilot Studio Agent (custom API scope)
 export const loginRequest = {
-  scopes: ['openid', 'profile'],
+  scopes: [`api://69e3145f-9f15-4843-9b15-38e152e4bf11/user_impersonation`],
 };

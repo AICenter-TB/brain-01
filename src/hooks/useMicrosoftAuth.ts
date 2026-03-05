@@ -86,7 +86,7 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
     init();
   }, []);
 
-  // Sign in via popup
+  // Sign in via popup - first login, then acquire token with correct scope
   const signIn = useCallback(async (): Promise<string | null> => {
     try {
       setIsLoading(true);
@@ -94,7 +94,7 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       
       const instance = await getMsalInstance();
       
-      // Primeiro tenta adquirir silenciosamente (caso já tenha sessão)
+      // Check if already has accounts (silent first)
       const accounts = instance.getAllAccounts();
       if (accounts.length > 0) {
         try {
@@ -112,20 +112,36 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
         }
       }
       
-      const response = await instance.loginPopup(loginRequest);
+      // Login popup first (gets basic auth), then acquire token with API scope
+      const loginResponse = await instance.loginPopup({
+        scopes: ['openid', 'profile'],
+      });
       
-      if (response.account) {
-        setAccount(response.account);
-        instance.setActiveAccount(response.account);
-        setMicrosoftToken(response.accessToken);
-        setIsAuthenticated(true);
-        return response.accessToken;
+      if (loginResponse.account) {
+        instance.setActiveAccount(loginResponse.account);
+        setAccount(loginResponse.account);
+        
+        // Now acquire token with the API scope for Copilot
+        try {
+          const tokenResponse = await instance.acquireTokenSilent({
+            ...loginRequest,
+            account: loginResponse.account,
+          });
+          setMicrosoftToken(tokenResponse.accessToken);
+          setIsAuthenticated(true);
+          return tokenResponse.accessToken;
+        } catch {
+          // If silent fails, try popup for the API scope
+          const tokenResponse = await instance.acquireTokenPopup(loginRequest);
+          setMicrosoftToken(tokenResponse.accessToken);
+          setIsAuthenticated(true);
+          return tokenResponse.accessToken;
+        }
       }
       
       return null;
     } catch (err: any) {
       console.error('[MSAL] Sign in error:', err);
-      // Se o erro for de popup cancelado, não resetar o estado
       if (err.errorCode === 'user_cancelled') {
         return null;
       }
