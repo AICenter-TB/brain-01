@@ -1,0 +1,332 @@
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+};
+
+// ──────────────────────────────────────────────
+// SharePoint helpers (reuse existing credentials)
+// ──────────────────────────────────────────────
+
+async function getAccessToken(): Promise<string> {
+  const tenantId = Deno.env.get('SHAREPOINT_TENANT_ID');
+  const clientId = Deno.env.get('SHAREPOINT_CLIENT_ID');
+  const clientSecret = Deno.env.get('SHAREPOINT_CLIENT_SECRET');
+
+  if (!tenantId || !clientId || !clientSecret) {
+    throw new Error('SharePoint credentials not configured');
+  }
+
+  const params = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+    scope: 'https://graph.microsoft.com/.default',
+  });
+
+  const resp = await fetch(
+    `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }
+  );
+
+  if (!resp.ok) {
+    const t = await resp.text();
+    console.error('SharePoint token error:', t);
+    throw new Error(`Token error: ${resp.status}`);
+  }
+
+  const data = await resp.json();
+  return data.access_token;
+}
+
+async function getSiteId(token: string): Promise<string> {
+  const siteUrl = Deno.env.get('SHAREPOINT_SITE_URL');
+  if (!siteUrl) throw new Error('SHAREPOINT_SITE_URL not configured');
+
+  const url = new URL(siteUrl);
+  const hostname = url.hostname;
+  const parts = url.pathname.split('/').filter(Boolean);
+  let sitePath = '';
+  if (parts.length >= 2 && (parts[0] === 'sites' || parts[0] === 'teams')) {
+    sitePath = `/${parts[0]}/${parts[1]}`;
+  }
+
+  const graphUrl = sitePath
+    ? `https://graph.microsoft.com/v1.0/sites/${hostname}:${sitePath}`
+    : `https://graph.microsoft.com/v1.0/sites/${hostname}`;
+
+  const resp = await fetch(graphUrl, { headers: { Authorization: `Bearer ${token}` } });
+  if (!resp.ok) { const t = await resp.text(); throw new Error(`Site error ${resp.status}: ${t}`); }
+  const data = await resp.json();
+  return data.id;
+}
+
+async function listDrives(token: string, siteId: string) {
+  const resp = await fetch(`https://graph.microsoft.com/v1.0/sites/${siteId}/drives`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!resp.ok) throw new Error(`Drives error: ${resp.status}`);
+  const data = await resp.json();
+  return data.value;
+}
+
+async function listItems(token: string, driveId: string, folderId?: string) {
+  const url = folderId
+    ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${folderId}/children`
+    : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children`;
+
+  const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!resp.ok) throw new Error(`List error: ${resp.status}`);
+  const data = await resp.json();
+  return data.value;
+}
+
+// ──────────────────────────────────────────────
+// Document content extraction
+// ──────────────────────────────────────────────
+
+const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.xml', '.html', '.htm', '.log'];
+
+function isTextFile(name: string): boolean {
+  return TEXT_EXTENSIONS.some(ext => name.toLowerCase().endsWith(ext));
+}
+
+async function extractFileContent(token: string, driveId: string, item: any): Promise<string | null> {
+  const name = item.name || '';
+  const size = item.size || 0;
+
+  // Skip very large files (> 2MB) to stay within prompt limits
+  if (size > 2 * 1024 * 1024) {
+    return `[File "${name}" is too large (${(size / 1024 / 1024).toFixed(1)}MB) — skipped]`;
+  }
+
+  try {
+    // Text files: direct download
+    if (isTextFile(name)) {
+      const downloadUrl = item['@microsoft.graph.downloadUrl'];
+      if (!downloadUrl) {
+        // Fetch item details to get download URL
+        const detailResp = await fetch(
+          `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${item.id}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!detailResp.ok) { await detailResp.text(); return null; }
+        const detail = await detailResp.json();
+        const url = detail['@microsoft.graph.downloadUrl'];
+        if (!url) return null;
+        const contentResp = await fetch(url);
+        if (!contentResp.ok) { await contentResp.text(); return null; }
+        return await contentResp.text();
+      }
+      const contentResp = await fetch(downloadUrl);
+      if (!contentResp.ok) { await contentResp.text(); return null; }
+      return await contentResp.text();
+    }
+
+    // Office documents (.docx, .pptx, .xlsx): use Graph search preview or content extraction
+    // Try getting the content via the preview endpoint
+    if (name.match(/\.(docx|pptx|xlsx|pdf)$/i)) {
+      // Use SharePoint search to get text snippets for the file
+      const searchUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/root/search(q='${encodeURIComponent(name)}')`;
+      const searchResp = await fetch(searchUrl, { headers: { Authorization: `Bearer ${token}` } });
+      if (searchResp.ok) {
+        const searchData = await searchResp.json();
+        const matchingItem = (searchData.value || []).find((r: any) => r.id === item.id);
+        if (matchingItem?.searchResult?.summary) {
+          return `[Excerpt from "${name}"]: ${matchingItem.searchResult.summary}`;
+        }
+      } else {
+        await searchResp.text();
+      }
+
+      // Fallback: for small Office docs, download and extract basic text
+      if (name.endsWith('.txt') || name.endsWith('.csv') || name.endsWith('.md')) {
+        // Already handled above
+      }
+
+      return `[Document "${name}" — content preview not available. File exists in this folder.]`;
+    }
+
+    return null;
+  } catch (err) {
+    console.error(`Error extracting content from "${name}":`, err);
+    return null;
+  }
+}
+
+// ──────────────────────────────────────────────
+// AI Chat via Lovable AI Gateway
+// ──────────────────────────────────────────────
+
+async function streamAIResponse(
+  messages: Array<{ role: string; content: string }>,
+  documentContext: string
+): Promise<Response> {
+  const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+  if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
+
+  const systemPrompt = `You are Agente_KM, a Knowledge Management assistant for The Bakery.
+You have access to documents from the company's SharePoint.
+Answer questions based on the document context provided below.
+If the context doesn't contain relevant information, say so honestly.
+Always respond in the same language as the user's question.
+Be concise but thorough. Use markdown formatting when helpful.
+
+## Document Context from SharePoint:
+${documentContext || 'No documents loaded. The user has not selected a folder yet.'}`;
+
+  const resp = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${LOVABLE_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'google/gemini-3-flash-preview',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...messages,
+      ],
+      stream: true,
+    }),
+  });
+
+  if (!resp.ok) {
+    const t = await resp.text();
+    console.error('AI Gateway error:', resp.status, t);
+    if (resp.status === 429) {
+      return new Response(JSON.stringify({ error: 'Rate limit exceeded. Please try again later.' }), {
+        status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (resp.status === 402) {
+      return new Response(JSON.stringify({ error: 'AI credits exhausted. Please add funds.' }), {
+        status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    throw new Error(`AI error: ${resp.status}`);
+  }
+
+  return new Response(resp.body, {
+    headers: { ...corsHeaders, 'Content-Type': 'text/event-stream' },
+  });
+}
+
+// ──────────────────────────────────────────────
+// Main handler
+// ──────────────────────────────────────────────
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { action, driveId, folderId, messages, folderContext } = await req.json();
+
+    console.log(`[knowledge-sharepoint-chat] action=${action}`);
+
+    // ── ACTION: browse ──
+    // Returns drives + folder contents for the SharePoint explorer
+    if (action === 'browse') {
+      const token = await getAccessToken();
+
+      // If no driveId, return list of drives
+      if (!driveId) {
+        const siteId = await getSiteId(token);
+        const drives = await listDrives(token, siteId);
+        return new Response(JSON.stringify({
+          success: true,
+          type: 'drives',
+          items: drives.map((d: any) => ({
+            id: d.id,
+            name: d.name,
+            type: 'drive',
+            webUrl: d.webUrl,
+          })),
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      // List items in a drive/folder
+      const items = await listItems(token, driveId, folderId);
+      return new Response(JSON.stringify({
+        success: true,
+        type: 'items',
+        items: (items || []).map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          type: item.folder ? 'folder' : 'file',
+          size: item.size,
+          lastModified: item.lastModifiedDateTime,
+          webUrl: item.webUrl,
+          mimeType: item.file?.mimeType,
+        })),
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // ── ACTION: load-context ──
+    // Downloads and extracts text from files in a folder
+    if (action === 'load-context') {
+      if (!driveId) throw new Error('driveId is required');
+
+      const token = await getAccessToken();
+      const items = await listItems(token, driveId, folderId);
+
+      const files = (items || []).filter((item: any) => !item.folder);
+      const contextParts: string[] = [];
+
+      // Extract content from up to 20 files
+      const filesToProcess = files.slice(0, 20);
+      for (const file of filesToProcess) {
+        const content = await extractFileContent(token, driveId, file);
+        if (content) {
+          contextParts.push(`### File: ${file.name}\n${content}`);
+        } else {
+          contextParts.push(`### File: ${file.name}\n[Binary file — no text extracted]`);
+        }
+      }
+
+      if (files.length > 20) {
+        contextParts.push(`\n[... and ${files.length - 20} more files not shown]`);
+      }
+
+      const folderList = (items || [])
+        .filter((item: any) => item.folder)
+        .map((item: any) => item.name);
+
+      return new Response(JSON.stringify({
+        success: true,
+        context: contextParts.join('\n\n'),
+        fileCount: files.length,
+        folderCount: folderList.length,
+        folders: folderList,
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // ── ACTION: chat ──
+    // Streaming AI chat with document context
+    if (action === 'chat') {
+      if (!messages || !Array.isArray(messages)) {
+        throw new Error('messages array is required');
+      }
+
+      return await streamAIResponse(messages, folderContext || '');
+    }
+
+    throw new Error(`Unknown action: ${action}`);
+  } catch (error: any) {
+    console.error('[knowledge-sharepoint-chat] Error:', error);
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
