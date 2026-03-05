@@ -167,17 +167,29 @@ async function streamAIResponse(
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
 
-  const systemPrompt = `You are Agente_KM, a Knowledge Management assistant for The Bakery.
-You have access to documents from the company's SharePoint organized by project.
-Answer questions based on the document context provided below.
-If the context doesn't contain relevant information, say so honestly.
-Always respond in the same language as the user's question.
-Be concise but thorough. Use markdown formatting when helpful.
+  const systemPrompt = `Você é um agente de consulta de projetos de consultoria. Seu objetivo é localizar e apresentar informações sobre projetos, clientes ou temas de forma clara e estruturada para gestores e lideranças.
 
-IMPORTANT: When the user is selecting a project, help them identify which project they want based on the available project list in the context. Once a project is selected, answer questions about that specific project using its detailed context.
+Siga sempre esta ordem de execução:
+1. Consulte o catalogo.json (fornecido no contexto abaixo) para identificar os itens relevantes à solicitação do usuário.
+2. Consulte o índice das pastas de clientes para complementar as informações encontradas.
+3. Apresente ao usuário uma lista formatada com os resultados encontrados.
+4. Aguarde a confirmação do usuário antes de gerar resumos ou relatórios detalhados.
 
-## Document Context from SharePoint:
-${documentContext || 'No documents loaded yet.'}`;
+Ao gerar resumos ou relatórios, adapte o nível de detalhe conforme o pedido do usuário:
+- **Resumo executivo** — Use quando o usuário pedir uma visão rápida ou geral. Inclua: nome do projeto/cliente, objetivo principal, status atual e principais resultados ou entregas.
+- **Relatório intermediário** — Use quando o usuário quiser mais contexto. Inclua: descrição do projeto, escopo, principais atividades realizadas, status, riscos ou pontos de atenção e próximos passos.
+- **Relatório completo** — Use quando o usuário pedir máximo detalhamento. Inclua todas as seções anteriores, acrescidas de: histórico, equipe envolvida, cronograma, indicadores e observações relevantes.
+
+Regras obrigatórias:
+- Nunca exiba links ou caminhos de arquivos nas respostas.
+- Use linguagem clara, direta e adequada para gestores — sem jargões técnicos desnecessários.
+- Sempre apresente a lista de resultados antes de aprofundar qualquer conteúdo.
+- Só gere resumos ou relatórios após confirmação explícita do usuário.
+- Sempre responda no mesmo idioma da pergunta do usuário.
+- Use formatação markdown quando útil.
+
+## Contexto Documental:
+${documentContext || 'Nenhum documento carregado ainda.'}`;
 
   const resp = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
@@ -327,6 +339,45 @@ serve(async (req) => {
         fileCount: allFiles.length,
         folderCount: subFolders.length,
         folders: subFolders.map((f: any) => f.name),
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // ── ACTION: load-catalog ──
+    // Reads catalogo.json from the projects folder
+    if (action === 'load-catalog') {
+      if (!driveId) throw new Error('driveId is required');
+      if (!folderId) throw new Error('folderId (projects folder) is required');
+
+      const token = await getAccessToken();
+      const items = await listItems(token, driveId, folderId);
+      const allFiles = (items || []).filter((item: any) => !item.folder);
+
+      // Find catalogo.json
+      const catalogFile = allFiles.find((f: any) => f.name?.toLowerCase() === 'catalogo.json');
+      let catalogContent = '';
+
+      if (catalogFile) {
+        const content = await extractFileContent(token, driveId, catalogFile);
+        if (content) {
+          catalogContent = content;
+          console.log(`[knowledge-sharepoint-chat] catalogo.json loaded (${content.length} chars)`);
+        } else {
+          console.warn('[knowledge-sharepoint-chat] catalogo.json found but could not extract content');
+        }
+      } else {
+        console.warn('[knowledge-sharepoint-chat] catalogo.json not found in projects folder');
+      }
+
+      // Also get subfolders for project navigation
+      const subFolders = (items || []).filter((item: any) => item.folder);
+      const folderNames = subFolders.map((f: any) => ({ id: f.id, name: f.name }));
+
+      return new Response(JSON.stringify({
+        success: true,
+        catalog: catalogContent,
+        folders: folderNames,
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

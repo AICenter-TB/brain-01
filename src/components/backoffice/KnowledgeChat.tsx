@@ -57,6 +57,7 @@ export function KnowledgeChat() {
   const [projectsFolderId, setProjectsFolderId] = useState<string | null>(null);
   const [projectFolders, setProjectFolders] = useState<ProjectFolder[]>([]);
   const [folderContext, setFolderContext] = useState<string>('');
+  const [catalogContext, setCatalogContext] = useState<string>('');
   const [selectedProjectName, setSelectedProjectName] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
@@ -108,29 +109,57 @@ export function KnowledgeChat() {
 
         setProjectsFolderId(projectsFolder.id);
 
-        // Step 3: Get list of project subfolders
-        const { data: projectsData, error: projectsError } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
-          body: { action: 'find-project', driveId: firstDriveId, folderId: projectsFolder.id },
+        // Step 3: Load catalogo.json + project folders in one call
+        const { data: catalogData, error: catalogError } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+          body: { action: 'load-catalog', driveId: firstDriveId, folderId: projectsFolder.id },
         });
-        if (projectsError) throw projectsError;
+        if (catalogError) throw catalogError;
 
-        const folders: ProjectFolder[] = projectsData?.folders || [];
+        const folders: ProjectFolder[] = catalogData?.folders || [];
         setProjectFolders(folders);
 
-        // Step 4: Load the projects-level context (index files from "03 projects")
-        const { data: ctxData } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
-          body: { action: 'load-context', driveId: firstDriveId, folderId: projectsFolder.id, breadcrumb: projectsFolder.name },
-        });
-        if (ctxData?.success) {
-          setFolderContext(ctxData.context || '');
+        const catalog = catalogData?.catalog || '';
+        setCatalogContext(catalog);
+        setFolderContext(catalog); // Use catalog as the initial context for AI
+
+        // Step 4: Build welcome message based on catalog content
+        let welcomeContent = '';
+        if (catalog) {
+          try {
+            const catalogJson = JSON.parse(catalog);
+            // Build a structured welcome from the catalog
+            if (Array.isArray(catalogJson)) {
+              const clientMap = new Map<string, string[]>();
+              for (const item of catalogJson) {
+                const client = item.client || item.cliente || 'Unknown';
+                const project = item.project || item.projeto || item.name || item.nome || '';
+                if (!clientMap.has(client)) clientMap.set(client, []);
+                if (project) clientMap.get(client)!.push(project);
+              }
+              const lines: string[] = [];
+              for (const [client, projects] of clientMap) {
+                lines.push(`**${client}**`);
+                for (const p of projects) {
+                  lines.push(`  - ${p}`);
+                }
+              }
+              welcomeContent = `👋 Olá! Sou o **Agente_KM**, seu assistente de Knowledge Management.\n\nAqui estão os clientes e projetos disponíveis:\n\n${lines.join('\n')}\n\n**Sobre qual cliente ou projeto você gostaria de saber mais?**`;
+            } else {
+              welcomeContent = `👋 Olá! Sou o **Agente_KM**, seu assistente de Knowledge Management.\n\nTenho acesso ao catálogo de projetos. **Sobre qual cliente ou projeto você gostaria de conversar?**`;
+            }
+          } catch {
+            welcomeContent = `👋 Olá! Sou o **Agente_KM**, seu assistente de Knowledge Management.\n\nTenho acesso ao catálogo de projetos. **Sobre qual cliente ou projeto você gostaria de conversar?**`;
+          }
+        } else {
+          // Fallback: list folder names
+          const projectList = folders.map((f) => `- ${f.name}`).join('\n');
+          welcomeContent = `👋 Olá! Sou o **Agente_KM**, seu assistente de Knowledge Management.\n\nTenho acesso aos seguintes projetos no SharePoint:\n\n${projectList}\n\n**Sobre qual projeto você gostaria de conversar?**`;
         }
 
-        // Step 5: Add a welcome message from the agent listing available projects
-        const projectList = folders.map((f) => `- ${f.name}`).join('\n');
         const welcomeMsg: ChatMessage = {
           id: 'welcome-' + crypto.randomUUID(),
           role: 'assistant',
-          content: `👋 Olá! Sou o **Agente_KM**, seu assistente de Knowledge Management.\n\nTenho acesso aos seguintes projetos no SharePoint:\n\n${projectList}\n\n**Sobre qual projeto você gostaria de conversar?**`,
+          content: welcomeContent,
           timestamp: new Date(),
         };
         setMessages(prev => prev.length === 0 ? [welcomeMsg] : prev);
@@ -490,13 +519,16 @@ export function KnowledgeChat() {
       let currentContext = folderContext;
       if (navigatedProject) {
         // Re-read from state after navigation (the state was just set in tryNavigateToProject)
-        // We need to get the context directly since setState is async
         const { data: ctxData } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
           body: { action: 'load-project-context', driveId, folderId: projectFolders.find(f => f.name === navigatedProject)?.id },
         });
         if (ctxData?.success) {
           currentContext = ctxData.context || '';
         }
+      }
+      // Always prepend the catalog context so the agent has the full picture
+      if (catalogContext && !currentContext.includes(catalogContext)) {
+        currentContext = `## Catálogo de Projetos (catalogo.json):\n${catalogContext}\n\n${currentContext}`;
       }
 
       // Build conversation history for AI
