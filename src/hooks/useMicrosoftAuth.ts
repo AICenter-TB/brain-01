@@ -94,6 +94,25 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       setError(null);
       
       const instance = await getMsalInstance();
+      
+      // Primeiro tenta adquirir silenciosamente (caso já tenha sessão)
+      const accounts = instance.getAllAccounts();
+      if (accounts.length > 0) {
+        try {
+          const silentResponse = await instance.acquireTokenSilent({
+            ...loginRequest,
+            account: accounts[0],
+          });
+          setAccount(silentResponse.account);
+          instance.setActiveAccount(silentResponse.account);
+          setMicrosoftToken(silentResponse.accessToken);
+          setIsAuthenticated(true);
+          return silentResponse.accessToken;
+        } catch {
+          // Silent falhou, segue para popup
+        }
+      }
+      
       const response = await instance.loginPopup(loginRequest);
       
       if (response.account) {
@@ -107,6 +126,10 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       return null;
     } catch (err: any) {
       console.error('[MSAL] Sign in error:', err);
+      // Se o erro for de popup cancelado, não resetar o estado
+      if (err.errorCode === 'user_cancelled') {
+        return null;
+      }
       setError(err.message);
       return null;
     } finally {
