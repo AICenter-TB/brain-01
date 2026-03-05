@@ -53,8 +53,7 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       try {
         const instance = await getMsalInstance();
         
-        // Processar redirect response (se voltando de um redirect login)
-        await instance.handleRedirectPromise();
+        // Não chamar handleRedirectPromise pois usamos popup (evita no_token_request_cache_error)
         
         const accounts = instance.getAllAccounts();
         if (accounts.length > 0) {
