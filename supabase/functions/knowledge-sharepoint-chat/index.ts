@@ -184,7 +184,7 @@ ${documentContext || 'No documents loaded. The user has not selected a folder ye
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'google/gemini-3-flash-preview',
+      model: 'google/gemini-2.5-flash',
       messages: [
         { role: 'system', content: systemPrompt },
         ...messages,
