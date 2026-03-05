@@ -220,6 +220,11 @@ ${documentContext || 'Nenhum documento carregado ainda.'}`;
         status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+    if (resp.status === 400 && t.includes('context_length_exceeded')) {
+      return new Response(JSON.stringify({ error: 'O contexto da conversa ficou muito grande. Por favor, inicie uma nova sessão de chat.' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     throw new Error(`AI error: ${resp.status}`);
   }
 

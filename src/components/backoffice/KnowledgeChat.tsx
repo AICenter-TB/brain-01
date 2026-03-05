@@ -527,13 +527,26 @@ export function KnowledgeChat() {
         }
       }
       // Always prepend the catalog context so the agent has the full picture
-      if (catalogContext && !currentContext.includes(catalogContext)) {
-        currentContext = `## Catálogo de Projetos (catalogo.json):\n${catalogContext}\n\n${currentContext}`;
+      // Truncate catalog to avoid exceeding token limits (~80k chars ≈ ~20k tokens)
+      const MAX_CATALOG_CHARS = 80000;
+      const MAX_CONTEXT_CHARS = 120000;
+      let truncatedCatalog = catalogContext;
+      if (truncatedCatalog && truncatedCatalog.length > MAX_CATALOG_CHARS) {
+        truncatedCatalog = truncatedCatalog.substring(0, MAX_CATALOG_CHARS) + '\n\n[... catálogo truncado por limite de tamanho ...]';
+      }
+      if (truncatedCatalog && !currentContext.includes(truncatedCatalog.substring(0, 100))) {
+        currentContext = `## Catálogo de Projetos (catalogo.json):\n${truncatedCatalog}\n\n${currentContext}`;
+      }
+      // Cap total context size
+      if (currentContext.length > MAX_CONTEXT_CHARS) {
+        currentContext = currentContext.substring(0, MAX_CONTEXT_CHARS) + '\n\n[... contexto truncado por limite de tamanho ...]';
       }
 
-      // Build conversation history for AI
+      // Build conversation history for AI — limit to last 20 messages to avoid token overflow
+      const MAX_HISTORY_MESSAGES = 20;
       const chatHistory = updatedMessages
         .filter(m => !m.id.startsWith('welcome-') && !m.id.startsWith('error-'))
+        .slice(-MAX_HISTORY_MESSAGES)
         .map(m => ({ role: m.role, content: m.content }));
 
       // Streaming fetch
