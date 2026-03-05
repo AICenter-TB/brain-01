@@ -1,70 +1,73 @@
 
 
-# Seção "Similar Projects" na Criação de Projeto
+## Plano: Knowledge Chat com SharePoint + GPT-5
 
-## Contexto
-O cliente quer uma seção que busca projetos similares do portfólio existente (baseado no contexto do projeto sendo criado) e os exibe como cards para referência. Já existe infraestrutura no store (`similarProjects`, `setSimilarProjects`, `toggleSimilarProject`) e um hook de busca vetorial (`useProjectVectorization.searchSimilarProjects`).
+### Contexto
+O Copilot Studio (Direct Line) tem dado problemas de autenticação (`IntegratedAuthenticationNotSupportedInChannel`). Já temos acesso funcional ao SharePoint via `sharepoint-api` (leitura de pastas, drives, upload, download). A ideia é substituir o motor do Copilot por uma arquitetura própria: **SharePoint como fonte de dados + GPT-5 (via Lovable AI Gateway) como motor de IA**.
 
-## Proposta de Implementação
+### Arquitetura Proposta
 
-### Posicionamento
-- Nova seção ao final da Etapa 1 (`Step1BasicInfo.tsx`), após "Project Structure" e antes dos itens independentes
-- Card com título "Similar Projects" e subtítulo explicativo
-
-### Comportamento
-1. **Trigger automático**: Ao preencher descrição + setor (ou clicar um botão "Find Similar"), dispara busca vetorial via `searchSimilarProjects`
-2. **Botão manual**: Botão "Search Similar Projects" que usa a descrição atual como query
-3. **Resultados**: Exibe até 3 projetos em grid horizontal (como no PDF)
-4. **Cada card mostra**:
-   - Nome do projeto
-   - Cliente
-   - Trecho da descrição (truncado)
-   - Progresso (badge)
-   - Botão "View" → abre modal com detalhes completos (deliverables, tasks, equipe)
-   - Checkbox de seleção (toggle no store)
-5. **Seleção**: 0 a 3 projetos selecionáveis → ficam salvos no store como contexto de referência
-
-### Componentes
-
-**1. `SimilarProjectsSection.tsx`** (novo)
-- Seção com botão de busca
-- Estado de loading (skeleton cards)
-- Estado vazio ("No similar projects found")
-- Grid de `SimilarProjectCard`
-
-**2. `SimilarProjectCard.tsx`** (novo)
-- Card com nome, cliente, descrição truncada, progresso
-- Botão "View" → abre `SimilarProjectDetailModal`
-- Toggle de seleção (borda highlight quando selecionado)
-
-**3. `SimilarProjectDetailModal.tsx`** (novo)
-- Modal com dados completos do projeto clicado
-- Busca deliverables e tasks do projeto via `project_deliverables` e `project_tasks`
-- Exibe equipe, cronograma, metodologias
-- Apenas leitura (referência)
-
-### Fluxo de dados
-```
-[Botão "Search"] → useProjectVectorization.searchSimilarProjects(description)
-  → Retorna IDs de projetos
-  → Fetch detalhes dos projetos (nome, cliente, progresso) via query
-  → store.setSimilarProjects(results)
-  → Renderiza cards
+```text
+[KnowledgeChat UI]
+       │
+       ▼
+[Edge Function: knowledge-sharepoint-chat]
+       │
+       ├── 1. Lista pastas/arquivos do SharePoint (Graph API)
+       ├── 2. Baixa conteúdo dos documentos relevantes
+       ├── 3. Envia contexto + pergunta do usuário → GPT-5
+       └── 4. Retorna resposta ao frontend
 ```
 
-### Integração no Store
-Já existe tudo necessário: `SimilarProject`, `similarProjects[]`, `setSimilarProjects`, `toggleSimilarProject`. Basta usar.
+### Etapas de Implementação
 
-### Alterações
-1. **Criar** `src/components/project-setup/SimilarProjectsSection.tsx`
-2. **Criar** `src/components/project-setup/SimilarProjectCard.tsx`
-3. **Criar** `src/components/project-setup/SimilarProjectDetailModal.tsx`
-4. **Editar** `src/components/project-setup/Step1BasicInfo.tsx` — importar e posicionar `SimilarProjectsSection` após a seção de estrutura
+#### 1. Nova Edge Function: `knowledge-sharepoint-chat`
+Função centralizada que:
+- **Ação `browse`**: Recebe `driveId` e `folderId` opcionais → retorna a árvore de pastas/subpastas/arquivos via Graph API (reutilizando a lógica já existente no `sharepoint-api`).
+- **Ação `chat`**: Recebe a mensagem do usuário + contexto da pasta selecionada:
+  1. Lista os arquivos da pasta atual no SharePoint.
+  2. Para arquivos de texto/Office, baixa o conteúdo via `@microsoft.graph.downloadUrl` e extrai o texto (para `.txt`, `.md`, `.csv` → leitura direta; para `.docx`, `.pptx`, `.xlsx` → usa o endpoint de conversão do Graph: `/content?format=pdf` ou o preview text).
+  3. Monta um prompt com a lista de arquivos + conteúdo extraído como contexto.
+  4. Chama o GPT-5 via Lovable AI Gateway (`https://ai.gateway.lovable.dev/v1/chat/completions`) com `LOVABLE_API_KEY`.
+  5. Retorna a resposta da IA ao frontend.
 
-### UX
-- Cards com glassmorphism sutil e borda highlight quando selecionados
-- Loading skeleton durante busca
-- Badge "Selected" nos cards escolhidos
-- Mínimo de informação preenchida exigido para buscar (descrição com > 20 caracteres)
-- Projetos selecionados aparecem no Preview Sidebar
+#### 2. Atualizar `KnowledgeChat.tsx`
+- Remover dependência do Copilot (`copilot-chat`, Direct Line, MSAL).
+- Adicionar um **explorador de pastas** lateral (ou no sidebar existente) que carrega a árvore do SharePoint usando a ação `browse`.
+- O usuário seleciona uma pasta → os documentos daquela pasta são usados como contexto.
+- O input de chat envia a mensagem para a nova Edge Function com o `driveId` + `folderId` selecionados.
+- O input fica **sempre habilitado** (sem depender de auth Microsoft).
+
+#### 3. Leitura de Conteúdo de Documentos
+O Graph API oferece formas de extrair texto:
+- **Arquivos de texto** (`.txt`, `.md`, `.csv`): download direto e leitura do body.
+- **Documentos Office** (`.docx`, `.pptx`): usar o endpoint `/content` para baixar o binário e extrair texto, ou usar o endpoint de preview `/preview` que retorna HTML.
+- **PDFs**: Mais complexo — opções incluem usar o text disponível no metadata de busca do SharePoint (`search` retorna snippets) ou enviar o download URL para o modelo de IA processar.
+- **Estratégia inicial**: Focar em arquivos de texto e usar o **search do SharePoint** como fallback para indexar o conteúdo de documentos Office (o Graph search já faz OCR/extração).
+
+#### 4. Detalhes Técnicos
+
+| Item | Detalhe |
+|---|---|
+| **IA** | GPT-5 via Lovable AI Gateway (`openai/gpt-5`) |
+| **Auth SharePoint** | Client Credentials já configuradas (secrets existentes) |
+| **Auth Usuário** | Não necessária — a Edge Function usa as credenciais de serviço |
+| **Streaming** | Sim, SSE token-by-token para UX fluida |
+| **Histórico** | Mantém a tabela `knowledge_chat_messages` existente |
+| **Modelo** | `google/gemini-3-flash-preview` (default recomendado, mais rápido) |
+
+#### 5. Arquivos a Criar/Modificar
+
+| Arquivo | Ação |
+|---|---|
+| `supabase/functions/knowledge-sharepoint-chat/index.ts` | **Criar** — nova Edge Function |
+| `supabase/config.toml` | **Editar** — registrar a nova função |
+| `src/components/backoffice/KnowledgeChat.tsx` | **Editar** — trocar motor Copilot por chamada à nova função |
+| `src/hooks/useMicrosoftAuth.ts` | Manter para SSO opcional, mas não bloquear o chat |
+
+### Benefícios
+- Elimina dependência do Copilot Studio e seus problemas de autenticação.
+- Controle total sobre o prompt e o comportamento da IA.
+- Acesso direto aos documentos do SharePoint que já funciona.
+- Streaming de respostas para melhor UX.
 
