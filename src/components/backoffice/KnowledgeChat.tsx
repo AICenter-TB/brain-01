@@ -83,8 +83,13 @@ export function KnowledgeChat() {
   const startCopilotConversation = useCallback(async () => {
     setIsStartingAgent(true);
     try {
-      // Get fresh Microsoft token for authenticated Direct Line
-      const msToken = await getMsToken();
+      // Try to get Microsoft token (non-blocking - fallback to unauthenticated DL)
+      let msToken: string | null = null;
+      try {
+        msToken = await getMsToken();
+      } catch (tokenErr) {
+        console.warn('[KnowledgeChat] Microsoft token unavailable, using fallback:', tokenErr);
+      }
       
       const { data, error } = await supabase.functions.invoke('copilot-chat', {
         body: { action: 'start', microsoftToken: msToken },
