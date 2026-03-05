@@ -79,17 +79,21 @@ export function KnowledgeChat() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Start Copilot conversation on mount
+  // Start Copilot conversation on mount (does NOT require Microsoft auth)
   const startCopilotConversation = useCallback(async () => {
     setIsStartingAgent(true);
     try {
-      // Try to get Microsoft token (non-blocking - fallback to unauthenticated DL)
+      // Try to get Microsoft token (optional - enhances experience but not required)
       let msToken: string | null = null;
-      try {
-        msToken = await getMsToken();
-      } catch (tokenErr) {
-        console.warn('[KnowledgeChat] Microsoft token unavailable, using fallback:', tokenErr);
+      if (isMsAuthenticated) {
+        try {
+          msToken = await getMsToken();
+        } catch (tokenErr) {
+          console.warn('[KnowledgeChat] Microsoft token unavailable, using unauthenticated DL:', tokenErr);
+        }
       }
+      
+      console.log('[KnowledgeChat] Starting conversation, msToken available:', !!msToken);
       
       const { data, error } = await supabase.functions.invoke('copilot-chat', {
         body: { action: 'start', microsoftToken: msToken },
@@ -107,14 +111,12 @@ export function KnowledgeChat() {
     } finally {
       setIsStartingAgent(false);
     }
-  }, [getMsToken]);
+  }, [isMsAuthenticated, getMsToken]);
 
-  // Start conversation only when Microsoft auth is ready
+  // Start conversation as soon as component mounts (no MS auth required)
   useEffect(() => {
-    if (!isMsLoading && isMsAuthenticated) {
-      startCopilotConversation();
-    }
-  }, [isMsLoading, isMsAuthenticated, startCopilotConversation]);
+    startCopilotConversation();
+  }, [startCopilotConversation]);
 
   // Load chat history on mount or session change
   useEffect(() => {
@@ -536,18 +538,14 @@ export function KnowledgeChat() {
     setInput('');
     setIsFirstMessage(true);
 
-    // Restart the Direct Line conversation (fresh context) but keep MS auth
+    // Restart the Direct Line conversation (fresh context)
     setConversationId(null);
     setConversationToken(null);
     setWatermark(null);
-    
-    // Only restart if Microsoft auth is still valid
-    if (isMsAuthenticated) {
-      startCopilotConversation();
-    }
+    startCopilotConversation();
 
     inputRef.current?.focus();
-  }, [startCopilotConversation, isMsAuthenticated]);
+  }, [startCopilotConversation]);
 
   // Create session in database when first message is sent
   const createSessionInDatabase = useCallback(async (title: string) => {
@@ -688,28 +686,7 @@ export function KnowledgeChat() {
 
   const isAgentReady = !!conversationId;
 
-  // Show Microsoft sign-in prompt if not authenticated
-  if (!isMsLoading && !isMsAuthenticated) {
-    return (
-      <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-xl border border-border/50 bg-background shadow-sm">
-        <div className="text-center space-y-6 max-w-md px-8">
-          <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-            <ShieldCheck className="w-8 h-8 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-foreground mb-2">Microsoft Sign-In Required</h2>
-            <p className="text-sm text-muted-foreground">
-              To access the Knowledge Management agent, please sign in with your Microsoft account (@thebakery.com).
-            </p>
-          </div>
-          <Button onClick={() => msSignIn()} className="w-full gap-2" size="lg">
-            <LogIn className="w-5 h-5" />
-            Sign In with Microsoft
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // No longer gate on Microsoft auth - chat works with unauthenticated Direct Line
 
   return (
     <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
