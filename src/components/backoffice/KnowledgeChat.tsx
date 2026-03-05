@@ -95,9 +95,81 @@ export function KnowledgeChat() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Load SharePoint drives on mount
+  // Load SharePoint drives on mount and auto-navigate to "03 projects"
   useEffect(() => {
-    browseSharePoint();
+    const initSharePoint = async () => {
+      setIsBrowsing(true);
+      try {
+        // Step 1: Load drives
+        const { data: drivesData, error: drivesError } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+          body: { action: 'browse' },
+        });
+        if (drivesError) throw drivesError;
+        if (!drivesData?.success) throw new Error('Failed to browse SharePoint');
+        
+        const drives = drivesData.items || [];
+        setBrowseItems(drives);
+
+        if (drives.length === 0) return;
+
+        // Step 2: Auto-select first drive
+        const firstDrive = drives[0];
+        setSelectedDriveId(firstDrive.id);
+        const driveBreadcrumb: BreadcrumbItem[] = [
+          { id: null, name: 'SharePoint', type: 'root' },
+          { id: firstDrive.id, name: firstDrive.name, type: 'drive', driveId: firstDrive.id },
+        ];
+
+        // Step 3: List root items in drive to find "03 projects" folder
+        const { data: rootData, error: rootError } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+          body: { action: 'browse', driveId: firstDrive.id },
+        });
+        if (rootError) throw rootError;
+
+        const rootItems = rootData?.items || [];
+        const projectsFolder = rootItems.find((item: BrowseItem) =>
+          item.type === 'folder' && item.name.toLowerCase().includes('03')
+        );
+
+        if (projectsFolder) {
+          // Auto-navigate into "03 projects"
+          setSelectedFolderId(projectsFolder.id);
+          setBreadcrumb([...driveBreadcrumb, { id: projectsFolder.id, name: projectsFolder.name, type: 'folder', driveId: firstDrive.id }]);
+          
+          // Load contents of "03 projects"
+          const { data: folderData } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+            body: { action: 'browse', driveId: firstDrive.id, folderId: projectsFolder.id },
+          });
+          setBrowseItems(folderData?.items || []);
+
+          // Auto-load context from "03 projects"
+          setSelectedFolderName(projectsFolder.name);
+          setIsLoadingContext(true);
+          try {
+            const { data: ctxData } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+              body: { action: 'load-context', driveId: firstDrive.id, folderId: projectsFolder.id, breadcrumb: projectsFolder.name },
+            });
+            if (ctxData?.success) {
+              setFolderContext(ctxData.context || '');
+              setFolderFileCount(ctxData.fileCount || 0);
+              toast.success(`Loaded index from "${projectsFolder.name}" (${ctxData.folderCount || 0} sub-folders)`);
+            }
+          } finally {
+            setIsLoadingContext(false);
+          }
+        } else {
+          // Fallback: show root items
+          setBreadcrumb(driveBreadcrumb);
+          setBrowseItems(rootItems);
+        }
+      } catch (err: any) {
+        console.error('[KnowledgeChat] Init error:', err);
+        toast.error('Failed to connect to SharePoint');
+      } finally {
+        setIsBrowsing(false);
+      }
+    };
+    initSharePoint();
   }, []);
 
   // Load chat history
@@ -202,7 +274,7 @@ export function KnowledgeChat() {
 
     try {
       const { data, error } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
-        body: { action: 'load-context', driveId: selectedDriveId, folderId: selectedFolderId },
+        body: { action: 'load-context', driveId: selectedDriveId, folderId: selectedFolderId, breadcrumb: folderName },
       });
       if (error) throw error;
       if (!data?.success) throw new Error('Failed to load folder context');
