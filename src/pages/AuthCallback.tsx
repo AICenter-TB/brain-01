@@ -17,10 +17,13 @@ export default function AuthCallback() {
       try {
         const msalInstance = new PublicClientApplication(msalConfig);
         await msalInstance.initialize();
-        // handleRedirectPromise processa o token e resolve a promise do popup pai
         await msalInstance.handleRedirectPromise();
+        // Fecha o popup após processar o token
+        window.close();
       } catch (err) {
         console.error("[MSAL Callback] Error processing auth response:", err);
+        // Tenta fechar mesmo em caso de erro
+        window.close();
       }
     };
 
