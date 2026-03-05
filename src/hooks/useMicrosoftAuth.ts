@@ -3,6 +3,7 @@
  * 
  * Gerencia o ciclo de vida do token Microsoft para uso com o Copilot Studio Agent.
  * O token é adquirido silenciosamente quando possível, ou via popup quando necessário.
+ * Resiliente: se o scope da API falhar, usa o token básico (openid/profile).
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -36,6 +37,9 @@ async function getMsalInstance(): Promise<PublicClientApplication> {
   return msalInstance;
 }
 
+// Basic scopes for login (always work)
+const basicScopes = { scopes: ['openid', 'profile'] };
+
 export function useMicrosoftAuth(): MicrosoftAuthState {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -53,15 +57,13 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       try {
         const instance = await getMsalInstance();
         
-        // Não chamar handleRedirectPromise pois usamos popup (evita no_token_request_cache_error)
-        
         const accounts = instance.getAllAccounts();
         if (accounts.length > 0) {
           const activeAccount = accounts[0];
           setAccount(activeAccount);
           instance.setActiveAccount(activeAccount);
           
-          // Tentar adquirir token silenciosamente
+          // Tentar adquirir token com scope da API (SSO)
           try {
             const response = await instance.acquireTokenSilent({
               ...loginRequest,
@@ -69,10 +71,21 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
             });
             setMicrosoftToken(response.accessToken);
             setIsAuthenticated(true);
-          } catch (silentError) {
-            // Token expirado, usuário precisará fazer login novamente
-            console.warn('[MSAL] Silent token acquisition failed, user needs to sign in');
-            setIsAuthenticated(false);
+            console.log('[MSAL] Silent token acquired with API scope');
+          } catch {
+            // Fallback: tentar com scopes básicos
+            try {
+              const response = await instance.acquireTokenSilent({
+                ...basicScopes,
+                account: activeAccount,
+              });
+              setMicrosoftToken(response.idToken || response.accessToken);
+              setIsAuthenticated(true);
+              console.log('[MSAL] Silent token acquired with basic scopes (fallback)');
+            } catch {
+              console.warn('[MSAL] Silent token acquisition failed, user needs to sign in');
+              setIsAuthenticated(false);
+            }
           }
         }
       } catch (err: any) {
@@ -86,7 +99,7 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
     init();
   }, []);
 
-  // Sign in via popup - first login, then acquire token with correct scope
+  // Sign in via popup
   const signIn = useCallback(async (): Promise<string | null> => {
     try {
       setIsLoading(true);
@@ -97,6 +110,7 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       // Check if already has accounts (silent first)
       const accounts = instance.getAllAccounts();
       if (accounts.length > 0) {
+        // Try API scope silently
         try {
           const silentResponse = await instance.acquireTokenSilent({
             ...loginRequest,
@@ -108,20 +122,32 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
           setIsAuthenticated(true);
           return silentResponse.accessToken;
         } catch {
-          // Silent falhou, segue para popup
+          // Try basic scope silently
+          try {
+            const silentResponse = await instance.acquireTokenSilent({
+              ...basicScopes,
+              account: accounts[0],
+            });
+            setAccount(silentResponse.account);
+            instance.setActiveAccount(silentResponse.account);
+            const token = silentResponse.idToken || silentResponse.accessToken;
+            setMicrosoftToken(token);
+            setIsAuthenticated(true);
+            return token;
+          } catch {
+            // Proceed to popup
+          }
         }
       }
       
-      // Login popup first (gets basic auth), then acquire token with API scope
-      const loginResponse = await instance.loginPopup({
-        scopes: ['openid', 'profile'],
-      });
+      // Login via popup with basic scopes (always works)
+      const loginResponse = await instance.loginPopup(basicScopes);
       
       if (loginResponse.account) {
         instance.setActiveAccount(loginResponse.account);
         setAccount(loginResponse.account);
         
-        // Now acquire token with the API scope for Copilot
+        // Try to get token with API scope (for SSO with Copilot)
         try {
           const tokenResponse = await instance.acquireTokenSilent({
             ...loginRequest,
@@ -129,13 +155,15 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
           });
           setMicrosoftToken(tokenResponse.accessToken);
           setIsAuthenticated(true);
+          console.log('[MSAL] Got API-scoped token after login');
           return tokenResponse.accessToken;
         } catch {
-          // If silent fails, try popup for the API scope
-          const tokenResponse = await instance.acquireTokenPopup(loginRequest);
-          setMicrosoftToken(tokenResponse.accessToken);
+          // API scope not available - use the login token (ID token)
+          const token = loginResponse.idToken || loginResponse.accessToken;
+          setMicrosoftToken(token);
           setIsAuthenticated(true);
-          return tokenResponse.accessToken;
+          console.log('[MSAL] Using basic token after login (API scope unavailable)');
+          return token;
         }
       }
       
@@ -172,10 +200,10 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
       const activeAccount = instance.getActiveAccount();
       
       if (!activeAccount) {
-        // Não autenticado, precisa fazer login
         return await signIn();
       }
 
+      // Try API scope first
       try {
         const response = await instance.acquireTokenSilent({
           ...loginRequest,
@@ -184,13 +212,24 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
         setMicrosoftToken(response.accessToken);
         return response.accessToken;
       } catch (silentError) {
-        if (silentError instanceof InteractionRequiredAuthError) {
-          // Token expirado, precisa interação do usuário
-          const response = await instance.acquireTokenPopup(loginRequest);
-          setMicrosoftToken(response.accessToken);
-          return response.accessToken;
+        // Try basic scope
+        try {
+          const response = await instance.acquireTokenSilent({
+            ...basicScopes,
+            account: activeAccount,
+          });
+          const token = response.idToken || response.accessToken;
+          setMicrosoftToken(token);
+          return token;
+        } catch {
+          if (silentError instanceof InteractionRequiredAuthError) {
+            const response = await instance.acquireTokenPopup(basicScopes);
+            const token = response.idToken || response.accessToken;
+            setMicrosoftToken(token);
+            return token;
+          }
+          throw silentError;
         }
-        throw silentError;
       }
     } catch (err: any) {
       console.error('[MSAL] Get token error:', err);
