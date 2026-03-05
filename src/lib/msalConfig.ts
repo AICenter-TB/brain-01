@@ -34,7 +34,7 @@ export const msalConfig: Configuration = {
   },
 };
 
-// Scope para SSO com Copilot Studio Agent (custom API scope)
+// Scope para SSO com Copilot Studio Agent (Microsoft Graph)
 export const loginRequest = {
-  scopes: [`api://69e3145f-9f15-4843-9b15-38e152e4bf11/user_impersonation`],
+  scopes: ['https://graph.microsoft.com/.default'],
 };
