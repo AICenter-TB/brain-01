@@ -218,6 +218,9 @@ verify_jwt = false
 [functions.generate-schedule-dates]
 verify_jwt = false
 
+[functions.knowledge-sharepoint-chat]
+verify_jwt = false
+
 [functions.generate-slides]
 verify_jwt = false
 

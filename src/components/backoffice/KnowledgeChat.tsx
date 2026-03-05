@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft, LogIn, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Send, Bot, User, Loader2, Sparkles, Mic, MicOff, FileText, Copy, Check, Volume2, VolumeX, RotateCcw, Clock, Maximize2, Minimize2, RefreshCw, PanelLeftClose, PanelLeft, FolderOpen, ChevronRight, HardDrive, Folder, File, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
-import { useMicrosoftAuth } from '@/hooks/useMicrosoftAuth';
+import { cn } from '@/lib/utils';
 
 interface ChatMessage {
   id: string;
@@ -22,14 +22,28 @@ interface ChatMessage {
   isExpanding?: boolean;
   isSummarizing?: boolean;
   isRegenerating?: boolean;
-  originalUserMessage?: string;
-  requiresAuth?: boolean;
-  oauthSignInUrl?: string;
+}
+
+interface BrowseItem {
+  id: string;
+  name: string;
+  type: 'drive' | 'folder' | 'file';
+  size?: number;
+  lastModified?: string;
+  webUrl?: string;
+  mimeType?: string;
+}
+
+interface BreadcrumbItem {
+  id: string | null;
+  name: string;
+  type: 'root' | 'drive' | 'folder';
+  driveId?: string;
 }
 
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
+const FOLDER_CONTEXT_KEY = 'bakery_chat_folder_context';
 
-// Helper to get or create session ID
 function getChatSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
   if (!sessionId) {
@@ -41,7 +55,6 @@ function getChatSessionId(): string {
 
 export function KnowledgeChat() {
   const { userId } = useSecureAuth();
-  const { isAuthenticated: isMsAuthenticated, isLoading: isMsLoading, account: msAccount, signIn: msSignIn, getToken: getMsToken } = useMicrosoftAuth();
   const [sessionId, setSessionId] = useState<string>(() => getChatSessionId());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -53,12 +66,17 @@ export function KnowledgeChat() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isFirstMessage, setIsFirstMessage] = useState(true);
 
-  // Copilot Direct Line state
-  const [conversationId, setConversationId] = useState<string | null>(null);
-  const [conversationToken, setConversationToken] = useState<string | null>(null);
-  const [watermark, setWatermark] = useState<string | null>(null);
-  const [isStartingAgent, setIsStartingAgent] = useState(false);
-  const [waitingForCode, setWaitingForCode] = useState(false);
+  // SharePoint folder browser state
+  const [browseItems, setBrowseItems] = useState<BrowseItem[]>([]);
+  const [isBrowsing, setIsBrowsing] = useState(false);
+  const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>([{ id: null, name: 'SharePoint', type: 'root' }]);
+  const [selectedDriveId, setSelectedDriveId] = useState<string | null>(null);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [selectedFolderName, setSelectedFolderName] = useState<string | null>(null);
+  const [folderContext, setFolderContext] = useState<string>('');
+  const [isLoadingContext, setIsLoadingContext] = useState(false);
+  const [folderFileCount, setFolderFileCount] = useState(0);
+  const [showBrowser, setShowBrowser] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -67,155 +85,161 @@ export function KnowledgeChat() {
   const chunksRef = useRef<Blob[]>([]);
   const speechSynthRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  // Scroll to bottom helper
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, 100);
   }, []);
 
-  // Auto-scroll on new messages
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Start Copilot conversation with Microsoft token (required for SSO)
-  const startCopilotConversation = useCallback(async (tokenOverride?: string) => {
-    setIsStartingAgent(true);
-    try {
-      // Get Microsoft token - required for authenticated Direct Line
-      let msToken = tokenOverride || null;
-      if (!msToken && isMsAuthenticated) {
-        try {
-          msToken = await getMsToken();
-        } catch (tokenErr) {
-          console.warn('[KnowledgeChat] Microsoft token unavailable:', tokenErr);
-        }
-      }
-      
-      console.log('[KnowledgeChat] Starting conversation, msToken available:', !!msToken);
-      
-      const { data, error } = await supabase.functions.invoke('copilot-chat', {
-        body: { action: 'start', microsoftToken: msToken },
-      });
-
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || 'Failed to start conversation');
-
-      setConversationId(data.conversationId);
-      setConversationToken(data.token);
-      console.log('[KnowledgeChat] Copilot agent connected via', data.channel || 'directline');
-    } catch (error: any) {
-      console.error('[KnowledgeChat] Failed to start Copilot:', error);
-      toast.error('Failed to connect to the AI agent. Please try refreshing.');
-    } finally {
-      setIsStartingAgent(false);
-    }
-  }, [isMsAuthenticated, getMsToken]);
-
-  // Start conversation when MS auth resolves (authenticated or not)
+  // Load SharePoint drives on mount
   useEffect(() => {
-    if (!isMsLoading && !conversationId && !isStartingAgent) {
-      startCopilotConversation();
-    }
-  }, [isMsLoading, conversationId, isStartingAgent, startCopilotConversation]);
+    browseSharePoint();
+  }, []);
 
-  // Load chat history on mount or session change
+  // Load chat history
   useEffect(() => {
     let cancelled = false;
     const loadHistory = async () => {
-      if (!userId) {
-        setIsLoadingHistory(false);
-        return;
-      }
+      if (!userId) { setIsLoadingHistory(false); return; }
       try {
         setIsLoadingHistory(true);
         setMessages([]);
-
         const { data, error } = await supabase
           .from('knowledge_chat_messages')
           .select('id, role, content, created_at')
           .eq('user_id', userId)
           .eq('session_id', sessionId)
           .order('created_at', { ascending: true });
-
         if (cancelled) return;
-
-        if (error) {
-          console.error('[KnowledgeChat] Error loading history:', error);
-          return;
-        }
-
+        if (error) { console.error('[KnowledgeChat] Error loading history:', error); return; }
         if (data && data.length > 0) {
-          const loadedMessages: ChatMessage[] = data.map((row) => ({
+          setMessages(data.map((row) => ({
             id: row.id,
             role: row.role as 'user' | 'assistant',
             content: row.content,
             timestamp: new Date(row.created_at),
-          }));
-          setMessages(loadedMessages);
+          })));
           setIsFirstMessage(false);
         } else {
           setIsFirstMessage(true);
         }
       } catch (err) {
-        console.error('[KnowledgeChat] Failed to load chat history:', err);
+        console.error('[KnowledgeChat] Failed to load history:', err);
       } finally {
-        if (!cancelled) {
-          setIsLoadingHistory(false);
-          inputRef.current?.focus();
-        }
+        if (!cancelled) { setIsLoadingHistory(false); inputRef.current?.focus(); }
       }
     };
-
     loadHistory();
     return () => { cancelled = true; };
   }, [sessionId, userId]);
 
-  // Focus input on mount
   useEffect(() => {
-    if (!isLoadingHistory) {
-      inputRef.current?.focus();
-    }
+    if (!isLoadingHistory) inputRef.current?.focus();
   }, [isLoadingHistory]);
 
-  // Audio recording functions
+  // ── SharePoint browsing ──
+
+  const browseSharePoint = async (driveId?: string, folderId?: string) => {
+    setIsBrowsing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+        body: { action: 'browse', driveId, folderId },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error('Failed to browse SharePoint');
+      setBrowseItems(data.items || []);
+    } catch (err: any) {
+      console.error('[KnowledgeChat] Browse error:', err);
+      toast.error('Failed to browse SharePoint folders');
+    } finally {
+      setIsBrowsing(false);
+    }
+  };
+
+  const handleBrowseItem = (item: BrowseItem) => {
+    if (item.type === 'drive') {
+      setSelectedDriveId(item.id);
+      setBreadcrumb(prev => [...prev, { id: item.id, name: item.name, type: 'drive', driveId: item.id }]);
+      browseSharePoint(item.id);
+    } else if (item.type === 'folder') {
+      setSelectedFolderId(item.id);
+      setBreadcrumb(prev => [...prev, { id: item.id, name: item.name, type: 'folder', driveId: selectedDriveId || undefined }]);
+      browseSharePoint(selectedDriveId!, item.id);
+    }
+  };
+
+  const handleBreadcrumbNav = (index: number) => {
+    const target = breadcrumb[index];
+    const newBreadcrumb = breadcrumb.slice(0, index + 1);
+    setBreadcrumb(newBreadcrumb);
+
+    if (target.type === 'root') {
+      setSelectedDriveId(null);
+      setSelectedFolderId(null);
+      browseSharePoint();
+    } else if (target.type === 'drive') {
+      setSelectedDriveId(target.driveId || target.id);
+      setSelectedFolderId(null);
+      browseSharePoint(target.driveId || target.id!);
+    } else {
+      setSelectedFolderId(target.id);
+      browseSharePoint(target.driveId!, target.id!);
+    }
+  };
+
+  const handleSelectFolder = async () => {
+    if (!selectedDriveId) return;
+    setIsLoadingContext(true);
+    setShowBrowser(false);
+
+    const currentBreadcrumb = breadcrumb;
+    const folderName = currentBreadcrumb[currentBreadcrumb.length - 1]?.name || 'Root';
+    setSelectedFolderName(folderName);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
+        body: { action: 'load-context', driveId: selectedDriveId, folderId: selectedFolderId },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error('Failed to load folder context');
+
+      setFolderContext(data.context || '');
+      setFolderFileCount(data.fileCount || 0);
+      toast.success(`Loaded ${data.fileCount} files from "${folderName}"`);
+    } catch (err: any) {
+      console.error('[KnowledgeChat] Context load error:', err);
+      toast.error('Failed to load folder contents');
+      setSelectedFolderName(null);
+    } finally {
+      setIsLoadingContext(false);
+    }
+  };
+
+  // ── Audio recording ──
+
   const startRecording = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          sampleRate: 16000,
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-        }
+        audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
       });
-
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm'
-      });
-
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
       chunksRef.current = [];
       mediaRecorderRef.current = mediaRecorder;
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
+      mediaRecorder.ondataavailable = (event) => { if (event.data.size > 0) chunksRef.current.push(event.data); };
       mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
         await transcribeAudio(audioBlob);
         stream.getTracks().forEach(track => track.stop());
       };
-
       mediaRecorder.start(250);
       setIsRecording(true);
-
     } catch (error) {
       console.error('Error starting recording:', error);
-      toast.error('Could not access microphone. Please check permissions.');
+      toast.error('Could not access microphone.');
     }
   }, []);
 
@@ -232,27 +256,16 @@ export function KnowledgeChat() {
       const reader = new FileReader();
       reader.onload = async () => {
         const base64Audio = (reader.result as string).split(',')[1];
-
-        const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-          body: { audio: base64Audio }
-        });
-
+        const { data, error } = await supabase.functions.invoke('transcribe-audio', { body: { audio: base64Audio } });
         if (error) throw error;
-
-        if (data.text && data.text.trim()) {
+        if (data.text?.trim()) {
           setInput(prev => prev ? `${prev} ${data.text}` : data.text);
           inputRef.current?.focus();
         }
-
         setIsTranscribing(false);
       };
-
-      reader.onerror = () => {
-        throw new Error('Error processing audio');
-      };
-
+      reader.onerror = () => { throw new Error('Error processing audio'); };
       reader.readAsDataURL(audioBlob);
-
     } catch (error: any) {
       console.error('Error transcribing audio:', error);
       toast.error(error.message || 'Error transcribing audio');
@@ -261,28 +274,18 @@ export function KnowledgeChat() {
   };
 
   const handleToggleRecording = useCallback(() => {
-    if (isRecording) {
-      stopRecording();
-    } else {
-      startRecording();
-    }
+    if (isRecording) stopRecording(); else startRecording();
   }, [isRecording, stopRecording, startRecording]);
 
-  const handleGeneratePdf = async (messageId: string, content: string) => {
-    setMessages(prev => prev.map(m => 
-      m.id === messageId ? { ...m, isGeneratingPdf: true } : m
-    ));
+  // ── PDF generation ──
 
+  const handleGeneratePdf = async (messageId: string, content: string) => {
+    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isGeneratingPdf: true } : m));
     try {
       const { data, error } = await supabase.functions.invoke('generate-knowledge-pdf', {
-        body: { 
-          content,
-          title: `Knowledge Base - ${new Date().toLocaleDateString('en-US')}`,
-        }
+        body: { content, title: `Knowledge Base - ${new Date().toLocaleDateString('en-US')}` }
       });
-
       if (error) throw error;
-
       if (data.pdfBase64) {
         const link = document.createElement('a');
         link.href = `data:application/pdf;base64,${data.pdfBase64}`;
@@ -290,248 +293,153 @@ export function KnowledgeChat() {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        
         toast.success('PDF generated successfully!');
-      } else {
-        throw new Error('No PDF data received');
       }
     } catch (error: any) {
       console.error('PDF generation error:', error);
-      toast.error('Error generating PDF. Please try again.');
+      toast.error('Error generating PDF.');
     } finally {
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, isGeneratingPdf: false } : m
-      ));
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isGeneratingPdf: false } : m));
     }
   };
 
-  // Copy message to clipboard
+  // ── Copy ──
+
   const handleCopyMessage = async (messageId: string, content: string) => {
     try {
       await navigator.clipboard.writeText(content);
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, isCopied: true } : m
-      ));
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isCopied: true } : m));
       toast.success('Message copied!');
-      
       setTimeout(() => {
-        setMessages(prev => prev.map(m => 
-          m.id === messageId ? { ...m, isCopied: false } : m
-        ));
+        setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isCopied: false } : m));
       }, 2000);
     } catch (error) {
-      console.error('Failed to copy:', error);
       toast.error('Failed to copy message');
     }
   };
 
-  // Format timestamp for display
   const formatTimestamp = (date: Date): string => {
-    return date.toLocaleTimeString('en-US', { 
-      hour: '2-digit', 
-      minute: '2-digit',
-      hour12: true 
-    });
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   };
 
-  // Send message to Copilot agent for auxiliary actions (expand, summarize, regenerate)
-  const sendToCopilot = async (message: string): Promise<string> => {
-    if (!conversationId) throw new Error('Agent not connected');
+  // ── AI helper actions (expand, summarize, regenerate) ──
 
-    const { data, error } = await supabase.functions.invoke('copilot-chat', {
+  const sendToAI = async (userPrompt: string): Promise<string> => {
+    const { data, error } = await supabase.functions.invoke('knowledge-sharepoint-chat', {
       body: {
-        action: 'send',
-        conversationId,
-        message,
-        token: conversationToken,
-        watermark,
+        action: 'chat',
+        messages: [{ role: 'user', content: userPrompt }],
+        folderContext,
       },
     });
-
+    // Non-streaming fallback for auxiliary actions
     if (error) throw error;
-    if (!data?.success) throw new Error(data?.error || 'Failed to get response');
-
-    if (data.watermark) setWatermark(data.watermark);
-    return data.response || 'No response received.';
+    // If streaming, we need to read the response
+    if (typeof data === 'string') return data;
+    if (data?.error) throw new Error(data.error);
+    return data?.choices?.[0]?.message?.content || 'No response';
   };
 
-  // Expand message
   const handleExpandMessage = async (messageId: string, content: string) => {
-    setMessages(prev => prev.map(m => 
-      m.id === messageId ? { ...m, isExpanding: true } : m
-    ));
-
+    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isExpanding: true } : m));
     try {
-      const expandedContent = await sendToCopilot(
-        `Based on this response, please expand and elaborate with more details, examples, and depth:\n\n${content}`
-      );
-      
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, content: expandedContent, isExpanding: false } : m
-      ));
-      
+      const expanded = await sendToAI(`Based on this response, expand with more details and examples:\n\n${content}`);
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, content: expanded, isExpanding: false } : m));
       toast.success('Content expanded!');
       scrollToBottom();
     } catch (error: any) {
       console.error('Expand error:', error);
       toast.error('Failed to expand content');
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, isExpanding: false } : m
-      ));
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isExpanding: false } : m));
     }
   };
 
-  // Summarize message
   const handleSummarizeMessage = async (messageId: string, content: string) => {
-    setMessages(prev => prev.map(m => 
-      m.id === messageId ? { ...m, isSummarizing: true } : m
-    ));
-
+    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isSummarizing: true } : m));
     try {
-      const summarizedContent = await sendToCopilot(
-        `Please provide a concise summary of the following content, keeping only the key points:\n\n${content}`
-      );
-      
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, content: summarizedContent, isSummarizing: false } : m
-      ));
-      
+      const summarized = await sendToAI(`Summarize concisely, keeping only key points:\n\n${content}`);
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, content: summarized, isSummarizing: false } : m));
       toast.success('Content summarized!');
       scrollToBottom();
     } catch (error: any) {
       console.error('Summarize error:', error);
-      toast.error('Failed to summarize content');
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, isSummarizing: false } : m
-      ));
+      toast.error('Failed to summarize');
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isSummarizing: false } : m));
     }
   };
 
-  // Regenerate message
   const handleRegenerateMessage = async (messageId: string) => {
-    const messageIndex = messages.findIndex(m => m.id === messageId);
-    if (messageIndex <= 0) {
-      toast.error('Cannot regenerate: no previous message found');
-      return;
+    const idx = messages.findIndex(m => m.id === messageId);
+    if (idx <= 0) return;
+    let userMsg: ChatMessage | null = null;
+    for (let i = idx - 1; i >= 0; i--) {
+      if (messages[i].role === 'user') { userMsg = messages[i]; break; }
     }
-    
-    let userMessage: ChatMessage | null = null;
-    for (let i = messageIndex - 1; i >= 0; i--) {
-      if (messages[i].role === 'user') {
-        userMessage = messages[i];
-        break;
-      }
-    }
+    if (!userMsg) return;
 
-    if (!userMessage) {
-      toast.error('Cannot regenerate: no user message found');
-      return;
-    }
-
-    setMessages(prev => prev.map(m => 
-      m.id === messageId ? { ...m, isRegenerating: true } : m
-    ));
-
+    setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isRegenerating: true } : m));
     try {
-      const newContent = await sendToCopilot(
-        `Please provide a different perspective or alternative response to: ${userMessage.content}`
-      );
-      
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, content: newContent, isRegenerating: false, timestamp: new Date() } : m
-      ));
-      
+      const newContent = await sendToAI(`Provide a different perspective: ${userMsg.content}`);
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, content: newContent, isRegenerating: false, timestamp: new Date() } : m));
       toast.success('Response regenerated!');
       scrollToBottom();
     } catch (error: any) {
       console.error('Regenerate error:', error);
-      toast.error('Failed to regenerate response');
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, isRegenerating: false } : m
-      ));
+      toast.error('Failed to regenerate');
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isRegenerating: false } : m));
     }
   };
 
-  // Clean text for speech (remove markdown and emojis)
+  // ── Text-to-speech ──
+
   const cleanTextForSpeech = (text: string): string => {
     return text
-      .replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]|[\u{1F000}-\u{1F02F}]|[\u{1F0A0}-\u{1F0FF}]|[\u{1F100}-\u{1F64F}]|[\u{1F680}-\u{1F6FF}]|[\u{1FA00}-\u{1FA6F}]|[\u{1FA70}-\u{1FAFF}]|[\u{231A}-\u{231B}]|[\u{23E9}-\u{23F3}]|[\u{23F8}-\u{23FA}]|[\u{25AA}-\u{25AB}]|[\u{25B6}]|[\u{25C0}]|[\u{25FB}-\u{25FE}]|[\u{2614}-\u{2615}]|[\u{2648}-\u{2653}]|[\u{267F}]|[\u{2693}]|[\u{26A1}]|[\u{26AA}-\u{26AB}]|[\u{26BD}-\u{26BE}]|[\u{26C4}-\u{26C5}]|[\u{26CE}]|[\u{26D4}]|[\u{26EA}]|[\u{26F2}-\u{26F3}]|[\u{26F5}]|[\u{26FA}]|[\u{26FD}]|[\u{2702}]|[\u{2705}]|[\u{2708}-\u{270D}]|[\u{270F}]|[\u{2712}]|[\u{2714}]|[\u{2716}]|[\u{271D}]|[\u{2721}]|[\u{2728}]|[\u{2733}-\u{2734}]|[\u{2744}]|[\u{2747}]|[\u{274C}]|[\u{274E}]|[\u{2753}-\u{2755}]|[\u{2757}]|[\u{2763}-\u{2764}]|[\u{2795}-\u{2797}]|[\u{27A1}]|[\u{27B0}]|[\u{27BF}]|[\u{2934}-\u{2935}]|[\u{2B05}-\u{2B07}]|[\u{2B1B}-\u{2B1C}]|[\u{2B50}]|[\u{2B55}]|[\u{3030}]|[\u{303D}]|[\u{3297}]|[\u{3299}]/gu, '')
+      .replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu, '')
       .replace(/^#{1,6}\s+/gm, '')
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/\*([^*]+)\*/g, '$1')
-      .replace(/__([^_]+)__/g, '$1')
-      .replace(/_([^_]+)_/g, '$1')
-      .replace(/~~([^~]+)~~/g, '$1')
-      .replace(/`([^`]+)`/g, '$1')
       .replace(/```[\s\S]*?```/g, '')
+      .replace(/`([^`]+)`/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
-      .replace(/^[-*_]{3,}\s*$/gm, '')
-      .replace(/^>\s+/gm, '')
-      .replace(/^[\s]*[-*]\s+/gm, '')
-      .replace(/^[\s]*\d+\.\s+/gm, '')
-      .replace(/\|/g, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
   };
 
-  // Text-to-speech
   const handleSpeakMessage = (messageId: string, content: string) => {
     if (speakingMessageId === messageId) {
       window.speechSynthesis.cancel();
       setSpeakingMessageId(null);
       return;
     }
-
     window.speechSynthesis.cancel();
-    const cleanedContent = cleanTextForSpeech(content);
-    const utterance = new SpeechSynthesisUtterance(cleanedContent);
+    const utterance = new SpeechSynthesisUtterance(cleanTextForSpeech(content));
     utterance.lang = 'pt-BR';
     utterance.rate = 2.5;
-    utterance.pitch = 1.0;
-
-    utterance.onstart = () => {
-      setSpeakingMessageId(messageId);
-    };
-
-    utterance.onend = () => {
-      setSpeakingMessageId(null);
-    };
-
-    utterance.onerror = () => {
-      setSpeakingMessageId(null);
-      toast.error('Error playing audio');
-    };
-
+    utterance.onstart = () => setSpeakingMessageId(messageId);
+    utterance.onend = () => setSpeakingMessageId(null);
+    utterance.onerror = () => { setSpeakingMessageId(null); toast.error('Error playing audio'); };
     speechSynthRef.current = utterance;
     window.speechSynthesis.speak(utterance);
   };
 
-  // Stop speech when component unmounts
-  useEffect(() => {
-    return () => {
-      window.speechSynthesis.cancel();
-    };
-  }, []);
+  useEffect(() => { return () => { window.speechSynthesis.cancel(); }; }, []);
 
-  // Handle session change from sidebar
+  // ── Session management ──
+
   const handleSessionChange = useCallback((newSessionId: string) => {
     window.speechSynthesis.cancel();
     setSpeakingMessageId(null);
     setIsLoadingHistory(true);
-
     localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
     setSessionId(newSessionId);
     setMessages([]);
     setIsFirstMessage(true);
   }, []);
 
-  // Reset session and start new chat (mantém autenticação Microsoft)
   const handleNewChat = useCallback(() => {
     window.speechSynthesis.cancel();
     setSpeakingMessageId(null);
     setIsLoadingHistory(true);
-
     localStorage.removeItem(SESSION_STORAGE_KEY);
     const newSessionId = 'session-' + crypto.randomUUID();
     localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
@@ -539,140 +447,126 @@ export function KnowledgeChat() {
     setMessages([]);
     setInput('');
     setIsFirstMessage(true);
-
-    // Restart the Direct Line conversation (fresh context)
-    setConversationId(null);
-    setConversationToken(null);
-    setWatermark(null);
-    // useEffect will restart when conversationId becomes null and isMsAuthenticated is true
-
     inputRef.current?.focus();
   }, []);
 
-  // Create session in database when first message is sent
   const createSessionInDatabase = useCallback(async (title: string) => {
     if (!userId) return;
-    
     try {
       const { error } = await supabase
         .from('knowledge_chat_sessions')
-        .upsert({
-          user_id: userId,
-          session_id: sessionId,
-          title: title.substring(0, 50),
-        }, {
-          onConflict: 'session_id'
-        });
-
-      if (error && !error.message?.includes('duplicate key')) {
-        console.error('Error creating session:', error);
-        return;
-      }
-      
+        .upsert({ user_id: userId, session_id: sessionId, title: title.substring(0, 50) }, { onConflict: 'session_id' });
+      if (error && !error.message?.includes('duplicate key')) console.error('Error creating session:', error);
       window.dispatchEvent(new CustomEvent('knowledge-chat-refresh-sessions'));
-      window.dispatchEvent(new CustomEvent('knowledge-chat-update-title', {
-        detail: { sessionId, title: title.substring(0, 50) }
-      }));
+      window.dispatchEvent(new CustomEvent('knowledge-chat-update-title', { detail: { sessionId, title: title.substring(0, 50) } }));
     } catch (err) {
       console.error('Failed to create session:', err);
     }
   }, [userId, sessionId]);
 
-  // Handle Microsoft sign-in for auth flow
-  const handleSignIn = (url: string) => {
-    window.open(url, '_blank', 'width=600,height=700');
-  };
+  // ── Submit message (streaming) ──
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-
     const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading || !userId || !conversationId) return;
+    if (!trimmedInput || isLoading || !userId) return;
 
-    // If waiting for validation code, just send it
-    if (waitingForCode) {
-      setWaitingForCode(false);
-    }
-
-    // Build user message
     const userMessageId = crypto.randomUUID();
-    const userMessage: ChatMessage = {
-      id: userMessageId,
-      role: 'user',
-      content: trimmedInput,
-      timestamp: new Date(),
-    };
+    const userMessage: ChatMessage = { id: userMessageId, role: 'user', content: trimmedInput, timestamp: new Date() };
 
-    setMessages(prev => [...prev, userMessage]);
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
     setInput('');
     setIsLoading(true);
     scrollToBottom();
 
-    // Create session in database on first message
     if (isFirstMessage) {
       await createSessionInDatabase(trimmedInput);
       setIsFirstMessage(false);
     }
 
     try {
-      // Send to Copilot agent via Direct Line
-      const { data, error } = await supabase.functions.invoke('copilot-chat', {
-        body: {
-          action: 'send',
-          conversationId,
-          message: trimmedInput,
-          token: conversationToken,
-          watermark,
+      // Build conversation history for AI
+      const chatHistory = updatedMessages.map(m => ({ role: m.role, content: m.content }));
+
+      // Streaming fetch
+      const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/knowledge-sharepoint-chat`;
+      const resp = await fetch(CHAT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
+        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext }),
       });
 
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || 'Failed to send message');
-
-      if (data.watermark) setWatermark(data.watermark);
-
-      const assistantContent = data.response || 'No response received.';
-      const assistantMessageId = crypto.randomUUID();
-      const assistantMessage: ChatMessage = {
-        id: assistantMessageId,
-        role: 'assistant',
-        content: assistantContent,
-        timestamp: new Date(),
-        requiresAuth: data.requiresAuth || false,
-        oauthSignInUrl: data.oauthSignInUrl || undefined,
-      };
-
-      if (data.requiresAuth) {
-        setWaitingForCode(true);
+      if (!resp.ok) {
+        const errorData = await resp.json().catch(() => ({}));
+        throw new Error(errorData.error || `Error ${resp.status}`);
       }
 
-      setMessages(prev => [...prev, assistantMessage]);
-      scrollToBottom();
+      if (!resp.body) throw new Error('No response body');
 
-      // Persist both messages in local table (non-blocking)
-      supabase
-        .from('knowledge_chat_messages')
-        .insert([
-          { user_id: userId, session_id: sessionId, role: 'user', content: trimmedInput },
-          { user_id: userId, session_id: sessionId, role: 'assistant', content: assistantContent },
-        ])
-        .then(({ error: insertErr }) => {
-          if (insertErr) {
-            console.error('[KnowledgeChat] Error persisting messages:', insertErr);
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let textBuffer = '';
+      let assistantContent = '';
+      const assistantMessageId = crypto.randomUUID();
+      let streamDone = false;
+
+      // Add empty assistant message
+      setMessages(prev => [...prev, { id: assistantMessageId, role: 'assistant', content: '', timestamp: new Date() }]);
+
+      while (!streamDone) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        textBuffer += decoder.decode(value, { stream: true });
+
+        let newlineIndex: number;
+        while ((newlineIndex = textBuffer.indexOf('\n')) !== -1) {
+          let line = textBuffer.slice(0, newlineIndex);
+          textBuffer = textBuffer.slice(newlineIndex + 1);
+          if (line.endsWith('\r')) line = line.slice(0, -1);
+          if (line.startsWith(':') || line.trim() === '') continue;
+          if (!line.startsWith('data: ')) continue;
+
+          const jsonStr = line.slice(6).trim();
+          if (jsonStr === '[DONE]') { streamDone = true; break; }
+
+          try {
+            const parsed = JSON.parse(jsonStr);
+            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
+            if (content) {
+              assistantContent += content;
+              setMessages(prev => prev.map((m, i) =>
+                i === prev.length - 1 && m.role === 'assistant'
+                  ? { ...m, content: assistantContent }
+                  : m
+              ));
+              scrollToBottom();
+            }
+          } catch {
+            textBuffer = line + '\n' + textBuffer;
+            break;
           }
-        });
+        }
+      }
+
+      // Persist messages
+      supabase.from('knowledge_chat_messages').insert([
+        { user_id: userId, session_id: sessionId, role: 'user', content: trimmedInput },
+        { user_id: userId, session_id: sessionId, role: 'assistant', content: assistantContent },
+      ]).then(({ error: insertErr }) => {
+        if (insertErr) console.error('[KnowledgeChat] Persist error:', insertErr);
+      });
 
     } catch (error: any) {
       console.error('Chat error:', error);
-      toast.error('Error processing message. Please try again.');
-
-      const errorMessage: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: 'Sorry, an error occurred while processing your request. Please try again.',
-        timestamp: new Date(),
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      toast.error(error.message || 'Error processing message.');
+      setMessages(prev => [...prev, {
+        id: crypto.randomUUID(), role: 'assistant',
+        content: 'Sorry, an error occurred. Please try again.', timestamp: new Date(),
+      }]);
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();
@@ -680,29 +574,21 @@ export function KnowledgeChat() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit();
-    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }
   };
 
-  const isAgentReady = !!conversationId;
+  const isAgentReady = true; // Always ready — no Copilot dependency
 
-  // Handle Microsoft sign-in from the gate screen
-  const handleMsSignIn = async () => {
-    const token = await msSignIn();
-    if (token) {
-      // Start conversation immediately with the fresh token
-      startCopilotConversation(token);
-    }
+  // ── File icon helper ──
+  const getFileIcon = (item: BrowseItem) => {
+    if (item.type === 'drive') return <HardDrive className="h-4 w-4 text-primary" />;
+    if (item.type === 'folder') return <Folder className="h-4 w-4 text-amber-500" />;
+    return <File className="h-4 w-4 text-muted-foreground" />;
   };
-
-  // Show Microsoft sign-in prompt inline (non-blocking) if not authenticated
-  const showMsSignInBanner = !isMsLoading && !isMsAuthenticated;
 
   return (
     <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/50 bg-background shadow-sm">
-      {/* Sidebar */}
+      {/* Session Sidebar */}
       <div className={`transition-all duration-300 ease-in-out overflow-hidden ${sidebarOpen ? 'w-72' : 'w-0'}`}>
         <div className="w-72 h-full bg-card/40 backdrop-blur-sm">
           <KnowledgeChatSidebar
@@ -722,22 +608,11 @@ export function KnowledgeChat() {
             <TooltipProvider delayDuration={300}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setSidebarOpen(!sidebarOpen)}
-                    className="h-9 w-9 flex-shrink-0"
-                  >
-                    {sidebarOpen ? (
-                      <PanelLeftClose className="h-5 w-5" />
-                    ) : (
-                      <PanelLeft className="h-5 w-5" />
-                    )}
+                  <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="h-9 w-9 flex-shrink-0">
+                    {sidebarOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeft className="h-5 w-5" />}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  <p>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</p>
-                </TooltipContent>
+                <TooltipContent side="bottom"><p>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</p></TooltipContent>
               </Tooltip>
             </TooltipProvider>
             <div className="min-w-0">
@@ -746,26 +621,94 @@ export function KnowledgeChat() {
                 <span className="truncate">Agente_KM</span>
               </h2>
               <p className="text-sm text-muted-foreground truncate">
-                {isStartingAgent ? 'Connecting to agent...' : isAgentReady ? 'Connected to Copilot Studio agent' : 'Disconnected'}
+                {isLoadingContext ? 'Loading documents...' : selectedFolderName ? `📂 ${selectedFolderName} (${folderFileCount} files)` : 'Select a SharePoint folder to start'}
               </p>
             </div>
           </div>
-          <div className="w-0" />
+          <Button variant="outline" size="sm" onClick={() => setShowBrowser(!showBrowser)} className="gap-1.5 flex-shrink-0">
+            <FolderOpen className="h-4 w-4" />
+            {showBrowser ? 'Hide Folders' : 'Browse Folders'}
+          </Button>
         </div>
 
-        {/* Optional MS Sign-in Banner */}
-        {showMsSignInBanner && (
-          <div className="mx-4 mt-2 p-3 rounded-lg bg-muted/50 border border-border/50 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <ShieldCheck className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-              <span className="text-xs text-muted-foreground truncate">
-                Sign in with Microsoft for enhanced SSO access
-              </span>
+        {/* SharePoint Folder Browser (collapsible) */}
+        {showBrowser && (
+          <div className="border-b border-border/50 bg-card/30 max-h-64 flex flex-col">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-1 px-4 py-2 border-b border-border/30 text-xs overflow-x-auto flex-shrink-0">
+              {breadcrumb.map((item, idx) => (
+                <div key={idx} className="flex items-center gap-1 flex-shrink-0">
+                  {idx > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+                  <button
+                    onClick={() => handleBreadcrumbNav(idx)}
+                    className={cn(
+                      "hover:underline truncate max-w-[120px]",
+                      idx === breadcrumb.length - 1 ? "text-foreground font-medium" : "text-muted-foreground"
+                    )}
+                  >
+                    {item.name}
+                  </button>
+                </div>
+              ))}
             </div>
-            <Button variant="outline" size="sm" onClick={handleMsSignIn} className="flex-shrink-0 gap-1 h-7 text-xs">
-              <LogIn className="h-3 w-3" />
-              Sign In
-            </Button>
+
+            {/* Items list */}
+            <div className="flex-1 overflow-y-auto px-2 py-1">
+              {isBrowsing ? (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : browseItems.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">No items found</p>
+              ) : (
+                <div className="space-y-0.5">
+                  {/* Show folders and drives first, then files */}
+                  {browseItems
+                    .sort((a, b) => {
+                      const order = { drive: 0, folder: 1, file: 2 };
+                      return (order[a.type] || 2) - (order[b.type] || 2);
+                    })
+                    .map((item) => (
+                      <button
+                        key={item.id}
+                        onClick={() => {
+                          if (item.type !== 'file') handleBrowseItem(item);
+                        }}
+                        className={cn(
+                          "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-left transition-colors",
+                          item.type !== 'file'
+                            ? "hover:bg-muted/60 cursor-pointer"
+                            : "opacity-60 cursor-default"
+                        )}
+                      >
+                        {getFileIcon(item)}
+                        <span className="truncate flex-1">{item.name}</span>
+                        {item.type !== 'file' && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />}
+                        {item.size && item.type === 'file' && (
+                          <span className="text-xs text-muted-foreground flex-shrink-0">
+                            {(item.size / 1024).toFixed(0)}KB
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            {/* Select folder button */}
+            {selectedDriveId && (
+              <div className="p-2 border-t border-border/30 flex-shrink-0">
+                <Button
+                  onClick={handleSelectFolder}
+                  disabled={isLoadingContext}
+                  className="w-full gap-2"
+                  size="sm"
+                >
+                  {isLoadingContext ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  {isLoadingContext ? 'Loading documents...' : 'Use this folder as context'}
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
@@ -773,291 +716,173 @@ export function KnowledgeChat() {
         <div className="flex-1 flex flex-col p-0 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-hidden">
             <ScrollArea ref={scrollRef} className="h-full p-4">
-            {isLoadingHistory || isStartingAgent ? (
-              <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
-                <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                  <Loader2 className="h-8 w-8 text-primary animate-spin" />
+              {isLoadingHistory ? (
+                <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
+                  <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                    <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                  </div>
+                  <div className="space-y-2 max-w-md">
+                    <h3 className="font-semibold text-foreground">Loading history...</h3>
+                    <p className="text-sm text-muted-foreground">Fetching your previous conversations</p>
+                  </div>
                 </div>
-                <div className="space-y-2 max-w-md">
-                  <h3 className="font-semibold text-foreground">
-                    {isStartingAgent ? 'Connecting to agent...' : 'Loading history...'}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {isStartingAgent ? 'Starting Copilot Studio session' : 'Fetching your previous conversations'}
-                  </p>
-                </div>
-              </div>
-            ) : messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
-                <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                  <Bot className="h-8 w-8 text-primary" />
-                </div>
-                <div className="space-y-2 max-w-md">
-                  <h3 className="font-semibold text-foreground">
-                    Hello! I'm Agente_KM
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Your Knowledge Management assistant. Ask me about documents, projects, or anything in the knowledge base.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 justify-center mt-4">
-                  {[
-                    'How many projects do we have?',
-                    'List documents from Natura',
-                    'What do they say about innovation?',
-                  ].map((suggestion) => (
-                    <Button
-                      key={suggestion}
-                      variant="outline"
-                      size="sm"
-                      className="text-xs"
-                      onClick={() => {
-                        setInput(suggestion);
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      {suggestion}
+              ) : messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12">
+                  <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                    <Bot className="h-8 w-8 text-primary" />
+                  </div>
+                  <div className="space-y-2 max-w-md">
+                    <h3 className="font-semibold text-foreground">Hello! I'm Agente_KM</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedFolderName
+                        ? `I have access to ${folderFileCount} files from "${selectedFolderName}". Ask me anything!`
+                        : 'Select a SharePoint folder above to load documents, then ask me anything about them.'}
+                    </p>
+                  </div>
+                  {!selectedFolderName && (
+                    <Button variant="outline" size="sm" onClick={() => setShowBrowser(true)} className="gap-2">
+                      <FolderOpen className="h-4 w-4" />
+                      Browse SharePoint Folders
                     </Button>
-                  ))}
+                  )}
+                  {selectedFolderName && (
+                    <div className="flex flex-wrap gap-2 justify-center mt-4">
+                      {['What documents are in this folder?', 'Summarize the key findings', 'What are the main topics covered?'].map((suggestion) => (
+                        <Button key={suggestion} variant="outline" size="sm" className="text-xs"
+                          onClick={() => { setInput(suggestion); inputRef.current?.focus(); }}>
+                          {suggestion}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ) : (
-              <div className="mx-auto w-full max-w-3xl space-y-6 pb-6">
-                {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={`flex items-start gap-3 ${
-                      message.role === 'user' ? 'justify-end' : 'justify-start'
-                    }`}
-                  >
-                    {message.role === 'assistant' && (
-                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 ring-1 ring-border/50 flex items-center justify-center">
-                        <Bot className="h-4 w-4 text-primary" />
-                      </div>
-                    )}
-                    
-                    <div className="flex flex-col gap-2 max-w-[85%]">
-                      <div
-                        className={
-                          message.role === 'user'
-                            ? 'rounded-2xl px-4 py-3 bg-primary text-primary-foreground shadow-sm overflow-hidden break-words'
-                            : 'rounded-2xl px-4 py-3 bg-card/80 border border-border/60 shadow-sm overflow-hidden break-words'
-                        }
-                      >
-                        {message.role === 'assistant' ? (
-                          <div className="prose prose-sm dark:prose-invert max-w-none space-y-3">
-                            <FormattedText text={message.content} />
-                            {/* Auth sign-in button if needed */}
-                            {message.requiresAuth && message.oauthSignInUrl && (
-                              <div className="flex flex-col gap-2 pt-2 border-t border-border">
-                                <Button
-                                  variant="default"
-                                  size="sm"
-                                  className="w-fit gap-2"
-                                  onClick={() => handleSignIn(message.oauthSignInUrl!)}
-                                >
-                                  <LogIn className="w-4 h-4" />
-                                  Sign In with Microsoft
-                                  <ExternalLink className="w-3 h-3" />
-                                </Button>
-                                <p className="text-xs text-muted-foreground">
-                                  After signing in, paste the validation code below to continue.
-                                </p>
-                              </div>
-                            )}
+              ) : (
+                <div className="mx-auto w-full max-w-3xl space-y-6 pb-6">
+                  {messages.map((message) => (
+                    <div key={message.id} className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      {message.role === 'assistant' && (
+                        <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 ring-1 ring-border/50 flex items-center justify-center">
+                          <Bot className="h-4 w-4 text-primary" />
+                        </div>
+                      )}
+                      <div className="flex flex-col gap-2 max-w-[85%]">
+                        <div className={message.role === 'user'
+                          ? 'rounded-2xl px-4 py-3 bg-primary text-primary-foreground shadow-sm overflow-hidden break-words'
+                          : 'rounded-2xl px-4 py-3 bg-card/80 border border-border/60 shadow-sm overflow-hidden break-words'}>
+                          {message.role === 'assistant' ? (
+                            <div className="prose prose-sm dark:prose-invert max-w-none space-y-3">
+                              <FormattedText text={message.content} />
+                            </div>
+                          ) : (
+                            <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                          )}
+                        </div>
+
+                        {/* Action buttons for assistant messages */}
+                        {message.role === 'assistant' && message.content && (
+                          <div className="flex items-center gap-0.5 -mt-1">
+                            <TooltipProvider delayDuration={300}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/70 cursor-default">
+                                    <Clock className="h-3 w-3" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{formatTimestamp(message.timestamp)}</p></TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
+                                    onClick={() => handleCopyMessage(message.id, message.content)}>
+                                    {message.isCopied ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{message.isCopied ? 'Copied!' : 'Copy'}</p></TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon"
+                                    className={`h-6 w-6 ${speakingMessageId === message.id ? 'text-primary animate-pulse' : 'text-muted-foreground/70 hover:text-foreground'}`}
+                                    onClick={() => handleSpeakMessage(message.id, message.content)}>
+                                    {speakingMessageId === message.id ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{speakingMessageId === message.id ? 'Stop audio' : 'Listen'}</p></TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
+                                    onClick={() => handleGeneratePdf(message.id, message.content)} disabled={message.isGeneratingPdf}>
+                                    {message.isGeneratingPdf ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{message.isGeneratingPdf ? 'Generating...' : 'Save as PDF'}</p></TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
+                                    onClick={() => handleExpandMessage(message.id, message.content)}
+                                    disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}>
+                                    {message.isExpanding ? <Loader2 className="h-3 w-3 animate-spin" /> : <Maximize2 className="h-3 w-3" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{message.isExpanding ? 'Expanding...' : 'Expand'}</p></TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
+                                    onClick={() => handleSummarizeMessage(message.id, message.content)}
+                                    disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}>
+                                    {message.isSummarizing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Minimize2 className="h-3 w-3" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{message.isSummarizing ? 'Summarizing...' : 'Summarize'}</p></TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
+                                    onClick={() => handleRegenerateMessage(message.id)}
+                                    disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}>
+                                    {message.isRegenerating ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom"><p>{message.isRegenerating ? 'Regenerating...' : 'Regenerate'}</p></TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           </div>
-                        ) : (
-                          <p className="text-sm whitespace-pre-wrap">{message.content}</p>
                         )}
                       </div>
-                      
-                      {/* Action buttons for assistant messages */}
-                      {message.role === 'assistant' && (
-                        <div className="flex items-center gap-0.5 -mt-1">
-                          <TooltipProvider delayDuration={300}>
-                            {/* Timestamp */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground/70 cursor-default"
-                                >
-                                  <Clock className="h-3 w-3" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{formatTimestamp(message.timestamp)}</p>
-                              </TooltipContent>
-                            </Tooltip>
 
-                            {/* Copy button */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
-                                  onClick={() => handleCopyMessage(message.id, message.content)}
-                                >
-                                  {message.isCopied ? (
-                                    <Check className="h-3 w-3 text-primary" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{message.isCopied ? 'Copied!' : 'Copy'}</p>
-                              </TooltipContent>
-                            </Tooltip>
-
-                            {/* Listen button */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className={`h-6 w-6 ${
-                                    speakingMessageId === message.id 
-                                      ? 'text-primary animate-pulse' 
-                                      : 'text-muted-foreground/70 hover:text-foreground'
-                                  }`}
-                                  onClick={() => handleSpeakMessage(message.id, message.content)}
-                                >
-                                  {speakingMessageId === message.id ? (
-                                    <VolumeX className="h-3 w-3" />
-                                  ) : (
-                                    <Volume2 className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{speakingMessageId === message.id ? 'Stop audio' : 'Listen'}</p>
-                              </TooltipContent>
-                            </Tooltip>
-
-                            {/* PDF button */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
-                                  onClick={() => handleGeneratePdf(message.id, message.content)}
-                                  disabled={message.isGeneratingPdf}
-                                >
-                                  {message.isGeneratingPdf ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <FileText className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{message.isGeneratingPdf ? 'Generating...' : 'Save as PDF'}</p>
-                              </TooltipContent>
-                            </Tooltip>
-
-                            {/* Expand button */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
-                                  onClick={() => handleExpandMessage(message.id, message.content)}
-                                  disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
-                                >
-                                  {message.isExpanding ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <Maximize2 className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{message.isExpanding ? 'Expanding...' : 'Expand'}</p>
-                              </TooltipContent>
-                            </Tooltip>
-
-                            {/* Summarize button */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
-                                  onClick={() => handleSummarizeMessage(message.id, message.content)}
-                                  disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
-                                >
-                                  {message.isSummarizing ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <Minimize2 className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{message.isSummarizing ? 'Summarizing...' : 'Summarize'}</p>
-                              </TooltipContent>
-                            </Tooltip>
-
-                            {/* Regenerate button */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground/70 hover:text-foreground"
-                                  onClick={() => handleRegenerateMessage(message.id)}
-                                  disabled={message.isExpanding || message.isSummarizing || message.isRegenerating}
-                                >
-                                  {message.isRegenerating ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom">
-                                <p>{message.isRegenerating ? 'Regenerating...' : 'Regenerate'}</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
+                      {message.role === 'user' && (
+                        <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center">
+                          <User className="h-4 w-4 text-primary-foreground" />
                         </div>
                       )}
                     </div>
+                  ))}
 
-                    {message.role === 'user' && (
-                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center">
-                        <User className="h-4 w-4 text-primary-foreground" />
+                  {isLoading && (
+                    <div className="flex gap-3 justify-start">
+                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Bot className="h-4 w-4 text-primary" />
                       </div>
-                    )}
-                  </div>
-                ))}
-
-                {/* Loading indicator */}
-                {isLoading && (
-                  <div className="flex gap-3 justify-start">
-                    <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Bot className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="bg-muted rounded-2xl px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                        <span className="text-sm text-muted-foreground">
-                          Processing...
-                        </span>
+                      <div className="bg-muted rounded-2xl px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                          <span className="text-sm text-muted-foreground">Processing...</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-                
-                {/* Scroll anchor */}
-                <div ref={messagesEndRef} />
-              </div>
-            )}
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+              )}
             </ScrollArea>
           </div>
 
@@ -1070,41 +895,20 @@ export function KnowledgeChat() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder={
-                    !isAgentReady
-                      ? 'Connecting to agent...'
-                      : waitingForCode
-                      ? 'Paste the validation code here...'
-                      : 'Type your question...'
-                  }
+                  placeholder={isLoadingContext ? 'Loading documents...' : 'Type your question...'}
                   className="min-h-[52px] max-h-32 resize-none pr-12 bg-background/80"
-                  disabled={isLoading || isTranscribing || !isAgentReady}
+                  disabled={isLoading || isTranscribing || isLoadingContext}
                 />
                 <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={`absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 ${
-                    isRecording ? 'text-destructive animate-pulse' : 'text-muted-foreground'
-                  }`}
+                  type="button" variant="ghost" size="icon"
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 ${isRecording ? 'text-destructive animate-pulse' : 'text-muted-foreground'}`}
                   onClick={handleToggleRecording}
-                  disabled={isLoading || isTranscribing || !isAgentReady}
+                  disabled={isLoading || isTranscribing || isLoadingContext}
                 >
-                  {isTranscribing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : isRecording ? (
-                    <MicOff className="h-4 w-4" />
-                  ) : (
-                    <Mic className="h-4 w-4" />
-                  )}
+                  {isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                 </Button>
               </div>
-              <Button
-                type="submit"
-                size="icon"
-                className="h-[52px] w-[52px] shadow-sm"
-                disabled={!input.trim() || isLoading || !isAgentReady}
-              >
+              <Button type="submit" size="icon" className="h-[52px] w-[52px] shadow-sm" disabled={!input.trim() || isLoading || isLoadingContext}>
                 <Send className="h-5 w-5" />
               </Button>
             </form>
