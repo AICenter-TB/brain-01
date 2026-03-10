@@ -2552,6 +2552,33 @@ export type Database = {
         }
         Relationships: []
       }
+      user_permission_overrides: {
+        Row: {
+          enabled: boolean
+          id: string
+          permission_group: string
+          updated_at: string | null
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          enabled?: boolean
+          id?: string
+          permission_group: string
+          updated_at?: string | null
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          id?: string
+          permission_group?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -2612,6 +2639,13 @@ export type Database = {
       get_current_user_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
+      }
+      get_user_permission_overrides: {
+        Args: { _user_id: string }
+        Returns: {
+          enabled: boolean
+          permission_group: string
+        }[]
       }
       get_user_permissions: {
         Args: { _user_id: string }

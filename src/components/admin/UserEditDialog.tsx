@@ -20,14 +20,20 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Upload, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserRoleSelect from '@/components/admin/UserRoleSelect';
-import { UserRole } from '@/lib/types/permissions';
+import { UserRole, PERMISSION_GROUPS } from '@/lib/types/permissions';
 import { entityApi } from '@/lib/secureClient';
+import { 
+  useUserPermissionOverrides, 
+  useTogglePermissionOverride,
+  getEffectiveGroups 
+} from '@/hooks/usePermissionOverrides';
 
 interface User {
   id: string;
@@ -57,15 +63,16 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Sync state when dialog opens or user changes
+  const { data: overrides = {} } = useUserPermissionOverrides(open ? user.id : null);
+  const toggleMutation = useTogglePermissionOverride();
+  const effective = getEffectiveGroups(userRole, overrides);
+
   useEffect(() => {
     if (open && user) {
       setDisplayName(user.display_name || '');
       setUserRole(user.user_role || 'especialista');
       setPreviewUrl(user.foto_perfil || null);
       setSelectedFile(null);
-      
-      // Force refetch to ensure we have latest data
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     }
   }, [open, user, queryClient]);
@@ -73,39 +80,24 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     if (!file.type.startsWith('image/')) {
-      toast({
-        title: "Erro",
-        description: "Por favor, selecione apenas arquivos de imagem.",
-        variant: "destructive"
-      });
+      toast({ title: "Erro", description: "Por favor, selecione apenas arquivos de imagem.", variant: "destructive" });
       return;
     }
-
     if (file.size > 5 * 1024 * 1024) {
-      toast({
-        title: "Erro",
-        description: "A imagem deve ter no máximo 5MB.",
-        variant: "destructive"
-      });
+      toast({ title: "Erro", description: "A imagem deve ter no máximo 5MB.", variant: "destructive" });
       return;
     }
-
     setSelectedFile(file);
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreviewUrl(reader.result as string);
-    };
+    reader.onloadend = () => setPreviewUrl(reader.result as string);
     reader.readAsDataURL(file);
   };
 
   const { data: projects } = useQuery({
     queryKey: ['projects-for-assignment'],
     queryFn: async () => {
-      const { data, error } = await entityApi.call<{ data: any[] } | any[]>('projects-api', 'listar_admin', {
-        limit: 500,
-      });
+      const { data, error } = await entityApi.call<{ data: any[] } | any[]>('projects-api', 'listar_admin', { limit: 500 });
       if (error) throw error;
       const rows = Array.isArray(data) ? data : (data as any)?.data;
       return (rows || []) as Array<{ id: string; nome: string }>;
@@ -114,133 +106,70 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
 
   const updateUserMutation = useMutation({
     mutationFn: async ({ userId, displayName, userRole, photoFile }: { 
-      userId: string; 
-      displayName: string; 
-      userRole: UserRole;
-      photoFile: File | null;
+      userId: string; displayName: string; userRole: UserRole; photoFile: File | null;
     }) => {
       let photoUrl: string | null = previewUrl;
-
-      // Upload new photo if selected
       if (photoFile) {
         setIsUploadingImage(true);
-        
-        // Delete old photo if exists
         if (user.foto_perfil && user.foto_perfil.includes('profile-pictures')) {
           const oldPath = user.foto_perfil.split('/profile-pictures/')[1];
-          if (oldPath) {
-            await supabase.storage
-              .from('profile-pictures')
-              .remove([oldPath]);
-          }
+          if (oldPath) await supabase.storage.from('profile-pictures').remove([oldPath]);
         }
-
         const fileExt = photoFile.name.split('.').pop();
-        const fileName = `${userId}.${fileExt}`;
-        const filePath = `${userId}/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('profile-pictures')
-          .upload(filePath, photoFile, {
-            upsert: true
-          });
-
+        const filePath = `${userId}/${userId}.${fileExt}`;
+        const { error: uploadError } = await supabase.storage.from('profile-pictures').upload(filePath, photoFile, { upsert: true });
         if (uploadError) throw uploadError;
-
-        const { data: urlData } = supabase.storage
-          .from('profile-pictures')
-          .getPublicUrl(filePath);
-
+        const { data: urlData } = supabase.storage.from('profile-pictures').getPublicUrl(filePath);
         photoUrl = urlData.publicUrl;
         setIsUploadingImage(false);
       }
-
-      // Update profile via secure API
       const { error } = await entityApi.call('profiles-api', 'atualizar', {
-        id: userId,
-        displayName,
-        userRole,
-        fotoPerfil: photoUrl,
+        id: userId, displayName, userRole, fotoPerfil: photoUrl,
       });
-
       if (error) throw new Error(error.message || 'Failed to update profile');
     },
     onSuccess: () => {
-      toast({
-        title: "Usuário atualizado com sucesso",
-        description: "O usuário precisará fazer logout e login novamente para as permissões entrarem em vigor."
-      });
+      toast({ title: "Usuário atualizado com sucesso", description: "As permissões foram atualizadas." });
       setSelectedFile(null);
       onSuccess();
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to update user",
-        variant: "destructive"
-      });
+      toast({ title: "Error", description: error.message || "Failed to update user", variant: "destructive" });
       setIsUploadingImage(false);
     }
   });
 
   const assignProjectRoleMutation = useMutation({
     mutationFn: async ({ userId, projectId, role }: { userId: string; projectId: string; role: string }) => {
-      const { error } = await supabase
-        .from('project_roles')
-        .insert({ 
-          user_id: userId, 
-          project_id: projectId, 
-          role: role as any 
-        });
-
+      const { error } = await supabase.from('project_roles').insert({ user_id: userId, project_id: projectId, role: role as any });
       if (error) throw error;
     },
     onSuccess: () => {
-      toast({
-        title: "Success",
-        description: "Project role assigned successfully"
-      });
+      toast({ title: "Success", description: "Project role assigned successfully" });
       setSelectedProjectId('');
       setSelectedRole('');
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to assign project role",
-        variant: "destructive"
-      });
+      toast({ title: "Error", description: "Failed to assign project role", variant: "destructive" });
     }
   });
 
   const handleSaveUser = () => {
-    updateUserMutation.mutate({ 
-      userId: user.id, 
-      displayName,
-      userRole,
-      photoFile: selectedFile
-    });
+    updateUserMutation.mutate({ userId: user.id, displayName, userRole, photoFile: selectedFile });
   };
 
   const handleAssignRole = () => {
     if (selectedProjectId && selectedRole) {
-      assignProjectRoleMutation.mutate({
-        userId: user.id,
-        projectId: selectedProjectId,
-        role: selectedRole
-      });
+      assignProjectRoleMutation.mutate({ userId: user.id, projectId: selectedProjectId, role: selectedRole });
     }
   };
 
   const handleRemovePhoto = async () => {
     if (user.foto_perfil && user.foto_perfil.includes('profile-pictures')) {
       const path = user.foto_perfil.split('/profile-pictures/')[1];
-      if (path) {
-        await supabase.storage
-          .from('profile-pictures')
-          .remove([path]);
-      }
+      if (path) await supabase.storage.from('profile-pictures').remove([path]);
     }
     setPreviewUrl(null);
     setSelectedFile(null);
@@ -248,33 +177,18 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
 
   const resetPasswordMutation = useMutation({
     mutationFn: async (email: string) => {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth`
-      });
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth` });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast({
-        title: "Email enviado",
-        description: "Um link de redefinição de senha foi enviado para o email do usuário."
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Erro",
-        description: error.message || "Falha ao enviar email de redefinição",
-        variant: "destructive"
-      });
-    }
+    onSuccess: () => toast({ title: "Email enviado", description: "Link de redefinição enviado." }),
+    onError: (error: any) => toast({ title: "Erro", description: error.message || "Falha ao enviar email", variant: "destructive" })
   });
 
-  const handleResetPassword = () => {
-    setShowResetPasswordDialog(true);
-  };
-
-  const confirmResetPassword = () => {
-    resetPasswordMutation.mutate(user.email);
-    setShowResetPasswordDialog(false);
+  const handleToggleGroup = (groupKey: string, currentValue: boolean) => {
+    toggleMutation.mutate(
+      { userId: user.id, permissionGroup: groupKey, enabled: !currentValue },
+      { onError: (error: any) => toast({ title: "Erro", description: error.message, variant: "destructive" }) }
+    );
   };
 
   const projectRoles = ['owner', 'manager', 'member', 'viewer', 'guest'];
@@ -290,12 +204,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           {/* Profile Photo */}
           <div className="flex flex-col items-center gap-4 pb-4 border-b border-border">
             <Avatar className="h-24 w-24 border-2 border-border">
-              {previewUrl ? (
-                <AvatarImage 
-                  src={previewUrl} 
-                  alt={displayName || 'User'}
-                />
-              ) : null}
+              {previewUrl ? <AvatarImage src={previewUrl} alt={displayName || 'User'} /> : null}
               <AvatarFallback className="bg-muted">
                 <UserIcon className="h-12 w-12 text-muted-foreground" />
               </AvatarFallback>
@@ -307,27 +216,13 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                   {isUploadingImage ? 'Carregando...' : 'Enviar Foto'}
                 </div>
               </Label>
-              <Input
-                id="photo-upload"
-                type="file"
-                accept="image/*"
-                onChange={handleImageSelect}
-                className="hidden"
-                disabled={isUploadingImage || updateUserMutation.isPending}
-              />
+              <Input id="photo-upload" type="file" accept="image/*" onChange={handleImageSelect} className="hidden" disabled={isUploadingImage || updateUserMutation.isPending} />
               {previewUrl && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRemovePhoto}
-                  disabled={isUploadingImage || updateUserMutation.isPending}
-                >
+                <Button variant="outline" size="sm" onClick={handleRemovePhoto} disabled={isUploadingImage || updateUserMutation.isPending}>
                   Remover Foto
                 </Button>
               )}
-              <p className="text-xs text-muted-foreground">
-                Máximo 5MB - JPG, PNG, GIF, WebP
-              </p>
+              <p className="text-xs text-muted-foreground">Máximo 5MB - JPG, PNG, GIF, WebP</p>
             </div>
           </div>
 
@@ -335,42 +230,53 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="displayName">Nome de Exibição</Label>
-              <Input
-                id="displayName"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Digite o nome"
-                disabled={updateUserMutation.isPending}
-              />
+              <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Digite o nome" disabled={updateUserMutation.isPending} />
             </div>
             <div className="sm:col-span-2">
               <Label>Email</Label>
               <Input value={user.email} disabled />
             </div>
             <div className="sm:col-span-2">
-              <UserRoleSelect 
-                value={userRole}
-                onValueChange={setUserRole}
-                disabled={updateUserMutation.isPending}
-              />
+              <UserRoleSelect value={userRole} onValueChange={setUserRole} disabled={updateUserMutation.isPending} />
             </div>
-            <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2">
-              <Button 
-                onClick={handleSaveUser} 
-                disabled={updateUserMutation.isPending || isUploadingImage} 
-                className="flex-1"
-              >
-                {updateUserMutation.isPending || isUploadingImage ? 'Salvando...' : 'Salvar Alterações'}
-              </Button>
-              <Button 
-                onClick={handleResetPassword}
-                disabled={resetPasswordMutation.isPending}
-                variant="outline"
-                className="flex-1"
-              >
-                {resetPasswordMutation.isPending ? 'Enviando...' : 'Resetar Senha'}
-              </Button>
-            </div>
+          </div>
+
+          {/* Permission Groups Toggles */}
+          <Card className="border-border bg-card">
+            <CardHeader>
+              <CardTitle className="text-card-foreground text-base">Permission Levels</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {PERMISSION_GROUPS.map((group) => {
+                  const isOn = effective[group.key] ?? false;
+                  return (
+                    <div key={group.key} className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30">
+                      <div>
+                        <span className="text-sm font-medium">{group.label}</span>
+                        <p className="text-xs text-muted-foreground">{group.description}</p>
+                      </div>
+                      <Switch
+                        checked={isOn}
+                        onCheckedChange={() => handleToggleGroup(group.key, isOn)}
+                        disabled={toggleMutation.isPending}
+                        className="data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-destructive/60"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Save & Reset */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending || isUploadingImage} className="flex-1">
+              {updateUserMutation.isPending || isUploadingImage ? 'Salvando...' : 'Salvar Alterações'}
+            </Button>
+            <Button onClick={() => setShowResetPasswordDialog(true)} disabled={resetPasswordMutation.isPending} variant="outline" className="flex-1">
+              {resetPasswordMutation.isPending ? 'Enviando...' : 'Resetar Senha'}
+            </Button>
           </div>
 
           {/* Project Permissions */}
@@ -379,47 +285,32 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <CardTitle className="text-card-foreground">Permissões de Projeto</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Current Project Roles */}
               <div>
                 <Label>Roles de Projeto Atuais</Label>
                 <div className="space-y-2 mt-2">
                   <p className="text-muted-foreground text-sm">Gerenciamento de roles de projeto estará disponível em breve</p>
                 </div>
               </div>
-
-              {/* Assign New Role */}
               <div className="space-y-2">
                 <Label>Atribuir Nova Role de Projeto</Label>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                    <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="Selecionar projeto" />
-                    </SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Selecionar projeto" /></SelectTrigger>
                     <SelectContent className="bg-popover">
                       {projects?.map((project) => (
-                        <SelectItem key={project.id} value={project.id}>
-                          {project.nome}
-                        </SelectItem>
+                        <SelectItem key={project.id} value={project.id}>{project.nome}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <Select value={selectedRole} onValueChange={setSelectedRole}>
-                    <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="Selecionar role" />
-                    </SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Selecionar role" /></SelectTrigger>
                     <SelectContent className="bg-popover">
                       {projectRoles.map((role) => (
-                        <SelectItem key={role} value={role}>
-                          {role}
-                        </SelectItem>
+                        <SelectItem key={role} value={role}>{role}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button 
-                    onClick={handleAssignRole}
-                    disabled={!selectedProjectId || !selectedRole || assignProjectRoleMutation.isPending}
-                    className="sm:w-auto w-full"
-                  >
+                  <Button onClick={handleAssignRole} disabled={!selectedProjectId || !selectedRole || assignProjectRoleMutation.isPending} className="sm:w-auto w-full">
                     {assignProjectRoleMutation.isPending ? 'Atribuindo...' : 'Atribuir'}
                   </Button>
                 </div>
@@ -433,13 +324,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar Reset de Senha</AlertDialogTitle>
-            <AlertDialogDescription>
-              Enviar email de redefinição de senha para {user.email}?
-            </AlertDialogDescription>
+            <AlertDialogDescription>Enviar email de redefinição de senha para {user.email}?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmResetPassword}>Enviar</AlertDialogAction>
+            <AlertDialogAction onClick={() => { resetPasswordMutation.mutate(user.email); setShowResetPasswordDialog(false); }}>Enviar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

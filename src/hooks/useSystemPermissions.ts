@@ -2,7 +2,7 @@
  * useSystemPermissions - Hook para permissões do sistema com arquitetura Keyless
  * 
  * Utiliza useSecureAuth para obter dados do usuário e verificar permissões.
- * Mantém compatibilidade com o sistema RBAC existente.
+ * Integra overrides da tabela user_permission_overrides.
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -12,7 +12,9 @@ import {
   UserRole, 
   SystemPermission, 
   roleHasPermission,
-  ROLE_PERMISSIONS_MATRIX 
+  ROLE_PERMISSIONS_MATRIX,
+  PERMISSION_GROUPS,
+  getDefaultGroupsForRole
 } from '@/lib/types/permissions';
 
 interface UseSystemPermissionsReturn {
@@ -20,7 +22,6 @@ interface UseSystemPermissionsReturn {
   permissions: SystemPermission[];
   loading: boolean;
   hasPermission: (permission: SystemPermission) => boolean;
-  // Convenience helpers
   canCreateProject: boolean;
   canEditProject: boolean;
   canExecuteStages: boolean;
@@ -36,63 +37,88 @@ interface UseSystemPermissionsReturn {
 }
 
 export function useSystemPermissions(): UseSystemPermissionsReturn {
-  // Usar useSecureAuth (arquitetura keyless)
   const { userId, isAuthenticated, loading: authLoading, userProfile } = useSecureAuth();
 
-  // User role vem diretamente do SecureAuth (arquitetura keyless)
-  // Não fazemos chamadas diretas ao Supabase para evitar erros de RLS
   const profileData = userProfile?.userRole as UserRole | null;
   const profileLoading = false;
 
-  // Fetch permissions from database (using the function)
+  // Fetch DB permissions from role_permissions
   const { data: permissionsData, isLoading: permissionsLoading } = useQuery({
     queryKey: ['user-permissions', userId],
     queryFn: async () => {
       if (!userId) return [];
-      
       const { data, error } = await supabase
         .rpc('get_user_permissions', { _user_id: userId });
 
       if (error) {
         console.error('Error fetching permissions:', error);
-        // Fallback to local matrix if DB call fails
         const role = profileData || (userProfile?.userRole as UserRole);
-        if (role) {
-          return [...ROLE_PERMISSIONS_MATRIX[role]] as SystemPermission[];
-        }
+        if (role) return [...ROLE_PERMISSIONS_MATRIX[role]] as SystemPermission[];
         return [];
       }
-      
       return (data?.map((p: { permission_name: string }) => p.permission_name) ?? []) as SystemPermission[];
     },
     enabled: !!userId && isAuthenticated && !authLoading,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Fetch permission group overrides
+  const { data: overridesData } = useQuery({
+    queryKey: ['user-permission-overrides-self', userId],
+    queryFn: async () => {
+      if (!userId) return {};
+      const { data, error } = await supabase
+        .rpc('get_user_permission_overrides', { _user_id: userId });
+
+      if (error) {
+        console.error('Error fetching permission overrides:', error);
+        return {};
+      }
+      const map: Record<string, boolean> = {};
+      (data || []).forEach((row: { permission_group: string; enabled: boolean }) => {
+        map[row.permission_group] = row.enabled;
+      });
+      return map;
+    },
+    enabled: !!userId && isAuthenticated && !authLoading,
+    staleTime: 5 * 60 * 1000,
   });
 
   const loading = authLoading || profileLoading || permissionsLoading;
   const userRole = profileData ?? (userProfile?.userRole as UserRole | null) ?? null;
-  const permissions = permissionsData ?? [];
+  const basePermissions = permissionsData ?? [];
+
+  // Build effective permission set from overrides
+  const effectivePermissions = new Set<SystemPermission>(basePermissions);
+
+  if (userRole && overridesData) {
+    const defaults = getDefaultGroupsForRole(userRole);
+    // Merge overrides with defaults
+    const effective = { ...defaults, ...overridesData };
+
+    for (const group of PERMISSION_GROUPS) {
+      const isEnabled = effective[group.key] ?? false;
+      for (const perm of group.mappedPermissions) {
+        if (isEnabled) {
+          effectivePermissions.add(perm);
+        }
+      }
+    }
+  }
+
+  const finalPermissions = Array.from(effectivePermissions);
 
   const hasPermission = (permission: SystemPermission): boolean => {
-    // First check DB permissions
-    if (permissions.includes(permission)) {
-      return true;
-    }
-    
-    // Fallback to local matrix if we have the role
-    if (userRole) {
-      return roleHasPermission(userRole, permission);
-    }
-    
+    if (effectivePermissions.has(permission)) return true;
+    if (userRole) return roleHasPermission(userRole, permission);
     return false;
   };
 
   return {
     userRole,
-    permissions,
+    permissions: finalPermissions,
     loading,
     hasPermission,
-    // Convenience helpers
     canCreateProject: hasPermission('CRIA_PROJETO'),
     canEditProject: hasPermission('EDITA_PROJETO'),
     canExecuteStages: hasPermission('EXECUTA_ETAPAS'),
