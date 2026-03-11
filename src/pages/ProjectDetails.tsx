@@ -40,6 +40,16 @@ import { TasksPlusOverview } from "@/components/project-details/TasksPlusOvervie
 import { AddDeliverableDialog } from "@/components/project-details/AddDeliverableDialog";
 import { AddTaskDialog } from "@/components/project-details/AddTaskDialog";
 import { AssignMembersDialog } from "@/components/project-details/AssignMembersDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
