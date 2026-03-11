@@ -202,6 +202,8 @@ Based on your role, expertise, and the context provided, create an optimized sea
       // Step 3: Search with Perplexity
       console.log('Step 3: Searching with Perplexity...');
       
+      const webResearchPrompt = ep.web_research || 'You are a research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.';
+      
       const perplexityResponse = await fetch('https://api.perplexity.ai/chat/completions', {
         method: 'POST',
         headers: {
@@ -213,7 +215,7 @@ Based on your role, expertise, and the context provided, create an optimized sea
           messages: [
             {
               role: 'system',
-              content: 'You are a research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.'
+              content: webResearchPrompt
             },
             {
               role: 'user',
