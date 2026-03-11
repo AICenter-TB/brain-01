@@ -244,7 +244,38 @@ export default function ProjectDetails() {
     }
   }, [id, uploadDeliverableId, refetch]);
 
-  useEffect(() => {
+  // ─── Delete deliverable ───
+  const handleDeleteDeliverable = useCallback(async () => {
+    if (!deleteDeliverableTarget || !id) return;
+    setDeletingDeliverable(true);
+    try {
+      // First delete tasks belonging to this deliverable
+      const { error: tasksError } = await secureClient
+        .from('project_tasks')
+        .eq('deliverable_id', deleteDeliverableTarget.id)
+        .delete();
+
+      if (tasksError) throw tasksError;
+
+      // Then delete the deliverable itself
+      const { error: delError } = await secureClient
+        .from('project_deliverables')
+        .eq('id', deleteDeliverableTarget.id)
+        .delete();
+
+      if (delError) throw delError;
+
+      toast.success(`Deliverable "${deleteDeliverableTarget.name}" deleted successfully`);
+      refetch();
+    } catch (err: any) {
+      console.error('Error deleting deliverable:', err);
+      toast.error(err.message || 'Failed to delete deliverable');
+    } finally {
+      setDeletingDeliverable(false);
+      setDeleteDeliverableTarget(null);
+    }
+  }, [deleteDeliverableTarget, id, refetch]);
+
     if (project && !project.pm_po_id) setShowPMPOModal(true);
   }, [project]);
 
