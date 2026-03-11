@@ -21,7 +21,7 @@ function getColor(i: number, c?: string | null) {
 }
 
 // ─── Task/Agent Card inside Stage ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers, canExecuteTasks = true }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers, canExecuteTasks = true, onUploadTaskDocument, taskFiles = [] }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
@@ -33,6 +33,8 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   onTaskClick?: (task: ProjectTask) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
   canExecuteTasks?: boolean;
+  onUploadTaskDocument?: (taskId: string) => void;
+  taskFiles?: any[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const taskAssigneeIds = task.assignee_ids && task.assignee_ids.length > 0
@@ -137,6 +139,12 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
               <FileText className="h-3 w-3" /> {relatedDocs.length} doc{relatedDocs.length > 1 ? 's' : ''}
             </Button>
           )}
+          {onUploadTaskDocument && (
+            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+              onClick={() => onUploadTaskDocument(task.id)} title="Upload document">
+              <Upload className="h-3 w-3" />
+            </Button>
+          )}
 
           <button onClick={() => setExpanded(!expanded)}
             className="p-1 rounded hover:bg-muted">
@@ -185,6 +193,44 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
           )) : (
             <p className="text-xs text-muted-foreground text-center py-2">No documents generated yet. Run the task to generate.</p>
           )}
+
+          {/* Uploaded task files */}
+          {taskFiles.length > 0 && (
+            <div className="pt-2 border-t border-border mt-2">
+              <p className="text-[10px] font-semibold text-muted-foreground mb-1 flex items-center gap-1">
+                <Upload className="h-3 w-3" /> Uploaded Files ({taskFiles.length})
+              </p>
+              {taskFiles.map((file: any) => (
+                <div key={file.id} className="flex items-center justify-between text-xs p-2 rounded bg-background border border-border">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                    <span className="truncate">{file.file_name}</span>
+                    <span className="text-muted-foreground flex-shrink-0">
+                      {file.file_size ? `${(file.file_size / 1024).toFixed(1)} KB` : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-muted-foreground">{new Date(file.created_at).toLocaleDateString()}</span>
+                    {file.file_url && (
+                      <a href={file.file_url} target="_blank" rel="noopener noreferrer"
+                        className="h-6 w-6 p-0 inline-flex items-center justify-center rounded hover:bg-muted transition-colors"
+                        title="Download file">
+                        <Download className="h-3 w-3 text-muted-foreground" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Upload button inside expanded */}
+          {onUploadTaskDocument && (
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5 mt-1"
+              onClick={() => onUploadTaskDocument(task.id)}>
+              <Upload className="h-3 w-3" /> Upload Document
+            </Button>
+          )}
         </div>
       )}
     </div>
@@ -210,13 +256,14 @@ export interface StageCardProps {
   onAddTask?: (deliverableId: string, deliverableName: string) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
   onUploadDocument?: (deliverableId: string) => void;
+  onUploadTaskDocument?: (taskId: string) => void;
   onDeleteDeliverable?: (deliverableId: string, deliverableName: string) => void;
   projectFiles?: any[];
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, onDeleteDeliverable, projectFiles = []
+  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, onUploadTaskDocument, onDeleteDeliverable, projectFiles = []
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -381,7 +428,9 @@ export function StageCard({
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
                   isUpdating={updatingTaskId === task.id}
                   onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
+                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks}
+                  onUploadTaskDocument={onUploadTaskDocument}
+                  taskFiles={projectFiles.filter((f: any) => f.task_id === task.id)} />
               ))}
             </div>
           ) : (

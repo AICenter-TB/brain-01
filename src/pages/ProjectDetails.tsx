@@ -84,9 +84,11 @@ export default function ProjectDetails() {
     currentAssigneeIds: string[];
   } | null>(null);
   const [uploadDeliverableId, setUploadDeliverableId] = useState<string | null>(null);
+  const [uploadTaskId, setUploadTaskId] = useState<string | null>(null);
   const [deleteDeliverableTarget, setDeleteDeliverableTarget] = useState<{ id: string; name: string } | null>(null);
   const [deletingDeliverable, setDeletingDeliverable] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const taskFileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
@@ -243,6 +245,46 @@ export default function ProjectDetails() {
       setUploadDeliverableId(null);
     }
   }, [id, uploadDeliverableId, refetch]);
+
+  // ─── Upload document for a specific task ───
+  const handleUploadTaskDocument = useCallback((taskId: string) => {
+    setUploadTaskId(taskId);
+    taskFileInputRef.current?.click();
+  }, []);
+
+  const handleTaskFileSelected = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !id) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('File too large. Maximum: 10MB');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const base64 = btoa(
+        new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
+      );
+      const { error } = await entityApi.projectFiles.upload({
+        project_id: id,
+        file_name: file.name,
+        file_data: base64,
+        file_type: file.type || 'application/octet-stream',
+        file_size: file.size,
+        description: null,
+        task_id: uploadTaskId,
+      });
+      if (error) throw error;
+      toast.success('📄 Document uploaded to task successfully!', { duration: 5000 });
+      refetch();
+      refetchFiles();
+    } catch (err: any) {
+      toast.error(err.message || 'Error uploading file');
+    } finally {
+      e.target.value = '';
+      setUploadTaskId(null);
+    }
+  }, [id, uploadTaskId, refetch]);
 
   // ─── Delete deliverable ───
   const handleDeleteDeliverable = useCallback(async () => {
@@ -484,8 +526,9 @@ export default function ProjectDetails() {
                             onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
                             onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })}
                             onUploadDocument={handleUploadDocument}
+                            onUploadTaskDocument={handleUploadTaskDocument}
                             onDeleteDeliverable={canEditProject ? (delId, delName) => setDeleteDeliverableTarget({ id: delId, name: delName }) : undefined}
-                            projectFiles={projectFiles.filter((f: any) => f.deliverable_id === d.id)} />
+                            projectFiles={projectFiles.filter((f: any) => f.deliverable_id === d.id || (f.task_id && d.project_tasks?.some((pt: any) => pt.id === f.task_id)))} />
                         ))}
                       </div>
                     ) : (
@@ -708,8 +751,13 @@ export default function ProjectDetails() {
         className="hidden"
         onChange={handleFileSelected}
       />
+      <input
+        type="file"
+        ref={taskFileInputRef}
+        className="hidden"
+        onChange={handleTaskFileSelected}
+      />
 
-      {/* Delete Deliverable Confirmation */}
       <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
