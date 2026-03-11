@@ -130,7 +130,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'view_all_projects',
     label: 'View All Projects',
-    description: 'Visualizar projetos de outros usuários e dashboard PM/PO',
+    description: 'View other users projects and PM/PO dashboard',
     mappedPermissions: ['ACESSA_OUTROS_PROJETOS', 'ACESSA_PM_PO_DASHBOARD'],
   },
   {
