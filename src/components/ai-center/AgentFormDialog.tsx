@@ -71,6 +71,12 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
     status: 'available',
     agent_type: 'internal',
   });
+  const [externalPrompts, setExternalPrompts] = useState<ExternalPrompts>({
+    context_synthesis: '',
+    query_optimization: '',
+    web_research: '',
+    final_formatting: '',
+  });
   const [selectedDependencies, setSelectedDependencies] = useState<string[]>([]);
   const [depSearchQuery, setDepSearchQuery] = useState('');
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
