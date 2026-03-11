@@ -122,6 +122,9 @@ serve(async (req) => {
         }
 
         // Synthesize context into a concise summary
+        const ep = agentData.external_prompts || {};
+        const contextSynthesisPrompt = ep.context_synthesis || 'You are a context summarizer. Create a concise, focused summary of the provided information that captures the most relevant points. Keep it under 500 words.';
+        
         const synthesisResponse = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -133,7 +136,7 @@ serve(async (req) => {
             messages: [
               {
                 role: 'system',
-                content: 'You are a context summarizer. Create a concise, focused summary of the provided information that captures the most relevant points. Keep it under 500 words.'
+                content: contextSynthesisPrompt
               },
               {
                 role: 'user',
