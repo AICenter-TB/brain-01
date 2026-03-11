@@ -13,6 +13,13 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ExternalLink, Upload, X, Trash2, ShieldCheck, Search } from "lucide-react";
 
+interface ExternalPrompts {
+  context_synthesis?: string;
+  query_optimization?: string;
+  web_research?: string;
+  final_formatting?: string;
+}
+
 interface Agent {
   id: string;
   name: string;
@@ -26,6 +33,7 @@ interface Agent {
   icone_url: string | null;
   agent_type: string;
   plus_dependencies?: string[];
+  external_prompts?: ExternalPrompts;
 }
 
 interface AgentFormDialogProps {
@@ -63,6 +71,12 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
     status: 'available',
     agent_type: 'internal',
   });
+  const [externalPrompts, setExternalPrompts] = useState<ExternalPrompts>({
+    context_synthesis: '',
+    query_optimization: '',
+    web_research: '',
+    final_formatting: '',
+  });
   const [selectedDependencies, setSelectedDependencies] = useState<string[]>([]);
   const [depSearchQuery, setDepSearchQuery] = useState('');
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
@@ -99,6 +113,13 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         status: agent.status,
         agent_type: agent.agent_type || 'internal',
       });
+      const ep = (agent.external_prompts || {}) as ExternalPrompts;
+      setExternalPrompts({
+        context_synthesis: ep.context_synthesis || '',
+        query_optimization: ep.query_optimization || '',
+        web_research: ep.web_research || '',
+        final_formatting: ep.final_formatting || '',
+      });
       setCurrentIconUrl(agent.icone_url);
       setSelectedFile(null);
       setSelectedDependencies(agent.plus_dependencies || []);
@@ -114,6 +135,12 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         capabilities: '',
         status: 'available',
         agent_type: 'internal',
+      });
+      setExternalPrompts({
+        context_synthesis: '',
+        query_optimization: '',
+        web_research: '',
+        final_formatting: '',
       });
       setCurrentIconUrl(null);
       setSelectedFile(null);
@@ -147,7 +174,7 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         iconUrl = publicUrl;
       }
 
-      const agentData = {
+      const agentData: Record<string, any> = {
         name: data.name,
         description: data.description || null,
         category: data.category,
@@ -161,17 +188,22 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         plus_dependencies: selectedDependencies,
       };
 
+      // Include external_prompts for external agents
+      if (data.agent_type === 'external') {
+        agentData.external_prompts = externalPrompts;
+      }
+
       if (agent) {
         const { error } = await supabase
           .from('agents')
-          .update(agentData)
+          .update(agentData as any)
           .eq('id', agent.id);
         if (error) throw error;
         return null;
       } else {
         const { data: insertData, error } = await supabase
           .from('agents')
-          .insert(agentData)
+          .insert(agentData as any)
           .select('id')
           .single();
         if (error) throw error;
@@ -351,16 +383,80 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
             />
           </div>
 
-          <div>
-            <Label htmlFor="prompt">System Prompt</Label>
-            <Textarea
-              id="prompt"
-              value={formData.prompt}
-              onChange={(e) => setFormData(prev => ({ ...prev, prompt: e.target.value }))}
-              placeholder="Prompt that defines the agent's behavior"
-              rows={5}
-            />
-          </div>
+          {formData.agent_type === 'external' ? (
+            <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+              <Label className="text-base font-semibold">External Pipeline Prompts</Label>
+              <p className="text-xs text-muted-foreground">
+                Configure the prompts for each stage of the Perplexity research pipeline. Leave empty to use defaults.
+              </p>
+
+              <div>
+                <Label htmlFor="prompt">Base System Prompt</Label>
+                <Textarea
+                  id="prompt"
+                  value={formData.prompt}
+                  onChange={(e) => setFormData(prev => ({ ...prev, prompt: e.target.value }))}
+                  placeholder="Base prompt that defines the agent's role and expertise"
+                  rows={3}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="ep-context">Stage 1 — Context Synthesis</Label>
+                <Textarea
+                  id="ep-context"
+                  value={externalPrompts.context_synthesis || ''}
+                  onChange={(e) => setExternalPrompts(prev => ({ ...prev, context_synthesis: e.target.value }))}
+                  placeholder="How to summarize project context before research. Default: 'Create a concise, focused summary capturing the most relevant points...'"
+                  rows={3}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="ep-query">Stage 2 — Query Optimization</Label>
+                <Textarea
+                  id="ep-query"
+                  value={externalPrompts.query_optimization || ''}
+                  onChange={(e) => setExternalPrompts(prev => ({ ...prev, query_optimization: e.target.value }))}
+                  placeholder="How to format the search query for Perplexity. Default: 'Format user requests into effective, focused search queries.'"
+                  rows={3}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="ep-research">Stage 3 — Web Research</Label>
+                <Textarea
+                  id="ep-research"
+                  value={externalPrompts.web_research || ''}
+                  onChange={(e) => setExternalPrompts(prev => ({ ...prev, web_research: e.target.value }))}
+                  placeholder="Instruction sent to Perplexity. Default: 'Provide comprehensive, detailed and accurate information based on current online data...'"
+                  rows={3}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="ep-format">Stage 4 — Final Formatting</Label>
+                <Textarea
+                  id="ep-format"
+                  value={externalPrompts.final_formatting || ''}
+                  onChange={(e) => setExternalPrompts(prev => ({ ...prev, final_formatting: e.target.value }))}
+                  placeholder="How to organize and format the research results. Default: 'Organize and format the research results in a clear and professional manner using Markdown...'"
+                  rows={3}
+                />
+              </div>
+            </div>
+          ) : (
+            <div>
+              <Label htmlFor="prompt">System Prompt</Label>
+              <Textarea
+                id="prompt"
+                value={formData.prompt}
+                onChange={(e) => setFormData(prev => ({ ...prev, prompt: e.target.value }))}
+                placeholder="Prompt that defines the agent's behavior"
+                rows={5}
+              />
+            </div>
+          )}
 
           <div>
             <Label htmlFor="capabilities">Capabilities</Label>

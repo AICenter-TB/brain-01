@@ -74,6 +74,7 @@ async function handleCriar(context: RequestContext): Promise<Response> {
       status: body.status || 'active',
       is_plus: body.is_plus || false,
       plus_dependencies: body.plus_dependencies || [],
+      external_prompts: body.external_prompts || {},
     })
     .select()
     .single();
@@ -139,6 +140,7 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
   if (body.status !== undefined) updateData.status = body.status;
   if (body.is_plus !== undefined) updateData.is_plus = body.is_plus;
   if (body.plus_dependencies !== undefined) updateData.plus_dependencies = body.plus_dependencies;
+  if (body.external_prompts !== undefined) updateData.external_prompts = body.external_prompts;
 
   if (Object.keys(updateData).length === 0) {
     return createErrorResponse('Nenhum campo para atualizar', 400);

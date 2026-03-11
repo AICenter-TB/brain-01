@@ -122,6 +122,9 @@ serve(async (req) => {
         }
 
         // Synthesize context into a concise summary
+        const ep = agentData.external_prompts || {};
+        const contextSynthesisPrompt = ep.context_synthesis || 'You are a context summarizer. Create a concise, focused summary of the provided information that captures the most relevant points. Keep it under 500 words.';
+        
         const synthesisResponse = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -133,7 +136,7 @@ serve(async (req) => {
             messages: [
               {
                 role: 'system',
-                content: 'You are a context summarizer. Create a concise, focused summary of the provided information that captures the most relevant points. Keep it under 500 words.'
+                content: contextSynthesisPrompt
               },
               {
                 role: 'user',
@@ -167,6 +170,8 @@ ${agentData.prompt || ''}`;
 
 Based on your role, expertise, and the context provided, create an optimized search query for online research. Return ONLY the search query, nothing else.`;
 
+      const queryOptimizationPrompt = ep.query_optimization || 'You are a search query optimizer. Format user requests into effective, focused search queries.';
+      
       const queryFormattingResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -176,7 +181,7 @@ Based on your role, expertise, and the context provided, create an optimized sea
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: 'You are a search query optimizer. Format user requests into effective, focused search queries.' },
+            { role: 'system', content: queryOptimizationPrompt },
             { role: 'user', content: queryPrompt }
           ],
           max_tokens: 200,
@@ -197,6 +202,8 @@ Based on your role, expertise, and the context provided, create an optimized sea
       // Step 3: Search with Perplexity
       console.log('Step 3: Searching with Perplexity...');
       
+      const webResearchPrompt = ep.web_research || 'You are a research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.';
+      
       const perplexityResponse = await fetch('https://api.perplexity.ai/chat/completions', {
         method: 'POST',
         headers: {
@@ -208,7 +215,7 @@ Based on your role, expertise, and the context provided, create an optimized sea
           messages: [
             {
               role: 'system',
-              content: 'You are a research assistant. Provide comprehensive, detailed and accurate information based on current online data. Be thorough and include all relevant details, data points, and sources.'
+              content: webResearchPrompt
             },
             {
               role: 'user',
@@ -267,6 +274,8 @@ CRITICAL RULES:
 - Write in Portuguese (pt-BR)
 - Focus on presenting information clearly and easy to read on screen`;
 
+      const finalFormattingPrompt = ep.final_formatting || 'You are a professional formatter and organizer. Your job is to take research data and present it clearly with proper Markdown formatting. Preserve all information and complete all content.';
+      
       const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -276,7 +285,7 @@ CRITICAL RULES:
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: 'You are a professional formatter and organizer. Your job is to take research data and present it clearly with proper Markdown formatting. Preserve all information and complete all content.' },
+            { role: 'system', content: finalFormattingPrompt },
             { role: 'user', content: processingPrompt }
           ],
           max_tokens: 4000,

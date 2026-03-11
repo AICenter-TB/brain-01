@@ -134,6 +134,7 @@ export type Database = {
           color: string | null
           created_at: string
           description: string | null
+          external_prompts: Json | null
           icon: string | null
           icone_url: string | null
           id: string
@@ -151,6 +152,7 @@ export type Database = {
           color?: string | null
           created_at?: string
           description?: string | null
+          external_prompts?: Json | null
           icon?: string | null
           icone_url?: string | null
           id?: string
@@ -168,6 +170,7 @@ export type Database = {
           color?: string | null
           created_at?: string
           description?: string | null
+          external_prompts?: Json | null
           icon?: string | null
           icone_url?: string | null
           id?: string
