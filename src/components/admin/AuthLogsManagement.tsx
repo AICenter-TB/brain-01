@@ -79,6 +79,27 @@ export function AuthLogsManagement() {
             Access
           </Badge>
         );
+      case 'permission_changed':
+        return (
+          <Badge className="flex items-center gap-1 w-fit bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30" variant="outline">
+            <Shield className="h-3 w-3" />
+            Permission
+          </Badge>
+        );
+      case 'user_created':
+        return (
+          <Badge className="flex items-center gap-1 w-fit bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" variant="outline">
+            <UserPlus className="h-3 w-3" />
+            User Created
+          </Badge>
+        );
+      case 'user_deleted':
+        return (
+          <Badge className="flex items-center gap-1 w-fit bg-destructive/20 text-destructive border-destructive/30" variant="outline">
+            <UserMinus className="h-3 w-3" />
+            User Deleted
+          </Badge>
+        );
       default:
         return (
           <Badge variant="outline" className="flex items-center gap-1 w-fit">
