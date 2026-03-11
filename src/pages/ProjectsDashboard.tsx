@@ -115,10 +115,22 @@ export default function ProjectsDashboard() {
               Track and manage all your projects
             </p>
           </div>
-          <Button onClick={handleCreateProject} size="default" className="flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            New Project
-          </Button>
+          {canCreateProject ? (
+            <Button onClick={handleCreateProject} size="default" className="flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              New Project
+            </Button>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" disabled className="flex items-center gap-2">
+                  <Lock className="h-4 w-4" />
+                  New Project
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>You don't have permission to create projects</TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
         {/* Continue Where You Stopped - Modern Cards */}
