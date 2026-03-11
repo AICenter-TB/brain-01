@@ -147,24 +147,6 @@ const Index = () => {
                 </Card>
               )}
 
-              {/* Marketing Dashboard - Only for users with EXECUTA_BUSCAS_COMPLETAS permission */}
-              {canExecuteFullSearch && (
-                <Card 
-                  className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
-                  onClick={handleAccessMarketing}
-                >
-                  <CardContent className="p-6">
-                    <div className="p-3 rounded-lg bg-primary/10 w-fit mb-4 group-hover:bg-primary/20 transition-colors">
-                      <TrendingUp className="w-6 h-6 text-primary" />
-                    </div>
-                    <h3 className="font-semibold text-foreground mb-2">Marketing Dashboard</h3>
-                    <p className="text-sm text-muted-foreground mb-4">Start a view metrics, reports and track for content and marketing</p>
-                    <div className="flex items-center gap-1 text-sm text-primary font-medium">
-                      Access <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
             </div>
           </div>
         </main>
