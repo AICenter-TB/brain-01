@@ -142,7 +142,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'backoffice',
     label: 'BackOffice',
-    description: 'Acessar backoffice e buscas completas',
+    description: 'Access backoffice and full searches',
     mappedPermissions: ['ACESSA_BACKOFFICE', 'EXECUTA_BUSCAS_COMPLETAS'],
   },
   {
