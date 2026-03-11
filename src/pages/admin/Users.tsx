@@ -40,6 +40,7 @@ import UserInvitationForm from '@/components/admin/UserInvitationForm';
 import PermissionsModal from '@/components/admin/PermissionsModal';
 import { UserRole, PERMISSION_GROUPS, USER_ROLE_LABELS } from '@/lib/types/permissions';
 import { entityApi } from '@/lib/secureClient';
+import { useAuth } from '@/hooks/useAuth';
 import { 
   useAllPermissionOverrides, 
   useTogglePermissionOverride,
