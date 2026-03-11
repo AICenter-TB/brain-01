@@ -129,7 +129,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       if (error) throw new Error(error.message || 'Failed to update profile');
     },
     onSuccess: () => {
-      toast({ title: "Usuário atualizado com sucesso", description: "As permissões foram atualizadas." });
+      toast({ title: "User updated", description: "Permissions have been updated." });
       setSelectedFile(null);
       onSuccess();
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
