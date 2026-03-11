@@ -13,6 +13,13 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ExternalLink, Upload, X, Trash2, ShieldCheck, Search } from "lucide-react";
 
+interface ExternalPrompts {
+  context_synthesis?: string;
+  query_optimization?: string;
+  web_research?: string;
+  final_formatting?: string;
+}
+
 interface Agent {
   id: string;
   name: string;
@@ -26,6 +33,7 @@ interface Agent {
   icone_url: string | null;
   agent_type: string;
   plus_dependencies?: string[];
+  external_prompts?: ExternalPrompts;
 }
 
 interface AgentFormDialogProps {
