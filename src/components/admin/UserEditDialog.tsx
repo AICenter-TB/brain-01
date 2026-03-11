@@ -180,8 +180,8 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth` });
       if (error) throw error;
     },
-    onSuccess: () => toast({ title: "Email enviado", description: "Link de redefinição enviado." }),
-    onError: (error: any) => toast({ title: "Erro", description: error.message || "Falha ao enviar email", variant: "destructive" })
+    onSuccess: () => toast({ title: "Email sent", description: "Password reset link sent." }),
+    onError: (error: any) => toast({ title: "Error", description: error.message || "Failed to send email", variant: "destructive" })
   });
 
   const handleToggleGroup = (groupKey: string, currentValue: boolean) => {
