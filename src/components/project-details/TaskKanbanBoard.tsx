@@ -131,7 +131,7 @@ interface TaskKanbanBoardProps {
   canExecuteTasks?: boolean;
 }
 
-export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh }: TaskKanbanBoardProps) {
+export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh, canExecuteTasks = true }: TaskKanbanBoardProps) {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
