@@ -15,10 +15,10 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
 
 // Descrições para exibição
 export const USER_ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  admin: 'Acesso total ao sistema. Gerencia usuários, etapas, agentes e todas as configurações.',
-  c_level: 'Acesso executivo. Visualiza dashboards, acessa backoffice e executa buscas completas.',
-  pm_po: 'Gerencia projetos. Cria e edita projetos, acessa dashboard PM/PO e outros projetos.',
-  especialista: 'Usuário operacional. Apenas executa etapas de projetos.'
+  admin: 'Full system access. Manages users, stages, agents and all settings.',
+  c_level: 'Executive access. Views dashboards, accesses backoffice and runs full searches.',
+  pm_po: 'Project management. Creates and edits projects, accesses PM/PO dashboard and other projects.',
+  especialista: 'Operational user. Only executes project stages.'
 };
 
 // As 12 permissões oficiais do sistema
