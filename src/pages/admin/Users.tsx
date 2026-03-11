@@ -134,7 +134,17 @@ export default function AdminUsers() {
 
   const handleDeleteUser = (userId: string) => {
     // Prevent self-deletion
-    const currentUserId = undefined; // will be replaced below
+    if (userId === currentUser?.id) {
+      toast({ title: "Error", description: "You cannot delete your own account", variant: "destructive" });
+      return;
+    }
+    // Prevent deleting the last admin
+    const adminUsers = users?.filter(u => u.user_role === 'admin') || [];
+    const isTargetAdmin = adminUsers.some(u => u.id === userId);
+    if (isTargetAdmin && adminUsers.length <= 1) {
+      toast({ title: "Error", description: "Cannot delete the last admin user", variant: "destructive" });
+      return;
+    }
     setUserToDelete(userId);
   };
 
