@@ -129,13 +129,21 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
               variant="outline" size="sm" className="gap-2 h-9">
               <Eye className="h-4 w-4" /> Preview Project
             </Button>
-            <Button variant="default" size="sm" className="gap-2 h-9"
-              onClick={() => {
-                const el = document.getElementById("run-project-section");
-                el?.scrollIntoView({ behavior: "smooth" });
-              }}>
-              <Play className="h-4 w-4" /> Run your project now
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="default" size="sm" className={cn("gap-2 h-9", !canExecuteTasks && "opacity-50 cursor-not-allowed")}
+                  disabled={!canExecuteTasks}
+                  onClick={() => {
+                    const el = document.getElementById("run-project-section");
+                    el?.scrollIntoView({ behavior: "smooth" });
+                  }}>
+                  <Play className="h-4 w-4" /> Run your project now
+                </Button>
+              </TooltipTrigger>
+              {!canExecuteTasks && (
+                <TooltipContent>You don't have permission to execute tasks</TooltipContent>
+              )}
+            </Tooltip>
           </div>
         </div>
 

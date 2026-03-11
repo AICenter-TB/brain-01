@@ -25,6 +25,7 @@ interface UseSystemPermissionsReturn {
   canCreateProject: boolean;
   canEditProject: boolean;
   canExecuteStages: boolean;
+  canAccessMyProjects: boolean;
   canAccessPMDashboard: boolean;
   canAccessOtherProjects: boolean;
   canAccessBackoffice: boolean;

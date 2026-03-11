@@ -76,6 +76,7 @@ export const ROLE_PERMISSIONS_MATRIX: Record<UserRole, readonly SystemPermission
     'CRIA_PROJETO',
     'EDITA_PROJETO',
     'EXECUTA_ETAPAS',
+    'ACESSA_MEUS_PROJETOS',
     'ACESSA_PM_PO_DASHBOARD',
     'ACESSA_OUTROS_PROJETOS'
   ],
