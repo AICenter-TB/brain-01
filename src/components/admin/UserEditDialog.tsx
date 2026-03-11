@@ -197,7 +197,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Editar Usuário: {user.email}</DialogTitle>
+          <DialogTitle>Edit User: {user.email}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
