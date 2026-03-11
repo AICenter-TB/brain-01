@@ -57,6 +57,7 @@ export default function ProjectDetails() {
   const navigate = useNavigate();
   const { project, isLoading, error, refetch } = useProjectDetails(id!);
   const { isReadOnly } = useProjectOwnership(id);
+  const { canExecuteStages } = useSystemPermissions();
   const [showPMPOModal, setShowPMPOModal] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [activeAgentChat, setActiveAgentChat] = useState<{ agent: any; task: ProjectTask } | null>(null);
