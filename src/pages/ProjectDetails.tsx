@@ -526,8 +526,9 @@ export default function ProjectDetails() {
                             onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
                             onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })}
                             onUploadDocument={handleUploadDocument}
+                            onUploadTaskDocument={handleUploadTaskDocument}
                             onDeleteDeliverable={canEditProject ? (delId, delName) => setDeleteDeliverableTarget({ id: delId, name: delName }) : undefined}
-                            projectFiles={projectFiles.filter((f: any) => f.deliverable_id === d.id)} />
+                            projectFiles={projectFiles.filter((f: any) => f.deliverable_id === d.id || tasks.some((t: any) => t.id === f.task_id && d.project_tasks?.some((pt: any) => pt.id === t.id)))} />
                         ))}
                       </div>
                     ) : (
