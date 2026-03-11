@@ -7,7 +7,7 @@ import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { canCreateProject, canAccessBackoffice, canExecuteFullSearch } = useSystemPermissions();
+  const { canCreateProject, canAccessBackoffice } = useSystemPermissions();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
