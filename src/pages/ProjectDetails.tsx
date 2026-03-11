@@ -751,8 +751,13 @@ export default function ProjectDetails() {
         className="hidden"
         onChange={handleFileSelected}
       />
+      <input
+        type="file"
+        ref={taskFileInputRef}
+        className="hidden"
+        onChange={handleTaskFileSelected}
+      />
 
-      {/* Delete Deliverable Confirmation */}
       <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
