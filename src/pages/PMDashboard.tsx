@@ -14,8 +14,20 @@ import { format, subMonths, startOfMonth } from "date-fns";
 import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
 import { useState, useMemo } from "react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 export default function PMDashboard() {
   const { userId } = useSecureAuth();
+  const { canAccessPMDashboard, canAccessOtherProjects, loading: permLoading } = useSystemPermissions();
+  const navigate = useNavigate();
+
+  // Guard: redirect if no permission
+  if (!permLoading && !canAccessPMDashboard && !canAccessOtherProjects) {
+    toast.error("Access denied. Contact your administrator.");
+    navigate("/", { replace: true });
+    return null;
+  }
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectViewModalOpen, setProjectViewModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

@@ -114,7 +114,7 @@ export function AppSidebar() {
       title: "PM/PO Dashboard",
       icon: LayoutDashboard,
       href: "/pm-dashboard",
-      show: false, // Temporarily hidden
+      show: canAccessPMDashboard,
     },
     {
       title: "Marketing",

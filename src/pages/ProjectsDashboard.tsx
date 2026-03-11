@@ -43,7 +43,14 @@ const getStageColor = (stage: string | null | undefined) => {
 
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
-  const { canCreateProject } = useSystemPermissions();
+  const { canCreateProject, canAccessOtherProjects, loading: permLoading } = useSystemPermissions();
+
+  // Guard: redirect if no permission to view all projects
+  if (!permLoading && !canAccessOtherProjects) {
+    toast.error("Access denied. Contact your administrator.");
+    navigate("/", { replace: true });
+    return null;
+  }
   const {
     projects,
     isLoading
