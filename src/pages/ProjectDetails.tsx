@@ -611,7 +611,7 @@ export default function ProjectDetails() {
         onUpdateTaskStatus={handleUpdateTaskStatus}
         updatingTaskId={updatingTaskId}
         onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
-        onEditDoc={(doc) => setEditingDoc(doc)}
+        onEditDoc={canEditProject ? (doc) => setEditingDoc(doc) : undefined}
         onApproveDoc={handleApproveDoc}
         approvingDocId={approvingDocId}
         onRefresh={refetch}
