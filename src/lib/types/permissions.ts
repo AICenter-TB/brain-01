@@ -118,7 +118,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'edit_project',
     label: 'Edit Project',
-    description: 'Permite editar projetos existentes',
+    description: 'Allows editing existing projects',
     mappedPermissions: ['EDITA_PROJETO'],
   },
   {
