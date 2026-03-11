@@ -85,6 +85,8 @@ export default function ProjectDetails() {
     currentAssigneeIds: string[];
   } | null>(null);
   const [uploadDeliverableId, setUploadDeliverableId] = useState<string | null>(null);
+  const [deleteDeliverableTarget, setDeleteDeliverableTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deletingDeliverable, setDeletingDeliverable] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch agent documents for this project
