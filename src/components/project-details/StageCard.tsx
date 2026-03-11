@@ -214,7 +214,7 @@ export interface StageCardProps {
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, projectFiles = []
+  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, projectFiles = []
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
