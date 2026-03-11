@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network, TrendingUp, Bot } from "lucide-react";
+import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
