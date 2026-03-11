@@ -32,7 +32,7 @@ const STATUS_MAP: Record<string, { label: string; className: string }> = {
   cancelled: { label: "Cancelled", className: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800" },
 };
 
-export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly, onAddDeliverable }: ProjectHeaderProps) {
+export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly, canExecuteTasks = true, onAddDeliverable }: ProjectHeaderProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
