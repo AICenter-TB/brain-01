@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Users, Calendar, TrendingUp, Plus, Bot, Database, Settings, Sparkles } from "lucide-react";
@@ -13,10 +13,19 @@ import { KnowledgeChat } from "@/components/backoffice/KnowledgeChat";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { entityApi } from "@/lib/secureClient";
+import { toast } from "sonner";
 
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
-  const { canAccessAdminPanel } = useSystemPermissions();
+  const { canAccessBackoffice, canAccessAdminPanel, loading: permLoading } = useSystemPermissions();
+
+  // Guard: redirect if no backoffice permission
+  useEffect(() => {
+    if (!permLoading && !canAccessBackoffice) {
+      toast.error("Access denied. Contact your administrator.");
+      navigate("/", { replace: true });
+    }
+  }, [permLoading, canAccessBackoffice, navigate]);
 
   // Fetch dashboard data via Entity API
   const { data: dashboardData, isLoading } = useQuery({
