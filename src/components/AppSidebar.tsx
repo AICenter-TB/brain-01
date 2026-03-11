@@ -72,6 +72,7 @@ export function AppSidebar() {
     canAccessBackoffice, 
     canAccessAdminPanel,
     canAccessOtherProjects,
+    canAccessMyProjects,
     canExecuteFullSearch
   } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
@@ -195,18 +196,22 @@ export function AppSidebar() {
             </button>
           </CollapsibleTrigger>
           <CollapsibleContent className="pl-4 mt-1 space-y-1">
-            <Link
-              to="/my-projects"
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              <span>My Projects</span>
-            </Link>
-            <Link
-              to="/projects"
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              <span>View All Projects</span>
-            </Link>
+            {canAccessMyProjects && (
+              <Link
+                to="/my-projects"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <span>My Projects</span>
+              </Link>
+            )}
+            {canAccessOtherProjects && (
+              <Link
+                to="/projects"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <span>View All Projects</span>
+              </Link>
+            )}
           </CollapsibleContent>
         </Collapsible>
       );

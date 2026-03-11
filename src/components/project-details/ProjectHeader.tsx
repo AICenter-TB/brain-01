@@ -6,6 +6,8 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { secureClient } from "@/lib/secureClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -20,6 +22,7 @@ interface ProjectHeaderProps {
   overallProgress: number;
   deliveryDate: Date | null;
   isReadOnly: boolean;
+  canExecuteTasks?: boolean;
   onAddDeliverable?: () => void;
 }
 
@@ -31,7 +34,7 @@ const STATUS_MAP: Record<string, { label: string; className: string }> = {
   cancelled: { label: "Cancelled", className: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800" },
 };
 
-export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly, onAddDeliverable }: ProjectHeaderProps) {
+export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOnly, canExecuteTasks = true, onAddDeliverable }: ProjectHeaderProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -128,13 +131,21 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
               variant="outline" size="sm" className="gap-2 h-9">
               <Eye className="h-4 w-4" /> Preview Project
             </Button>
-            <Button variant="default" size="sm" className="gap-2 h-9"
-              onClick={() => {
-                const el = document.getElementById("run-project-section");
-                el?.scrollIntoView({ behavior: "smooth" });
-              }}>
-              <Play className="h-4 w-4" /> Run your project now
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="default" size="sm" className={cn("gap-2 h-9", !canExecuteTasks && "opacity-50 cursor-not-allowed")}
+                  disabled={!canExecuteTasks}
+                  onClick={() => {
+                    const el = document.getElementById("run-project-section");
+                    el?.scrollIntoView({ behavior: "smooth" });
+                  }}>
+                  <Play className="h-4 w-4" /> Run your project now
+                </Button>
+              </TooltipTrigger>
+              {!canExecuteTasks && (
+                <TooltipContent>You don't have permission to execute tasks</TooltipContent>
+              )}
+            </Tooltip>
           </div>
         </div>
 

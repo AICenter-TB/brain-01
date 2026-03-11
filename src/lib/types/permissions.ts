@@ -26,6 +26,7 @@ export const SYSTEM_PERMISSIONS = [
   'CRIA_PROJETO',
   'EDITA_PROJETO',
   'EXECUTA_ETAPAS',
+  'ACESSA_MEUS_PROJETOS',
   'ACESSA_PM_PO_DASHBOARD',
   'ACESSA_OUTROS_PROJETOS',
   'ACESSA_BACKOFFICE',
@@ -44,6 +45,7 @@ export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
   CRIA_PROJETO: 'Permite criar novos projetos',
   EDITA_PROJETO: 'Permite editar projetos existentes',
   EXECUTA_ETAPAS: 'Permite executar etapas de projetos',
+  ACESSA_MEUS_PROJETOS: 'Permite acessar e visualizar projetos próprios',
   ACESSA_PM_PO_DASHBOARD: 'Permite acessar o dashboard de PM/PO',
   ACESSA_OUTROS_PROJETOS: 'Permite visualizar projetos de outros usuários',
   ACESSA_BACKOFFICE: 'Permite acessar o backoffice',
@@ -74,13 +76,15 @@ export const ROLE_PERMISSIONS_MATRIX: Record<UserRole, readonly SystemPermission
     'CRIA_PROJETO',
     'EDITA_PROJETO',
     'EXECUTA_ETAPAS',
+    'ACESSA_MEUS_PROJETOS',
     'ACESSA_PM_PO_DASHBOARD',
     'ACESSA_OUTROS_PROJETOS'
   ],
   
-  // Especialista: Apenas executa etapas
+  // Especialista: Apenas executa etapas e acessa seus projetos
   especialista: [
-    'EXECUTA_ETAPAS'
+    'EXECUTA_ETAPAS',
+    'ACESSA_MEUS_PROJETOS'
   ]
 };
 // Helper para verificar se um papel tem uma permissão (localmente, sem DB)
@@ -132,8 +136,8 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'my_projects',
     label: 'My Projects',
-    description: 'Executar projetos próprios e ver cronograma',
-    mappedPermissions: ['EXECUTA_ETAPAS'],
+    description: 'Acessar e visualizar projetos próprios',
+    mappedPermissions: ['ACESSA_MEUS_PROJETOS'],
   },
   {
     key: 'backoffice',

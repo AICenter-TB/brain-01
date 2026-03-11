@@ -1,8 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { useQuery } from "@tanstack/react-query";
 import { secureClient } from "@/lib/secureClient";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,14 +22,26 @@ import { ptBR } from "date-fns/locale";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "sonner";
 
 const PAGE_SIZE = 12;
 
 export default function MyProjects() {
   const { userId } = useSecureAuth();
-  const { canCreateProject } = useSystemPermissions();
+  const { canCreateProject, canAccessMyProjects, loading: permissionsLoading } = useSystemPermissions();
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Gate: redirect if no permission
+  useEffect(() => {
+    if (!permissionsLoading && !canAccessMyProjects) {
+      toast("You don't have permission to access My Projects", { 
+        description: "Contact your administrator for access." 
+      });
+      navigate("/");
+    }
+  }, [permissionsLoading, canAccessMyProjects, navigate]);
 
   const { data: projects, isLoading } = useQuery({
     queryKey: ['my-projects', userId],

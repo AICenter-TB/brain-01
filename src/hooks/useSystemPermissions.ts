@@ -25,6 +25,7 @@ interface UseSystemPermissionsReturn {
   canCreateProject: boolean;
   canEditProject: boolean;
   canExecuteStages: boolean;
+  canAccessMyProjects: boolean;
   canAccessPMDashboard: boolean;
   canAccessOtherProjects: boolean;
   canAccessBackoffice: boolean;
@@ -135,6 +136,7 @@ export function useSystemPermissions(): UseSystemPermissionsReturn {
     canCreateProject: hasPermission('CRIA_PROJETO'),
     canEditProject: hasPermission('EDITA_PROJETO'),
     canExecuteStages: hasPermission('EXECUTA_ETAPAS'),
+    canAccessMyProjects: hasPermission('ACESSA_MEUS_PROJETOS'),
     canAccessPMDashboard: hasPermission('ACESSA_PM_PO_DASHBOARD'),
     canAccessOtherProjects: hasPermission('ACESSA_OUTROS_PROJETOS'),
     canAccessBackoffice: hasPermission('ACESSA_BACKOFFICE'),
