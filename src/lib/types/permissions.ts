@@ -148,7 +148,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'admin',
     label: 'Admin',
-    description: 'Full Access: criar agentes, stages, gerenciar usuários, painel administrativo',
+    description: 'Full Access: create agents, stages, manage users, admin panel',
     mappedPermissions: [
       'ACESSA_PAINEL_ADMINISTRATIVO',
       'CRIA_EDITA_USUARIO',
