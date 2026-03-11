@@ -364,10 +364,16 @@ export default function Admin() {
                     <h1 className="text-3xl font-bold">User Management</h1>
                     <p className="text-muted-foreground">Manage users and their permissions</p>
                   </div>
-                  <Button onClick={() => setShowUserDialog(true)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Invite User
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsPermissionsModalOpen(true)}>
+                      <Shield className="mr-2 h-4 w-4" />
+                      Permissions
+                    </Button>
+                    <Button onClick={() => setShowUserDialog(true)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Invite User
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-4">
