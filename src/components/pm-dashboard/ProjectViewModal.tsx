@@ -15,6 +15,7 @@ import { SelectPMPOModal } from "./SelectPMPOModal";
 import { StageEditModal } from "./StageEditModal";
 import { useState } from "react";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { BasicInfoEditor } from "./inline-edit/BasicInfoEditor";
 import { ObjectivesEditor } from "./inline-edit/ObjectivesEditor";
 import { PrioritiesEditor } from "./inline-edit/PrioritiesEditor";
