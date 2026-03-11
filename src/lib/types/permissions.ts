@@ -80,9 +80,10 @@ export const ROLE_PERMISSIONS_MATRIX: Record<UserRole, readonly SystemPermission
     'ACESSA_OUTROS_PROJETOS'
   ],
   
-  // Especialista: Apenas executa etapas
+  // Especialista: Apenas executa etapas e acessa seus projetos
   especialista: [
-    'EXECUTA_ETAPAS'
+    'EXECUTA_ETAPAS',
+    'ACESSA_MEUS_PROJETOS'
   ]
 };
 // Helper para verificar se um papel tem uma permissão (localmente, sem DB)
