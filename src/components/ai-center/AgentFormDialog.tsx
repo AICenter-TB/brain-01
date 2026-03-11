@@ -174,7 +174,7 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         iconUrl = publicUrl;
       }
 
-      const agentData = {
+      const agentData: Record<string, any> = {
         name: data.name,
         description: data.description || null,
         category: data.category,
@@ -187,6 +187,11 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         agent_type: data.agent_type,
         plus_dependencies: selectedDependencies,
       };
+
+      // Include external_prompts for external agents
+      if (data.agent_type === 'external') {
+        agentData.external_prompts = externalPrompts;
+      }
 
       if (agent) {
         const { error } = await supabase
