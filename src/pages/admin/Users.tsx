@@ -33,10 +33,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { UserPlus, Edit, Trash2, Search } from 'lucide-react';
+import { UserPlus, Edit, Trash2, Search, Shield } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
+import PermissionsModal from '@/components/admin/PermissionsModal';
 import { UserRole, PERMISSION_GROUPS, USER_ROLE_LABELS } from '@/lib/types/permissions';
 import { entityApi } from '@/lib/secureClient';
 import { 
@@ -60,6 +61,7 @@ export default function AdminUsers() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
+  const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -139,20 +141,26 @@ export default function AdminUsers() {
               Manage users and their permission levels
             </p>
           </div>
-          <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <UserPlus className="mr-2 h-4 w-4" />
-                Criar Usuário
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Criar Novo Usuário</DialogTitle>
-              </DialogHeader>
-              <UserInvitationForm />
-            </DialogContent>
-          </Dialog>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsPermissionsModalOpen(true)}>
+              <Shield className="mr-2 h-4 w-4" />
+              Permissions
+            </Button>
+            <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Criar Usuário
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Criar Novo Usuário</DialogTitle>
+                </DialogHeader>
+                <UserInvitationForm />
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
 
         <Card>
@@ -280,6 +288,8 @@ export default function AdminUsers() {
             }}
           />
         )}
+
+        <PermissionsModal open={isPermissionsModalOpen} onOpenChange={setIsPermissionsModalOpen} />
 
         <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
           <AlertDialogContent>
