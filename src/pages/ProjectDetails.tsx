@@ -431,6 +431,7 @@ export default function ProjectDetails() {
                             onRunTask={handleRunTask}
                             onUpdateTaskStatus={handleUpdateTaskStatus}
                             updatingTaskId={updatingTaskId}
+                            canExecuteTasks={canExecuteStages}
                             onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
                             onEditDoc={(doc) => setEditingDoc(doc)}
                             onApproveDoc={handleApproveDoc}
