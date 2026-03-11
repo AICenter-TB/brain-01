@@ -168,6 +168,10 @@ export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh, canExecu
 
   const handleDragEnd = useCallback(async (event: DragEndEvent) => {
     setActiveTaskId(null);
+    if (!canExecuteTasks) {
+      toast.error("You don't have permission to execute tasks");
+      return;
+    }
     const { active, over } = event;
     if (!over) return;
 
