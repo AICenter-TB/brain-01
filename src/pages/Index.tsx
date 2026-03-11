@@ -17,8 +17,6 @@ const Index = () => {
   const handleCreateProject = () => navigate("/projects/new");
   const handleAccessDashboard = () => navigate("/projects");
   const handleAccessBackoffice = () => navigate("/backoffice");
-  const handleAccessMarketing = () => navigate("/marketing");
-  const handleAccessAgentsBrain = () => navigate("/conhecimento");
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
