@@ -124,7 +124,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'task_execution',
     label: 'Task Execution',
-    description: 'Executar etapas, ver cronograma, executar tasks',
+    description: 'Execute stages, view schedule, run tasks',
     mappedPermissions: ['EXECUTA_ETAPAS'],
   },
   {
