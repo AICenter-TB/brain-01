@@ -210,12 +210,13 @@ export interface StageCardProps {
   onAddTask?: (deliverableId: string, deliverableName: string) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
   onUploadDocument?: (deliverableId: string) => void;
+  onDeleteDeliverable?: (deliverableId: string, deliverableName: string) => void;
   projectFiles?: any[];
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, projectFiles = []
+  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, onDeleteDeliverable, projectFiles = []
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -316,6 +317,15 @@ export function StageCard({
               className="p-1 rounded-md hover:bg-muted transition-colors">
               <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
             </button>
+            {onDeleteDeliverable && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onDeleteDeliverable(deliverable.id, deliverable.name); }}
+                className="p-1 rounded-md hover:bg-destructive/10 transition-colors"
+                title="Delete deliverable"
+              >
+                <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
+              </button>
+            )}
           </div>
         </div>
 

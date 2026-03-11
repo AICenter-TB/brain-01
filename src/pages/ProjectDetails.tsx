@@ -40,6 +40,16 @@ import { TasksPlusOverview } from "@/components/project-details/TasksPlusOvervie
 import { AddDeliverableDialog } from "@/components/project-details/AddDeliverableDialog";
 import { AddTaskDialog } from "@/components/project-details/AddTaskDialog";
 import { AssignMembersDialog } from "@/components/project-details/AssignMembersDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 // ─── Color palette (used for Gantt) ───
 const COLORS = [
@@ -48,7 +58,6 @@ const COLORS = [
   '#0EA5E9', '#84CC16', '#D946EF', '#FB923C', '#2DD4BF'
 ];
 function getColor(i: number, c?: string | null) { return c || COLORS[i % COLORS.length]; }
-
 
 
 // ─── Main Page ───
@@ -75,6 +84,8 @@ export default function ProjectDetails() {
     currentAssigneeIds: string[];
   } | null>(null);
   const [uploadDeliverableId, setUploadDeliverableId] = useState<string | null>(null);
+  const [deleteDeliverableTarget, setDeleteDeliverableTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deletingDeliverable, setDeletingDeliverable] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch agent documents for this project
@@ -232,6 +243,38 @@ export default function ProjectDetails() {
       setUploadDeliverableId(null);
     }
   }, [id, uploadDeliverableId, refetch]);
+
+  // ─── Delete deliverable ───
+  const handleDeleteDeliverable = useCallback(async () => {
+    if (!deleteDeliverableTarget || !id) return;
+    setDeletingDeliverable(true);
+    try {
+      // First delete tasks belonging to this deliverable
+      const { error: tasksError } = await secureClient
+        .from('project_tasks')
+        .eq('deliverable_id', deleteDeliverableTarget.id)
+        .delete();
+
+      if (tasksError) throw tasksError;
+
+      // Then delete the deliverable itself
+      const { error: delError } = await secureClient
+        .from('project_deliverables')
+        .eq('id', deleteDeliverableTarget.id)
+        .delete();
+
+      if (delError) throw delError;
+
+      toast.success(`Deliverable "${deleteDeliverableTarget.name}" deleted successfully`);
+      refetch();
+    } catch (err: any) {
+      console.error('Error deleting deliverable:', err);
+      toast.error(err.message || 'Failed to delete deliverable');
+    } finally {
+      setDeletingDeliverable(false);
+      setDeleteDeliverableTarget(null);
+    }
+  }, [deleteDeliverableTarget, id, refetch]);
 
   useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);
@@ -441,6 +484,7 @@ export default function ProjectDetails() {
                             onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
                             onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })}
                             onUploadDocument={handleUploadDocument}
+                            onDeleteDeliverable={canEditProject ? (delId, delName) => setDeleteDeliverableTarget({ id: delId, name: delName }) : undefined}
                             projectFiles={projectFiles.filter((f: any) => f.deliverable_id === d.id)} />
                         ))}
                       </div>
@@ -664,6 +708,29 @@ export default function ProjectDetails() {
         className="hidden"
         onChange={handleFileSelected}
       />
+
+      {/* Delete Deliverable Confirmation */}
+      <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Deliverable?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{deleteDeliverableTarget?.name}"? This will also remove all tasks and associated data. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingDeliverable}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteDeliverable}
+              disabled={deletingDeliverable}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingDeliverable ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
