@@ -136,7 +136,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'my_projects',
     label: 'My Projects',
-    description: 'Acessar e visualizar projetos próprios',
+    description: 'Access and view own projects',
     mappedPermissions: ['ACESSA_MEUS_PROJETOS'],
   },
   {
