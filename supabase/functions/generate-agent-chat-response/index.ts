@@ -274,6 +274,8 @@ CRITICAL RULES:
 - Write in Portuguese (pt-BR)
 - Focus on presenting information clearly and easy to read on screen`;
 
+      const finalFormattingPrompt = ep.final_formatting || 'You are a professional formatter and organizer. Your job is to take research data and present it clearly with proper Markdown formatting. Preserve all information and complete all content.';
+      
       const finalResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -283,7 +285,7 @@ CRITICAL RULES:
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: 'You are a professional formatter and organizer. Your job is to take research data and present it clearly with proper Markdown formatting. Preserve all information and complete all content.' },
+            { role: 'system', content: finalFormattingPrompt },
             { role: 'user', content: processingPrompt }
           ],
           max_tokens: 4000,
