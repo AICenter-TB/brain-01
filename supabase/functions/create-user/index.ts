@@ -136,6 +136,14 @@ serve(async (req) => {
       }
     }
 
+    // Log user creation to auth_logs
+    await supabaseAdmin.from('auth_logs').insert({
+      event_type: 'user_created',
+      email: email,
+      user_id: userData.user.id,
+      user_agent: `Created by admin. Role: ${user_role || 'especialista'}, System: ${system_role || 'user'}`,
+    })
+
     return new Response(
       JSON.stringify({ 
         success: true, 

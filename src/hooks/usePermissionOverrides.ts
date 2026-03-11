@@ -107,6 +107,17 @@ export function useTogglePermissionOverride() {
         );
 
       if (error) throw error;
+
+      // Log the permission change to auth_logs
+      const { data: currentUser } = await supabase.auth.getUser();
+      const adminEmail = currentUser?.user?.email || 'unknown';
+      
+      await supabase.from('auth_logs').insert({
+        event_type: 'permission_changed',
+        email: adminEmail,
+        user_id: currentUser?.user?.id || null,
+        user_agent: `Changed "${permissionGroup}" to ${enabled ? 'ON' : 'OFF'} for user ${userId.slice(-6)}`,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-permission-overrides'] });
