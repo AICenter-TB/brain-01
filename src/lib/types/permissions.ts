@@ -42,19 +42,19 @@ export type SystemPermission = typeof SYSTEM_PERMISSIONS[number];
 
 // Descrições das permissões
 export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
-  CRIA_PROJETO: 'Permite criar novos projetos',
-  EDITA_PROJETO: 'Permite editar projetos existentes',
-  EXECUTA_ETAPAS: 'Permite executar etapas de projetos',
-  ACESSA_MEUS_PROJETOS: 'Permite acessar e visualizar projetos próprios',
-  ACESSA_PM_PO_DASHBOARD: 'Permite acessar o dashboard de PM/PO',
-  ACESSA_OUTROS_PROJETOS: 'Permite visualizar projetos de outros usuários',
-  ACESSA_BACKOFFICE: 'Permite acessar o backoffice',
-  EXECUTA_BUSCAS_COMPLETAS: 'Permite executar buscas completas no sistema',
-  ACESSA_PAINEL_ADMINISTRATIVO: 'Permite acessar o painel administrativo',
-  CRIA_EDITA_USUARIO: 'Permite criar e editar usuários',
-  CRIA_EDITA_STAGES: 'Permite criar e editar stages',
-  CRIA_EDITA_STAGES_CATEGORY: 'Permite criar e editar categorias de stages',
-  CRIA_EDITA_AGENTES: 'Permite criar e editar agentes'
+  CRIA_PROJETO: 'Allows creating new projects',
+  EDITA_PROJETO: 'Allows editing existing projects',
+  EXECUTA_ETAPAS: 'Allows executing project stages',
+  ACESSA_MEUS_PROJETOS: 'Allows accessing and viewing own projects',
+  ACESSA_PM_PO_DASHBOARD: 'Allows accessing the PM/PO dashboard',
+  ACESSA_OUTROS_PROJETOS: 'Allows viewing other users projects',
+  ACESSA_BACKOFFICE: 'Allows accessing the backoffice',
+  EXECUTA_BUSCAS_COMPLETAS: 'Allows running full system searches',
+  ACESSA_PAINEL_ADMINISTRATIVO: 'Allows accessing the admin panel',
+  CRIA_EDITA_USUARIO: 'Allows creating and editing users',
+  CRIA_EDITA_STAGES: 'Allows creating and editing stages',
+  CRIA_EDITA_STAGES_CATEGORY: 'Allows creating and editing stage categories',
+  CRIA_EDITA_AGENTES: 'Allows creating and editing agents'
 };
 
 // Matriz de permissões por papel (definição local para fallback/validação)
