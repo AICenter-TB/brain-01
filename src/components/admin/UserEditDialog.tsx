@@ -282,20 +282,20 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           {/* Project Permissions */}
           <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="text-card-foreground">Permissões de Projeto</CardTitle>
+              <CardTitle className="text-card-foreground">Project Permissions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label>Roles de Projeto Atuais</Label>
+                <Label>Current Project Roles</Label>
                 <div className="space-y-2 mt-2">
-                  <p className="text-muted-foreground text-sm">Gerenciamento de roles de projeto estará disponível em breve</p>
+                  <p className="text-muted-foreground text-sm">Project role management will be available soon</p>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Atribuir Nova Role de Projeto</Label>
+                <Label>Assign New Project Role</Label>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Selecionar projeto" /></SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Select project" /></SelectTrigger>
                     <SelectContent className="bg-popover">
                       {projects?.map((project) => (
                         <SelectItem key={project.id} value={project.id}>{project.nome}</SelectItem>
