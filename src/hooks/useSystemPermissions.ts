@@ -89,18 +89,31 @@ export function useSystemPermissions(): UseSystemPermissionsReturn {
   const basePermissions = permissionsData ?? [];
 
   // Build effective permission set from overrides
+  // Key fix: overrides that set a group to FALSE must REMOVE those permissions,
+  // even if the role would normally grant them.
   const effectivePermissions = new Set<SystemPermission>(basePermissions);
+  const deniedPermissions = new Set<SystemPermission>();
 
-  if (userRole && overridesData) {
+  if (userRole) {
+    // Start with role defaults
+    const rolePerms = ROLE_PERMISSIONS_MATRIX[userRole];
+    for (const perm of rolePerms) {
+      effectivePermissions.add(perm);
+    }
+
+    // Apply group overrides (defaults merged with DB overrides)
     const defaults = getDefaultGroupsForRole(userRole);
-    // Merge overrides with defaults
-    const effective = { ...defaults, ...overridesData };
+    const effective = { ...defaults, ...(overridesData || {}) };
 
     for (const group of PERMISSION_GROUPS) {
       const isEnabled = effective[group.key] ?? false;
       for (const perm of group.mappedPermissions) {
         if (isEnabled) {
           effectivePermissions.add(perm);
+        } else {
+          // Explicitly denied — remove even if role grants it
+          effectivePermissions.delete(perm);
+          deniedPermissions.add(perm);
         }
       }
     }
@@ -109,9 +122,9 @@ export function useSystemPermissions(): UseSystemPermissionsReturn {
   const finalPermissions = Array.from(effectivePermissions);
 
   const hasPermission = (permission: SystemPermission): boolean => {
-    if (effectivePermissions.has(permission)) return true;
-    if (userRole) return roleHasPermission(userRole, permission);
-    return false;
+    // If explicitly denied by an override, block it regardless of role
+    if (deniedPermissions.has(permission)) return false;
+    return effectivePermissions.has(permission);
   };
 
   return {
