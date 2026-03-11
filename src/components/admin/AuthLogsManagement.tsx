@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAuthLogs, AuthLogsFilters } from '@/hooks/useAuthLogs';
-import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X, FileText, Eye } from 'lucide-react';
+import { LogIn, LogOut, Calendar as CalendarIcon, Search, RefreshCw, Filter, X, FileText, Eye, Shield, UserPlus, UserMinus } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 export function AuthLogsManagement() {
