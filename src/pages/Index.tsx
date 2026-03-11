@@ -91,7 +91,7 @@ const Index = () => {
 
 
             {/* Action Cards */}
-            <div className={`grid md:grid-cols-4 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+            <div className={`grid md:grid-cols-3 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
               {canCreateProject && (
                 <Card 
                   className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
