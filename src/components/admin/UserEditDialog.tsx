@@ -222,7 +222,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                   Remove Photo
                 </Button>
               )}
-              <p className="text-xs text-muted-foreground">Máximo 5MB - JPG, PNG, GIF, WebP</p>
+              <p className="text-xs text-muted-foreground">Max 5MB - JPG, PNG, GIF, WebP</p>
             </div>
           </div>
 
