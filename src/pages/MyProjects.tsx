@@ -27,9 +27,20 @@ const PAGE_SIZE = 12;
 
 export default function MyProjects() {
   const { userId } = useSecureAuth();
-  const { canCreateProject } = useSystemPermissions();
+  const { canCreateProject, canAccessMyProjects, loading: permissionsLoading } = useSystemPermissions();
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Gate: redirect if no permission
+  useEffect(() => {
+    if (!permissionsLoading && !canAccessMyProjects) {
+      toast("You don't have permission to access My Projects", { 
+        description: "Contact your administrator for access." 
+      });
+      navigate("/");
+    }
+  }, [permissionsLoading, canAccessMyProjects, navigate]);
 
   const { data: projects, isLoading } = useQuery({
     queryKey: ['my-projects', userId],

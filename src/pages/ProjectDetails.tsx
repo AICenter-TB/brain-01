@@ -305,6 +305,7 @@ export default function ProjectDetails() {
           overallProgress={overallProgress}
           deliveryDate={deliveryDate}
           isReadOnly={isReadOnly}
+          canExecuteTasks={canExecuteStages}
           onAddDeliverable={() => setShowAddDeliverable(true)}
         />
 
