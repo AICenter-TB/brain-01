@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ArrowRight, Sparkles, TrendingUp, ChevronRight } from "lucide-react";
+import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ArrowRight, Sparkles, TrendingUp, ChevronRight, Lock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const stageColors: Record<string, string> = {
   "Internal Diagnosis": "bg-purple-600 text-white",
