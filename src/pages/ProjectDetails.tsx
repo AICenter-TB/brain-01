@@ -414,10 +414,11 @@ export default function ProjectDetails() {
 
                   {/* KANBAN VIEW */}
                   {viewMode === 'kanban' ? (
-                    <TaskKanbanBoard
+                  <TaskKanbanBoard
                       deliverables={deliverables}
                       teamMembers={project.team_members}
                       onRefresh={() => { refetch(); refetchDocs(); }}
+                      canExecuteTasks={canExecuteStages}
                     />
                   ) : (
                     /* LIST VIEW - DELIVERABLE CARDS */
