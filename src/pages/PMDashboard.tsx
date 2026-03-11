@@ -12,18 +12,29 @@ import { AlertTriangle, TrendingUp, CheckCircle2, Clock, Users, Eye, Search, Fil
 import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, subMonths, startOfMonth } from "date-fns";
 import { ProjectViewModal } from "@/components/pm-dashboard/ProjectViewModal";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 export default function PMDashboard() {
   const { userId } = useSecureAuth();
+  const { canAccessPMDashboard, canAccessOtherProjects, loading: permLoading } = useSystemPermissions();
+  const navigate = useNavigate();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectViewModalOpen, setProjectViewModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  
-  // Filter states
   const [memberFilter, setMemberFilter] = useState<string>("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [quarterFilter, setQuarterFilter] = useState<string>("all");
+
+  // Guard: redirect if no permission
+  useEffect(() => {
+    if (!permLoading && !canAccessPMDashboard && !canAccessOtherProjects) {
+      toast.error("Access denied. Contact your administrator.");
+      navigate("/", { replace: true });
+    }
+  }, [permLoading, canAccessPMDashboard, canAccessOtherProjects, navigate]);
 
   // Fetch all projects statistics - filtered
   const { data: projectsStats } = useQuery({

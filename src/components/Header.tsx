@@ -2,7 +2,7 @@ import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard, HelpC
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { useTheme } from "next-themes";
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import brainLogoDark from "@/assets/brain-logo-dark.png";
 
 const Header = () => {
   const { isAuthenticated, userProfile, signOut, isAdmin } = useSecureAuth();
-  const { canAccessPMDashboard } = useUserProfile();
+  const { canAccessPMDashboard } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileTab, setProfileTab] = useState("profile");

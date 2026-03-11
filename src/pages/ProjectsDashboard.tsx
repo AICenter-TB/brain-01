@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "sonner";
 
 const stageColors: Record<string, string> = {
   "Internal Diagnosis": "bg-purple-600 text-white",
@@ -43,7 +44,7 @@ const getStageColor = (stage: string | null | undefined) => {
 
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
-  const { canCreateProject } = useSystemPermissions();
+  const { canCreateProject, canAccessOtherProjects, loading: permLoading } = useSystemPermissions();
   const {
     projects,
     isLoading
@@ -53,12 +54,19 @@ export default function ProjectsDashboard() {
     isVectorizing
   } = useProjectVectorization();
 
-  // Estados dos filtros
   const [stageFilter, setStageFilter] = useState("all");
   const [sortBy, setSortBy] = useState("updated_at");
   const [progressRange, setProgressRange] = useState([0, 100]);
   const [searchTerm, setSearchTerm] = useState("");
   const [previewIndex, setPreviewIndex] = useState(0);
+
+  // Guard: redirect if no permission to view all projects
+  useEffect(() => {
+    if (!permLoading && !canAccessOtherProjects) {
+      toast.error("Access denied. Contact your administrator.");
+      navigate("/", { replace: true });
+    }
+  }, [permLoading, canAccessOtherProjects, navigate]);
 
   const handleCreateProject = () => {
     navigate("/projects/new");
