@@ -2,7 +2,7 @@ import { Moon, Sun, LogOut, User, Settings, FolderKanban, LayoutDashboard, HelpC
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { useTheme } from "next-themes";
 import {
   DropdownMenu,
