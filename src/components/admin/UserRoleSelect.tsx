@@ -27,7 +27,7 @@ const roleIcons: Record<CreatableRole, React.ElementType> = {
 export default function UserRoleSelect({ value, onValueChange, disabled }: UserRoleSelectProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="userRole">Tipo de Usuário</Label>
+      <Label htmlFor="userRole">User Type</Label>
       <Select 
         value={value} 
         onValueChange={onValueChange}
