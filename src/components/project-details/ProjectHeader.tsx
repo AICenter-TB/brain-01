@@ -20,6 +20,7 @@ interface ProjectHeaderProps {
   overallProgress: number;
   deliveryDate: Date | null;
   isReadOnly: boolean;
+  canExecuteTasks?: boolean;
   onAddDeliverable?: () => void;
 }
 
