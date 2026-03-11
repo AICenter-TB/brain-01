@@ -112,7 +112,7 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'create_project',
     label: 'Create Project',
-    description: 'Permite criar novos projetos',
+    description: 'Allows creating new projects',
     mappedPermissions: ['CRIA_PROJETO'],
   },
   {
