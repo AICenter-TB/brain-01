@@ -311,7 +311,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                     </SelectContent>
                   </Select>
                   <Button onClick={handleAssignRole} disabled={!selectedProjectId || !selectedRole || assignProjectRoleMutation.isPending} className="sm:w-auto w-full">
-                    {assignProjectRoleMutation.isPending ? 'Atribuindo...' : 'Atribuir'}
+                    {assignProjectRoleMutation.isPending ? 'Assigning...' : 'Assign'}
                   </Button>
                 </div>
               </div>
