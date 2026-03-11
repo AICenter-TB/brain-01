@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network, TrendingUp, Bot } from "lucide-react";
+import { Plus, BarChart3, Briefcase, ArrowRight, Zap, Shield, Network } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { canCreateProject, canAccessBackoffice, canExecuteFullSearch } = useSystemPermissions();
+  const { canCreateProject, canAccessBackoffice } = useSystemPermissions();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -17,8 +17,6 @@ const Index = () => {
   const handleCreateProject = () => navigate("/projects/new");
   const handleAccessDashboard = () => navigate("/projects");
   const handleAccessBackoffice = () => navigate("/backoffice");
-  const handleAccessMarketing = () => navigate("/marketing");
-  const handleAccessAgentsBrain = () => navigate("/conhecimento");
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
@@ -91,31 +89,9 @@ const Index = () => {
               </div>
             </div>
 
-            {/* Featured Card */}
-            <div className={`transition-all duration-700 delay-150 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
-              <Card 
-                className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
-                onClick={handleAccessAgentsBrain}
-              >
-                <CardContent className="p-5 sm:p-6">
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
-                      <Bot className="w-6 h-6 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground text-base">AgentsBRAIN</h3>
-                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">Search for information, analyze documents, and connect to platform projects quickly and accurately.</p>
-                    </div>
-                  </div>
-                  <Button className="bg-primary hover:bg-primary/90 w-full">
-                    AgentsBRAIN <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
 
             {/* Action Cards */}
-            <div className={`grid md:grid-cols-4 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+            <div className={`grid md:grid-cols-3 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
               {canCreateProject && (
                 <Card 
                   className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
@@ -169,24 +145,6 @@ const Index = () => {
                 </Card>
               )}
 
-              {/* Marketing Dashboard - Only for users with EXECUTA_BUSCAS_COMPLETAS permission */}
-              {canExecuteFullSearch && (
-                <Card 
-                  className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
-                  onClick={handleAccessMarketing}
-                >
-                  <CardContent className="p-6">
-                    <div className="p-3 rounded-lg bg-primary/10 w-fit mb-4 group-hover:bg-primary/20 transition-colors">
-                      <TrendingUp className="w-6 h-6 text-primary" />
-                    </div>
-                    <h3 className="font-semibold text-foreground mb-2">Marketing Dashboard</h3>
-                    <p className="text-sm text-muted-foreground mb-4">Start a view metrics, reports and track for content and marketing</p>
-                    <div className="flex items-center gap-1 text-sm text-primary font-medium">
-                      Access <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
             </div>
           </div>
         </main>
