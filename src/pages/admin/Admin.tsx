@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban, Shield } from 'lucide-react';
+import PermissionsModal from '@/components/admin/PermissionsModal';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { UserType } from '@/lib/types/userTypes';
@@ -74,6 +75,7 @@ export default function Admin() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showUserDialog, setShowUserDialog] = useState(false);
+  const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
 
   // Settings state - profile form
   const updateProfileMutation = useMutation({
@@ -363,10 +365,16 @@ export default function Admin() {
                     <h1 className="text-3xl font-bold">User Management</h1>
                     <p className="text-muted-foreground">Manage users and their permissions</p>
                   </div>
-                  <Button onClick={() => setShowUserDialog(true)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Invite User
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsPermissionsModalOpen(true)}>
+                      <Shield className="mr-2 h-4 w-4" />
+                      Permissions
+                    </Button>
+                    <Button onClick={() => setShowUserDialog(true)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Invite User
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-4">
@@ -459,6 +467,7 @@ export default function Admin() {
                 </Dialog>
 
                 {selectedUser && <UserEditDialog user={selectedUser} open={!!selectedUser} onOpenChange={open => !open && setSelectedUser(null)} onSuccess={refetchUsers} />}
+                <PermissionsModal open={isPermissionsModalOpen} onOpenChange={setIsPermissionsModalOpen} />
               </TabsContent>
 
               {/* AI Center Tab */}
