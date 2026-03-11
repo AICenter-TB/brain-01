@@ -17,11 +17,12 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, Upload, Clock, LogOut } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Link, useNavigate } from "react-router-dom";
+import { entityApi } from "@/lib/secureClient";
 
 interface ProfileModalProps {
   open: boolean;
@@ -33,6 +34,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   const { userId, userProfile, signOut } = useSecureAuth();
   const { profile } = useUserProfile();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const handleSignOut = async () => {
     await signOut();
@@ -41,15 +43,15 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   };
   const [activeTab, setActiveTab] = useState(defaultTab);
 
-  // Sync activeTab when defaultTab changes or dialog opens
   useEffect(() => {
     if (open) {
       setActiveTab(defaultTab);
     }
   }, [open, defaultTab]);
-  const [displayName, setDisplayName] = useState(profile?.display_name || "");
-  const [cargo, setCargo] = useState(profile?.cargo || "");
-  const [bio, setBio] = useState(profile?.bio || "");
+
+  const [displayName, setDisplayName] = useState("");
+  const [cargo, setCargo] = useState("");
+  const [bio, setBio] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -59,43 +61,45 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
+  // Fetch full profile data (including bio) via keyless API
+  const { data: fullProfile } = useQuery({
+    queryKey: ['full-profile', userId],
+    queryFn: async () => {
+      if (!userId) return null;
+      const { data, error } = await entityApi.call('profiles-api', 'ler', { id: userId });
+      if (error) return null;
+      return data?.data || null;
+    },
+    enabled: !!userId && open,
+  });
+
+  // Sync state when full profile data loads
+  useEffect(() => {
+    if (fullProfile) {
+      setDisplayName(fullProfile.display_name || "");
+      setCargo(fullProfile.cargo || "");
+      setBio(fullProfile.bio || "");
+    } else if (profile) {
+      setDisplayName(profile.display_name || "");
+      setCargo(profile.cargo || "");
+      setBio(profile.bio || "");
+    }
+  }, [fullProfile, profile]);
+
+  const profilePhoto = fullProfile?.foto_perfil || profile?.foto_perfil || null;
+
   // Fetch user projects
   const { data: projects } = useQuery({
     queryKey: ['user-projects', userId],
     queryFn: async () => {
       if (!userId) return [];
-      
       const { data, error } = await supabase
         .from('projects')
-        .select(`
-          id,
-          nome,
-          status,
-          created_at,
-          tipo_projeto
-        `)
+        .select('id, nome, status, created_at, tipo_projeto')
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
-
       if (error) throw error;
       return data || [];
-    },
-    enabled: !!userId && open,
-  });
-
-  // Fetch profile photo
-  const { data: profilePhoto } = useQuery({
-    queryKey: ['profile-photo', userId],
-    queryFn: async () => {
-      if (!userId) return null;
-      
-      const { data } = await supabase
-        .from('profiles')
-        .select('foto_perfil')
-        .eq('id', userId)
-        .single();
-
-      return data?.foto_perfil || null;
     },
     enabled: !!userId && open,
   });
@@ -137,43 +141,46 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
         // Delete old photo if exists
         if (profilePhoto) {
           const oldPath = profilePhoto.split('/').slice(-2).join('/');
-          await supabase.storage.from('profile-photos').remove([oldPath]);
+          await supabase.storage.from('profile-pictures').remove([oldPath]);
         }
 
         const { error: uploadError } = await supabase.storage
-          .from('profile-photos')
+          .from('profile-pictures')
           .upload(filePath, selectedFile, { upsert: true });
 
         if (uploadError) throw uploadError;
 
         const { data: { publicUrl } } = supabase.storage
-          .from('profile-photos')
+          .from('profile-pictures')
           .getPublicUrl(filePath);
 
         newPhotoUrl = publicUrl;
       }
 
-      // Update profile
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          display_name: displayName,
-          foto_perfil: newPhotoUrl,
-          cargo: cargo,
-          bio: bio,
-        })
-        .eq('id', userId);
+      // Update profile via keyless architecture (profiles-api)
+      const { error } = await entityApi.call('profiles-api', 'atualizar', {
+        id: userId,
+        displayName: displayName,
+        fotoPerfil: newPhotoUrl,
+        cargo: cargo,
+        bio: bio,
+      });
 
-      if (error) throw error;
+      if (error) throw new Error(error.message || 'Error updating profile');
 
       toast.success('Profile updated successfully');
       setSelectedFile(null);
       
-      // Refresh profile data
+      // Invalidate caches to refresh data
+      queryClient.invalidateQueries({ queryKey: ['full-profile', userId] });
+      queryClient.invalidateQueries({ queryKey: ['user-profile', userId] });
+      queryClient.invalidateQueries({ queryKey: ['secure-auth'] });
+      
+      // Force refresh to update sidebar and other components
       window.location.reload();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error updating profile:', error);
-      toast.error('Error updating profile');
+      toast.error(error.message || 'Error updating profile');
     } finally {
       setSavingProfile(false);
     }
@@ -209,7 +216,6 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
       setChangingPassword(false);
     }
   };
-
 
   const getInitials = () => {
     if (profile?.display_name) {
