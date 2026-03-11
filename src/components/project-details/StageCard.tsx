@@ -371,7 +371,7 @@ export function StageCard({
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
                   isUpdating={updatingTaskId === task.id}
                   onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} />
+                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
               ))}
             </div>
           ) : (
