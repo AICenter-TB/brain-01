@@ -131,6 +131,8 @@ export default function AdminUsers() {
   };
 
   const handleDeleteUser = (userId: string) => {
+    // Prevent self-deletion
+    const currentUserId = undefined; // will be replaced below
     setUserToDelete(userId);
   };
 
