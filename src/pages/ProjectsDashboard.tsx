@@ -43,6 +43,7 @@ const getStageColor = (stage: string | null | undefined) => {
 
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
+  const { canCreateProject } = useSystemPermissions();
   const {
     projects,
     isLoading
