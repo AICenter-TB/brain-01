@@ -60,38 +60,6 @@ const COLORS = [
 function getColor(i: number, c?: string | null) { return c || COLORS[i % COLORS.length]; }
 
 
-  // ─── Delete deliverable ───
-  const handleDeleteDeliverable = useCallback(async () => {
-    if (!deleteDeliverableTarget || !id) return;
-    setDeletingDeliverable(true);
-    try {
-      // First delete tasks belonging to this deliverable
-      const { error: tasksError } = await secureClient
-        .from('project_tasks')
-        .eq('deliverable_id', deleteDeliverableTarget.id)
-        .delete();
-
-      if (tasksError) throw tasksError;
-
-      // Then delete the deliverable itself
-      const { error } = await secureClient
-        .from('project_deliverables')
-        .eq('id', deleteDeliverableTarget.id)
-        .delete();
-
-      if (error) throw error;
-
-      toast.success(`Deliverable "${deleteDeliverableTarget.name}" deleted successfully`);
-      refetch();
-    } catch (err: any) {
-      console.error('Error deleting deliverable:', err);
-      toast.error(err.message || 'Failed to delete deliverable');
-    } finally {
-      setDeletingDeliverable(false);
-      setDeleteDeliverableTarget(null);
-    }
-  }, [deleteDeliverableTarget, id, refetch]);
-
 // ─── Main Page ───
 export default function ProjectDetails() {
   const { id } = useParams<{ id: string }>();
