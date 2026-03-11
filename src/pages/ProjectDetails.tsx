@@ -26,6 +26,7 @@ import {
   RotateCcw, List, LayoutGrid, Sparkles
 } from "lucide-react";
 import { ProjectHeader } from "@/components/project-details/ProjectHeader";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { ProgressDashboard } from "@/components/project-details/ProgressDashboard";
 import { ProjectGanttChart } from "@/components/project-details/ProjectGanttChart";
 import { StageCard } from "@/components/project-details/StageCard";
@@ -56,6 +57,7 @@ export default function ProjectDetails() {
   const navigate = useNavigate();
   const { project, isLoading, error, refetch } = useProjectDetails(id!);
   const { isReadOnly } = useProjectOwnership(id);
+  const { canExecuteStages } = useSystemPermissions();
   const [showPMPOModal, setShowPMPOModal] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [activeAgentChat, setActiveAgentChat] = useState<{ agent: any; task: ProjectTask } | null>(null);
@@ -103,6 +105,10 @@ export default function ProjectDetails() {
 
   // ─── Update task status ───
   const handleUpdateTaskStatus = useCallback(async (taskId: string, newStatus: string) => {
+    if (!canExecuteStages) {
+      toast.error("You don't have permission to execute tasks");
+      return;
+    }
     setUpdatingTaskId(taskId);
     try {
       const { error } = await secureClient
@@ -125,6 +131,10 @@ export default function ProjectDetails() {
 
   // ─── Run task: find agent and open chat ───
   const handleRunTask = useCallback(async (task: ProjectTask) => {
+    if (!canExecuteStages) {
+      toast.error("You don't have permission to execute tasks");
+      return;
+    }
     if (!task.template_agent_id) {
       toast.error('This task has no agent assigned. Cannot run.');
       return;
@@ -404,10 +414,11 @@ export default function ProjectDetails() {
 
                   {/* KANBAN VIEW */}
                   {viewMode === 'kanban' ? (
-                    <TaskKanbanBoard
+                  <TaskKanbanBoard
                       deliverables={deliverables}
                       teamMembers={project.team_members}
                       onRefresh={() => { refetch(); refetchDocs(); }}
+                      canExecuteTasks={canExecuteStages}
                     />
                   ) : (
                     /* LIST VIEW - DELIVERABLE CARDS */
@@ -420,6 +431,7 @@ export default function ProjectDetails() {
                             onRunTask={handleRunTask}
                             onUpdateTaskStatus={handleUpdateTaskStatus}
                             updatingTaskId={updatingTaskId}
+                            canExecuteTasks={canExecuteStages}
                             onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
                             onEditDoc={(doc) => setEditingDoc(doc)}
                             onApproveDoc={handleApproveDoc}

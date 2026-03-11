@@ -128,9 +128,10 @@ interface TaskKanbanBoardProps {
   deliverables: ProjectDeliverable[];
   teamMembers: any[];
   onRefresh: () => void;
+  canExecuteTasks?: boolean;
 }
 
-export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh }: TaskKanbanBoardProps) {
+export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh, canExecuteTasks = true }: TaskKanbanBoardProps) {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -167,6 +168,10 @@ export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh }: TaskKa
 
   const handleDragEnd = useCallback(async (event: DragEndEvent) => {
     setActiveTaskId(null);
+    if (!canExecuteTasks) {
+      toast.error("You don't have permission to execute tasks");
+      return;
+    }
     const { active, over } = event;
     if (!over) return;
 

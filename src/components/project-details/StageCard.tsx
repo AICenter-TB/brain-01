@@ -21,7 +21,7 @@ function getColor(i: number, c?: string | null) {
 }
 
 // ─── Task/Agent Card inside Stage ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers, canExecuteTasks = true }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
@@ -32,6 +32,7 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   approvingDocId: string | null;
   onTaskClick?: (task: ProjectTask) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
+  canExecuteTasks?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const taskAssigneeIds = task.assignee_ids && task.assignee_ids.length > 0
@@ -108,22 +109,25 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
             {task.status === 'not_started' ? 'Not Started' : task.status || 'not_started'}
           </Badge>
 
-          {/* Action buttons - always allow re-running */}
+          {/* Action buttons */}
           <Button size="sm" variant="default" className="h-7 text-xs gap-1.5"
-            onClick={() => onRunTask(task)} disabled={isUpdating}>
+            onClick={() => onRunTask(task)} disabled={isUpdating || !canExecuteTasks}
+            title={!canExecuteTasks ? "You don't have permission to execute tasks" : undefined}>
             {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
             Run Task
           </Button>
           {task.status === 'in_progress' && (
             <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-950/30"
-              onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating}>
+              onClick={() => onUpdateStatus(task.id, 'completed')} disabled={isUpdating || !canExecuteTasks}
+              title={!canExecuteTasks ? "You don't have permission to execute tasks" : undefined}>
               {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
               Complete
             </Button>
           )}
           {task.status === 'completed' && (
             <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
-              onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating}>
+              onClick={() => onUpdateStatus(task.id, 'in_progress')} disabled={isUpdating || !canExecuteTasks}
+              title={!canExecuteTasks ? "You don't have permission to execute tasks" : undefined}>
               <RotateCcw className="h-3 w-3" /> Reopen
             </Button>
           )}
@@ -197,6 +201,7 @@ export interface StageCardProps {
   onRunTask: (task: ProjectTask) => void;
   onUpdateTaskStatus: (taskId: string, status: string) => void;
   updatingTaskId: string | null;
+  canExecuteTasks?: boolean;
   onViewDoc: (doc: any) => void;
   onEditDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;
@@ -210,7 +215,7 @@ export interface StageCardProps {
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, projectFiles = []
+  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onUploadDocument, projectFiles = []
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -366,7 +371,7 @@ export function StageCard({
                   onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
                   isUpdating={updatingTaskId === task.id}
                   onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} />
+                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
               ))}
             </div>
           ) : (
