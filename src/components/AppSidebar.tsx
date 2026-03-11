@@ -72,6 +72,7 @@ export function AppSidebar() {
     canAccessBackoffice, 
     canAccessAdminPanel,
     canAccessOtherProjects,
+    canAccessMyProjects,
     canExecuteFullSearch
   } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
