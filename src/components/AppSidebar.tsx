@@ -365,16 +365,11 @@ export function AppSidebar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {collapsed ? (
-              <Tooltip delayDuration={0}>
-                <TooltipTrigger asChild>
-                  <button
-                    className="flex items-center justify-center rounded-lg h-10 w-full text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-                  >
-                    <User className="h-5 w-5" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right">Profile</TooltipContent>
-              </Tooltip>
+              <button
+                className="flex items-center justify-center rounded-lg h-10 w-full text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <User className="h-5 w-5" />
+              </button>
             ) : (
               <button className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm w-full hover:bg-accent transition-colors">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
