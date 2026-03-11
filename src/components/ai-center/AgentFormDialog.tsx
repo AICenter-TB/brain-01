@@ -196,14 +196,14 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
       if (agent) {
         const { error } = await supabase
           .from('agents')
-          .update(agentData)
+          .update(agentData as any)
           .eq('id', agent.id);
         if (error) throw error;
         return null;
       } else {
         const { data: insertData, error } = await supabase
           .from('agents')
-          .insert(agentData)
+          .insert(agentData as any)
           .select('id')
           .single();
         if (error) throw error;
