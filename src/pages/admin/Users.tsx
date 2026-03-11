@@ -37,6 +37,7 @@ import { UserPlus, Edit, Trash2, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
+import PermissionsModal from '@/components/admin/PermissionsModal';
 import { UserRole, PERMISSION_GROUPS, USER_ROLE_LABELS } from '@/lib/types/permissions';
 import { entityApi } from '@/lib/secureClient';
 import { 
