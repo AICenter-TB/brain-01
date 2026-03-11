@@ -170,6 +170,8 @@ ${agentData.prompt || ''}`;
 
 Based on your role, expertise, and the context provided, create an optimized search query for online research. Return ONLY the search query, nothing else.`;
 
+      const queryOptimizationPrompt = ep.query_optimization || 'You are a search query optimizer. Format user requests into effective, focused search queries.';
+      
       const queryFormattingResponse = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -179,7 +181,7 @@ Based on your role, expertise, and the context provided, create an optimized sea
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: 'You are a search query optimizer. Format user requests into effective, focused search queries.' },
+            { role: 'system', content: queryOptimizationPrompt },
             { role: 'user', content: queryPrompt }
           ],
           max_tokens: 200,
