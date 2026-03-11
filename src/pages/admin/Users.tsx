@@ -61,6 +61,7 @@ export default function AdminUsers() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
+  const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
