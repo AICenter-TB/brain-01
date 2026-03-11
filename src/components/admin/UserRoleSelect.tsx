@@ -27,14 +27,14 @@ const roleIcons: Record<CreatableRole, React.ElementType> = {
 export default function UserRoleSelect({ value, onValueChange, disabled }: UserRoleSelectProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="userRole">Tipo de Usuário</Label>
+      <Label htmlFor="userRole">User Type</Label>
       <Select 
         value={value} 
         onValueChange={onValueChange}
         disabled={disabled}
       >
         <SelectTrigger id="userRole">
-          <SelectValue placeholder="Selecione o tipo de usuário">
+          <SelectValue placeholder="Select user type">
             {value && CREATABLE_ROLES.includes(value) && (
               <div className="flex items-center gap-2">
                 {(() => {
@@ -66,7 +66,7 @@ export default function UserRoleSelect({ value, onValueChange, disabled }: UserR
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        Define o papel e permissões globais do usuário no sistema.
+        Defines the user's global role and permissions in the system.
       </p>
     </div>
   );

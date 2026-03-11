@@ -81,11 +81,11 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      toast({ title: "Erro", description: "Por favor, selecione apenas arquivos de imagem.", variant: "destructive" });
+      toast({ title: "Error", description: "Please select image files only.", variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Erro", description: "A imagem deve ter no máximo 5MB.", variant: "destructive" });
+      toast({ title: "Error", description: "Image must be 5MB or less.", variant: "destructive" });
       return;
     }
     setSelectedFile(file);
@@ -129,7 +129,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       if (error) throw new Error(error.message || 'Failed to update profile');
     },
     onSuccess: () => {
-      toast({ title: "Usuário atualizado com sucesso", description: "As permissões foram atualizadas." });
+      toast({ title: "User updated", description: "Permissions have been updated." });
       setSelectedFile(null);
       onSuccess();
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -180,14 +180,14 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth` });
       if (error) throw error;
     },
-    onSuccess: () => toast({ title: "Email enviado", description: "Link de redefinição enviado." }),
-    onError: (error: any) => toast({ title: "Erro", description: error.message || "Falha ao enviar email", variant: "destructive" })
+    onSuccess: () => toast({ title: "Email sent", description: "Password reset link sent." }),
+    onError: (error: any) => toast({ title: "Error", description: error.message || "Failed to send email", variant: "destructive" })
   });
 
   const handleToggleGroup = (groupKey: string, currentValue: boolean) => {
     toggleMutation.mutate(
       { userId: user.id, permissionGroup: groupKey, enabled: !currentValue },
-      { onError: (error: any) => toast({ title: "Erro", description: error.message, variant: "destructive" }) }
+      { onError: (error: any) => toast({ title: "Error", description: error.message, variant: "destructive" }) }
     );
   };
 
@@ -197,7 +197,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Editar Usuário: {user.email}</DialogTitle>
+          <DialogTitle>Edit User: {user.email}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -213,24 +213,24 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <Label htmlFor="photo-upload" className="cursor-pointer">
                 <div className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
                   <Upload className="h-4 w-4" />
-                  {isUploadingImage ? 'Carregando...' : 'Enviar Foto'}
+                  {isUploadingImage ? 'Uploading...' : 'Upload Photo'}
                 </div>
               </Label>
               <Input id="photo-upload" type="file" accept="image/*" onChange={handleImageSelect} className="hidden" disabled={isUploadingImage || updateUserMutation.isPending} />
               {previewUrl && (
                 <Button variant="outline" size="sm" onClick={handleRemovePhoto} disabled={isUploadingImage || updateUserMutation.isPending}>
-                  Remover Foto
+                  Remove Photo
                 </Button>
               )}
-              <p className="text-xs text-muted-foreground">Máximo 5MB - JPG, PNG, GIF, WebP</p>
+              <p className="text-xs text-muted-foreground">Max 5MB - JPG, PNG, GIF, WebP</p>
             </div>
           </div>
 
           {/* Basic Info */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Label htmlFor="displayName">Nome de Exibição</Label>
-              <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Digite o nome" disabled={updateUserMutation.isPending} />
+              <Label htmlFor="displayName">Display Name</Label>
+              <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Enter name" disabled={updateUserMutation.isPending} />
             </div>
             <div className="sm:col-span-2">
               <Label>Email</Label>
@@ -272,30 +272,30 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           {/* Save & Reset */}
           <div className="flex flex-col sm:flex-row gap-2">
             <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending || isUploadingImage} className="flex-1">
-              {updateUserMutation.isPending || isUploadingImage ? 'Salvando...' : 'Salvar Alterações'}
+              {updateUserMutation.isPending || isUploadingImage ? 'Saving...' : 'Save Changes'}
             </Button>
             <Button onClick={() => setShowResetPasswordDialog(true)} disabled={resetPasswordMutation.isPending} variant="outline" className="flex-1">
-              {resetPasswordMutation.isPending ? 'Enviando...' : 'Resetar Senha'}
+              {resetPasswordMutation.isPending ? 'Sending...' : 'Reset Password'}
             </Button>
           </div>
 
           {/* Project Permissions */}
           <Card className="border-border bg-card">
             <CardHeader>
-              <CardTitle className="text-card-foreground">Permissões de Projeto</CardTitle>
+              <CardTitle className="text-card-foreground">Project Permissions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label>Roles de Projeto Atuais</Label>
+                <Label>Current Project Roles</Label>
                 <div className="space-y-2 mt-2">
-                  <p className="text-muted-foreground text-sm">Gerenciamento de roles de projeto estará disponível em breve</p>
+                  <p className="text-muted-foreground text-sm">Project role management will be available soon</p>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Atribuir Nova Role de Projeto</Label>
+                <Label>Assign New Project Role</Label>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Selecionar projeto" /></SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Select project" /></SelectTrigger>
                     <SelectContent className="bg-popover">
                       {projects?.map((project) => (
                         <SelectItem key={project.id} value={project.id}>{project.nome}</SelectItem>
@@ -303,7 +303,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                     </SelectContent>
                   </Select>
                   <Select value={selectedRole} onValueChange={setSelectedRole}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Selecionar role" /></SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Select role" /></SelectTrigger>
                     <SelectContent className="bg-popover">
                       {projectRoles.map((role) => (
                         <SelectItem key={role} value={role}>{role}</SelectItem>
@@ -311,7 +311,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                     </SelectContent>
                   </Select>
                   <Button onClick={handleAssignRole} disabled={!selectedProjectId || !selectedRole || assignProjectRoleMutation.isPending} className="sm:w-auto w-full">
-                    {assignProjectRoleMutation.isPending ? 'Atribuindo...' : 'Atribuir'}
+                    {assignProjectRoleMutation.isPending ? 'Assigning...' : 'Assign'}
                   </Button>
                 </div>
               </div>
@@ -323,12 +323,12 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       <AlertDialog open={showResetPasswordDialog} onOpenChange={setShowResetPasswordDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Reset de Senha</AlertDialogTitle>
-            <AlertDialogDescription>Enviar email de redefinição de senha para {user.email}?</AlertDialogDescription>
+            <AlertDialogTitle>Confirm Password Reset</AlertDialogTitle>
+            <AlertDialogDescription>Send password reset email to {user.email}?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { resetPasswordMutation.mutate(user.email); setShowResetPasswordDialog(false); }}>Enviar</AlertDialogAction>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { resetPasswordMutation.mutate(user.email); setShowResetPasswordDialog(false); }}>Send</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
