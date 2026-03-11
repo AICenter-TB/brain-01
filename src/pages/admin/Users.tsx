@@ -99,10 +99,20 @@ export default function AdminUsers() {
     }
   });
 
-  const filteredUsers = users?.filter(user =>
-    user.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.display_name?.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  // Debounce search term by 300ms
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const filteredUsers = useMemo(() => 
+    users?.filter(user =>
+      user.email?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      user.display_name?.toLowerCase().includes(debouncedSearch.toLowerCase())
+    ) || [],
+    [users, debouncedSearch]
+  );
 
   const handleTogglePermission = (userId: string, userRole: UserRole, groupKey: string, currentValue: boolean) => {
     toggleMutation.mutate(
