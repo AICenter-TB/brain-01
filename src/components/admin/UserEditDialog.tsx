@@ -229,8 +229,8 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           {/* Basic Info */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Label htmlFor="displayName">Nome de Exibição</Label>
-              <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Digite o nome" disabled={updateUserMutation.isPending} />
+              <Label htmlFor="displayName">Display Name</Label>
+              <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Enter name" disabled={updateUserMutation.isPending} />
             </div>
             <div className="sm:col-span-2">
               <Label>Email</Label>
