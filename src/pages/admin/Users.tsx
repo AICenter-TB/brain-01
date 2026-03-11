@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { supabase } from '@/integrations/supabase/client';
@@ -40,6 +40,7 @@ import UserInvitationForm from '@/components/admin/UserInvitationForm';
 import PermissionsModal from '@/components/admin/PermissionsModal';
 import { UserRole, PERMISSION_GROUPS, USER_ROLE_LABELS } from '@/lib/types/permissions';
 import { entityApi } from '@/lib/secureClient';
+import { useAuth } from '@/hooks/useAuth';
 import { 
   useAllPermissionOverrides, 
   useTogglePermissionOverride,
@@ -64,6 +65,7 @@ export default function AdminUsers() {
   const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
 
   const { data: users, isLoading } = useQuery({
     queryKey: ['admin-users'],
@@ -99,10 +101,20 @@ export default function AdminUsers() {
     }
   });
 
-  const filteredUsers = users?.filter(user =>
-    user.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.display_name?.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  // Debounce search term by 300ms
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const filteredUsers = useMemo(() => 
+    users?.filter(user =>
+      user.email?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      user.display_name?.toLowerCase().includes(debouncedSearch.toLowerCase())
+    ) || [],
+    [users, debouncedSearch]
+  );
 
   const handleTogglePermission = (userId: string, userRole: UserRole, groupKey: string, currentValue: boolean) => {
     toggleMutation.mutate(
@@ -121,6 +133,18 @@ export default function AdminUsers() {
   };
 
   const handleDeleteUser = (userId: string) => {
+    // Prevent self-deletion
+    if (userId === currentUser?.id) {
+      toast({ title: "Error", description: "You cannot delete your own account", variant: "destructive" });
+      return;
+    }
+    // Prevent deleting the last admin
+    const adminUsers = users?.filter(u => u.user_role === 'admin') || [];
+    const isTargetAdmin = adminUsers.some(u => u.id === userId);
+    if (isTargetAdmin && adminUsers.length <= 1) {
+      toast({ title: "Error", description: "Cannot delete the last admin user", variant: "destructive" });
+      return;
+    }
     setUserToDelete(userId);
   };
 
