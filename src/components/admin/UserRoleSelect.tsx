@@ -66,7 +66,7 @@ export default function UserRoleSelect({ value, onValueChange, disabled }: UserR
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        Define o papel e permissões globais do usuário no sistema.
+        Defines the user's global role and permissions in the system.
       </p>
     </div>
   );

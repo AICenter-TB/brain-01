@@ -323,12 +323,12 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       <AlertDialog open={showResetPasswordDialog} onOpenChange={setShowResetPasswordDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Reset de Senha</AlertDialogTitle>
-            <AlertDialogDescription>Enviar email de redefinição de senha para {user.email}?</AlertDialogDescription>
+            <AlertDialogTitle>Confirm Password Reset</AlertDialogTitle>
+            <AlertDialogDescription>Send password reset email to {user.email}?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { resetPasswordMutation.mutate(user.email); setShowResetPasswordDialog(false); }}>Enviar</AlertDialogAction>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { resetPasswordMutation.mutate(user.email); setShowResetPasswordDialog(false); }}>Send</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
