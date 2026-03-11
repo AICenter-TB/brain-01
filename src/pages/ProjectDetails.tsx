@@ -738,6 +738,7 @@ export default function ProjectDetails() {
           targetType={assignMembersTarget.targetType}
           targetId={assignMembersTarget.targetId}
           targetName={assignMembersTarget.targetName}
+          projectId={id}
           teamMembers={project.team_members}
           currentAssigneeIds={assignMembersTarget.currentAssigneeIds}
           onRefresh={() => { refetch(); refetchDocs(); }}
