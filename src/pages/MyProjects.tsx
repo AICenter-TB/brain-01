@@ -27,6 +27,7 @@ const PAGE_SIZE = 12;
 
 export default function MyProjects() {
   const { userId } = useSecureAuth();
+  const { canCreateProject } = useSystemPermissions();
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
