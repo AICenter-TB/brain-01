@@ -135,8 +135,8 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'my_projects',
     label: 'My Projects',
-    description: 'Executar projetos próprios e ver cronograma',
-    mappedPermissions: ['EXECUTA_ETAPAS'],
+    description: 'Acessar e visualizar projetos próprios',
+    mappedPermissions: ['ACESSA_MEUS_PROJETOS'],
   },
   {
     key: 'backoffice',
