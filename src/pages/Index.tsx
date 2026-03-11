@@ -91,28 +91,6 @@ const Index = () => {
               </div>
             </div>
 
-            {/* Featured Card */}
-            <div className={`transition-all duration-700 delay-150 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
-              <Card 
-                className="group cursor-pointer backdrop-blur-md bg-card/80 border-border/50 hover:border-primary/50 transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
-                onClick={handleAccessAgentsBrain}
-              >
-                <CardContent className="p-5 sm:p-6">
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="p-3 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
-                      <Bot className="w-6 h-6 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground text-base">AgentsBRAIN</h3>
-                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">Search for information, analyze documents, and connect to platform projects quickly and accurately.</p>
-                    </div>
-                  </div>
-                  <Button className="bg-primary hover:bg-primary/90 w-full">
-                    AgentsBRAIN <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
 
             {/* Action Cards */}
             <div className={`grid md:grid-cols-4 gap-4 transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
