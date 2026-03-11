@@ -115,6 +115,20 @@ Deno.serve(async (req) => {
       .delete()
       .eq('user_id', userId)
 
+    // Log the deletion to auth_logs
+    const { data: adminProfile } = await supabaseAdmin
+      .from('profiles')
+      .select('email')
+      .eq('id', session.user_id)
+      .single()
+
+    await supabaseAdmin.from('auth_logs').insert({
+      event_type: 'user_deleted',
+      email: adminProfile?.email || 'unknown',
+      user_id: session.user_id,
+      user_agent: `Deleted user ${userId.slice(0, 8)}...`,
+    })
+
     secureLog('User deleted successfully', { targetUserId: userId })
 
     return createSuccessResponse({ 

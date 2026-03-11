@@ -157,6 +157,9 @@ export function AuthLogsManagement() {
                   <SelectItem value="logout">Logout Only</SelectItem>
                   <SelectItem value="page_access">Page Access Only</SelectItem>
                   <SelectItem value="document_generated">Documents Only</SelectItem>
+                  <SelectItem value="permission_changed">Permission Changes</SelectItem>
+                  <SelectItem value="user_created">User Created</SelectItem>
+                  <SelectItem value="user_deleted">User Deleted</SelectItem>
                 </SelectContent>
               </Select>
             </div>
