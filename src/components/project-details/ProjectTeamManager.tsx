@@ -142,26 +142,14 @@ function AddMemberDialog({ open, onOpenChange, projectId, existingEmails, onAdde
           <DialogDescription>Search for a user by name to add to this project.</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name..."
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-
-          <div>
-            <Label className="text-xs">Role in project</Label>
-            <Input
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              placeholder="e.g. Specialist, Designer, PM"
-              className="mt-1"
-            />
-          </div>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by name..."
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+            className="pl-9"
+          />
         </div>
 
         <ScrollArea className="flex-1 max-h-[300px] mt-2">
