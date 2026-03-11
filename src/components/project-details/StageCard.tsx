@@ -201,6 +201,7 @@ export interface StageCardProps {
   onRunTask: (task: ProjectTask) => void;
   onUpdateTaskStatus: (taskId: string, status: string) => void;
   updatingTaskId: string | null;
+  canExecuteTasks?: boolean;
   onViewDoc: (doc: any) => void;
   onEditDoc: (doc: any) => void;
   onApproveDoc: (doc: any) => void;

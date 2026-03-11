@@ -128,6 +128,7 @@ interface TaskKanbanBoardProps {
   deliverables: ProjectDeliverable[];
   teamMembers: any[];
   onRefresh: () => void;
+  canExecuteTasks?: boolean;
 }
 
 export function TaskKanbanBoard({ deliverables, teamMembers, onRefresh }: TaskKanbanBoardProps) {
