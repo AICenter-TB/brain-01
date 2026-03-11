@@ -81,7 +81,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      toast({ title: "Erro", description: "Por favor, selecione apenas arquivos de imagem.", variant: "destructive" });
+      toast({ title: "Error", description: "Please select image files only.", variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
