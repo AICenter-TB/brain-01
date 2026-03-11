@@ -238,7 +238,7 @@ export default function MyProjects() {
             <p className="text-muted-foreground mb-4">
               {search ? "Try a different search term." : "You don't have any projects yet. Create your first project to get started."}
             </p>
-            {!search && (
+            {!search && canCreateProject && (
               <Button asChild>
                 <Link to="/projects/new"><Plus className="h-4 w-4 mr-2" /> Create Project</Link>
               </Button>

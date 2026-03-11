@@ -406,7 +406,7 @@ export default function ProjectsDashboard() {
                 <p className="text-muted-foreground mb-4">
                   {projects.length === 0 ? "No projects found." : "No projects match the applied filters."}
                 </p>
-                {projects.length === 0 && <Button onClick={handleCreateProject}>
+                {projects.length === 0 && canCreateProject && <Button onClick={handleCreateProject}>
                     <Plus className="h-4 w-4 mr-2" />
                     Create First Project
                   </Button>}

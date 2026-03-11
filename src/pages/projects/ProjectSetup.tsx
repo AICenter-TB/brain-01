@@ -18,10 +18,23 @@ const ProjectSetup = () => {
   const { toast } = useToast();
   const store = useNewProjectSetupStore();
   const { user } = useSecureAuth();
+  const { canCreateProject, loading: permissionsLoading } = useSystemPermissions();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
+
+  // Redirect if user doesn't have permission
+  useEffect(() => {
+    if (!permissionsLoading && !canCreateProject) {
+      toast({
+        variant: "destructive",
+        title: "Access Denied",
+        description: "You don't have permission to create projects.",
+      });
+      navigate("/projects");
+    }
+  }, [permissionsLoading, canCreateProject, navigate, toast]);
 
   const totalSteps = 3;
 
