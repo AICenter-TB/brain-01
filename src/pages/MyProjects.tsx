@@ -97,11 +97,22 @@ export default function MyProjects() {
             Projects you own or are a team member of
           </p>
         </div>
-        <Button asChild>
-          <Link to="/projects/new">
-            <Plus className="h-4 w-4 mr-2" /> New Project
-          </Link>
-        </Button>
+        {canCreateProject ? (
+          <Button asChild>
+            <Link to="/projects/new">
+              <Plus className="h-4 w-4 mr-2" /> New Project
+            </Link>
+          </Button>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" disabled>
+                <Lock className="h-4 w-4 mr-2" /> New Project
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>You don't have permission to create projects</TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
       {/* Search */}
