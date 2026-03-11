@@ -73,7 +73,7 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
     queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
   };
 
-  const canEdit = isAdminUser || userId === project?.user_id || userId === project?.pm_po_id;
+  const canEdit = canEditProject && (isAdminUser || userId === project?.user_id || userId === project?.pm_po_id);
 
   if (!open || !projectId) return null;
 

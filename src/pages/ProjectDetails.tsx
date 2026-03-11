@@ -514,7 +514,7 @@ export default function ProjectDetails() {
               projectId={id!}
               teamMembers={project.team_members}
               deliverables={deliverables}
-              canEdit={!isReadOnly}
+              canEdit={!isReadOnly && canEditProject}
               onRefresh={refetch}
             />
 
