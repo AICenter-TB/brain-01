@@ -85,7 +85,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Erro", description: "A imagem deve ter no máximo 5MB.", variant: "destructive" });
+      toast({ title: "Error", description: "Image must be 5MB or less.", variant: "destructive" });
       return;
     }
     setSelectedFile(file);
