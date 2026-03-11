@@ -467,6 +467,7 @@ export default function Admin() {
                 </Dialog>
 
                 {selectedUser && <UserEditDialog user={selectedUser} open={!!selectedUser} onOpenChange={open => !open && setSelectedUser(null)} onSuccess={refetchUsers} />}
+                <PermissionsModal open={isPermissionsModalOpen} onOpenChange={setIsPermissionsModalOpen} />
               </TabsContent>
 
               {/* AI Center Tab */}
