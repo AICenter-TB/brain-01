@@ -78,14 +78,14 @@ All colors MUST be HSL.
     --popover: 212 21% 14%;
     --popover-foreground: 0 0% 95%;
 
-    --primary: 252 85% 55%;
+    --primary: 252 80% 68%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 212 18% 18%;
     --secondary-foreground: 0 0% 85%;
 
     --muted: 212 18% 18%;
-    --muted-foreground: 0 0% 60%;
+    --muted-foreground: 0 0% 64%;
 
     --accent: 212 16% 20%;
     --accent-foreground: 0 0% 95%;
@@ -95,16 +95,16 @@ All colors MUST be HSL.
 
     --border: 212 15% 25%;
     --input: 212 15% 25%;
-    --ring: 252 85% 55%;
+    --ring: 252 80% 68%;
     
     --sidebar-background: 212 21% 12%;
     --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 252 85% 55%;
+    --sidebar-primary: 252 80% 68%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 212 20% 16%;
     --sidebar-accent-foreground: 0 0% 90%;
     --sidebar-border: 212 16% 20%;
-    --sidebar-ring: 252 85% 55%;
+    --sidebar-ring: 252 80% 68%;
   }
 }
 
