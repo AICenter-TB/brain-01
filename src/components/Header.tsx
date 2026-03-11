@@ -19,7 +19,7 @@ import brainLogoDark from "@/assets/brain-logo-dark.png";
 
 const Header = () => {
   const { isAuthenticated, userProfile, signOut, isAdmin } = useSecureAuth();
-  const { canAccessPMDashboard } = useUserProfile();
+  const { canAccessPMDashboard } = useSystemPermissions();
   const { theme, setTheme } = useTheme();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileTab, setProfileTab] = useState("profile");
