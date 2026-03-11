@@ -34,6 +34,7 @@ export function ProjectViewModal({ projectId, open, onOpenChange }: ProjectViewM
   const [selectedStage, setSelectedStage] = useState<any>(null);
   const queryClient = useQueryClient();
   const { userId, isAdmin: isAdminFn } = useSecureAuth();
+  const { canEditProject } = useSystemPermissions();
   const isAdminUser = typeof isAdminFn === 'function' ? isAdminFn() : isAdminFn;
 
   const { data: project, isLoading } = useQuery({
