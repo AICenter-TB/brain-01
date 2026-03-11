@@ -219,7 +219,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <Input id="photo-upload" type="file" accept="image/*" onChange={handleImageSelect} className="hidden" disabled={isUploadingImage || updateUserMutation.isPending} />
               {previewUrl && (
                 <Button variant="outline" size="sm" onClick={handleRemovePhoto} disabled={isUploadingImage || updateUserMutation.isPending}>
-                  Remover Foto
+                  Remove Photo
                 </Button>
               )}
               <p className="text-xs text-muted-foreground">Máximo 5MB - JPG, PNG, GIF, WebP</p>
