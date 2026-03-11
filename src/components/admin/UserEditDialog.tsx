@@ -272,10 +272,10 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
           {/* Save & Reset */}
           <div className="flex flex-col sm:flex-row gap-2">
             <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending || isUploadingImage} className="flex-1">
-              {updateUserMutation.isPending || isUploadingImage ? 'Salvando...' : 'Salvar Alterações'}
+              {updateUserMutation.isPending || isUploadingImage ? 'Saving...' : 'Save Changes'}
             </Button>
             <Button onClick={() => setShowResetPasswordDialog(true)} disabled={resetPasswordMutation.isPending} variant="outline" className="flex-1">
-              {resetPasswordMutation.isPending ? 'Enviando...' : 'Resetar Senha'}
+              {resetPasswordMutation.isPending ? 'Sending...' : 'Reset Password'}
             </Button>
           </div>
 
