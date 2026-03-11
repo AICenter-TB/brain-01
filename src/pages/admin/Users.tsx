@@ -65,6 +65,7 @@ export default function AdminUsers() {
   const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
 
   const { data: users, isLoading } = useQuery({
     queryKey: ['admin-users'],
