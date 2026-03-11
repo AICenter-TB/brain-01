@@ -131,6 +131,10 @@ export default function ProjectDetails() {
 
   // ─── Run task: find agent and open chat ───
   const handleRunTask = useCallback(async (task: ProjectTask) => {
+    if (!canExecuteStages) {
+      toast.error("You don't have permission to execute tasks");
+      return;
+    }
     if (!task.template_agent_id) {
       toast.error('This task has no agent assigned. Cannot run.');
       return;
