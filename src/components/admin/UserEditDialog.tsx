@@ -187,7 +187,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
   const handleToggleGroup = (groupKey: string, currentValue: boolean) => {
     toggleMutation.mutate(
       { userId: user.id, permissionGroup: groupKey, enabled: !currentValue },
-      { onError: (error: any) => toast({ title: "Erro", description: error.message, variant: "destructive" }) }
+      { onError: (error: any) => toast({ title: "Error", description: error.message, variant: "destructive" }) }
     );
   };
 
