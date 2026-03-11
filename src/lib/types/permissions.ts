@@ -45,6 +45,7 @@ export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
   CRIA_PROJETO: 'Permite criar novos projetos',
   EDITA_PROJETO: 'Permite editar projetos existentes',
   EXECUTA_ETAPAS: 'Permite executar etapas de projetos',
+  ACESSA_MEUS_PROJETOS: 'Permite acessar e visualizar projetos próprios',
   ACESSA_PM_PO_DASHBOARD: 'Permite acessar o dashboard de PM/PO',
   ACESSA_OUTROS_PROJETOS: 'Permite visualizar projetos de outros usuários',
   ACESSA_BACKOFFICE: 'Permite acessar o backoffice',
