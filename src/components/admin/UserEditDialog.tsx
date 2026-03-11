@@ -303,7 +303,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
                     </SelectContent>
                   </Select>
                   <Select value={selectedRole} onValueChange={setSelectedRole}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Selecionar role" /></SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Select role" /></SelectTrigger>
                     <SelectContent className="bg-popover">
                       {projectRoles.map((role) => (
                         <SelectItem key={role} value={role}>{role}</SelectItem>
