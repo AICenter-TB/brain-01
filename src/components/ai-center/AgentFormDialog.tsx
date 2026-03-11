@@ -113,6 +113,13 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         status: agent.status,
         agent_type: agent.agent_type || 'internal',
       });
+      const ep = (agent.external_prompts || {}) as ExternalPrompts;
+      setExternalPrompts({
+        context_synthesis: ep.context_synthesis || '',
+        query_optimization: ep.query_optimization || '',
+        web_research: ep.web_research || '',
+        final_formatting: ep.final_formatting || '',
+      });
       setCurrentIconUrl(agent.icone_url);
       setSelectedFile(null);
       setSelectedDependencies(agent.plus_dependencies || []);
@@ -128,6 +135,12 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         capabilities: '',
         status: 'available',
         agent_type: 'internal',
+      });
+      setExternalPrompts({
+        context_synthesis: '',
+        query_optimization: '',
+        web_research: '',
+        final_formatting: '',
       });
       setCurrentIconUrl(null);
       setSelectedFile(null);
