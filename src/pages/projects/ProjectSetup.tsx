@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldAlert } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
@@ -11,6 +11,7 @@ import NewProjectStepper from "@/components/project-setup/NewProjectStepper";
 import Step1BasicInfo from "@/components/project-setup/Step1BasicInfo";
 import Step2TeamSchedule from "@/components/project-setup/Step2TeamSchedule";
 import Step3Definition from "@/components/project-setup/Step3Definition";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 
 const ProjectSetup = () => {
   const navigate = useNavigate();
