@@ -21,7 +21,7 @@ function getColor(i: number, c?: string | null) {
 }
 
 // ─── Task/Agent Card inside Stage ───
-function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers, canExecuteTasks = true }: {
+function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onUpdateStatus, isUpdating, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAssignMembers, canExecuteTasks = true, onUploadTaskDocument, taskFiles = [] }: {
   task: ProjectTask; projectId: string; agentDocs: any[]; teamMembers: any[];
   onRunTask: (task: ProjectTask) => void;
   onUpdateStatus: (taskId: string, status: string) => void;
@@ -33,6 +33,8 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   onTaskClick?: (task: ProjectTask) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
   canExecuteTasks?: boolean;
+  onUploadTaskDocument?: (taskId: string) => void;
+  taskFiles?: any[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const taskAssigneeIds = task.assignee_ids && task.assignee_ids.length > 0
