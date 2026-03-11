@@ -74,6 +74,7 @@ async function handleCriar(context: RequestContext): Promise<Response> {
       status: body.status || 'active',
       is_plus: body.is_plus || false,
       plus_dependencies: body.plus_dependencies || [],
+      external_prompts: body.external_prompts || {},
     })
     .select()
     .single();
