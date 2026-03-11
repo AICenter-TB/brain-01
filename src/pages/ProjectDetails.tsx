@@ -276,6 +276,7 @@ export default function ProjectDetails() {
     }
   }, [deleteDeliverableTarget, id, refetch]);
 
+  useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);
   }, [project]);
 
