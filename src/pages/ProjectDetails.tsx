@@ -105,6 +105,10 @@ export default function ProjectDetails() {
 
   // ─── Update task status ───
   const handleUpdateTaskStatus = useCallback(async (taskId: string, newStatus: string) => {
+    if (!canExecuteStages) {
+      toast.error("You don't have permission to execute tasks");
+      return;
+    }
     setUpdatingTaskId(taskId);
     try {
       const { error } = await secureClient
