@@ -15,10 +15,10 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
 
 // Descrições para exibição
 export const USER_ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  admin: 'Acesso total ao sistema. Gerencia usuários, etapas, agentes e todas as configurações.',
-  c_level: 'Acesso executivo. Visualiza dashboards, acessa backoffice e executa buscas completas.',
-  pm_po: 'Gerencia projetos. Cria e edita projetos, acessa dashboard PM/PO e outros projetos.',
-  especialista: 'Usuário operacional. Apenas executa etapas de projetos.'
+  admin: 'Full system access. Manages users, stages, agents and all settings.',
+  c_level: 'Executive access. Views dashboards, accesses backoffice and runs full searches.',
+  pm_po: 'Project management. Creates and edits projects, accesses PM/PO dashboard and other projects.',
+  especialista: 'Operational user. Only executes project stages.'
 };
 
 // As 12 permissões oficiais do sistema
@@ -42,19 +42,19 @@ export type SystemPermission = typeof SYSTEM_PERMISSIONS[number];
 
 // Descrições das permissões
 export const PERMISSION_DESCRIPTIONS: Record<SystemPermission, string> = {
-  CRIA_PROJETO: 'Permite criar novos projetos',
-  EDITA_PROJETO: 'Permite editar projetos existentes',
-  EXECUTA_ETAPAS: 'Permite executar etapas de projetos',
-  ACESSA_MEUS_PROJETOS: 'Permite acessar e visualizar projetos próprios',
-  ACESSA_PM_PO_DASHBOARD: 'Permite acessar o dashboard de PM/PO',
-  ACESSA_OUTROS_PROJETOS: 'Permite visualizar projetos de outros usuários',
-  ACESSA_BACKOFFICE: 'Permite acessar o backoffice',
-  EXECUTA_BUSCAS_COMPLETAS: 'Permite executar buscas completas no sistema',
-  ACESSA_PAINEL_ADMINISTRATIVO: 'Permite acessar o painel administrativo',
-  CRIA_EDITA_USUARIO: 'Permite criar e editar usuários',
-  CRIA_EDITA_STAGES: 'Permite criar e editar stages',
-  CRIA_EDITA_STAGES_CATEGORY: 'Permite criar e editar categorias de stages',
-  CRIA_EDITA_AGENTES: 'Permite criar e editar agentes'
+  CRIA_PROJETO: 'Allows creating new projects',
+  EDITA_PROJETO: 'Allows editing existing projects',
+  EXECUTA_ETAPAS: 'Allows executing project stages',
+  ACESSA_MEUS_PROJETOS: 'Allows accessing and viewing own projects',
+  ACESSA_PM_PO_DASHBOARD: 'Allows accessing the PM/PO dashboard',
+  ACESSA_OUTROS_PROJETOS: 'Allows viewing other users projects',
+  ACESSA_BACKOFFICE: 'Allows accessing the backoffice',
+  EXECUTA_BUSCAS_COMPLETAS: 'Allows running full system searches',
+  ACESSA_PAINEL_ADMINISTRATIVO: 'Allows accessing the admin panel',
+  CRIA_EDITA_USUARIO: 'Allows creating and editing users',
+  CRIA_EDITA_STAGES: 'Allows creating and editing stages',
+  CRIA_EDITA_STAGES_CATEGORY: 'Allows creating and editing stage categories',
+  CRIA_EDITA_AGENTES: 'Allows creating and editing agents'
 };
 
 // Matriz de permissões por papel (definição local para fallback/validação)
@@ -112,43 +112,43 @@ export const PERMISSION_GROUPS: PermissionGroupDef[] = [
   {
     key: 'create_project',
     label: 'Create Project',
-    description: 'Permite criar novos projetos',
+    description: 'Allows creating new projects',
     mappedPermissions: ['CRIA_PROJETO'],
   },
   {
     key: 'edit_project',
     label: 'Edit Project',
-    description: 'Permite editar projetos existentes',
+    description: 'Allows editing existing projects',
     mappedPermissions: ['EDITA_PROJETO'],
   },
   {
     key: 'task_execution',
     label: 'Task Execution',
-    description: 'Executar etapas, ver cronograma, executar tasks',
+    description: 'Execute stages, view schedule, run tasks',
     mappedPermissions: ['EXECUTA_ETAPAS'],
   },
   {
     key: 'view_all_projects',
     label: 'View All Projects',
-    description: 'Visualizar projetos de outros usuários e dashboard PM/PO',
+    description: 'View other users projects and PM/PO dashboard',
     mappedPermissions: ['ACESSA_OUTROS_PROJETOS', 'ACESSA_PM_PO_DASHBOARD'],
   },
   {
     key: 'my_projects',
     label: 'My Projects',
-    description: 'Acessar e visualizar projetos próprios',
+    description: 'Access and view own projects',
     mappedPermissions: ['ACESSA_MEUS_PROJETOS'],
   },
   {
     key: 'backoffice',
     label: 'BackOffice',
-    description: 'Acessar backoffice e buscas completas',
+    description: 'Access backoffice and full searches',
     mappedPermissions: ['ACESSA_BACKOFFICE', 'EXECUTA_BUSCAS_COMPLETAS'],
   },
   {
     key: 'admin',
     label: 'Admin',
-    description: 'Full Access: criar agentes, stages, gerenciar usuários, painel administrativo',
+    description: 'Full Access: create agents, stages, manage users, admin panel',
     mappedPermissions: [
       'ACESSA_PAINEL_ADMINISTRATIVO',
       'CRIA_EDITA_USUARIO',

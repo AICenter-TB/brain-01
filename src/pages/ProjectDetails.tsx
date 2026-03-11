@@ -57,7 +57,7 @@ export default function ProjectDetails() {
   const navigate = useNavigate();
   const { project, isLoading, error, refetch } = useProjectDetails(id!);
   const { isReadOnly } = useProjectOwnership(id);
-  const { canExecuteStages } = useSystemPermissions();
+  const { canExecuteStages, canEditProject } = useSystemPermissions();
   const [showPMPOModal, setShowPMPOModal] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [activeAgentChat, setActiveAgentChat] = useState<{ agent: any; task: ProjectTask } | null>(null);
@@ -434,7 +434,7 @@ export default function ProjectDetails() {
                             updatingTaskId={updatingTaskId}
                             canExecuteTasks={canExecuteStages}
                             onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
-                            onEditDoc={(doc) => setEditingDoc(doc)}
+                            onEditDoc={canEditProject ? (doc) => setEditingDoc(doc) : undefined}
                             onApproveDoc={handleApproveDoc}
                             approvingDocId={approvingDocId}
                             onTaskClick={(task) => setSelectedTask(task)}
@@ -514,7 +514,7 @@ export default function ProjectDetails() {
               projectId={id!}
               teamMembers={project.team_members}
               deliverables={deliverables}
-              canEdit={!isReadOnly}
+              canEdit={!isReadOnly && canEditProject}
               onRefresh={refetch}
             />
 
@@ -611,7 +611,7 @@ export default function ProjectDetails() {
         onUpdateTaskStatus={handleUpdateTaskStatus}
         updatingTaskId={updatingTaskId}
         onViewDoc={(doc) => window.open(`/documents/${doc.id}`, '_blank')}
-        onEditDoc={(doc) => setEditingDoc(doc)}
+        onEditDoc={canEditProject ? (doc) => setEditingDoc(doc) : undefined}
         onApproveDoc={handleApproveDoc}
         approvingDocId={approvingDocId}
         onRefresh={refetch}
