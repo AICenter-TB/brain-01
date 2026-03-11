@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldAlert } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
@@ -11,16 +11,30 @@ import NewProjectStepper from "@/components/project-setup/NewProjectStepper";
 import Step1BasicInfo from "@/components/project-setup/Step1BasicInfo";
 import Step2TeamSchedule from "@/components/project-setup/Step2TeamSchedule";
 import Step3Definition from "@/components/project-setup/Step3Definition";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 
 const ProjectSetup = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const store = useNewProjectSetupStore();
   const { user } = useSecureAuth();
+  const { canCreateProject, loading: permissionsLoading } = useSystemPermissions();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
+
+  // Redirect if user doesn't have permission
+  useEffect(() => {
+    if (!permissionsLoading && !canCreateProject) {
+      toast({
+        variant: "destructive",
+        title: "Access Denied",
+        description: "You don't have permission to create projects.",
+      });
+      navigate("/projects");
+    }
+  }, [permissionsLoading, canCreateProject, navigate, toast]);
 
   const totalSteps = 3;
 

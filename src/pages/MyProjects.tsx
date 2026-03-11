@@ -16,15 +16,18 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { FolderKanban, Calendar, Users, ArrowRight, Plus, Search } from "lucide-react";
+import { FolderKanban, Calendar, Users, ArrowRight, Plus, Search, Lock } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const PAGE_SIZE = 12;
 
 export default function MyProjects() {
   const { userId } = useSecureAuth();
+  const { canCreateProject } = useSystemPermissions();
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -94,11 +97,22 @@ export default function MyProjects() {
             Projects you own or are a team member of
           </p>
         </div>
-        <Button asChild>
-          <Link to="/projects/new">
-            <Plus className="h-4 w-4 mr-2" /> New Project
-          </Link>
-        </Button>
+        {canCreateProject ? (
+          <Button asChild>
+            <Link to="/projects/new">
+              <Plus className="h-4 w-4 mr-2" /> New Project
+            </Link>
+          </Button>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" disabled>
+                <Lock className="h-4 w-4 mr-2" /> New Project
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>You don't have permission to create projects</TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
       {/* Search */}
@@ -224,7 +238,7 @@ export default function MyProjects() {
             <p className="text-muted-foreground mb-4">
               {search ? "Try a different search term." : "You don't have any projects yet. Create your first project to get started."}
             </p>
-            {!search && (
+            {!search && canCreateProject && (
               <Button asChild>
                 <Link to="/projects/new"><Plus className="h-4 w-4 mr-2" /> Create Project</Link>
               </Button>

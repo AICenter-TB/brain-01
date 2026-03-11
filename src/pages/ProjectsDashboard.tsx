@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjects } from "@/hooks/useProjects";
-import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ArrowRight, Sparkles, TrendingUp, ChevronRight } from "lucide-react";
+import { Plus, Filter, FileText, Clock, Users, Activity, Eye, MapPin, ArrowRight, Sparkles, TrendingUp, ChevronRight, Lock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { formatDistanceToNow } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { useProjectVectorization } from "@/hooks/useProjectVectorization";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const stageColors: Record<string, string> = {
   "Internal Diagnosis": "bg-purple-600 text-white",
@@ -41,6 +43,7 @@ const getStageColor = (stage: string | null | undefined) => {
 
 export default function ProjectsDashboard() {
   const navigate = useNavigate();
+  const { canCreateProject } = useSystemPermissions();
   const {
     projects,
     isLoading
@@ -112,10 +115,22 @@ export default function ProjectsDashboard() {
               Track and manage all your projects
             </p>
           </div>
-          <Button onClick={handleCreateProject} size="default" className="flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            New Project
-          </Button>
+          {canCreateProject ? (
+            <Button onClick={handleCreateProject} size="default" className="flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              New Project
+            </Button>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" disabled className="flex items-center gap-2">
+                  <Lock className="h-4 w-4" />
+                  New Project
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>You don't have permission to create projects</TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
         {/* Continue Where You Stopped - Modern Cards */}
@@ -391,7 +406,7 @@ export default function ProjectsDashboard() {
                 <p className="text-muted-foreground mb-4">
                   {projects.length === 0 ? "No projects found." : "No projects match the applied filters."}
                 </p>
-                {projects.length === 0 && <Button onClick={handleCreateProject}>
+                {projects.length === 0 && canCreateProject && <Button onClick={handleCreateProject}>
                     <Plus className="h-4 w-4 mr-2" />
                     Create First Project
                   </Button>}
