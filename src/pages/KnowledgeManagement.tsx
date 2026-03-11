@@ -35,6 +35,8 @@ import { FormattedText } from "@/components/FormattedText";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { entityApi } from "@/lib/secureClient";
 import jsPDF from "jspdf";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { toast as sonnerToast } from "sonner";
 
 interface Agent {
   id: string;
@@ -61,6 +63,15 @@ export default function KnowledgeManagement() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { canAccessBackoffice, loading: permLoading } = useSystemPermissions();
+
+  // Guard: redirect if no backoffice permission
+  useEffect(() => {
+    if (!permLoading && !canAccessBackoffice) {
+      sonnerToast.error("Access denied. Contact your administrator.");
+      navigate("/", { replace: true });
+    }
+  }, [permLoading, canAccessBackoffice, navigate]);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [chatMessage, setChatMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
