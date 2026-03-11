@@ -16,10 +16,12 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { FolderKanban, Calendar, Users, ArrowRight, Plus, Search } from "lucide-react";
+import { FolderKanban, Calendar, Users, ArrowRight, Plus, Search, Lock } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const PAGE_SIZE = 12;
 
