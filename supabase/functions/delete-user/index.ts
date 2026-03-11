@@ -99,6 +99,25 @@ Deno.serve(async (req) => {
       return createErrorResponse('Cannot delete yourself', 400)
     }
 
+    // Prevent deleting the last admin
+    const { data: targetRole } = await supabaseAdmin
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .single()
+
+    if (targetRole?.role === 'admin') {
+      const { count } = await supabaseAdmin
+        .from('user_roles')
+        .select('*', { count: 'exact', head: true })
+        .eq('role', 'admin')
+
+      if ((count ?? 0) <= 1) {
+        secureLog('Attempted to delete last admin', { targetUserId: userId })
+        return createErrorResponse('Cannot delete the last admin user', 400)
+      }
+    }
+
     secureLog('Delete user request', { targetUserId: userId, adminUserId: session.user_id })
 
     // Delete user from auth.users (cascades to profiles)
