@@ -213,7 +213,7 @@ export default function UserEditDialog({ user, open, onOpenChange, onSuccess }: 
               <Label htmlFor="photo-upload" className="cursor-pointer">
                 <div className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
                   <Upload className="h-4 w-4" />
-                  {isUploadingImage ? 'Carregando...' : 'Enviar Foto'}
+                  {isUploadingImage ? 'Uploading...' : 'Upload Photo'}
                 </div>
               </Label>
               <Input id="photo-upload" type="file" accept="image/*" onChange={handleImageSelect} className="hidden" disabled={isUploadingImage || updateUserMutation.isPending} />
