@@ -33,7 +33,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { UserPlus, Edit, Trash2, Search } from 'lucide-react';
+import { UserPlus, Edit, Trash2, Search, Shield } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import UserEditDialog from '@/components/admin/UserEditDialog';
 import UserInvitationForm from '@/components/admin/UserInvitationForm';
