@@ -708,6 +708,29 @@ export default function ProjectDetails() {
         className="hidden"
         onChange={handleFileSelected}
       />
+
+      {/* Delete Deliverable Confirmation */}
+      <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Deliverable?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{deleteDeliverableTarget?.name}"? This will also remove all tasks and associated data. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingDeliverable}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteDeliverable}
+              disabled={deletingDeliverable}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingDeliverable ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
