@@ -26,6 +26,7 @@ import {
   RotateCcw, List, LayoutGrid, Sparkles
 } from "lucide-react";
 import { ProjectHeader } from "@/components/project-details/ProjectHeader";
+import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { ProgressDashboard } from "@/components/project-details/ProgressDashboard";
 import { ProjectGanttChart } from "@/components/project-details/ProjectGanttChart";
 import { StageCard } from "@/components/project-details/StageCard";
