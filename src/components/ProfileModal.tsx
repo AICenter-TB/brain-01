@@ -175,7 +175,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
       }
 
       // Update profile via keyless architecture (profiles-api)
-      const { error } = await entityApi.call('profiles-api', 'atualizar', {
+      const { data: updateResponse, error } = await entityApi.call('profiles-api', 'atualizar', {
         id: userId,
         displayName: displayName,
         fotoPerfil: newPhotoUrl,
@@ -185,16 +185,22 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
       if (error) throw new Error(error.message || 'Error updating profile');
 
+      const updatedProfile = updateResponse?.data;
+      if (updatedProfile) {
+        queryClient.setQueryData(['full-profile', userId], updatedProfile);
+        setDisplayName(updatedProfile.display_name || "");
+        setCargo(updatedProfile.cargo || "");
+        setBio(updatedProfile.bio || "");
+      }
+
       toast.success('Profile updated successfully');
       setSelectedFile(null);
+      setHasUserEditedFields(false);
       
-      // Invalidate caches to refresh data
+      // Invalidate related caches
       queryClient.invalidateQueries({ queryKey: ['full-profile', userId] });
       queryClient.invalidateQueries({ queryKey: ['user-profile', userId] });
       queryClient.invalidateQueries({ queryKey: ['secure-auth'] });
-      
-      // Force refresh to update sidebar and other components
-      window.location.reload();
     } catch (error: any) {
       console.error('Error updating profile:', error);
       toast.error(error.message || 'Error updating profile');
