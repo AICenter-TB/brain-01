@@ -91,7 +91,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
     if (source) {
       setDisplayName(source.display_name || userProfile?.displayName || "");
       setCargo(source.cargo || "");
-      setBio(source.bio || "");
+      setBio(fullProfile?.bio || source.bio || (userProfile as any).bio || "");
       return;
     }
 
