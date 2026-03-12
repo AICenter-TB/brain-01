@@ -61,6 +61,14 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
+  // Normalize profiles-api payload across legacy and current response shapes
+  const normalizeProfileResponse = (payload: any) => {
+    if (!payload || typeof payload !== 'object') return null;
+    if ('id' in payload) return payload;
+    if ('data' in payload && payload.data && typeof payload.data === 'object') return payload.data;
+    return null;
+  };
+
   // Fetch full profile data (including bio) via keyless API
   const { data: fullProfile } = useQuery({
     queryKey: ['full-profile', userId],
@@ -68,7 +76,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
       if (!userId) return null;
       const { data, error } = await entityApi.call('profiles-api', 'ler', { id: userId });
       if (error) return null;
-      return data?.data || null;
+      return normalizeProfileResponse(data);
     },
     // Keep profile warm in cache so modal opens with fields already populated
     enabled: !!userId,
@@ -185,7 +193,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
       if (error) throw new Error(error.message || 'Error updating profile');
 
-      const updatedProfile = updateResponse?.data;
+      const updatedProfile = normalizeProfileResponse(updateResponse);
       if (updatedProfile) {
         queryClient.setQueryData(['full-profile', userId], updatedProfile);
         setDisplayName(updatedProfile.display_name || "");
