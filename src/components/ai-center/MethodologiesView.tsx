@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Plus,
+  MessageCircle,
   Search,
   Pencil,
   Trash2,
@@ -66,6 +67,7 @@ import { useToast } from "@/hooks/use-toast";
 import { MethodologyFormDialog } from "./MethodologyFormDialog";
 import { StageCategoryFormDialog } from "./StageCategoryFormDialog";
 import { AgentFormDialog } from "./AgentFormDialog";
+import { AgentTestChat } from "./AgentTestChat";
 import { SortableStageItem } from "./SortableStageItem";
 import { SortableDeliverableItem } from "./SortableDeliverableItem";
 import { SortableAgentItem } from "./SortableAgentItem";
@@ -161,6 +163,12 @@ export function MethodologiesView() {
 
   // Track deliverable context for creating new agent
   const [pendingDeliverableForNewAgent, setPendingDeliverableForNewAgent] = useState<string | null>(null);
+  // Track if creating a free task (no deliverable)
+  const [pendingFreeTask, setPendingFreeTask] = useState(false);
+
+  // Agent test chat
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatAgent, setChatAgent] = useState<any>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -779,6 +787,14 @@ export function MethodologiesView() {
               {renderMoveTaskButton(sa, deliverableId)}
               <Tooltip>
                 <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setChatAgent(sa.agent); setIsChatOpen(true); }}>
+                    <MessageCircle className="w-3.5 h-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Test Chat</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditAgent(sa.agent.id)}>
                     <Pencil className="w-3.5 h-3.5" />
                   </Button>
@@ -1095,7 +1111,7 @@ export function MethodologiesView() {
                     variant="outline"
                     size="sm"
                     className="h-8 text-xs border-dashed"
-                    onClick={() => { setEditingAgent(null); setIsAgentDialogOpen(true); }}
+                    onClick={() => { setEditingAgent(null); setPendingFreeTask(true); setIsAgentDialogOpen(true); }}
                   >
                     <Plus className="w-3.5 h-3.5 mr-1.5" />
                     Add Free Task
@@ -1123,6 +1139,9 @@ export function MethodologiesView() {
                         </div>
                         <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                           {renderMoveTaskButton(sa, null)}
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setChatAgent(sa.agent); setIsChatOpen(true); }}>
+                            <MessageCircle className="w-2.5 h-2.5" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditAgent(sa.agent.id)}>
                             <Pencil className="w-2.5 h-2.5" />
                           </Button>
@@ -1421,16 +1440,47 @@ export function MethodologiesView() {
             setIsAgentDialogOpen(false);
             setEditingAgent(null);
             setPendingDeliverableForNewAgent(null);
+            setPendingFreeTask(false);
             queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
           }}
           agent={editingAgent}
-          onCreated={(agentId) => {
+          onCreated={async (agentId) => {
             if (pendingDeliverableForNewAgent) {
               addTaskMutation.mutate({ deliverableId: pendingDeliverableForNewAgent, agentId });
               setPendingDeliverableForNewAgent(null);
+            } else if (pendingFreeTask) {
+              // Create a stage with no category_id and link the agent
+              try {
+                const { data: freeStage, error: stageError } = await supabase
+                  .from("stages")
+                  .insert({ name: "Free Tasks Container", category_id: null, order_index: 0, status: "active" })
+                  .select("id")
+                  .single();
+                if (stageError) throw stageError;
+                const { error } = await supabase.from("stage_agents").insert({
+                  stage_id: freeStage.id,
+                  agent_id: agentId,
+                  order_index: 0,
+                });
+                if (error) throw error;
+                queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
+                toast({ title: "Free task created successfully" });
+              } catch (err: any) {
+                toast({ title: "Error creating free task", description: err.message, variant: "destructive" });
+              }
+              setPendingFreeTask(false);
             }
           }}
         />
+
+        {/* Agent Test Chat */}
+        {chatAgent && (
+          <AgentTestChat
+            agent={chatAgent}
+            isOpen={isChatOpen}
+            onClose={() => { setIsChatOpen(false); setChatAgent(null); }}
+          />
+        )}
 
         {/* Delete Confirmation */}
         <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
