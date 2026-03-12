@@ -32,7 +32,7 @@ export function useUserProfile() {
     email: secureProfile.email,
     user_role: (secureProfile.userRole as UserRole) || 'especialista',
     cargo: secureProfile.cargo,
-    bio: null,
+    bio: (secureProfile as any).bio ?? null,
     foto_perfil: secureProfile.fotoPerfil,
   } : null;
 
