@@ -193,7 +193,7 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
 
       if (error) throw new Error(error.message || 'Error updating profile');
 
-      const updatedProfile = updateResponse?.data;
+      const updatedProfile = normalizeProfileResponse(updateResponse);
       if (updatedProfile) {
         queryClient.setQueryData(['full-profile', userId], updatedProfile);
         setDisplayName(updatedProfile.display_name || "");
