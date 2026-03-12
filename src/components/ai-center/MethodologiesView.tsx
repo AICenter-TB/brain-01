@@ -787,6 +787,14 @@ export function MethodologiesView() {
               {renderMoveTaskButton(sa, deliverableId)}
               <Tooltip>
                 <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setChatAgent(sa.agent); setIsChatOpen(true); }}>
+                    <MessageCircle className="w-3.5 h-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Test Chat</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditAgent(sa.agent.id)}>
                     <Pencil className="w-3.5 h-3.5" />
                   </Button>
