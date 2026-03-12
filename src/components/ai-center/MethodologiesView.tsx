@@ -163,6 +163,12 @@ export function MethodologiesView() {
 
   // Track deliverable context for creating new agent
   const [pendingDeliverableForNewAgent, setPendingDeliverableForNewAgent] = useState<string | null>(null);
+  // Track if creating a free task (no deliverable)
+  const [pendingFreeTask, setPendingFreeTask] = useState(false);
+
+  // Agent test chat
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatAgent, setChatAgent] = useState<any>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
