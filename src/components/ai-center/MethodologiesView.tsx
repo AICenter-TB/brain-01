@@ -1103,7 +1103,7 @@ export function MethodologiesView() {
                     variant="outline"
                     size="sm"
                     className="h-8 text-xs border-dashed"
-                    onClick={() => { setEditingAgent(null); setIsAgentDialogOpen(true); }}
+                    onClick={() => { setEditingAgent(null); setPendingFreeTask(true); setIsAgentDialogOpen(true); }}
                   >
                     <Plus className="w-3.5 h-3.5 mr-1.5" />
                     Add Free Task
