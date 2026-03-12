@@ -73,18 +73,24 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
     enabled: !!userId && open,
   });
 
-  // Sync state when full profile data loads
+  // Sync state only once when profile data first loads after modal opens
+  const [initializedForOpen, setInitializedForOpen] = useState(false);
+
   useEffect(() => {
-    if (fullProfile) {
-      setDisplayName(fullProfile.display_name || "");
-      setCargo(fullProfile.cargo || "");
-      setBio(fullProfile.bio || "");
-    } else if (profile) {
-      setDisplayName(profile.display_name || "");
-      setCargo(profile.cargo || "");
-      setBio(profile.bio || "");
+    if (!open) {
+      setInitializedForOpen(false);
+      return;
     }
-  }, [fullProfile, profile]);
+    if (initializedForOpen) return;
+    
+    const source = fullProfile || profile;
+    if (source) {
+      setDisplayName(source.display_name || "");
+      setCargo(source.cargo || "");
+      setBio(source.bio || "");
+      setInitializedForOpen(true);
+    }
+  }, [open, fullProfile, profile, initializedForOpen]);
 
   const profilePhoto = fullProfile?.foto_perfil || profile?.foto_perfil || null;
 
