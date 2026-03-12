@@ -73,26 +73,34 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
     enabled: !!userId && open,
   });
 
-  // Sync state only once when full profile data loads after modal opens
-  const [initializedForOpen, setInitializedForOpen] = useState(false);
+  // Keep initial values in sync until user starts typing
+  const [hasUserEditedFields, setHasUserEditedFields] = useState(false);
 
   useEffect(() => {
     if (!open) {
-      setInitializedForOpen(false);
       setPhotoUrl(null);
       setSelectedFile(null);
+      setHasUserEditedFields(false);
       return;
     }
-    if (initializedForOpen) return;
-    
-    // Prefer fullProfile (has bio) over basic profile
-    if (fullProfile) {
-      setDisplayName(fullProfile.display_name || "");
-      setCargo(fullProfile.cargo || "");
-      setBio(fullProfile.bio || "");
-      setInitializedForOpen(true);
+
+    if (hasUserEditedFields) return;
+
+    const source = fullProfile || profile;
+    if (source) {
+      setDisplayName(source.display_name || userProfile?.displayName || "");
+      setCargo(source.cargo || "");
+      setBio(source.bio || "");
+      return;
     }
-  }, [open, fullProfile, initializedForOpen]);
+
+    // Fallback to auth payload when profile query is still unavailable
+    if (userProfile) {
+      setDisplayName(userProfile.displayName || "");
+      setCargo((userProfile as any).cargo || "");
+      setBio((userProfile as any).bio || "");
+    }
+  }, [open, fullProfile, profile, userProfile, hasUserEditedFields]);
 
   const profilePhoto = fullProfile?.foto_perfil || profile?.foto_perfil || null;
 
