@@ -67,6 +67,7 @@ import { useToast } from "@/hooks/use-toast";
 import { MethodologyFormDialog } from "./MethodologyFormDialog";
 import { StageCategoryFormDialog } from "./StageCategoryFormDialog";
 import { AgentFormDialog } from "./AgentFormDialog";
+import { AgentTestChat } from "./AgentTestChat";
 import { SortableStageItem } from "./SortableStageItem";
 import { SortableDeliverableItem } from "./SortableDeliverableItem";
 import { SortableAgentItem } from "./SortableAgentItem";
