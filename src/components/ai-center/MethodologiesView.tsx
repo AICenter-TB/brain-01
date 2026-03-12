@@ -1429,16 +1429,47 @@ export function MethodologiesView() {
             setIsAgentDialogOpen(false);
             setEditingAgent(null);
             setPendingDeliverableForNewAgent(null);
+            setPendingFreeTask(false);
             queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
           }}
           agent={editingAgent}
-          onCreated={(agentId) => {
+          onCreated={async (agentId) => {
             if (pendingDeliverableForNewAgent) {
               addTaskMutation.mutate({ deliverableId: pendingDeliverableForNewAgent, agentId });
               setPendingDeliverableForNewAgent(null);
+            } else if (pendingFreeTask) {
+              // Create a stage with no category_id and link the agent
+              try {
+                const { data: freeStage, error: stageError } = await supabase
+                  .from("stages")
+                  .insert({ name: "Free Tasks Container", category_id: null, order_index: 0, status: "active" })
+                  .select("id")
+                  .single();
+                if (stageError) throw stageError;
+                const { error } = await supabase.from("stage_agents").insert({
+                  stage_id: freeStage.id,
+                  agent_id: agentId,
+                  order_index: 0,
+                });
+                if (error) throw error;
+                queryClient.invalidateQueries({ queryKey: ["methodologies-full-hierarchy"] });
+                toast({ title: "Free task created successfully" });
+              } catch (err: any) {
+                toast({ title: "Error creating free task", description: err.message, variant: "destructive" });
+              }
+              setPendingFreeTask(false);
             }
           }}
         />
+
+        {/* Agent Test Chat */}
+        {chatAgent && (
+          <AgentTestChat
+            agent={chatAgent}
+            isOpen={isChatOpen}
+            onClose={() => { setIsChatOpen(false); setChatAgent(null); }}
+          />
+        )}
 
         {/* Delete Confirmation */}
         <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
