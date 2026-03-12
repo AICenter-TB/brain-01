@@ -1139,6 +1139,9 @@ export function MethodologiesView() {
                         </div>
                         <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                           {renderMoveTaskButton(sa, null)}
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setChatAgent(sa.agent); setIsChatOpen(true); }}>
+                            <MessageCircle className="w-2.5 h-2.5" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditAgent(sa.agent.id)}>
                             <Pencil className="w-2.5 h-2.5" />
                           </Button>
