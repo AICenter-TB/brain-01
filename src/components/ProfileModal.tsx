@@ -297,7 +297,10 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 <Input
                   id="display-name"
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  onChange={(e) => {
+                    setHasUserEditedFields(true);
+                    setDisplayName(e.target.value);
+                  }}
                   placeholder="Enter your full name"
                 />
               </div>
@@ -317,7 +320,10 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 <Input
                   id="cargo"
                   value={cargo}
-                  onChange={(e) => setCargo(e.target.value)}
+                  onChange={(e) => {
+                    setHasUserEditedFields(true);
+                    setCargo(e.target.value);
+                  }}
                   placeholder="Enter your position"
                 />
               </div>
@@ -327,7 +333,10 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
                 <Textarea
                   id="bio"
                   value={bio}
-                  onChange={(e) => setBio(e.target.value)}
+                  onChange={(e) => {
+                    setHasUserEditedFields(true);
+                    setBio(e.target.value);
+                  }}
                   placeholder="Tell us about yourself"
                   className="min-h-[100px]"
                 />
