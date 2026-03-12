@@ -70,7 +70,8 @@ export function ProfileModal({ open, onOpenChange, defaultTab = "profile" }: Pro
       if (error) return null;
       return data?.data || null;
     },
-    enabled: !!userId && open,
+    // Keep profile warm in cache so modal opens with fields already populated
+    enabled: !!userId,
   });
 
   // Keep initial values in sync until user starts typing
