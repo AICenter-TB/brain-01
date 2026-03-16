@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Moon, Sun, ArrowLeft, Zap, Shield, Network, Eye, EyeOff, Lock, CheckCircle2 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
 import { InlineMessage } from '@/components/ui/inline-message';
@@ -17,36 +17,87 @@ interface FeedbackMessage {
   message: string;
 }
 
+type AuthView = 'login' | 'recovery' | 'reset_password';
+
+// Password strength checker
+function getPasswordStrength(password: string): { level: number; label: string; color: string } {
+  if (!password) return { level: 0, label: '', color: '' };
+  
+  let score = 0;
+  if (password.length >= 8) score++;
+  if (password.length >= 12) score++;
+  if (/[a-z]/.test(password)) score++;
+  if (/[A-Z]/.test(password)) score++;
+  if (/[0-9]/.test(password)) score++;
+  if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) score++;
+
+  if (score <= 2) return { level: 1, label: 'Weak', color: 'bg-destructive' };
+  if (score <= 4) return { level: 2, label: 'Medium', color: 'bg-yellow-500' };
+  return { level: 3, label: 'Strong', color: 'bg-green-500' };
+}
+
 export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showRecovery, setShowRecovery] = useState(false);
+  const [view, setView] = useState<AuthView>('login');
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   
-  // Usar useSecureAuth (arquitetura keyless)
+  // Reset password state
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [resetComplete, setResetComplete] = useState(false);
+
   const { signIn, isAuthenticated, loading } = useSecureAuth();
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const [searchParams] = useSearchParams();
 
-  // Redirecionar se já autenticado
+  // Detect recovery mode from URL
   useEffect(() => {
+    const mode = searchParams.get('mode');
+    const hash = window.location.hash;
+
+    if (mode === 'reset' && hash) {
+      // Parse the hash fragment for access_token and type
+      const params = new URLSearchParams(hash.substring(1));
+      const accessToken = params.get('access_token');
+      const type = params.get('type');
+
+      if (type === 'recovery' && accessToken) {
+        // Set the session from the recovery token
+        const refreshToken = params.get('refresh_token') || '';
+        supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        }).then(({ error }) => {
+          if (error) {
+            setFeedback({ type: 'destructive', message: 'Recovery link expired or invalid. Please request a new one.' });
+            setView('recovery');
+          } else {
+            setView('reset_password');
+          }
+        });
+        return;
+      }
+    }
+
+    // Don't redirect if in reset mode
+    if (view === 'reset_password') return;
+
     if (!loading && isAuthenticated) {
       navigate('/', { replace: true });
     }
-  }, [isAuthenticated, loading, navigate]);
+  }, [isAuthenticated, loading, navigate, searchParams]);
 
-  // Clear feedback when switching between login and recovery
+  // Clear feedback when switching views
   useEffect(() => {
     setFeedback(null);
-  }, [showRecovery]);
+  }, [view]);
 
-  /**
-   * Login via auth-proxy (arquitetura keyless)
-   * O frontend NUNCA recebe o JWT real, apenas tokens opacos
-   */
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
@@ -64,10 +115,6 @@ export default function Auth() {
     setIsLoading(false);
   };
 
-  /**
-   * Recuperação de senha via password-recovery-api (arquitetura keyless)
-   * Não expõe chaves do Supabase no frontend
-   */
   const handlePasswordRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recoveryEmail) return;
@@ -94,7 +141,7 @@ export default function Auth() {
         });
         setRecoveryEmail('');
       }
-    } catch (error: any) {
+    } catch {
       setFeedback({
         type: 'destructive',
         message: 'An error occurred. Please try again.'
@@ -104,33 +151,181 @@ export default function Auth() {
     setIsLoading(false);
   };
 
-  // Helper function to translate common auth errors to user-friendly English messages
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword || !confirmPassword) return;
+
+    if (newPassword !== confirmPassword) {
+      setFeedback({ type: 'destructive', message: 'Passwords do not match.' });
+      return;
+    }
+
+    const strength = getPasswordStrength(newPassword);
+    if (strength.level < 2) {
+      setFeedback({ type: 'destructive', message: 'Password is too weak. Use uppercase, lowercase, numbers and special characters.' });
+      return;
+    }
+
+    if (newPassword.length < 12) {
+      setFeedback({ type: 'destructive', message: 'Password must be at least 12 characters.' });
+      return;
+    }
+
+    setFeedback(null);
+    setIsLoading(true);
+
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+      if (error) {
+        setFeedback({ type: 'destructive', message: 'Failed to update password. The link may have expired.' });
+      } else {
+        setResetComplete(true);
+        setFeedback({ type: 'success', message: 'Password updated successfully!' });
+        // Sign out after reset so user logs in with new password
+        await supabase.auth.signOut();
+        setTimeout(() => {
+          setView('login');
+          setResetComplete(false);
+          setNewPassword('');
+          setConfirmPassword('');
+          // Clean URL
+          window.history.replaceState(null, '', '/auth');
+        }, 3000);
+      }
+    } catch {
+      setFeedback({ type: 'destructive', message: 'An error occurred. Please try again.' });
+    }
+
+    setIsLoading(false);
+  };
+
   function getAuthErrorMessage(errorMessage: string): string {
     const errorMap: Record<string, string> = {
       'Invalid login credentials': 'Invalid email or password. Please try again.',
       'invalid login credentials': 'Invalid email or password. Please try again.',
-      'Credenciais inválidas': 'Invalid email or password. Please try again.',
       'Email not confirmed': 'Please verify your email address before signing in.',
       'User not found': 'No account found with this email address.',
-      'Invalid email': 'Please enter a valid email address.',
-      'Password should be at least 6 characters': 'Password must be at least 6 characters long.',
       'Email rate limit exceeded': 'Too many attempts. Please try again later.',
       'Muitas tentativas': 'Too many attempts. Please wait a few minutes.',
-      'User already registered': 'An account with this email already exists.',
-      'Signup disabled': 'New registrations are currently disabled.',
       'Login failed': 'Login failed. Please check your credentials.',
     };
 
-    // Check if error message contains any of the known patterns
     for (const [key, value] of Object.entries(errorMap)) {
       if (errorMessage.toLowerCase().includes(key.toLowerCase())) {
         return value;
       }
     }
-
-    // Default fallback for unknown errors
     return 'An error occurred. Please try again.';
   }
+
+  const passwordStrength = getPasswordStrength(newPassword);
+
+  const renderResetPasswordForm = () => (
+    <form onSubmit={handleResetPassword} className="space-y-5">
+      {resetComplete ? (
+        <div className="flex flex-col items-center gap-4 py-6">
+          <div className="p-3 rounded-full bg-green-500/10">
+            <CheckCircle2 className="w-10 h-10 text-green-500" />
+          </div>
+          <p className="text-center text-foreground font-medium">Password updated successfully!</p>
+          <p className="text-center text-sm text-muted-foreground">Redirecting to login...</p>
+        </div>
+      ) : (
+        <>
+          <div className="space-y-2">
+            <Label htmlFor="newPassword" className="text-sm font-medium">New Password</Label>
+            <div className="relative">
+              <Input
+                id="newPassword"
+                type={showNewPassword ? 'text' : 'password'}
+                placeholder="••••••••••••"
+                value={newPassword}
+                onChange={e => setNewPassword(e.target.value)}
+                required
+                minLength={12}
+                className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors pr-10"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="absolute right-0 top-0 h-11 px-3 py-2 hover:bg-transparent text-muted-foreground hover:text-foreground"
+                onClick={() => setShowNewPassword(!showNewPassword)}
+                tabIndex={-1}
+              >
+                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+            </div>
+            {/* Strength bar */}
+            {newPassword && (
+              <div className="space-y-1">
+                <div className="flex gap-1">
+                  {[1, 2, 3].map(i => (
+                    <div
+                      key={i}
+                      className={`h-1.5 flex-1 rounded-full transition-colors ${
+                        i <= passwordStrength.level ? passwordStrength.color : 'bg-muted'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className={`text-xs ${
+                  passwordStrength.level <= 1 ? 'text-destructive' : 
+                  passwordStrength.level === 2 ? 'text-yellow-600 dark:text-yellow-400' : 
+                  'text-green-600 dark:text-green-400'
+                }`}>
+                  {passwordStrength.label} — min 12 chars, uppercase, lowercase, number & special char
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirmPassword" className="text-sm font-medium">Confirm Password</Label>
+            <Input
+              id="confirmPassword"
+              type="password"
+              placeholder="••••••••••••"
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              required
+              className="h-11 bg-background/50 border-border/50 focus:border-primary transition-colors"
+            />
+            {confirmPassword && newPassword !== confirmPassword && (
+              <p className="text-xs text-destructive">Passwords do not match</p>
+            )}
+          </div>
+          <div className="space-y-3 pt-2">
+            <Button
+              type="submit"
+              className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-all duration-200 hover:shadow-lg hover:shadow-primary/25"
+              disabled={isLoading || !newPassword || !confirmPassword || newPassword !== confirmPassword || passwordStrength.level < 2}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 mr-2" />
+                  Set New Password
+                </>
+              )}
+            </Button>
+
+            {feedback && (
+              <InlineMessage
+                variant={feedback.type}
+                message={feedback.message}
+                onDismiss={() => setFeedback(null)}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </form>
+  );
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
@@ -204,7 +399,7 @@ export default function Auth() {
           </div>
         </div>
 
-        {/* Right side - Login form */}
+        {/* Right side - Form */}
         <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12">
           <div className="w-full max-w-md space-y-6">
             {/* Theme Toggle */}
@@ -216,7 +411,7 @@ export default function Auth() {
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                <span className="sr-only">Alternar tema</span>
+                <span className="sr-only">Toggle theme</span>
               </Button>
             </div>
             
@@ -233,17 +428,21 @@ export default function Auth() {
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-12 h-1 rounded-full bg-gradient-to-r from-primary to-cyan-500 mb-4" />
                 <CardTitle className="text-2xl font-bold">
-                  {showRecovery ? 'Recover Password' : 'Welcome Back'}
+                  {view === 'reset_password' ? 'Set New Password' : view === 'recovery' ? 'Recover Password' : 'Welcome Back'}
                 </CardTitle>
                 <CardDescription className="text-muted-foreground">
-                  {showRecovery 
+                  {view === 'reset_password'
+                    ? 'Create a strong new password for your account'
+                    : view === 'recovery'
                     ? 'Enter your email to receive recovery instructions'
                     : 'Sign in with your authorized credentials'
                   }
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-4">
-                {showRecovery ? (
+                {view === 'reset_password' ? (
+                  renderResetPasswordForm()
+                ) : view === 'recovery' ? (
                   <form onSubmit={handlePasswordRecovery} className="space-y-5">
                     <div className="space-y-2">
                       <Label htmlFor="recoveryEmail" className="text-sm font-medium">Email</Label>
@@ -273,7 +472,6 @@ export default function Auth() {
                         )}
                       </Button>
                       
-                      {/* Inline feedback message */}
                       {feedback && (
                         <InlineMessage 
                           variant={feedback.type} 
@@ -286,7 +484,7 @@ export default function Auth() {
                         type="button" 
                         variant="ghost" 
                         className="w-full h-10 text-muted-foreground hover:text-foreground" 
-                        onClick={() => setShowRecovery(false)}
+                        onClick={() => setView('login')}
                       >
                         <ArrowLeft className="w-4 h-4 mr-2" />
                         Back to Login
@@ -351,7 +549,6 @@ export default function Auth() {
                         )}
                       </Button>
                       
-                      {/* Inline feedback message */}
                       {feedback && (
                         <InlineMessage 
                           variant={feedback.type} 
@@ -364,7 +561,7 @@ export default function Auth() {
                         type="button" 
                         variant="link" 
                         className="w-full text-sm text-muted-foreground hover:text-primary" 
-                        onClick={() => setShowRecovery(true)}
+                        onClick={() => setView('recovery')}
                       >
                         Forgot your password?
                       </Button>
