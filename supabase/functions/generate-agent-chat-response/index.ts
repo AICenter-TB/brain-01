@@ -87,6 +87,7 @@ serve(async (req) => {
 
       // Step 1: Synthesize context if available (project data, documents, vectorization)
       let contextSummary = '';
+      const ep = agentData.external_prompts || {};
       
       if (include_project_vectorization || document_context.length > 0) {
         console.log('Step 1: Synthesizing context with OpenAI...');
@@ -122,7 +123,6 @@ serve(async (req) => {
         }
 
         // Synthesize context into a concise summary
-        const ep = agentData.external_prompts || {};
         const contextSynthesisPrompt = ep.context_synthesis || 'You are a context summarizer. Create a concise, focused summary of the provided information that captures the most relevant points. Keep it under 500 words.';
         
         const synthesisResponse = await fetch('https://api.openai.com/v1/chat/completions', {
