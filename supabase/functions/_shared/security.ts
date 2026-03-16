@@ -36,10 +36,20 @@ export const securityHeaders = {
  * durante desenvolvimento. Em produção, configure a whitelist no
  * painel do Supabase.
  * 
- * ATENÇÃO: O '*' deve ser substituído por domínios específicos em produção
- * via configuração no Supabase Dashboard.
+ * PRODUÇÃO: Restrito ao domínio brain.thebakery.com
+ * Funções externas (N8N, MCP, webhooks) mantêm seus próprios CORS com '*'.
  */
 export const corsHeaders = {
+  'Access-Control-Allow-Origin': 'https://brain.thebakery.com',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-csrf-token, x-opaque-token, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+};
+
+/**
+ * CORS Headers para funções externas (N8N, MCP, webhooks)
+ * Mantém '*' para permitir chamadas de integrações externas.
+ */
+export const externalCorsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-csrf-token, x-opaque-token',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
