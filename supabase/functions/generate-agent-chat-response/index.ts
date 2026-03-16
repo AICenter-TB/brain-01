@@ -87,6 +87,7 @@ serve(async (req) => {
 
       // Step 1: Synthesize context if available (project data, documents, vectorization)
       let contextSummary = '';
+      const ep = agentData.external_prompts || {};
       
       if (include_project_vectorization || document_context.length > 0) {
         console.log('Step 1: Synthesizing context with OpenAI...');
