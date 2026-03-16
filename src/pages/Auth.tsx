@@ -217,7 +217,13 @@ export default function Auth() {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
 
       if (error) {
-        setFeedback({ type: 'destructive', message: 'Failed to update password. The link may have expired.' });
+        let errorMsg = 'Failed to update password. The link may have expired.';
+        if (error.message?.includes('same_password') || error.message?.includes('should be different')) {
+          errorMsg = 'New password must be different from the current password.';
+        } else if (error.message?.includes('expired') || error.message?.includes('invalid')) {
+          errorMsg = 'Recovery link has expired. Please request a new one.';
+        }
+        setFeedback({ type: 'destructive', message: errorMsg });
       } else {
         setResetComplete(true);
         setFeedback({ type: 'success', message: 'Password updated successfully!' });
