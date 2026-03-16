@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BRAIN — Password Recovery</title>
+  <!--
+    BRAIN Password Recovery Email Template
+    Use this HTML in Supabase Dashboard > Authentication > Email Templates > Reset Password
+    
+    Available variables:
+    {{ .ConfirmationURL }} — The recovery link
+    {{ .SiteURL }} — Your site URL
+  -->
+</head>
+<body style="margin: 0; padding: 0; background-color: #f5f6fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f6fa; padding: 40px 20px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.06);">
+          
+          <!-- Header with gradient -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #6C3AE8 0%, #8B5CF6 100%); padding: 40px 40px 32px; text-align: center;">
+              <img src="https://brain.thebakery.com/brand/brain-logo-dark-v2.png" alt="BRAIN" width="140" style="display: block; margin: 0 auto 16px;" />
+              <p style="color: rgba(255,255,255,0.8); font-size: 13px; margin: 0; letter-spacing: 0.5px;">
+                Bakery's Repository for AI Network
+              </p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding: 40px;">
+              <h1 style="color: #1e293b; font-size: 22px; font-weight: 700; margin: 0 0 8px; line-height: 1.3;">
+                Password Recovery
+              </h1>
+              <p style="color: #64748b; font-size: 15px; line-height: 1.6; margin: 0 0 28px;">
+                We received a request to reset the password for your BRAIN account. Click the button below to create a new password.
+              </p>
+
+              <!-- CTA Button -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td align="center" style="padding: 4px 0 28px;">
+                    <a href="{{ .ConfirmationURL }}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #6C3AE8 0%, #8B5CF6 100%); color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 600; padding: 14px 40px; border-radius: 10px; letter-spacing: 0.3px; box-shadow: 0 4px 14px rgba(108, 58, 232, 0.35);">
+                      Reset My Password
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Divider -->
+              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 0 0 24px;" />
+
+              <!-- Security note -->
+              <table role="presentation" cellpadding="0" cellspacing="0" style="background-color: #f8fafc; border-radius: 10px; padding: 0; width: 100%;">
+                <tr>
+                  <td style="padding: 16px 20px;">
+                    <p style="color: #475569; font-size: 13px; line-height: 1.5; margin: 0;">
+                      🔒 <strong>Security tip:</strong> This link expires in 1 hour. If you didn't request this reset, you can safely ignore this email — your password will remain unchanged.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Alternative link -->
+              <p style="color: #94a3b8; font-size: 12px; line-height: 1.5; margin: 24px 0 0; word-break: break-all;">
+                If the button doesn't work, copy and paste this link into your browser:<br />
+                <a href="{{ .ConfirmationURL }}" style="color: #6C3AE8; text-decoration: underline;">{{ .ConfirmationURL }}</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f8fafc; padding: 24px 40px; border-top: 1px solid #e2e8f0; text-align: center;">
+              <p style="color: #94a3b8; font-size: 12px; line-height: 1.5; margin: 0;">
+                © 2025 BRAIN by The Bakery. All rights reserved.<br />
+                This is an automated message — please do not reply.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
