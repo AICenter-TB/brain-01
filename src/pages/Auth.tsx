@@ -44,6 +44,7 @@ export default function Auth() {
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [isSettingUpRecovery, setIsSettingUpRecovery] = useState(false);
   
   // Reset password state
   const [newPassword, setNewPassword] = useState('');
@@ -56,42 +57,80 @@ export default function Auth() {
   const { theme, setTheme } = useTheme();
   const [searchParams] = useSearchParams();
 
-  // Detect recovery mode from URL
+  // Detect recovery mode from URL — runs once on mount
   useEffect(() => {
     const mode = searchParams.get('mode');
     const hash = window.location.hash;
 
-    if (mode === 'reset' && hash) {
-      // Parse the hash fragment for access_token and type
-      const params = new URLSearchParams(hash.substring(1));
-      const accessToken = params.get('access_token');
-      const type = params.get('type');
+    if (mode === 'reset') {
+      // Prevent redirect while we set up recovery
+      setIsSettingUpRecovery(true);
 
-      if (type === 'recovery' && accessToken) {
-        // Set the session from the recovery token
-        const refreshToken = params.get('refresh_token') || '';
-        supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        }).then(({ error }) => {
-          if (error) {
-            setFeedback({ type: 'destructive', message: 'Recovery link expired or invalid. Please request a new one.' });
-            setView('recovery');
-          } else {
-            setView('reset_password');
-          }
-        });
-        return;
+      if (hash && hash.length > 1) {
+        const params = new URLSearchParams(hash.substring(1));
+        const accessToken = params.get('access_token');
+        const type = params.get('type');
+
+        if (type === 'recovery' && accessToken) {
+          const refreshToken = params.get('refresh_token') || '';
+          supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          }).then(({ error }) => {
+            if (error) {
+              console.log('Recovery session error:', error.message);
+              setFeedback({ type: 'destructive', message: 'Recovery link expired or invalid. Please request a new one.' });
+              setView('recovery');
+              setIsSettingUpRecovery(false);
+            } else {
+              setView('reset_password');
+              // Clean hash from URL but keep mode=reset
+              window.history.replaceState(null, '', '/auth?mode=reset');
+              setIsSettingUpRecovery(false);
+            }
+          });
+          return;
+        }
       }
+
+      // Also handle PKCE flow: Supabase may fire onAuthStateChange with recovery event
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setView('reset_password');
+          setIsSettingUpRecovery(false);
+          subscription.unsubscribe();
+        }
+      });
+
+      // If no hash tokens found, show recovery request form
+      if (!hash || hash.length <= 1) {
+        setView('recovery');
+        setIsSettingUpRecovery(false);
+      }
+
+      // Timeout fallback — if nothing happens in 5s, show recovery form
+      const timeout = setTimeout(() => {
+        setIsSettingUpRecovery(false);
+        if (view !== 'reset_password') {
+          setView('recovery');
+        }
+      }, 5000);
+
+      return () => {
+        clearTimeout(timeout);
+        subscription?.unsubscribe();
+      };
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    // Don't redirect if in reset mode
-    if (view === 'reset_password') return;
-
+  // Redirect authenticated users (but NOT during recovery flow)
+  useEffect(() => {
+    if (view === 'reset_password' || isSettingUpRecovery) return;
     if (!loading && isAuthenticated) {
       navigate('/', { replace: true });
     }
-  }, [isAuthenticated, loading, navigate, searchParams]);
+  }, [isAuthenticated, loading, navigate, view, isSettingUpRecovery]);
 
   // Clear feedback when switching views
   useEffect(() => {
@@ -178,7 +217,13 @@ export default function Auth() {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
 
       if (error) {
-        setFeedback({ type: 'destructive', message: 'Failed to update password. The link may have expired.' });
+        let errorMsg = 'Failed to update password. The link may have expired.';
+        if (error.message?.includes('same_password') || error.message?.includes('should be different')) {
+          errorMsg = 'New password must be different from the current password.';
+        } else if (error.message?.includes('expired') || error.message?.includes('invalid')) {
+          errorMsg = 'Recovery link has expired. Please request a new one.';
+        }
+        setFeedback({ type: 'destructive', message: errorMsg });
       } else {
         setResetComplete(true);
         setFeedback({ type: 'success', message: 'Password updated successfully!' });
