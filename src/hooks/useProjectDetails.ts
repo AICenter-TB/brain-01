@@ -313,8 +313,19 @@ export function useProjectDetails(projectId: string) {
       });
     }
 
-    // Fetch task assignees
-    const allTaskIds = (projectData.project_deliverables || []).flatMap((d: any) => (d.project_tasks || []).map((t: any) => t.id));
+    // Fetch free tasks (tasks with no deliverable)
+    const { data: freeTasksData } = await secureClient
+      .from('project_tasks')
+      .select('id, name, description, status, assignee_id, is_plus, is_external, color, icon, start_date, end_date, estimated_time, "order", template_agent_id, scoring_value, scoring_criteria, scoring_weight, deliverable_id')
+      .eq('project_id', projectId)
+      .is('deliverable_id', null)
+      .order('order', { ascending: true })
+      .execute();
+
+    // Fetch task assignees (include free tasks)
+    const allDeliverableTaskIds = (projectData.project_deliverables || []).flatMap((d: any) => (d.project_tasks || []).map((t: any) => t.id));
+    const freeTaskIds = (freeTasksData || []).map((t: any) => t.id);
+    const allTaskIds = [...allDeliverableTaskIds, ...freeTaskIds];
     let taskAssigneesMap = new Map<string, string[]>();
     if (allTaskIds.length > 0) {
       const { data: taskAssignees } = await secureClient
@@ -342,6 +353,12 @@ export function useProjectDetails(projectId: string) {
             assignee_ids: taskAssigneesMap.get(t.id) || [],
           }))
       }));
+
+    // Enrich free tasks with assignee arrays
+    const freeTasks: ProjectTask[] = (freeTasksData || []).map((t: any) => ({
+      ...t,
+      assignee_ids: taskAssigneesMap.get(t.id) || [],
+    }));
 
     // Fetch profile photos for team members
     const rawTeamMembers = projectData.project_team_members || [];
