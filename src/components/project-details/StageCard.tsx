@@ -389,38 +389,6 @@ export function StageCard({
             <Plus className="h-4 w-4" /> Add Task
           </Button>
 
-          {/* Uploaded Files Section */}
-          {projectFiles.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-border">
-              <h5 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                <Upload className="h-3.5 w-3.5 text-muted-foreground" />
-                Uploaded Files ({projectFiles.length})
-              </h5>
-              <div className="space-y-1.5">
-                {projectFiles.map((file: any) => (
-                  <div key={file.id} className="flex items-center justify-between text-xs p-2 rounded bg-background border border-border group">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileText className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                      <span className="truncate">{file.file_name}</span>
-                      <span className="text-muted-foreground flex-shrink-0">
-                        {file.file_size ? `${(file.file_size / 1024).toFixed(1)} KB` : ''}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-muted-foreground">{new Date(file.created_at).toLocaleDateString()}</span>
-                      {file.file_url && (
-                        <a href={file.file_url} target="_blank" rel="noopener noreferrer"
-                          className="h-6 w-6 p-0 inline-flex items-center justify-center rounded hover:bg-muted transition-colors"
-                          title="Download file">
-                          <Download className="h-3 w-3 text-muted-foreground" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>
