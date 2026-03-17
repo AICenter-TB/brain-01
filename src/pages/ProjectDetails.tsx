@@ -264,7 +264,8 @@ export default function ProjectDetails() {
   // ─── Computed ───
   const allMethodologies = project.methodologies || [];
   const deliverables = project.deliverables || [];
-  const allTasks = deliverables.flatMap(d => d.project_tasks || []);
+  const freeTasks = project.freeTasks || [];
+  const allTasks = [...deliverables.flatMap(d => d.project_tasks || []), ...freeTasks];
   const allPlusTasks = allTasks.filter(t => t.is_plus);
   const completedTasks = allTasks.filter(t => t.status === 'completed');
   const overallProgress = allTasks.length > 0 ? Math.round((completedTasks.length / allTasks.length) * 100) : 0;
