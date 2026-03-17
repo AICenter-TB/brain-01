@@ -59,8 +59,11 @@ export interface ProjectTask {
   scoring_value?: number | null;
   scoring_criteria?: string | null;
   scoring_weight?: number | null;
-  deliverable_id?: string;
+  deliverable_id?: string | null;
 }
+
+// Free tasks = tasks not assigned to any deliverable
+export type FreeTask = ProjectTask;
 
 export interface ProjectMethodology {
   id: string;
