@@ -300,9 +300,9 @@ export function DeliverableListDnD({
         </FreeTasksDropZone>
       </div>
 
-      <DragOverlay dropAnimation={{ duration: 200, easing: "ease-out" }}>
+      <DragOverlay dropAnimation={{ duration: 200, easing: "ease-out" }} zIndex={9999}>
         {activeTask ? (
-          <div className="w-[300px]">
+          <div className="w-[300px] pointer-events-none">
             <div className="rotate-1 rounded-lg border bg-card p-3 shadow-lg ring-2 ring-primary/30">
               <div className="flex items-center gap-2">
                 <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
