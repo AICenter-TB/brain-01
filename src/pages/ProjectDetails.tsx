@@ -433,7 +433,6 @@ export default function ProjectDetails() {
                         projectId={id!}
                         onRefresh={() => { refetch(); refetchDocs(); }}
                         onTaskClick={(task) => setSelectedTask(task)}
-                        stageCardProps={{} as any}
                         renderStageCard={(d, i) => (
                           <StageCard key={d.id} deliverable={d} index={i}
                             teamMembers={project.team_members} projectId={id!}
