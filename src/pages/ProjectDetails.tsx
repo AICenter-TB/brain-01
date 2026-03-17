@@ -102,7 +102,7 @@ export default function ProjectDetails() {
   });
 
   // Fetch project files (uploaded documents)
-  const { data: projectFiles = [], refetch: refetchFiles } = useQuery({
+  const { data: projectFiles = [] } = useQuery({
     queryKey: ['project-files', id],
     queryFn: async () => {
       const { data, error } = await entityApi.projectFiles.list(id!);
