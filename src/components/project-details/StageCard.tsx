@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import { format } from "date-fns";
 import {
-  ChevronDown, Plus, Upload, Layers, Clock, Play, Eye, Pencil,
+  ChevronDown, Plus, Layers, Clock, Play, Eye, Pencil,
   CheckCircle2, Loader2, RotateCcw, Brain, FileText, Download, Trash2,
   ListChecks, Target, CalendarIcon, AlertCircle, UserPlus
 } from "lucide-react";
