@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
-import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, ChevronLeft, ChevronRight, Image, Paperclip } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { entityApi } from "@/lib/secureClient";
@@ -44,6 +44,10 @@ interface AgentDocument {
   agents?: {
     name: string;
   } | null;
+  file_url?: string;
+  file_type?: string;
+  is_image?: boolean;
+  original_id?: string;
 }
 
 interface AgentProjectChatProps {
@@ -94,10 +98,15 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
       if (generatedError) throw generatedError;
       
-      // Load uploaded documents via Entity API
+      // Load uploaded documents via Entity API (project_uploaded_documents)
       const { data: uploadedDocs, error: uploadedError } = await entityApi.documents.listUploadedDocuments(projectId);
 
       if (uploadedError) throw uploadedError;
+
+      // Load project files via Entity API (project_files - from ProjectFilesManager)
+      const { data: projectFilesData, error: projectFilesError } = await entityApi.projectFiles.list(projectId);
+
+      if (projectFilesError) console.error('Error loading project files:', projectFilesError);
 
       // documents-api retorna { documents: [...] }
       const generatedArray: any[] = Array.isArray(generatedDocs)
@@ -108,13 +117,17 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         ? (uploadedDocs as any[])
         : (((uploadedDocs as any)?.documents as any[]) || []);
 
+      const projectFilesArray: any[] = Array.isArray(projectFilesData)
+        ? (projectFilesData as any[])
+        : (((projectFilesData as any)?.files as any[]) || []);
+
       // Format generated documents (API returns "agent" singular, frontend expects "agents")
       const formattedGenerated = (generatedArray || []).map(doc => ({
         ...doc,
         agents: doc.agent || doc.agents || null
       }));
 
-      // Format uploaded documents
+      // Format uploaded documents (project_uploaded_documents)
       const formattedUploaded = (uploadedArray || []).map(doc => ({
         id: doc.id,
         title: doc.title,
@@ -124,9 +137,29 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         agent_id: '',
         agents: null
       }));
+
+      // Format project files (project_files) - these include images and other files
+      const formattedProjectFiles = (projectFilesArray || []).map(file => {
+        const isImage = file.file_type?.startsWith('image/');
+        return {
+          id: `pf_${file.id}`, // prefix to avoid ID collision
+          title: file.file_name || file.description || 'Unnamed file',
+          content: isImage
+            ? `[Image: ${file.file_name}]\nURL: ${file.file_url}`
+            : (file.description || ''),
+          document_type: 'project_file',
+          created_at: file.created_at,
+          agent_id: '',
+          agents: null,
+          file_url: file.file_url,
+          file_type: file.file_type,
+          is_image: isImage,
+          original_id: file.id,
+        };
+      });
       
-      // Combine both
-      setProjectDocuments([...formattedGenerated, ...formattedUploaded]);
+      // Combine all
+      setProjectDocuments([...formattedGenerated, ...formattedUploaded, ...formattedProjectFiles]);
     } catch (error) {
       console.error('Error loading documents:', error);
     }
@@ -167,14 +200,16 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     setIsLoading(true);
 
     try {
-      // Get selected documents content
+      // Get selected documents content, including image URLs for image files
       const selectedDocsContent = projectDocuments
         .filter(doc => selectedDocuments.includes(doc.id))
         .map(doc => ({
           title: doc.title,
           content: doc.content,
           type: doc.document_type,
-          agent_name: doc.agents?.name
+          agent_name: doc.agents?.name,
+          ...(doc.file_url ? { file_url: doc.file_url } : {}),
+          ...(doc.is_image ? { is_image: true, image_url: doc.file_url } : {}),
         }));
 
       const chatHistory = messages.map(msg => ({
@@ -530,9 +565,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   <ScrollArea className="flex-1">
                     <div className="space-y-2 pr-2">
                       {(() => {
-                        // Separate generated documents by agent and uploaded documents
-                        const generatedDocs = projectDocuments.filter(doc => doc.document_type !== 'uploaded');
+                        // Separate documents by type
+                        const generatedDocs = projectDocuments.filter(doc => doc.document_type !== 'uploaded' && doc.document_type !== 'project_file');
                         const uploadedDocs = projectDocuments.filter(doc => doc.document_type === 'uploaded');
+                        const projectFiles = projectDocuments.filter(doc => doc.document_type === 'project_file');
 
                         // Group generated documents by agent (only agents with documents)
                         const documentsByAgent = generatedDocs.reduce((acc: any, doc) => {
@@ -547,9 +583,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                         }, {});
 
                         const allCategories = [...Object.keys(documentsByAgent)];
-                        if (uploadedDocs.length > 0) {
-                          allCategories.push('Uploaded Documents');
-                        }
+                        if (uploadedDocs.length > 0) allCategories.push('Uploaded Documents');
+                        if (projectFiles.length > 0) allCategories.push('Project Files');
 
                         return (
                           <Accordion type="multiple" defaultValue={allCategories} className="space-y-2">
@@ -661,6 +696,59 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                         >
                                           <Trash2 className="h-3 w-3" />
                                         </Button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </AccordionContent>
+                              </AccordionItem>
+                            )}
+
+                            {/* Project Files Section (from ProjectFilesManager) */}
+                            {projectFiles.length > 0 && (
+                              <AccordionItem 
+                                value="Project Files"
+                                className="border rounded-lg"
+                              >
+                                <AccordionTrigger className="hover:no-underline px-3 py-2 text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <Paperclip className="h-3 w-3" />
+                                    <span className="font-medium">Project Files</span>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                      {projectFiles.length}
+                                    </Badge>
+                                  </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="px-2 pb-2">
+                                  <div className="space-y-2">
+                                    {projectFiles.map((doc: any) => (
+                                      <div
+                                        key={doc.id}
+                                        className={`grid grid-cols-[auto_1fr] gap-2 p-2.5 rounded-lg border transition-colors ${
+                                          selectedDocuments.includes(doc.id)
+                                            ? 'bg-primary/10 border-primary'
+                                            : 'hover:bg-muted'
+                                        }`}
+                                      >
+                                        <Checkbox 
+                                          checked={selectedDocuments.includes(doc.id)}
+                                          className="mt-0.5 shrink-0"
+                                          onClick={() => toggleDocument(doc.id)}
+                                        />
+                                        <div className="min-w-0 overflow-hidden cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                                          <div className="flex items-center gap-1.5">
+                                            {doc.is_image ? (
+                                              <Image className="h-3 w-3 text-primary shrink-0" />
+                                            ) : (
+                                              <FileText className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            )}
+                                            <p className="text-xs font-medium truncate" title={doc.title}>
+                                              {doc.title}
+                                            </p>
+                                          </div>
+                                          <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                                            {doc.is_image ? '🖼 Image' : doc.file_type?.split('/').pop()?.toUpperCase() || 'File'} • {new Date(doc.created_at).toLocaleDateString()}
+                                          </p>
+                                        </div>
                                       </div>
                                     ))}
                                   </div>

@@ -390,8 +390,13 @@ When asked about your capabilities, technical details, or "who you are", you sho
       systemPrompt += '\n\nThe following documents have been selected for context:';
       
       document_context.forEach((doc: any, index: number) => {
-        const docContent = doc.content || 'No content available';
-        systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
+        if (doc.is_image) {
+          // Image files: mention them in text context, actual image will be sent via vision API
+          systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (Image file - visual content provided separately)`;
+        } else {
+          const docContent = doc.content || 'No content available';
+          systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
+        }
       });
 
       // If project vectorization is also enabled, combine both
@@ -458,6 +463,23 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
     // Make call to OpenAI
     console.log('Making call to OpenAI...');
     
+    // Check if any selected documents are images (for vision API)
+    const imageDocuments = document_context.filter((doc: any) => doc.is_image && doc.image_url);
+    const hasImages = imageDocuments.length > 0;
+
+    // Build user message content - if images, use multimodal content array
+    let userContent: any = user_message;
+    if (hasImages) {
+      console.log(`Including ${imageDocuments.length} image(s) via Vision API`);
+      userContent = [
+        { type: 'text', text: user_message },
+        ...imageDocuments.map((doc: any) => ({
+          type: 'image_url',
+          image_url: { url: doc.image_url, detail: 'auto' }
+        }))
+      ];
+    }
+
     const openAIResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -465,10 +487,10 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: hasImages ? 'gpt-4o' : 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: user_message }
+          { role: 'user', content: userContent }
         ],
         max_tokens: 2000,
         temperature: 0.7,
