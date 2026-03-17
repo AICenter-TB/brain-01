@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjectDetails, ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
+import { DeliverableListDnD, DraggableTaskWrapper } from "@/components/project-details/DeliverableListDnD";
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
