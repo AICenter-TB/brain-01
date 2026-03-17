@@ -196,14 +196,16 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     setIsLoading(true);
 
     try {
-      // Get selected documents content
+      // Get selected documents content, including image URLs for image files
       const selectedDocsContent = projectDocuments
         .filter(doc => selectedDocuments.includes(doc.id))
         .map(doc => ({
           title: doc.title,
           content: doc.content,
           type: doc.document_type,
-          agent_name: doc.agents?.name
+          agent_name: doc.agents?.name,
+          ...(doc.file_url ? { file_url: doc.file_url } : {}),
+          ...(doc.is_image ? { is_image: true, image_url: doc.file_url } : {}),
         }));
 
       const chatHistory = messages.map(msg => ({
