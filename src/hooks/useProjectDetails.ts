@@ -401,6 +401,7 @@ export function useProjectDetails(projectId: string) {
       documents: projectData.documents || [],
       project_actions: [],
       deliverables,
+      freeTasks,
       methodologies: projectData.project_methodologies || []
     };
 
