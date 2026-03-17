@@ -463,6 +463,23 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
     // Make call to OpenAI
     console.log('Making call to OpenAI...');
     
+    // Check if any selected documents are images (for vision API)
+    const imageDocuments = document_context.filter((doc: any) => doc.is_image && doc.image_url);
+    const hasImages = imageDocuments.length > 0;
+
+    // Build user message content - if images, use multimodal content array
+    let userContent: any = user_message;
+    if (hasImages) {
+      console.log(`Including ${imageDocuments.length} image(s) via Vision API`);
+      userContent = [
+        { type: 'text', text: user_message },
+        ...imageDocuments.map((doc: any) => ({
+          type: 'image_url',
+          image_url: { url: doc.image_url, detail: 'auto' }
+        }))
+      ];
+    }
+
     const openAIResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -470,10 +487,10 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: hasImages ? 'gpt-4o' : 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: user_message }
+          { role: 'user', content: userContent }
         ],
         max_tokens: 2000,
         temperature: 0.7,
