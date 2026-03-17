@@ -658,19 +658,6 @@ export default function ProjectDetails() {
         />
       )}
 
-      {/* Hidden file input for deliverable uploads */}
-      <input
-        type="file"
-        ref={fileInputRef}
-        className="hidden"
-        onChange={handleFileSelected}
-      />
-      <input
-        type="file"
-        ref={taskFileInputRef}
-        className="hidden"
-        onChange={handleTaskFileSelected}
-      />
 
       <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
         <AlertDialogContent>
