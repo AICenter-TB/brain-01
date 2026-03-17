@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjectDetails, ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
-import { DeliverableListDnD, DraggableTaskWrapper } from "@/components/project-details/DeliverableListDnD";
+import { DeliverableListDnD } from "@/components/project-details/DeliverableListDnD";
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
@@ -433,7 +433,6 @@ export default function ProjectDetails() {
                         projectId={id!}
                         onRefresh={() => { refetch(); refetchDocs(); }}
                         onTaskClick={(task) => setSelectedTask(task)}
-                        stageCardProps={{} as any}
                         renderStageCard={(d, i) => (
                           <StageCard key={d.id} deliverable={d} index={i}
                             teamMembers={project.team_members} projectId={id!}
