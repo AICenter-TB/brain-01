@@ -467,17 +467,48 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
     const imageDocuments = document_context.filter((doc: any) => doc.is_image && doc.image_url);
     const hasImages = imageDocuments.length > 0;
 
-    // Build user message content - if images, use multimodal content array
+    // Build user message content - if images, use multimodal content array with base64
     let userContent: any = user_message;
     if (hasImages) {
       console.log(`Including ${imageDocuments.length} image(s) via Vision API`);
-      userContent = [
-        { type: 'text', text: user_message },
-        ...imageDocuments.map((doc: any) => ({
-          type: 'image_url',
-          image_url: { url: doc.image_url, detail: 'auto' }
-        }))
-      ];
+      
+      // Download images and convert to base64 for OpenAI Vision API
+      const imageContents = [];
+      for (const doc of imageDocuments) {
+        try {
+          console.log(`Downloading image: ${doc.title || doc.image_url}`);
+          const imgResponse = await fetch(doc.image_url);
+          if (imgResponse.ok) {
+            const arrayBuffer = await imgResponse.arrayBuffer();
+            const uint8Array = new Uint8Array(arrayBuffer);
+            // Convert to base64
+            let binary = '';
+            for (let i = 0; i < uint8Array.length; i++) {
+              binary += String.fromCharCode(uint8Array[i]);
+            }
+            const base64 = btoa(binary);
+            const contentType = imgResponse.headers.get('content-type') || 'image/png';
+            const dataUrl = `data:${contentType};base64,${base64}`;
+            
+            imageContents.push({
+              type: 'image_url',
+              image_url: { url: dataUrl, detail: 'auto' }
+            });
+            console.log(`Image downloaded successfully: ${doc.title}`);
+          } else {
+            console.error(`Failed to download image: ${imgResponse.status}`);
+          }
+        } catch (imgError) {
+          console.error(`Error downloading image ${doc.title}:`, imgError);
+        }
+      }
+      
+      if (imageContents.length > 0) {
+        userContent = [
+          { type: 'text', text: user_message },
+          ...imageContents
+        ];
+      }
     }
 
     const openAIResponse = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -492,7 +523,7 @@ Type: ${projectData.tipo_projeto || 'Not specified'}`;
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userContent }
         ],
-        max_tokens: 2000,
+        max_tokens: 4000,
         temperature: 0.7,
       }),
     });
