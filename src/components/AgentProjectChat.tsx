@@ -94,10 +94,15 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
 
       if (generatedError) throw generatedError;
       
-      // Load uploaded documents via Entity API
+      // Load uploaded documents via Entity API (project_uploaded_documents)
       const { data: uploadedDocs, error: uploadedError } = await entityApi.documents.listUploadedDocuments(projectId);
 
       if (uploadedError) throw uploadedError;
+
+      // Load project files via Entity API (project_files - from ProjectFilesManager)
+      const { data: projectFilesData, error: projectFilesError } = await entityApi.projectFiles.list(projectId);
+
+      if (projectFilesError) console.error('Error loading project files:', projectFilesError);
 
       // documents-api retorna { documents: [...] }
       const generatedArray: any[] = Array.isArray(generatedDocs)
@@ -108,13 +113,17 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         ? (uploadedDocs as any[])
         : (((uploadedDocs as any)?.documents as any[]) || []);
 
+      const projectFilesArray: any[] = Array.isArray(projectFilesData)
+        ? (projectFilesData as any[])
+        : (((projectFilesData as any)?.files as any[]) || []);
+
       // Format generated documents (API returns "agent" singular, frontend expects "agents")
       const formattedGenerated = (generatedArray || []).map(doc => ({
         ...doc,
         agents: doc.agent || doc.agents || null
       }));
 
-      // Format uploaded documents
+      // Format uploaded documents (project_uploaded_documents)
       const formattedUploaded = (uploadedArray || []).map(doc => ({
         id: doc.id,
         title: doc.title,
@@ -124,9 +133,29 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         agent_id: '',
         agents: null
       }));
+
+      // Format project files (project_files) - these include images and other files
+      const formattedProjectFiles = (projectFilesArray || []).map(file => {
+        const isImage = file.file_type?.startsWith('image/');
+        return {
+          id: `pf_${file.id}`, // prefix to avoid ID collision
+          title: file.file_name || file.description || 'Unnamed file',
+          content: isImage
+            ? `[Image: ${file.file_name}]\nURL: ${file.file_url}`
+            : (file.description || ''),
+          document_type: 'project_file',
+          created_at: file.created_at,
+          agent_id: '',
+          agents: null,
+          file_url: file.file_url,
+          file_type: file.file_type,
+          is_image: isImage,
+          original_id: file.id,
+        };
+      });
       
-      // Combine both
-      setProjectDocuments([...formattedGenerated, ...formattedUploaded]);
+      // Combine all
+      setProjectDocuments([...formattedGenerated, ...formattedUploaded, ...formattedProjectFiles]);
     } catch (error) {
       console.error('Error loading documents:', error);
     }
