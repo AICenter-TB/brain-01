@@ -44,6 +44,10 @@ interface AgentDocument {
   agents?: {
     name: string;
   } | null;
+  file_url?: string;
+  file_type?: string;
+  is_image?: boolean;
+  original_id?: string;
 }
 
 interface AgentProjectChatProps {
