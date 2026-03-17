@@ -390,8 +390,13 @@ When asked about your capabilities, technical details, or "who you are", you sho
       systemPrompt += '\n\nThe following documents have been selected for context:';
       
       document_context.forEach((doc: any, index: number) => {
-        const docContent = doc.content || 'No content available';
-        systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
+        if (doc.is_image) {
+          // Image files: mention them in text context, actual image will be sent via vision API
+          systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (Image file - visual content provided separately)`;
+        } else {
+          const docContent = doc.content || 'No content available';
+          systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
+        }
       });
 
       // If project vectorization is also enabled, combine both
