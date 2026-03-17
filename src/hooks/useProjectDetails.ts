@@ -153,6 +153,7 @@ export interface ProjectDetails {
     };
   }>;
   deliverables: ProjectDeliverable[];
+  freeTasks: ProjectTask[];
   methodologies: ProjectMethodology[];
 }
 
