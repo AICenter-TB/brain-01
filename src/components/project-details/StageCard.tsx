@@ -253,7 +253,7 @@ export function StageCard({
   const currentStatusCfg = statusConfig[deliverableStatus] || statusConfig.pending;
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden" style={{ borderLeftWidth: 4, borderLeftColor: color }}>
+    <div className="rounded-xl border border-border bg-card shadow-sm" style={{ borderLeftWidth: 4, borderLeftColor: color }}>
       {/* Header */}
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
