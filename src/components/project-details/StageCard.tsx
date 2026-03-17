@@ -373,14 +373,23 @@ export function StageCard({
 
           {tasks.length > 0 ? (
             <div className="space-y-3">
-              {tasks.map((task) => (
-                <TaskAgentCard key={task.id} task={task} projectId={projectId}
-                  agentDocs={agentDocs} teamMembers={teamMembers}
-                  onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
-                  isUpdating={updatingTaskId === task.id}
-                  onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
-              ))}
+              {tasks.map((task) => {
+                const taskCard = (
+                  <TaskAgentCard key={task.id} task={task} projectId={projectId}
+                    agentDocs={agentDocs} teamMembers={teamMembers}
+                    onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
+                    isUpdating={updatingTaskId === task.id}
+                    onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
+                    approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
+                );
+                return enableDragTasks ? (
+                  <DraggableTaskWrapper key={task.id} taskId={task.id}>
+                    {taskCard}
+                  </DraggableTaskWrapper>
+                ) : (
+                  <React.Fragment key={task.id}>{taskCard}</React.Fragment>
+                );
+              })}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">No tasks yet.</p>
