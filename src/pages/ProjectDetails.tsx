@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProjectDetails, ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
+import { DeliverableListDnD, DraggableTaskWrapper } from "@/components/project-details/DeliverableListDnD";
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
@@ -263,7 +264,8 @@ export default function ProjectDetails() {
   // ─── Computed ───
   const allMethodologies = project.methodologies || [];
   const deliverables = project.deliverables || [];
-  const allTasks = deliverables.flatMap(d => d.project_tasks || []);
+  const freeTasks = project.freeTasks || [];
+  const allTasks = [...deliverables.flatMap(d => d.project_tasks || []), ...freeTasks];
   const allPlusTasks = allTasks.filter(t => t.is_plus);
   const completedTasks = allTasks.filter(t => t.status === 'completed');
   const overallProgress = allTasks.length > 0 ? Math.round((completedTasks.length / allTasks.length) * 100) : 0;
@@ -423,10 +425,16 @@ export default function ProjectDetails() {
                       canExecuteTasks={canExecuteStages}
                     />
                   ) : (
-                    /* LIST VIEW - DELIVERABLE CARDS */
-                    deliverables.length > 0 ? (
-                      <div className="space-y-4">
-                        {deliverables.map((d, i) => (
+                    /* LIST VIEW - DELIVERABLE CARDS WITH DND */
+                    deliverables.length > 0 || freeTasks.length > 0 ? (
+                      <DeliverableListDnD
+                        deliverables={deliverables}
+                        freeTasks={freeTasks}
+                        projectId={id!}
+                        onRefresh={() => { refetch(); refetchDocs(); }}
+                        onTaskClick={(task) => setSelectedTask(task)}
+                        stageCardProps={{} as any}
+                        renderStageCard={(d, i) => (
                           <StageCard key={d.id} deliverable={d} index={i}
                             teamMembers={project.team_members} projectId={id!}
                             agentDocs={agentDocs}
@@ -441,9 +449,11 @@ export default function ProjectDetails() {
                             onTaskClick={(task) => setSelectedTask(task)}
                             onAddTask={(delId, delName) => setAddTaskTarget({ deliverableId: delId, deliverableName: delName })}
                             onAssignMembers={(type, id, name, ids) => setAssignMembersTarget({ targetType: type, targetId: id, targetName: name, currentAssigneeIds: ids })}
-                            onDeleteDeliverable={canEditProject ? (delId, delName) => setDeleteDeliverableTarget({ id: delId, name: delName }) : undefined} />
-                        ))}
-                      </div>
+                            onDeleteDeliverable={canEditProject ? (delId, delName) => setDeleteDeliverableTarget({ id: delId, name: delName }) : undefined}
+                            enableDragTasks
+                          />
+                        )}
+                      />
                     ) : (
                       <div className="text-center py-10 text-muted-foreground">
                         <Layers className="h-10 w-10 mx-auto mb-3 opacity-40" />

@@ -1866,7 +1866,7 @@ export type Database = {
           assignee_id: string | null
           color: string | null
           created_at: string
-          deliverable_id: string
+          deliverable_id: string | null
           description: string | null
           end_date: string | null
           estimated_time: string | null
@@ -1890,7 +1890,7 @@ export type Database = {
           assignee_id?: string | null
           color?: string | null
           created_at?: string
-          deliverable_id: string
+          deliverable_id?: string | null
           description?: string | null
           end_date?: string | null
           estimated_time?: string | null
@@ -1914,7 +1914,7 @@ export type Database = {
           assignee_id?: string | null
           color?: string | null
           created_at?: string
-          deliverable_id?: string
+          deliverable_id?: string | null
           description?: string | null
           end_date?: string | null
           estimated_time?: string | null

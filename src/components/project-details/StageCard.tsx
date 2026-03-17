@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { DraggableTaskWrapper } from "@/components/project-details/DeliverableListDnD";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -212,11 +213,12 @@ export interface StageCardProps {
   onAddTask?: (deliverableId: string, deliverableName: string) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
   onDeleteDeliverable?: (deliverableId: string, deliverableName: string) => void;
+  enableDragTasks?: boolean;
 }
 
 export function StageCard({
   deliverable, index, teamMembers, projectId, agentDocs,
-  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onDeleteDeliverable
+  onRunTask, onUpdateTaskStatus, updatingTaskId, canExecuteTasks = true, onViewDoc, onEditDoc, onApproveDoc, approvingDocId, onTaskClick, onAddTask, onAssignMembers, onDeleteDeliverable, enableDragTasks = false
 }: StageCardProps) {
   const [expanded, setExpanded] = useState(false);
   const color = getColor(index, deliverable.color);
@@ -371,14 +373,23 @@ export function StageCard({
 
           {tasks.length > 0 ? (
             <div className="space-y-3">
-              {tasks.map((task) => (
-                <TaskAgentCard key={task.id} task={task} projectId={projectId}
-                  agentDocs={agentDocs} teamMembers={teamMembers}
-                  onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
-                  isUpdating={updatingTaskId === task.id}
-                  onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
-                  approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
-              ))}
+              {tasks.map((task) => {
+                const taskCard = (
+                  <TaskAgentCard key={task.id} task={task} projectId={projectId}
+                    agentDocs={agentDocs} teamMembers={teamMembers}
+                    onRunTask={onRunTask} onUpdateStatus={onUpdateTaskStatus}
+                    isUpdating={updatingTaskId === task.id}
+                    onViewDoc={onViewDoc} onEditDoc={onEditDoc} onApproveDoc={onApproveDoc}
+                    approvingDocId={approvingDocId} onTaskClick={onTaskClick} onAssignMembers={onAssignMembers} canExecuteTasks={canExecuteTasks} />
+                );
+                return enableDragTasks ? (
+                  <DraggableTaskWrapper key={task.id} taskId={task.id}>
+                    {taskCard}
+                  </DraggableTaskWrapper>
+                ) : (
+                  <React.Fragment key={task.id}>{taskCard}</React.Fragment>
+                );
+              })}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">No tasks yet.</p>
