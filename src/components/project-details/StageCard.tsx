@@ -211,10 +211,7 @@ export interface StageCardProps {
   onTaskClick?: (task: ProjectTask) => void;
   onAddTask?: (deliverableId: string, deliverableName: string) => void;
   onAssignMembers?: (targetType: "deliverable" | "task", targetId: string, targetName: string, currentAssigneeIds: string[]) => void;
-  onUploadDocument?: (deliverableId: string) => void;
-  onUploadTaskDocument?: (taskId: string) => void;
   onDeleteDeliverable?: (deliverableId: string, deliverableName: string) => void;
-  projectFiles?: any[];
 }
 
 export function StageCard({
