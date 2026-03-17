@@ -702,6 +702,59 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                                 </AccordionContent>
                               </AccordionItem>
                             )}
+
+                            {/* Project Files Section (from ProjectFilesManager) */}
+                            {projectFiles.length > 0 && (
+                              <AccordionItem 
+                                value="Project Files"
+                                className="border rounded-lg"
+                              >
+                                <AccordionTrigger className="hover:no-underline px-3 py-2 text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <Paperclip className="h-3 w-3" />
+                                    <span className="font-medium">Project Files</span>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                      {projectFiles.length}
+                                    </Badge>
+                                  </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="px-2 pb-2">
+                                  <div className="space-y-2">
+                                    {projectFiles.map((doc: any) => (
+                                      <div
+                                        key={doc.id}
+                                        className={`grid grid-cols-[auto_1fr] gap-2 p-2.5 rounded-lg border transition-colors ${
+                                          selectedDocuments.includes(doc.id)
+                                            ? 'bg-primary/10 border-primary'
+                                            : 'hover:bg-muted'
+                                        }`}
+                                      >
+                                        <Checkbox 
+                                          checked={selectedDocuments.includes(doc.id)}
+                                          className="mt-0.5 shrink-0"
+                                          onClick={() => toggleDocument(doc.id)}
+                                        />
+                                        <div className="min-w-0 overflow-hidden cursor-pointer" onClick={() => toggleDocument(doc.id)}>
+                                          <div className="flex items-center gap-1.5">
+                                            {doc.is_image ? (
+                                              <Image className="h-3 w-3 text-primary shrink-0" />
+                                            ) : (
+                                              <FileText className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            )}
+                                            <p className="text-xs font-medium truncate" title={doc.title}>
+                                              {doc.title}
+                                            </p>
+                                          </div>
+                                          <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                                            {doc.is_image ? '🖼 Image' : doc.file_type?.split('/').pop()?.toUpperCase() || 'File'} • {new Date(doc.created_at).toLocaleDateString()}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </AccordionContent>
+                              </AccordionItem>
+                            )}
                           </Accordion>
                         );
                       })()}
