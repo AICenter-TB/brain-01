@@ -565,9 +565,10 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                   <ScrollArea className="flex-1">
                     <div className="space-y-2 pr-2">
                       {(() => {
-                        // Separate generated documents by agent and uploaded documents
-                        const generatedDocs = projectDocuments.filter(doc => doc.document_type !== 'uploaded');
+                        // Separate documents by type
+                        const generatedDocs = projectDocuments.filter(doc => doc.document_type !== 'uploaded' && doc.document_type !== 'project_file');
                         const uploadedDocs = projectDocuments.filter(doc => doc.document_type === 'uploaded');
+                        const projectFiles = projectDocuments.filter(doc => doc.document_type === 'project_file');
 
                         // Group generated documents by agent (only agents with documents)
                         const documentsByAgent = generatedDocs.reduce((acc: any, doc) => {
@@ -582,9 +583,8 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                         }, {});
 
                         const allCategories = [...Object.keys(documentsByAgent)];
-                        if (uploadedDocs.length > 0) {
-                          allCategories.push('Uploaded Documents');
-                        }
+                        if (uploadedDocs.length > 0) allCategories.push('Uploaded Documents');
+                        if (projectFiles.length > 0) allCategories.push('Project Files');
 
                         return (
                           <Accordion type="multiple" defaultValue={allCategories} className="space-y-2">
