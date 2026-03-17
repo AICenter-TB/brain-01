@@ -139,13 +139,6 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
               <FileText className="h-3 w-3" /> {relatedDocs.length} doc{relatedDocs.length > 1 ? 's' : ''}
             </Button>
           )}
-          {onUploadTaskDocument && (
-            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
-              onClick={() => onUploadTaskDocument(task.id)} title="Upload document">
-              <Upload className="h-3 w-3" />
-            </Button>
-          )}
-
           <button onClick={() => setExpanded(!expanded)}
             className="p-1 rounded hover:bg-muted">
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
