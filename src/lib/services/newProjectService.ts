@@ -196,7 +196,7 @@ export async function saveNewProject(
                 action: 'upload_setup_document',
                 project_id: projectId,
                 file_name: doc.name,
-                file_url: doc.url, // URL do arquivo no Supabase Storage
+                file_path: doc.filePath, // Path do arquivo no Supabase Storage
               },
             });
           }
