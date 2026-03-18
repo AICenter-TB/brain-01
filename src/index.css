@@ -98,11 +98,11 @@ All colors MUST be HSL.
     --ring: 252 85% 75%;
     
     --sidebar-background: 212 21% 12%;
-    --sidebar-foreground: 0 0% 90%;
+    --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 252 85% 75%;
     --sidebar-primary-foreground: 252 90% 10%;
     --sidebar-accent: 212 20% 18%;
-    --sidebar-accent-foreground: 0 0% 92%;
+    --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 212 16% 24%;
     --sidebar-ring: 252 85% 75%;
   }
