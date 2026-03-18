@@ -87,6 +87,30 @@ export default function ProjectDetails() {
   const [deleteDeliverableTarget, setDeleteDeliverableTarget] = useState<{ id: string; name: string } | null>(null);
   const [deletingDeliverable, setDeletingDeliverable] = useState(false);
 
+  // ─── SharePoint folder sync: ensure folder structure exists ───
+  const [sharepointSyncing, setSharepointSyncing] = useState(false);
+  useEffect(() => {
+    if (!project || !id) return;
+    // Check if project is missing SharePoint folder references
+    const p = project as any;
+    if (!p.sharepoint_folder_id || !p.sharepoint_drive_id || !p.sharepoint_setup_folder_id) {
+      // Only sync active projects (not drafts)
+      if (p.status === 'active' || p.status === 'completed') {
+        setSharepointSyncing(true);
+        entityApi.projects.syncSharepoint(id)
+          .then((result) => {
+            if (result.data && !result.data.alreadySynced) {
+              console.log('SharePoint folders created for project', id);
+            }
+          })
+          .catch((err) => {
+            console.error('SharePoint sync failed (non-critical):', err);
+          })
+          .finally(() => setSharepointSyncing(false));
+      }
+    }
+  }, [project?.id, id]);
+
   // Fetch agent documents for this project
   const { data: agentDocs = [], refetch: refetchDocs } = useQuery({
     queryKey: ['project-agent-docs', id],
