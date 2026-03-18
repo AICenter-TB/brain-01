@@ -290,12 +290,12 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
     if (!notifError) approvalRequested = true;
   }
 
-  // Upload do PDF para o SharePoint (pasta do projeto dentro de "20. Brain")
+  // Upload do PDF para o SharePoint (organizado por deliverable/task)
   let sharepointUploaded = false;
   try {
     const { data: spProjectData } = await supabaseUser
       .from('projects')
-      .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+      .select('nome, cliente, sharepoint_folder_id, sharepoint_drive_id')
       .eq('id', projectId)
       .single();
 
@@ -304,20 +304,70 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
       let folderId = spProjectData.sharepoint_folder_id;
 
       if (!driveId || !folderId) {
-        const spResult = await ensureProjectFolder(spProjectData.nome);
+        const spResult = await ensureProjectFolder(spProjectData.nome, spProjectData.cliente || undefined);
         driveId = spResult.driveId;
         folderId = spResult.projectFolderId;
 
         await supabaseUser
           .from('projects')
-          .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+          .update({
+            sharepoint_drive_id: driveId,
+            sharepoint_folder_id: folderId,
+            sharepoint_setup_folder_id: spResult.setupFolderId,
+          })
           .eq('id', projectId);
       }
 
+      // Determinar pasta de destino: buscar deliverable/task associados via project_actions
+      let targetFolderId = folderId; // fallback: raiz do projeto
+
+      // Tentar encontrar a action associada ao agente para obter stage/deliverable/task
+      const { data: actionData } = await supabaseUser
+        .from('project_actions')
+        .select('stage_id')
+        .eq('project_id', projectId)
+        .eq('agent_id', agentId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (actionData?.stage_id) {
+        // Buscar task e seu deliverable
+        const { data: taskData } = await supabaseUser
+          .from('project_tasks')
+          .select('id, name, deliverable_id, sharepoint_folder_id, project_deliverables!inner(id, name, sharepoint_folder_id)')
+          .eq('id', actionData.stage_id)
+          .maybeSingle();
+
+        if (taskData && (taskData as any).project_deliverables) {
+          const deliverable = (taskData as any).project_deliverables;
+          const spFolders = await ensureDeliverableTaskFolder(
+            driveId,
+            folderId,
+            deliverable.name,
+            taskData.name
+          );
+
+          targetFolderId = spFolders.taskFolderId || spFolders.deliverableFolderId;
+
+          // Cache folder IDs no banco
+          if (spFolders.deliverableFolderId && !deliverable.sharepoint_folder_id) {
+            await supabaseUser.from('project_deliverables')
+              .update({ sharepoint_folder_id: spFolders.deliverableFolderId })
+              .eq('id', deliverable.id);
+          }
+          if (spFolders.taskFolderId && !taskData.sharepoint_folder_id) {
+            await supabaseUser.from('project_tasks')
+              .update({ sharepoint_folder_id: spFolders.taskFolderId })
+              .eq('id', taskData.id);
+          }
+        }
+      }
+
       const accessToken = await getSharePointAccessToken();
-      await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, folderId);
+      await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, targetFolderId);
       sharepointUploaded = true;
-      secureLog('generate-agent-pdf: PDF enviado ao SharePoint', { filename });
+      secureLog('generate-agent-pdf: PDF enviado ao SharePoint', { filename, targetFolderId });
     }
   } catch (spError) {
     secureLog('generate-agent-pdf: AVISO - Erro ao enviar PDF ao SharePoint (não-crítico)', {
