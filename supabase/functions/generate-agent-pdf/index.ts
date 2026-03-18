@@ -545,15 +545,49 @@ async function syncToSharePoint(context: RequestContext): Promise<Response> {
       folderId = spResult.projectFolderId;
       await supabaseUser
         .from('projects')
-        .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+        .update({
+          sharepoint_drive_id: driveId,
+          sharepoint_folder_id: folderId,
+          sharepoint_setup_folder_id: spResult.setupFolderId,
+        })
         .eq('id', docData.project_id);
+    }
+
+    // Tentar organizar por deliverable/task se houver action associada
+    let targetFolderId = folderId;
+    const meta = docData.metadata as Record<string, any> | null;
+    const msgId = meta?.message_id;
+    if (msgId) {
+      // Buscar action do agente para determinar a pasta
+      const { data: actionData } = await supabaseUser
+        .from('project_actions')
+        .select('stage_id')
+        .eq('project_id', docData.project_id)
+        .eq('agent_id', docData.agent_id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (actionData?.stage_id) {
+        const { data: taskData } = await supabaseUser
+          .from('project_tasks')
+          .select('id, name, deliverable_id, project_deliverables!inner(id, name)')
+          .eq('id', actionData.stage_id)
+          .maybeSingle();
+
+        if (taskData && (taskData as any).project_deliverables) {
+          const deliverable = (taskData as any).project_deliverables;
+          const spFolders = await ensureDeliverableTaskFolder(driveId, folderId, deliverable.name, taskData.name);
+          targetFolderId = spFolders.taskFolderId || spFolders.deliverableFolderId;
+        }
+      }
     }
 
     const safeTitle = slugifyFilename(docData.title) || 'document';
     const filename = `${safeTitle}.pdf`;
 
     const accessToken = await getSharePointAccessToken();
-    await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, folderId);
+    await uploadFileToSharePoint(accessToken, driveId, filename, pdfBuffer, targetFolderId);
     sharepointUploaded = true;
     secureLog('sync_to_sharepoint: PDF enviado ao SharePoint', { documentId, filename });
   } catch (spError) {
