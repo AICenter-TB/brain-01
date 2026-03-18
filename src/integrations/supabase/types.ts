@@ -1340,6 +1340,7 @@ export type Database = {
           name: string
           order: number
           project_id: string
+          sharepoint_folder_id: string | null
           status: Database["public"]["Enums"]["progress_status"]
           template_category_id: string | null
           updated_at: string
@@ -1357,6 +1358,7 @@ export type Database = {
           name: string
           order?: number
           project_id: string
+          sharepoint_folder_id?: string | null
           status?: Database["public"]["Enums"]["progress_status"]
           template_category_id?: string | null
           updated_at?: string
@@ -1374,6 +1376,7 @@ export type Database = {
           name?: string
           order?: number
           project_id?: string
+          sharepoint_folder_id?: string | null
           status?: Database["public"]["Enums"]["progress_status"]
           template_category_id?: string | null
           updated_at?: string
@@ -1880,6 +1883,7 @@ export type Database = {
           scoring_criteria: string | null
           scoring_value: number | null
           scoring_weight: number | null
+          sharepoint_folder_id: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["progress_status"]
           template_agent_id: string | null
@@ -1904,6 +1908,7 @@ export type Database = {
           scoring_criteria?: string | null
           scoring_value?: number | null
           scoring_weight?: number | null
+          sharepoint_folder_id?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["progress_status"]
           template_agent_id?: string | null
@@ -1928,6 +1933,7 @@ export type Database = {
           scoring_criteria?: string | null
           scoring_value?: number | null
           scoring_weight?: number | null
+          sharepoint_folder_id?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["progress_status"]
           template_agent_id?: string | null
@@ -2115,6 +2121,7 @@ export type Database = {
           progress_percentage: number | null
           sharepoint_drive_id: string | null
           sharepoint_folder_id: string | null
+          sharepoint_setup_folder_id: string | null
           status: string
           tipo_projeto: string | null
           updated_at: string
@@ -2130,6 +2137,7 @@ export type Database = {
           progress_percentage?: number | null
           sharepoint_drive_id?: string | null
           sharepoint_folder_id?: string | null
+          sharepoint_setup_folder_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string
@@ -2145,6 +2153,7 @@ export type Database = {
           progress_percentage?: number | null
           sharepoint_drive_id?: string | null
           sharepoint_folder_id?: string | null
+          sharepoint_setup_folder_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string
