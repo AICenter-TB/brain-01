@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
@@ -75,16 +76,16 @@ function FreeTasksDropZone({
         </div>
       </div>
 
-      {(freeTasks.length > 0 || isOver) && (
-        <div className="space-y-2 px-5 pb-4">
-          {children}
-          {freeTasks.length === 0 && isOver && (
-            <div className="py-4 text-center text-xs italic text-muted-foreground">
-              Drop task here to make it a free task
-            </div>
-          )}
-        </div>
-      )}
+      <div className="space-y-2 px-5 pb-4 min-h-24">
+        {children}
+        {freeTasks.length === 0 && (
+          <div className="flex min-h-16 items-center justify-center rounded-lg border border-dashed border-border/70 bg-background/60 px-4 text-center text-xs italic text-muted-foreground">
+            {isOver
+              ? "Drop task here to make it a free task"
+              : "Drag tasks here to keep them without a deliverable"}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -119,6 +120,7 @@ function FreeTaskCard({
       </div>
       <div className="min-w-0 flex-1">
         <button
+          type="button"
           onClick={() => onTaskClick?.(task)}
           className="text-left text-sm font-medium transition-colors hover:text-primary"
         >
@@ -147,7 +149,7 @@ function DraggableFreeTask({
   const { attributes, listeners, setNodeRef, isDragging, isOver } = useTaskDragDrop(task.id);
 
   return (
-    <div ref={setNodeRef} className={isDragging ? "opacity-30" : ""}>
+    <div ref={setNodeRef} className={isDragging ? "opacity-20" : ""}>
       <FreeTaskCard
         task={task}
         onTaskClick={onTaskClick}
@@ -273,6 +275,31 @@ export function DeliverableListDnD({
     [deliverables, freeTasks, isMoving, onRefresh, projectId]
   );
 
+  const overlay = (
+    <DragOverlay dropAnimation={{ duration: 200, easing: "ease-out" }} zIndex={9999}>
+      {activeTask ? (
+        <div className="pointer-events-none w-[300px] md:w-[340px]">
+          <div className="rotate-1 rounded-lg border bg-card p-3 shadow-lg ring-2 ring-primary/30">
+            <div className="flex items-center gap-2">
+              <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+              <Brain className="h-4 w-4 text-primary" />
+              <span className="text-sm font-medium">{activeTask.name}</span>
+            </div>
+            {activeTask._deliverableName && (
+              <div className="mt-1 ml-5 flex items-center gap-1">
+                <div
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: activeTask._deliverableColor || "hsl(var(--primary))" }}
+                />
+                <span className="text-[10px] text-muted-foreground">{activeTask._deliverableName}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </DragOverlay>
+  );
+
   return (
     <DndContext
       sensors={sensors}
@@ -290,9 +317,7 @@ export function DeliverableListDnD({
             {renderStageCard(deliverable, index)}
           </DroppableDeliverable>
         ))}
-      </div>
 
-      <div className="mt-4">
         <FreeTasksDropZone freeTasks={freeTasks}>
           {freeTasks.map((task) => (
             <DraggableFreeTask key={task.id} task={task} onTaskClick={onTaskClick} />
@@ -300,28 +325,7 @@ export function DeliverableListDnD({
         </FreeTasksDropZone>
       </div>
 
-      <DragOverlay dropAnimation={{ duration: 200, easing: "ease-out" }} zIndex={9999}>
-        {activeTask ? (
-          <div className="w-[300px] pointer-events-none">
-            <div className="rotate-1 rounded-lg border bg-card p-3 shadow-lg ring-2 ring-primary/30">
-              <div className="flex items-center gap-2">
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
-                <Brain className="h-4 w-4 text-primary" />
-                <span className="text-sm font-medium">{activeTask.name}</span>
-              </div>
-              {activeTask._deliverableName && (
-                <div className="mt-1 ml-5 flex items-center gap-1">
-                  <div
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: activeTask._deliverableColor || "hsl(var(--primary))" }}
-                  />
-                  <span className="text-[10px] text-muted-foreground">{activeTask._deliverableName}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </DragOverlay>
+      {typeof document !== "undefined" ? createPortal(overlay, document.body) : overlay}
     </DndContext>
   );
 }
