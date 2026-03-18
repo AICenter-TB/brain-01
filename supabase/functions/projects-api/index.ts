@@ -754,6 +754,183 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
   }
 }
 
+// ============= HANDLER: MANAGE TASK FOLDER =============
+
+/**
+ * Cria ou deleta a pasta de uma task no SharePoint.
+ * Ação: manage_task_folder
+ * Body: { project_id, task_id, action: 'create' | 'delete', deliverable_name, task_name }
+ */
+async function handleManageTaskFolder(context: RequestContext): Promise<Response> {
+  const { supabaseUser, supabaseAdmin, body } = context;
+
+  if (!body.project_id || !isValidUUID(body.project_id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  // Buscar projeto
+  const { data: project, error: projErr } = await supabaseUser
+    .from('projects')
+    .select('id, nome, cliente, sharepoint_folder_id, sharepoint_drive_id')
+    .eq('id', body.project_id)
+    .single();
+
+  if (projErr || !project) {
+    return createErrorResponse('Projeto não encontrado', 404);
+  }
+
+  if (!project.sharepoint_folder_id || !project.sharepoint_drive_id) {
+    // Projeto não tem pasta no SharePoint, ignorar silenciosamente
+    return createSuccessResponse({ message: 'SharePoint not configured for this project', skipped: true });
+  }
+
+  const driveId = project.sharepoint_drive_id;
+  const projectFolderId = project.sharepoint_folder_id;
+
+  if (body.action === 'create') {
+    // Criar pasta para a task
+    if (!body.deliverable_name || !body.task_name) {
+      return createErrorResponse('deliverable_name e task_name são obrigatórios para criar pasta', 400);
+    }
+
+    try {
+      const folders = await ensureDeliverableTaskFolder(
+        driveId,
+        projectFolderId,
+        body.deliverable_name,
+        body.task_name
+      );
+
+      // Salvar folder IDs se task_id e deliverable_id fornecidos
+      if (body.task_id) {
+        await supabaseAdmin
+          .from('project_tasks')
+          .update({ sharepoint_folder_id: folders.taskFolderId })
+          .eq('id', body.task_id);
+      }
+      if (body.deliverable_id) {
+        await supabaseAdmin
+          .from('project_deliverables')
+          .update({ sharepoint_folder_id: folders.deliverableFolderId })
+          .eq('id', body.deliverable_id);
+      }
+
+      secureLog('projects-api: Task folder created', {
+        projectId: body.project_id,
+        deliverable: body.deliverable_name,
+        task: body.task_name,
+      });
+
+      return createSuccessResponse({
+        message: 'Task folder created',
+        deliverableFolderId: folders.deliverableFolderId,
+        taskFolderId: folders.taskFolderId,
+      });
+    } catch (err) {
+      secureLog('projects-api: Erro ao criar pasta de task', { error: (err as Error).message });
+      return createErrorResponse(`Erro ao criar pasta: ${(err as Error).message}`, 500);
+    }
+  } else if (body.action === 'delete') {
+    // Deletar pasta da task
+    // Tentar buscar o folder_id da task
+    let folderId = body.folder_id;
+
+    if (!folderId && body.task_id) {
+      const { data: taskData } = await supabaseAdmin
+        .from('project_tasks')
+        .select('sharepoint_folder_id')
+        .eq('id', body.task_id)
+        .single();
+      folderId = taskData?.sharepoint_folder_id;
+    }
+
+    if (!folderId) {
+      return createSuccessResponse({ message: 'No SharePoint folder to delete', skipped: true });
+    }
+
+    try {
+      await deleteSharePointFolder(driveId, folderId);
+      secureLog('projects-api: Task folder deleted', { folderId });
+      return createSuccessResponse({ message: 'Task folder deleted' });
+    } catch (err) {
+      secureLog('projects-api: Erro ao deletar pasta de task', { error: (err as Error).message });
+      return createErrorResponse(`Erro ao deletar pasta: ${(err as Error).message}`, 500);
+    }
+  }
+
+  return createErrorResponse('action deve ser "create" ou "delete"', 400);
+}
+
+// ============= HANDLER: REGENERATE PROJECT SHEET =============
+
+/**
+ * Regenera a "Ficha do Projeto.txt" no SharePoint com dados atualizados.
+ * Ação: regenerate_project_sheet
+ * Body: { id (project_id) }
+ */
+async function handleRegenerateProjectSheet(context: RequestContext): Promise<Response> {
+  const { supabaseUser, body } = context;
+
+  if (!body.id || !isValidUUID(body.id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  // Buscar projeto com dados completos
+  const { data: project, error: projErr } = await supabaseUser
+    .from('projects')
+    .select(`
+      id, nome, cliente, descricao, status, tipo_projeto,
+      sharepoint_folder_id, sharepoint_drive_id,
+      project_objectives(objetivo),
+      project_priorities(prioridade),
+      project_team_members(nome, email, cargo, papel),
+      project_deliverables(id, name, project_tasks(name, status))
+    `)
+    .eq('id', body.id)
+    .single();
+
+  if (projErr || !project) {
+    return createErrorResponse('Projeto não encontrado', 404);
+  }
+
+  if (!project.sharepoint_folder_id || !project.sharepoint_drive_id) {
+    return createSuccessResponse({ message: 'SharePoint not configured', skipped: true });
+  }
+
+  try {
+    const content = generateProjectSheetContent({
+      nome: project.nome,
+      cliente: project.cliente,
+      descricao: project.descricao,
+      status: project.status,
+      tipo_projeto: project.tipo_projeto,
+      deliverables: (project.project_deliverables || []).map((d: any) => ({
+        name: d.name,
+        tasks: (d.project_tasks || []).map((t: any) => ({ name: t.name, status: t.status })),
+      })),
+      team_members: project.project_team_members || [],
+      objectives: project.project_objectives || [],
+      priorities: project.project_priorities || [],
+    });
+
+    const encoder = new TextEncoder();
+    const contentBytes = encoder.encode(content);
+
+    await uploadFileToSharePoint(
+      project.sharepoint_drive_id,
+      'Ficha do Projeto.txt',
+      contentBytes,
+      project.sharepoint_folder_id
+    );
+
+    secureLog('projects-api: Ficha do Projeto regenerada', { projectId: body.id });
+    return createSuccessResponse({ message: 'Project sheet regenerated' });
+  } catch (err) {
+    secureLog('projects-api: Erro ao regenerar ficha', { error: (err as Error).message });
+    return createErrorResponse(`Erro ao regenerar ficha: ${(err as Error).message}`, 500);
+  }
+}
+
 // ============= CRIAR HANDLER =============
 
 const handler = createEntityHandler({
@@ -773,6 +950,8 @@ const handler = createEntityHandler({
     atualizar_equipe: handleAtualizarEquipe,
     // SharePoint
     sync_sharepoint: handleSyncSharepoint,
+    manage_task_folder: handleManageTaskFolder,
+    regenerate_project_sheet: handleRegenerateProjectSheet,
     // Mind maps
     list_mind_maps: handleListMindMaps,
     read_mind_map: handleReadMindMap,
