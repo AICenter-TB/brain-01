@@ -1,73 +1,83 @@
 
 
-## Plano: Knowledge Chat com SharePoint + GPT-5
+## Plano: Reestruturar Pastas do SharePoint por Projeto
 
-### Contexto
-O Copilot Studio (Direct Line) tem dado problemas de autenticação (`IntegratedAuthenticationNotSupportedInChannel`). Já temos acesso funcional ao SharePoint via `sharepoint-api` (leitura de pastas, drives, upload, download). A ideia é substituir o motor do Copilot por uma arquitetura própria: **SharePoint como fonte de dados + GPT-5 (via Lovable AI Gateway) como motor de IA**.
+### Situação Atual
 
-### Arquitetura Proposta
-
+Hoje, ao criar um projeto, o sistema cria apenas:
 ```text
-[KnowledgeChat UI]
-       │
-       ▼
-[Edge Function: knowledge-sharepoint-chat]
-       │
-       ├── 1. Lista pastas/arquivos do SharePoint (Graph API)
-       ├── 2. Baixa conteúdo dos documentos relevantes
-       ├── 3. Envia contexto + pergunta do usuário → GPT-5
-       └── 4. Retorna resposta ao frontend
+20. Brain/
+  └── [Nome do Projeto]/
+        └── (todos os documentos ficam na raiz desta pasta)
 ```
 
-### Etapas de Implementação
+Todos os documentos (aprovados, editados, slides) são salvos diretamente na pasta raiz do projeto, sem organização por deliverable ou task.
 
-#### 1. Nova Edge Function: `knowledge-sharepoint-chat`
-Função centralizada que:
-- **Ação `browse`**: Recebe `driveId` e `folderId` opcionais → retorna a árvore de pastas/subpastas/arquivos via Graph API (reutilizando a lógica já existente no `sharepoint-api`).
-- **Ação `chat`**: Recebe a mensagem do usuário + contexto da pasta selecionada:
-  1. Lista os arquivos da pasta atual no SharePoint.
-  2. Para arquivos de texto/Office, baixa o conteúdo via `@microsoft.graph.downloadUrl` e extrai o texto (para `.txt`, `.md`, `.csv` → leitura direta; para `.docx`, `.pptx`, `.xlsx` → usa o endpoint de conversão do Graph: `/content?format=pdf` ou o preview text).
-  3. Monta um prompt com a lista de arquivos + conteúdo extraído como contexto.
-  4. Chama o GPT-5 via Lovable AI Gateway (`https://ai.gateway.lovable.dev/v1/chat/completions`) com `LOVABLE_API_KEY`.
-  5. Retorna a resposta da IA ao frontend.
+### Estrutura Desejada (conforme diagrama)
 
-#### 2. Atualizar `KnowledgeChat.tsx`
-- Remover dependência do Copilot (`copilot-chat`, Direct Line, MSAL).
-- Adicionar um **explorador de pastas** lateral (ou no sidebar existente) que carrega a árvore do SharePoint usando a ação `browse`.
-- O usuário seleciona uma pasta → os documentos daquela pasta são usados como contexto.
-- O input de chat envia a mensagem para a nova Edge Function com o `driveId` + `folderId` selecionados.
-- O input fica **sempre habilitado** (sem depender de auth Microsoft).
+```text
+20. Brain/
+  └── [Nome do Projeto - Cliente]/
+        ├── Documentos do Setup/          ← arquivos uploaded no setup
+        ├── Ficha do Projeto.pdf          ← PDF com info do setup
+        ├── Deliverable 1/
+        │     ├── Task 1/
+        │     │     └── (docs gerados + uploads)
+        │     ├── Task 2/
+        │     └── Task 3/
+        ├── Deliverable 2/
+        │     ├── Task 1/
+        │     ├── Task 2/
+        │     └── Task 3/
+        └── Deliverable 3/
+              └── Task 1/
+```
 
-#### 3. Leitura de Conteúdo de Documentos
-O Graph API oferece formas de extrair texto:
-- **Arquivos de texto** (`.txt`, `.md`, `.csv`): download direto e leitura do body.
-- **Documentos Office** (`.docx`, `.pptx`): usar o endpoint `/content` para baixar o binário e extrair texto, ou usar o endpoint de preview `/preview` que retorna HTML.
-- **PDFs**: Mais complexo — opções incluem usar o text disponível no metadata de busca do SharePoint (`search` retorna snippets) ou enviar o download URL para o modelo de IA processar.
-- **Estratégia inicial**: Focar em arquivos de texto e usar o **search do SharePoint** como fallback para indexar o conteúdo de documentos Office (o Graph search já faz OCR/extração).
+---
 
-#### 4. Detalhes Técnicos
+### Alterações Necessárias
 
-| Item | Detalhe |
-|---|---|
-| **IA** | GPT-5 via Lovable AI Gateway (`openai/gpt-5`) |
-| **Auth SharePoint** | Client Credentials já configuradas (secrets existentes) |
-| **Auth Usuário** | Não necessária — a Edge Function usa as credenciais de serviço |
-| **Streaming** | Sim, SSE token-by-token para UX fluida |
-| **Histórico** | Mantém a tabela `knowledge_chat_messages` existente |
-| **Modelo** | `google/gemini-3-flash-preview` (default recomendado, mais rápido) |
+#### 1. Atualizar `sharepointHelper.ts` -- Nova função `ensureDeliverableTaskFolder`
 
-#### 5. Arquivos a Criar/Modificar
+Criar uma função que, dado um `projectFolderId`, `deliverableName` e `taskName`, cria (ou encontra) a hierarquia de subpastas:
+- `Pasta do Projeto / [Deliverable Name] / [Task Name]`
 
-| Arquivo | Ação |
-|---|---|
-| `supabase/functions/knowledge-sharepoint-chat/index.ts` | **Criar** — nova Edge Function |
-| `supabase/config.toml` | **Editar** — registrar a nova função |
-| `src/components/backoffice/KnowledgeChat.tsx` | **Editar** — trocar motor Copilot por chamada à nova função |
-| `src/hooks/useMicrosoftAuth.ts` | Manter para SSO opcional, mas não bloquear o chat |
+Atualizar `ensureProjectFolder` para:
+- Incluir o nome do cliente no nome da pasta raiz (`Nome do Projeto - Cliente`)
+- Criar a subpasta `Documentos do Setup` automaticamente
+- Retornar o ID da pasta de setup também
 
-### Benefícios
-- Elimina dependência do Copilot Studio e seus problemas de autenticação.
-- Controle total sobre o prompt e o comportamento da IA.
-- Acesso direto aos documentos do SharePoint que já funciona.
-- Streaming de respostas para melhor UX.
+#### 2. Atualizar `projects-api/index.ts` -- `handleCriar`
+
+- Passar o cliente no nome da pasta: `${body.nome} - ${body.cliente}`
+- Salvar o ID da pasta de setup no banco (novo campo `sharepoint_setup_folder_id` ou reutilizar metadata)
+- Gerar e fazer upload da "Ficha do Projeto" (PDF com dados do setup) na raiz da pasta do projeto
+
+#### 3. Atualizar `newProjectService.ts` -- Upload de documentos do setup
+
+Após criar o projeto, os `uploadedDocuments` do setup devem ser enviados para a subpasta `Documentos do Setup` no SharePoint (via chamada à edge function).
+
+#### 4. Atualizar `stage-requests-api` e `generate-agent-pdf` -- Organizar por Deliverable/Task
+
+Quando um documento é aprovado ou gerado para uma task:
+- Buscar o deliverable e task associados
+- Usar `ensureDeliverableTaskFolder` para obter/criar a pasta correta
+- Fazer upload do arquivo na pasta da task (não mais na raiz do projeto)
+
+#### 5. Migration SQL (opcional)
+
+Adicionar campo `sharepoint_setup_folder_id` na tabela `projects` para guardar referência da pasta de documentos do setup. Opcionalmente, adicionar `sharepoint_folder_id` nas tabelas `project_deliverables` e `project_tasks` para cache dos IDs de pasta.
+
+---
+
+### Resumo de Arquivos a Editar
+
+| Arquivo | Mudança |
+|---------|---------|
+| `supabase/functions/_shared/sharepointHelper.ts` | Nova função `ensureDeliverableTaskFolder`, atualizar `ensureProjectFolder` para incluir cliente e criar pasta de setup |
+| `supabase/functions/projects-api/index.ts` | Passar cliente no nome, gerar Ficha do Projeto PDF |
+| `src/lib/services/newProjectService.ts` | Upload dos docs do setup para subpasta SharePoint |
+| `supabase/functions/stage-requests-api/index.ts` | Usar pastas de deliverable/task ao fazer upload |
+| `supabase/functions/generate-agent-pdf/index.ts` | Usar pastas de deliverable/task ao fazer upload |
+| Migration SQL | Campos `sharepoint_setup_folder_id` em projects, opcionalmente `sharepoint_folder_id` em deliverables/tasks |
 
