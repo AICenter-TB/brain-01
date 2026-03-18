@@ -563,12 +563,12 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
     return createErrorResponse('Erro ao aprovar documento', 500);
   }
 
-  // Upload para o SharePoint
+  // Upload para o SharePoint (organizado por deliverable/task)
   let sharepointUploaded = false;
   try {
     const { data: projectData } = await supabaseUser
       .from('projects')
-      .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+      .select('nome, cliente, sharepoint_folder_id, sharepoint_drive_id')
       .eq('id', body.project_id)
       .single();
 
@@ -577,14 +577,42 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
       let folderId = projectData.sharepoint_folder_id;
 
       if (!driveId || !folderId) {
-        const spResult = await ensureProjectFolder(projectData.nome);
+        const spResult = await ensureProjectFolder(projectData.nome, projectData.cliente || undefined);
         driveId = spResult.driveId;
         folderId = spResult.projectFolderId;
 
         await supabaseUser
           .from('projects')
-          .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+          .update({
+            sharepoint_drive_id: driveId,
+            sharepoint_folder_id: folderId,
+            sharepoint_setup_folder_id: spResult.setupFolderId,
+          })
           .eq('id', body.project_id);
+      }
+
+      // Determinar pasta destino via deliverable/task
+      let targetFolderId = folderId;
+      const { data: actionData } = await supabaseUser
+        .from('project_actions')
+        .select('stage_id')
+        .eq('project_id', body.project_id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (actionData?.stage_id) {
+        const { data: taskData } = await supabaseUser
+          .from('project_tasks')
+          .select('id, name, deliverable_id, project_deliverables!inner(id, name)')
+          .eq('id', actionData.stage_id)
+          .maybeSingle();
+
+        if (taskData && (taskData as any).project_deliverables) {
+          const deliverable = (taskData as any).project_deliverables;
+          const spFolders = await ensureDeliverableTaskFolder(driveId, folderId, deliverable.name, taskData.name);
+          targetFolderId = spFolders.taskFolderId || spFolders.deliverableFolderId;
+        }
       }
 
       // Determinar se é PDF (tem file_url no metadata) ou texto
@@ -606,7 +634,7 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
           const arrayBuffer = await fileData.arrayBuffer();
           const fileContent = new Uint8Array(arrayBuffer);
           const accessToken = await getSharePointAccessToken();
-          await uploadFileToSharePoint(accessToken, driveId, pdfFileName, fileContent, folderId);
+          await uploadFileToSharePoint(accessToken, driveId, pdfFileName, fileContent, targetFolderId);
           sharepointUploaded = true;
           secureLog('stage-requests-api: PDF enviado ao SharePoint', { documentId: docData.id, pdfFileName });
         } else {
