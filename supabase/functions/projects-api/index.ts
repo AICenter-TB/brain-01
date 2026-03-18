@@ -25,7 +25,7 @@ import {
   secureLog,
   type RequestContext,
 } from '../_shared/baseHandler.ts';
-import { ensureProjectFolder } from '../_shared/sharepointHelper.ts';
+import { ensureProjectFolder, ensureDeliverableTaskFolder, deleteSharePointFolder, uploadFileToSharePoint, generateProjectSheetContent, getSharePointAccessToken } from '../_shared/sharepointHelper.ts';
 
 // ============= HANDLER: CRIAR =============
 
