@@ -2,13 +2,37 @@
  * SHAREPOINT HELPER - Módulo compartilhado para operações no SharePoint
  * 
  * Utiliza OAuth 2.0 com Client Credentials para acessar a Microsoft Graph API.
- * Usado por: projects-api (criar pasta), stage-requests-api (upload de doc aprovado)
+ * Usado por: projects-api (criar pasta), stage-requests-api (upload de doc aprovado),
+ *            generate-agent-pdf (upload de PDF gerado)
+ * 
+ * Estrutura de pastas:
+ *   20. Brain/
+ *     └── [Nome do Projeto - Cliente]/
+ *           ├── Documentos do Setup/
+ *           ├── Ficha do Projeto.pdf
+ *           ├── [Deliverable 1]/
+ *           │     ├── [Task 1]/
+ *           │     └── [Task 2]/
+ *           └── [Deliverable 2]/
+ *                 └── [Task 1]/
  */
 
 interface TokenResponse {
   access_token: string;
   token_type: string;
   expires_in: number;
+}
+
+/**
+ * Sanitiza um nome para uso como nome de pasta no SharePoint.
+ * Remove caracteres inválidos e limita o tamanho.
+ */
+function sanitizeFolderName(name: string, maxLength = 200): string {
+  return name
+    .replace(/[<>:"/\\|?*]/g, '-')  // Remover caracteres inválidos
+    .replace(/\s+/g, ' ')            // Normalizar espaços
+    .trim()
+    .substring(0, maxLength);
 }
 
 /**
@@ -212,14 +236,40 @@ export async function uploadFileToSharePoint(
 }
 
 /**
+ * Encontra ou cria uma pasta dentro de outra pasta.
+ * Retorna o ID da pasta encontrada/criada.
+ */
+async function ensureSubfolder(
+  accessToken: string,
+  driveId: string,
+  folderName: string,
+  parentId: string
+): Promise<string> {
+  const safeName = sanitizeFolderName(folderName);
+  let folder = await findFolderByName(accessToken, driveId, safeName, parentId);
+  if (!folder) {
+    console.log(`SharePoint: Creating subfolder "${safeName}"...`);
+    folder = await createSharePointFolder(accessToken, driveId, safeName, parentId);
+  }
+  return folder.id;
+}
+
+/**
  * Encontra ou cria a pasta "20. Brain" no primeiro drive do site,
- * e depois encontra ou cria uma subpasta com o nome do projeto.
+ * e depois encontra ou cria uma subpasta com o nome do projeto (incluindo cliente).
+ * Também cria a subpasta "Documentos do Setup" automaticamente.
  * 
- * Retorna { driveId, brainFolderId, projectFolderId }
+ * Retorna { driveId, brainFolderId, projectFolderId, setupFolderId }
  */
 export async function ensureProjectFolder(
-  projectName: string
-): Promise<{ driveId: string; brainFolderId: string; projectFolderId: string }> {
+  projectName: string,
+  clientName?: string
+): Promise<{
+  driveId: string;
+  brainFolderId: string;
+  projectFolderId: string;
+  setupFolderId: string;
+}> {
   const accessToken = await getSharePointAccessToken();
   const siteId = await getSharePointSiteId(accessToken);
   const drives = await listSharePointDrives(accessToken, siteId);
@@ -241,23 +291,71 @@ export async function ensureProjectFolder(
   console.log(`SharePoint: "20. Brain" folder ID: ${brainFolder.id}`);
 
   // 2. Encontrar ou criar a pasta do projeto dentro de "20. Brain"
-  // Sanitizar nome do projeto para uso como nome de pasta
-  const safeFolderName = projectName
-    .replace(/[<>:"/\\|?*]/g, '-')  // Remover caracteres inválidos
-    .replace(/\s+/g, ' ')            // Normalizar espaços
-    .trim()
-    .substring(0, 200);              // Limitar tamanho
+  // Nome da pasta inclui o cliente se disponível: "Nome do Projeto - Cliente"
+  const projectFolderName = clientName
+    ? sanitizeFolderName(`${projectName} - ${clientName}`)
+    : sanitizeFolderName(projectName);
 
-  let projectFolder = await findFolderByName(accessToken, driveId, safeFolderName, brainFolder.id);
+  let projectFolder = await findFolderByName(accessToken, driveId, projectFolderName, brainFolder.id);
   if (!projectFolder) {
-    console.log(`SharePoint: Creating project folder "${safeFolderName}"...`);
-    projectFolder = await createSharePointFolder(accessToken, driveId, safeFolderName, brainFolder.id);
+    console.log(`SharePoint: Creating project folder "${projectFolderName}"...`);
+    projectFolder = await createSharePointFolder(accessToken, driveId, projectFolderName, brainFolder.id);
   }
   console.log(`SharePoint: Project folder ID: ${projectFolder.id}`);
+
+  // 3. Criar a subpasta "Documentos do Setup" automaticamente
+  const setupFolderId = await ensureSubfolder(accessToken, driveId, 'Documentos do Setup', projectFolder.id);
+  console.log(`SharePoint: Setup folder ID: ${setupFolderId}`);
 
   return {
     driveId,
     brainFolderId: brainFolder.id,
     projectFolderId: projectFolder.id,
+    setupFolderId,
+  };
+}
+
+/**
+ * Encontra ou cria a hierarquia de pastas para um deliverable e task dentro da pasta do projeto.
+ * 
+ * Estrutura: [Pasta do Projeto] / [Deliverable Name] / [Task Name]
+ * 
+ * Retorna { deliverableFolderId, taskFolderId }
+ */
+export async function ensureDeliverableTaskFolder(
+  driveId: string,
+  projectFolderId: string,
+  deliverableName: string,
+  taskName?: string
+): Promise<{
+  deliverableFolderId: string;
+  taskFolderId: string | null;
+}> {
+  const accessToken = await getSharePointAccessToken();
+
+  // 1. Encontrar ou criar a pasta do deliverable
+  const deliverableFolderId = await ensureSubfolder(
+    accessToken,
+    driveId,
+    deliverableName,
+    projectFolderId
+  );
+  console.log(`SharePoint: Deliverable folder "${deliverableName}" ID: ${deliverableFolderId}`);
+
+  // 2. Se taskName fornecido, encontrar ou criar a pasta da task
+  let taskFolderId: string | null = null;
+  if (taskName) {
+    taskFolderId = await ensureSubfolder(
+      accessToken,
+      driveId,
+      taskName,
+      deliverableFolderId
+    );
+    console.log(`SharePoint: Task folder "${taskName}" ID: ${taskFolderId}`);
+  }
+
+  return {
+    deliverableFolderId,
+    taskFolderId,
   };
 }
