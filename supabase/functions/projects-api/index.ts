@@ -686,6 +686,74 @@ async function handleDeleteMindMap(context: RequestContext): Promise<Response> {
   return createSuccessResponse({ message: 'Mind map excluído com sucesso' });
 }
 
+// ============= HANDLER: SYNC SHAREPOINT =============
+
+async function handleSyncSharepoint(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+
+  if (!body.id || !isValidUUID(body.id)) {
+    return createErrorResponse('ID de projeto inválido', 400);
+  }
+
+  // Buscar projeto para verificar se já tem pasta no SharePoint
+  const { data: project, error: projectError } = await supabaseUser
+    .from('projects')
+    .select('id, nome, cliente, sharepoint_folder_id, sharepoint_drive_id, sharepoint_setup_folder_id')
+    .eq('id', body.id)
+    .single();
+
+  if (projectError || !project) {
+    return createErrorResponse('Projeto não encontrado', 404);
+  }
+
+  // Se já tem todas as referências, retornar sem fazer nada
+  if (project.sharepoint_folder_id && project.sharepoint_drive_id && project.sharepoint_setup_folder_id) {
+    secureLog('projects-api: SharePoint já sincronizado', { projectId: project.id });
+    return createSuccessResponse({ 
+      message: 'SharePoint already synced',
+      alreadySynced: true,
+      driveId: project.sharepoint_drive_id,
+      folderId: project.sharepoint_folder_id,
+      setupFolderId: project.sharepoint_setup_folder_id,
+    });
+  }
+
+  // Criar estrutura de pastas no SharePoint
+  try {
+    const spResult = await ensureProjectFolder(project.nome, project.cliente || undefined);
+    secureLog('projects-api: SharePoint sincronizado com sucesso', {
+      projectId: project.id,
+      driveId: spResult.driveId,
+      projectFolderId: spResult.projectFolderId,
+      setupFolderId: spResult.setupFolderId,
+    });
+
+    // Salvar referências no banco
+    await supabaseUser
+      .from('projects')
+      .update({
+        sharepoint_folder_id: spResult.projectFolderId,
+        sharepoint_drive_id: spResult.driveId,
+        sharepoint_setup_folder_id: spResult.setupFolderId,
+      })
+      .eq('id', project.id);
+
+    return createSuccessResponse({
+      message: 'SharePoint synced successfully',
+      alreadySynced: false,
+      driveId: spResult.driveId,
+      folderId: spResult.projectFolderId,
+      setupFolderId: spResult.setupFolderId,
+    });
+  } catch (spError) {
+    secureLog('projects-api: Erro ao sincronizar SharePoint', {
+      projectId: project.id,
+      error: (spError as Error).message,
+    });
+    return createErrorResponse(`Erro ao sincronizar SharePoint: ${(spError as Error).message}`, 500);
+  }
+}
+
 // ============= CRIAR HANDLER =============
 
 const handler = createEntityHandler({
@@ -703,6 +771,8 @@ const handler = createEntityHandler({
     atualizar_prioridades: handleAtualizarPrioridades,
     atualizar_escopo: handleAtualizarEscopo,
     atualizar_equipe: handleAtualizarEquipe,
+    // SharePoint
+    sync_sharepoint: handleSyncSharepoint,
     // Mind maps
     list_mind_maps: handleListMindMaps,
     read_mind_map: handleReadMindMap,

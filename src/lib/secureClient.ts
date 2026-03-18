@@ -576,6 +576,7 @@ export const entityApi = {
     listAdmin: (params?: { page?: number; limit?: number; busca?: string }) =>
       entityApi.call('projects-api', 'listar_admin', params || {}),
     deleteAdmin: (id: string) => entityApi.call('projects-api', 'deletar_admin', { id }),
+    syncSharepoint: (id: string) => entityApi.call('projects-api', 'sync_sharepoint', { id }),
   },
   
   // Profiles API (ações em português: ler, atualizar, listar)
