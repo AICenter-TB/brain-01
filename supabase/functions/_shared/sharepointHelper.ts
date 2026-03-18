@@ -359,3 +359,106 @@ export async function ensureDeliverableTaskFolder(
     taskFolderId,
   };
 }
+
+/**
+ * Deleta uma pasta do SharePoint pelo ID.
+ * Usado quando uma task ou deliverable é removida.
+ */
+export async function deleteSharePointFolder(
+  driveId: string,
+  folderId: string
+): Promise<void> {
+  const accessToken = await getSharePointAccessToken();
+
+  const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${folderId}`;
+
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+    },
+  });
+
+  // 204 No Content = sucesso, 404 = já foi removida (ok)
+  if (!response.ok && response.status !== 404) {
+    const errorText = await response.text();
+    console.error('Failed to delete SharePoint folder:', errorText);
+    throw new Error(`Failed to delete folder: ${response.status}`);
+  }
+
+  console.log(`SharePoint: Folder ${folderId} deleted successfully`);
+}
+
+/**
+ * Gera o conteúdo da "Ficha do Projeto" como texto formatado.
+ * Retorna o conteúdo para ser salvo como PDF/TXT no SharePoint.
+ */
+export function generateProjectSheetContent(project: {
+  nome: string;
+  cliente?: string | null;
+  descricao?: string | null;
+  status?: string;
+  tipo_projeto?: string | null;
+  deliverables?: Array<{
+    name: string;
+    tasks?: Array<{ name: string; status?: string }>;
+  }>;
+  team_members?: Array<{ nome?: string; email?: string; cargo?: string | null; papel?: string | null }>;
+  objectives?: Array<{ objetivo: string }>;
+  priorities?: Array<{ prioridade: string }>;
+}): string {
+  const lines: string[] = [];
+  lines.push(`FICHA DO PROJETO`);
+  lines.push(`================`);
+  lines.push(``);
+  lines.push(`Nome: ${project.nome}`);
+  if (project.cliente) lines.push(`Cliente: ${project.cliente}`);
+  if (project.tipo_projeto) lines.push(`Tipo: ${project.tipo_projeto}`);
+  if (project.status) lines.push(`Status: ${project.status}`);
+  lines.push(``);
+  
+  if (project.descricao) {
+    lines.push(`Descrição:`);
+    lines.push(project.descricao);
+    lines.push(``);
+  }
+
+  if (project.objectives && project.objectives.length > 0) {
+    lines.push(`Objetivos:`);
+    project.objectives.forEach((o, i) => lines.push(`  ${i + 1}. ${o.objetivo}`));
+    lines.push(``);
+  }
+
+  if (project.priorities && project.priorities.length > 0) {
+    lines.push(`Prioridades:`);
+    project.priorities.forEach((p, i) => lines.push(`  ${i + 1}. ${p.prioridade}`));
+    lines.push(``);
+  }
+
+  if (project.team_members && project.team_members.length > 0) {
+    lines.push(`Equipe:`);
+    project.team_members.forEach(m => {
+      const role = m.papel ? ` (${m.papel})` : '';
+      const cargo = m.cargo ? ` - ${m.cargo}` : '';
+      lines.push(`  • ${m.nome || m.email}${cargo}${role}`);
+    });
+    lines.push(``);
+  }
+
+  if (project.deliverables && project.deliverables.length > 0) {
+    lines.push(`Estrutura (Deliverables & Tasks):`);
+    project.deliverables.forEach((d, di) => {
+      lines.push(`  ${di + 1}. ${d.name}`);
+      if (d.tasks && d.tasks.length > 0) {
+        d.tasks.forEach((t, ti) => {
+          const status = t.status ? ` [${t.status}]` : '';
+          lines.push(`     ${di + 1}.${ti + 1} ${t.name}${status}`);
+        });
+      }
+    });
+    lines.push(``);
+  }
+
+  lines.push(`Gerado em: ${new Date().toISOString()}`);
+  return lines.join('\n');
+}
