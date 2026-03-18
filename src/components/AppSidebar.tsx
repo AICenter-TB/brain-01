@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
@@ -368,13 +369,21 @@ export function AppSidebar() {
               <button
                 className="flex items-center justify-center rounded-lg h-10 w-full text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
               >
-                <User className="h-5 w-5" />
+                <Avatar className="h-7 w-7">
+                  <AvatarImage src={userProfile?.fotoPerfil || undefined} alt={userProfile?.displayName || "User"} />
+                  <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                    {(userProfile?.displayName || userProfile?.email || "U").charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
               </button>
             ) : (
               <button className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm w-full hover:bg-accent transition-colors">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <User className="h-5 w-5" />
-                </div>
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={userProfile?.fotoPerfil || undefined} alt={userProfile?.displayName || "User"} />
+                  <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                    {(userProfile?.displayName || userProfile?.email || "U").charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
                 <div className="flex-1 truncate text-left">
                   <p className="text-sm font-medium text-foreground truncate">
                     {userProfile?.displayName || userProfile?.email?.split("@")[0] || "User"}
