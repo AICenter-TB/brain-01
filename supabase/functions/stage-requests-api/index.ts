@@ -23,6 +23,7 @@ import {
 } from '../_shared/baseHandler.ts';
 import {
   ensureProjectFolder,
+  ensureDeliverableTaskFolder,
   getSharePointAccessToken,
   uploadFileToSharePoint,
 } from '../_shared/sharepointHelper.ts';

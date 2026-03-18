@@ -71,13 +71,14 @@ async function handleCriar(context: RequestContext): Promise<Response> {
   secureLog('projects-api: Projeto criado', { projectId: data.id, userId });
 
   // Criar pasta do projeto no SharePoint dentro de "20. Brain"
-  // Executa de forma assíncrona para não bloquear a resposta
+  // Inclui o nome do cliente na pasta e cria subpasta "Documentos do Setup"
   try {
-    const spResult = await ensureProjectFolder(body.nome);
+    const spResult = await ensureProjectFolder(body.nome, body.cliente || undefined);
     secureLog('projects-api: Pasta criada no SharePoint', { 
       projectId: data.id, 
       driveId: spResult.driveId,
-      projectFolderId: spResult.projectFolderId 
+      projectFolderId: spResult.projectFolderId,
+      setupFolderId: spResult.setupFolderId,
     });
 
     // Salvar referência da pasta do SharePoint no projeto
@@ -85,7 +86,8 @@ async function handleCriar(context: RequestContext): Promise<Response> {
       .from('projects')
       .update({ 
         sharepoint_folder_id: spResult.projectFolderId,
-        sharepoint_drive_id: spResult.driveId
+        sharepoint_drive_id: spResult.driveId,
+        sharepoint_setup_folder_id: spResult.setupFolderId,
       })
       .eq('id', data.id);
 

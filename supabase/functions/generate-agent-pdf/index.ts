@@ -21,6 +21,7 @@ import {
 } from '../_shared/security.ts';
 import {
   ensureProjectFolder,
+  ensureDeliverableTaskFolder,
   getSharePointAccessToken,
   uploadFileToSharePoint,
 } from '../_shared/sharepointHelper.ts';
