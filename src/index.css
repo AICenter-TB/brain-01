@@ -70,22 +70,22 @@ All colors MUST be HSL.
 
   .dark {
     --background: 212 21% 12%;
-    --foreground: 0 0% 95%;
+    --foreground: 0 0% 98%;
 
     --card: 212 21% 14%;
-    --card-foreground: 0 0% 95%;
+    --card-foreground: 0 0% 98%;
 
     --popover: 212 21% 14%;
-    --popover-foreground: 0 0% 95%;
+    --popover-foreground: 0 0% 98%;
 
     --primary: 252 85% 75%;
     --primary-foreground: 252 90% 10%;
 
     --secondary: 212 18% 20%;
-    --secondary-foreground: 0 0% 90%;
+    --secondary-foreground: 0 0% 95%;
 
     --muted: 212 18% 20%;
-    --muted-foreground: 0 0% 70%;
+    --muted-foreground: 0 0% 80%;
 
     --accent: 212 16% 22%;
     --accent-foreground: 0 0% 95%;
