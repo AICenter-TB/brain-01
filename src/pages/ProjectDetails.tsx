@@ -229,9 +229,33 @@ export default function ProjectDetails() {
 
   // ─── Delete deliverable ───
   const handleDeleteDeliverable = useCallback(async () => {
-    if (!deleteDeliverableTarget || !id) return;
+    if (!deleteDeliverableTarget || !id || !project) return;
     setDeletingDeliverable(true);
     try {
+      // Find the deliverable to get tasks with their sharepoint_folder_ids
+      const targetDeliverable = project.deliverables?.find(
+        (d: any) => d.id === deleteDeliverableTarget.id
+      );
+      const tasksToDelete = targetDeliverable?.project_tasks || [];
+
+      // Background: delete SharePoint folders for each task (non-blocking)
+      for (const task of tasksToDelete) {
+        entityApi.projects.manageTaskFolder({
+          project_id: id,
+          task_id: task.id,
+          action: 'delete',
+        }).catch(err => console.error('SharePoint task folder delete failed:', err));
+      }
+
+      // Also delete the deliverable's SharePoint folder
+      if ((targetDeliverable as any)?.sharepoint_folder_id) {
+        entityApi.projects.manageTaskFolder({
+          project_id: id,
+          action: 'delete',
+          folder_id: (targetDeliverable as any).sharepoint_folder_id,
+        }).catch(err => console.error('SharePoint deliverable folder delete failed:', err));
+      }
+
       // First delete tasks belonging to this deliverable
       const { error: tasksError } = await secureClient
         .from('project_tasks')
@@ -248,6 +272,10 @@ export default function ProjectDetails() {
 
       if (delError) throw delError;
 
+      // Background: regenerate project sheet
+      entityApi.projects.regenerateProjectSheet(id)
+        .catch(err => console.error('Project sheet regen failed:', err));
+
       toast.success(`Deliverable "${deleteDeliverableTarget.name}" deleted successfully`);
       refetch();
     } catch (err: any) {
@@ -257,7 +285,7 @@ export default function ProjectDetails() {
       setDeletingDeliverable(false);
       setDeleteDeliverableTarget(null);
     }
-  }, [deleteDeliverableTarget, id, refetch]);
+  }, [deleteDeliverableTarget, id, project, refetch]);
 
   useEffect(() => {
     if (project && !project.pm_po_id) setShowPMPOModal(true);

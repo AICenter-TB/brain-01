@@ -577,6 +577,9 @@ export const entityApi = {
       entityApi.call('projects-api', 'listar_admin', params || {}),
     deleteAdmin: (id: string) => entityApi.call('projects-api', 'deletar_admin', { id }),
     syncSharepoint: (id: string) => entityApi.call('projects-api', 'sync_sharepoint', { id }),
+    manageTaskFolder: (data: { project_id: string; task_id?: string; deliverable_id?: string; action: 'create' | 'delete'; deliverable_name?: string; task_name?: string; folder_id?: string }) =>
+      entityApi.call('projects-api', 'manage_task_folder', data),
+    regenerateProjectSheet: (id: string) => entityApi.call('projects-api', 'regenerate_project_sheet', { id }),
   },
   
   // Profiles API (ações em português: ler, atualizar, listar)
