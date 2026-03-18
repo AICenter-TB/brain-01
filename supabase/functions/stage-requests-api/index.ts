@@ -23,6 +23,7 @@ import {
 } from '../_shared/baseHandler.ts';
 import {
   ensureProjectFolder,
+  ensureDeliverableTaskFolder,
   getSharePointAccessToken,
   uploadFileToSharePoint,
 } from '../_shared/sharepointHelper.ts';
@@ -331,13 +332,12 @@ async function aprovarDocumento(context: RequestContext): Promise<Response> {
     secureLog('stage-requests-api: Erro ao atualizar documento', { error: docError.message });
   }
 
-  // Upload do documento aprovado para o SharePoint ("20. Brain" / NomeDoProjeto)
+  // Upload do documento aprovado para o SharePoint (organizado por deliverable/task)
   if (docData) {
     try {
-      // Buscar nome do projeto e referências SharePoint
       const { data: projectData } = await supabaseUser
         .from('projects')
-        .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+        .select('nome, cliente, sharepoint_folder_id, sharepoint_drive_id')
         .eq('id', docData.project_id)
         .single();
 
@@ -345,17 +345,45 @@ async function aprovarDocumento(context: RequestContext): Promise<Response> {
         let driveId = projectData.sharepoint_drive_id;
         let folderId = projectData.sharepoint_folder_id;
 
-        // Se a pasta do SharePoint ainda não foi criada, criar agora
         if (!driveId || !folderId) {
-          const spResult = await ensureProjectFolder(projectData.nome);
+          const spResult = await ensureProjectFolder(projectData.nome, projectData.cliente || undefined);
           driveId = spResult.driveId;
           folderId = spResult.projectFolderId;
 
-          // Salvar referências para uso futuro
           await supabaseUser
             .from('projects')
-            .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+            .update({
+              sharepoint_drive_id: driveId,
+              sharepoint_folder_id: folderId,
+              sharepoint_setup_folder_id: spResult.setupFolderId,
+            })
             .eq('id', docData.project_id);
+        }
+
+        // Determinar pasta de destino via deliverable/task associados
+        let targetFolderId = folderId;
+
+        // Buscar action vinculada ao documento para encontrar deliverable/task
+        const { data: actionData } = await supabaseUser
+          .from('project_actions')
+          .select('stage_id')
+          .eq('project_id', docData.project_id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (actionData?.stage_id) {
+          const { data: taskData } = await supabaseUser
+            .from('project_tasks')
+            .select('id, name, deliverable_id, project_deliverables!inner(id, name)')
+            .eq('id', actionData.stage_id)
+            .maybeSingle();
+
+          if (taskData && (taskData as any).project_deliverables) {
+            const deliverable = (taskData as any).project_deliverables;
+            const spFolders = await ensureDeliverableTaskFolder(driveId, folderId, deliverable.name, taskData.name);
+            targetFolderId = spFolders.taskFolderId || spFolders.deliverableFolderId;
+          }
         }
 
         // Gerar PDF formatado e fazer upload
@@ -404,11 +432,12 @@ async function aprovarDocumento(context: RequestContext): Promise<Response> {
         const pdfBytes = await pdfDoc.save();
         const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`;
         const accessToken = await getSharePointAccessToken();
-        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfBytes, folderId);
+        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfBytes, targetFolderId);
 
         secureLog('stage-requests-api: Documento enviado ao SharePoint', { 
           documentId: docData.id, 
-          fileName 
+          fileName,
+          targetFolderId,
         });
       }
     } catch (spError) {
@@ -534,12 +563,12 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
     return createErrorResponse('Erro ao aprovar documento', 500);
   }
 
-  // Upload para o SharePoint
+  // Upload para o SharePoint (organizado por deliverable/task)
   let sharepointUploaded = false;
   try {
     const { data: projectData } = await supabaseUser
       .from('projects')
-      .select('nome, sharepoint_folder_id, sharepoint_drive_id')
+      .select('nome, cliente, sharepoint_folder_id, sharepoint_drive_id')
       .eq('id', body.project_id)
       .single();
 
@@ -548,14 +577,42 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
       let folderId = projectData.sharepoint_folder_id;
 
       if (!driveId || !folderId) {
-        const spResult = await ensureProjectFolder(projectData.nome);
+        const spResult = await ensureProjectFolder(projectData.nome, projectData.cliente || undefined);
         driveId = spResult.driveId;
         folderId = spResult.projectFolderId;
 
         await supabaseUser
           .from('projects')
-          .update({ sharepoint_drive_id: driveId, sharepoint_folder_id: folderId })
+          .update({
+            sharepoint_drive_id: driveId,
+            sharepoint_folder_id: folderId,
+            sharepoint_setup_folder_id: spResult.setupFolderId,
+          })
           .eq('id', body.project_id);
+      }
+
+      // Determinar pasta destino via deliverable/task
+      let targetFolderId = folderId;
+      const { data: actionData } = await supabaseUser
+        .from('project_actions')
+        .select('stage_id')
+        .eq('project_id', body.project_id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (actionData?.stage_id) {
+        const { data: taskData } = await supabaseUser
+          .from('project_tasks')
+          .select('id, name, deliverable_id, project_deliverables!inner(id, name)')
+          .eq('id', actionData.stage_id)
+          .maybeSingle();
+
+        if (taskData && (taskData as any).project_deliverables) {
+          const deliverable = (taskData as any).project_deliverables;
+          const spFolders = await ensureDeliverableTaskFolder(driveId, folderId, deliverable.name, taskData.name);
+          targetFolderId = spFolders.taskFolderId || spFolders.deliverableFolderId;
+        }
       }
 
       // Determinar se é PDF (tem file_url no metadata) ou texto
@@ -577,7 +634,7 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
           const arrayBuffer = await fileData.arrayBuffer();
           const fileContent = new Uint8Array(arrayBuffer);
           const accessToken = await getSharePointAccessToken();
-          await uploadFileToSharePoint(accessToken, driveId, pdfFileName, fileContent, folderId);
+          await uploadFileToSharePoint(accessToken, driveId, pdfFileName, fileContent, targetFolderId);
           sharepointUploaded = true;
           secureLog('stage-requests-api: PDF enviado ao SharePoint', { documentId: docData.id, pdfFileName });
         } else {
@@ -624,7 +681,7 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
         const pdfB = await pdfDoc2.save();
         const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`;
         const accessToken = await getSharePointAccessToken();
-        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfB, folderId);
+        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfB, targetFolderId);
         sharepointUploaded = true;
         secureLog('stage-requests-api: Documento PDF enviado ao SharePoint', { documentId: docData.id, fileName });
       }

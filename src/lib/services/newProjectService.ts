@@ -7,6 +7,8 @@
  */
 
 import { entityApi, secureClient } from '@/lib/secureClient';
+import { supabase } from '@/integrations/supabase/client';
+import { TokenManager } from '@/lib/secureClient';
 import type {
   ProjectDeliverable,
   ProjectTask,
@@ -178,7 +180,34 @@ export async function saveNewProject(
       }
     }
 
-    // 6. Atribuir PM/PO role se existir no time
+    // 6. Upload de documentos do setup para a pasta "Documentos do Setup" no SharePoint
+    if (payload.uploadedDocuments.length > 0) {
+      try {
+        const tokens = TokenManager.getTokens();
+        if (tokens) {
+          for (const doc of payload.uploadedDocuments) {
+            // Chamar sharepoint-api para fazer upload do documento na pasta de setup
+            await supabase.functions.invoke('sharepoint-api', {
+              headers: {
+                'x-opaque-token': tokens.opaqueToken,
+                'x-csrf-token': tokens.csrfToken,
+              },
+              body: {
+                action: 'upload_setup_document',
+                project_id: projectId,
+                file_name: doc.name,
+                file_path: doc.filePath, // Path do arquivo no Supabase Storage
+              },
+            });
+          }
+        }
+      } catch (uploadError) {
+        // Não falhar a criação do projeto por causa de uploads do setup
+        console.error('Error uploading setup documents to SharePoint:', uploadError);
+      }
+    }
+
+    // 7. Atribuir PM/PO role se existir no time
     const pmpo = payload.teamMembers.find(m => m.role === 'Project Manager / PO');
     if (pmpo?.profileId && pmpo.profileId !== userId) {
       // Atualizar pm_po_id no projeto
