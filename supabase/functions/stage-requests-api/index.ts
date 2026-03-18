@@ -681,7 +681,7 @@ async function aprovarDocumentoDireto(context: RequestContext): Promise<Response
         const pdfB = await pdfDoc2.save();
         const fileName = `${docData.title.replace(/[<>:"/\\|?*]/g, '-')}.pdf`;
         const accessToken = await getSharePointAccessToken();
-        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfB, folderId);
+        await uploadFileToSharePoint(accessToken, driveId, fileName, pdfB, targetFolderId);
         sharepointUploaded = true;
         secureLog('stage-requests-api: Documento PDF enviado ao SharePoint', { documentId: docData.id, fileName });
       }
