@@ -93,7 +93,9 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
   const statusInfo = STATUS_MAP[project.status] || STATUS_MAP.active;
   const methodologies = project.methodologies || [];
-  const primaryMethodology = methodologies[0]?.methodologies;
+  const parsedMethodologies = methodologies
+    .map((m: ProjectMethodology) => m.methodologies)
+    .filter(Boolean);
 
   return (
     <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
@@ -154,17 +156,37 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
         {/* Row 2: Info Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Methodology */}
-          <InfoCard
-            icon={<Layers className="h-4 w-4 text-primary" />}
-            label="Methodology"
-            value={primaryMethodology?.name || "—"}
-            iconUrl={primaryMethodology?.icon_url}
-            action={!primaryMethodology && !isReadOnly ? (
-              <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2 gap-1 text-primary">
-                <Plus className="h-3 w-3" /> Add
-              </Button>
-            ) : undefined}
-          />
+          <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
+                {parsedMethodologies.length > 1 ? "Methodologies" : "Methodology"}
+              </p>
+              {parsedMethodologies.length === 0 && !isReadOnly && (
+                <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2 gap-1 text-primary">
+                  <Plus className="h-3 w-3" /> Add
+                </Button>
+              )}
+            </div>
+            {parsedMethodologies.length === 0 ? (
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">—</span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {parsedMethodologies.map((m, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5 bg-background rounded-md px-2 py-1 border border-border">
+                    {m.icon_url ? (
+                      <img src={m.icon_url} alt="" className="w-4 h-4 object-contain" />
+                    ) : (
+                      <Layers className="h-3.5 w-3.5 text-primary" />
+                    )}
+                    <span className="text-xs font-semibold text-foreground">{m.name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Progress */}
           <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
