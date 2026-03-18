@@ -192,6 +192,18 @@ export function AddTaskDialog({
       );
 
       toast.success(`Task "${agent.name}" added!`);
+      // Background: create SharePoint folder for the task
+      entityApi.projects.manageTaskFolder({
+        project_id: projectId,
+        task_id: insertedTask.id,
+        deliverable_id: deliverableId,
+        action: 'create',
+        deliverable_name: deliverableName,
+        task_name: agent.name,
+      }).catch(err => console.error('SharePoint folder creation failed (non-blocking):', err));
+      // Background: regenerate project sheet
+      entityApi.projects.regenerateProjectSheet(projectId)
+        .catch(err => console.error('Project sheet regen failed (non-blocking):', err));
       // Background refetch to sync with server (non-blocking)
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
       onOpenChange(false);
