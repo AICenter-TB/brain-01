@@ -55,7 +55,7 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
   const currentStatus = statusConfig[task.status] || statusConfig.not_started;
 
   return (
-    <div className={`rounded-lg border overflow-hidden transition-all ${
+    <div className={`rounded-lg border overflow-visible transition-all ${
       task.status === 'completed' ? 'border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/20' : 'border-border bg-card'
     }`}>
       <div className="p-3 flex items-center justify-between gap-2">

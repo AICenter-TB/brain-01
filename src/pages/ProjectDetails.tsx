@@ -329,7 +329,7 @@ export default function ProjectDetails() {
 
             {/* ─── RUN YOUR PROJECT ─── */}
             <div className="space-y-4" id="run-project-section">
-              <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="rounded-2xl border border-border bg-card shadow-sm">
                 {/* Section header */}
                 <div className="px-6 py-4 border-b border-border bg-muted/30">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
