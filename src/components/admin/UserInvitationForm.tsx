@@ -188,6 +188,9 @@ export default function UserInvitationForm() {
       
       // Invalidate users query to refresh the list
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+
+      // Close the dialog by dispatching a custom event
+      window.dispatchEvent(new CustomEvent('close-invite-dialog'));
     } catch (error: any) {
       toast({
         title: "Erro ao criar usuário",

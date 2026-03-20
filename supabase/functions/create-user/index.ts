@@ -71,7 +71,9 @@ serve(async (req) => {
 
     const userPassword = password || generatePassword()
 
-    // Create user with admin privileges (without sending email)
+    // Try to create user with admin privileges (without sending email)
+    let userId: string
+
     const { data: userData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: userPassword,
@@ -82,9 +84,31 @@ serve(async (req) => {
       }
     })
 
-    if (authError || !userData.user) {
-      secureLog('Error creating user in auth', { error: authError?.message })
-      throw new Error(authError?.message || 'Failed to create user')
+    if (authError) {
+      // If user already exists, find them and update instead
+      if (authError.message?.includes('already been registered')) {
+        secureLog('User already exists, finding and updating', { email })
+        
+        const { data: existingUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers()
+        if (listError) throw new Error('Failed to find existing user')
+        
+        const existingUser = existingUsers.users.find(u => u.email === email)
+        if (!existingUser) throw new Error('User exists in auth but could not be found')
+        
+        userId = existingUser.id
+
+        // Update password if provided
+        if (password) {
+          await supabaseAdmin.auth.admin.updateUserById(userId, { password: userPassword })
+        }
+      } else {
+        secureLog('Error creating user in auth', { error: authError.message })
+        throw new Error(authError.message || 'Failed to create user')
+      }
+    } else if (!userData.user) {
+      throw new Error('Failed to create user')
+    } else {
+      userId = userData.user.id
     }
 
     secureLog('User created successfully', { userId: userData.user.id })
