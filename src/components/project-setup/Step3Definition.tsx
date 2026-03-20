@@ -9,7 +9,7 @@ import GanttChart from "./GanttChart";
 import { jsPDF } from "jspdf";
 import {
   CheckCircle, AlertTriangle, Rocket, Building2, Layers, Package, Bot, Users,
-  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2, ArrowLeft
+  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2, ArrowLeft, Pencil
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +76,7 @@ interface Step3DefinitionProps {
   onStartProject: () => void;
   isSubmitting: boolean;
   onPrevious?: () => void;
+  onGoToStep?: (step: number) => void;
 }
 
 // Sanitize text for PDF (Helvetica doesn't support special chars)
@@ -99,7 +100,22 @@ function sanitizeForPdf(text: string): string {
     });
 }
 
-const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3DefinitionProps) => {
+const SectionEditButton = ({ step, onGoToStep }: { step: number; onGoToStep?: (step: number) => void }) => {
+  if (!onGoToStep) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-7 px-2 text-xs text-muted-foreground hover:text-primary gap-1"
+      onClick={() => onGoToStep(step)}
+    >
+      <Pencil className="w-3 h-3" />
+      Edit
+    </Button>
+  );
+};
+
+const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep }: Step3DefinitionProps) => {
   const store = useNewProjectSetupStore();
   const warnings = getProjectSetupWarnings(store);
   const errors = warnings.filter(w => w.severity === 'error');
@@ -514,7 +530,11 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Identity */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Identity</p>
+            <SectionEditButton step={1} onGoToStep={onGoToStep} />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 -mt-2">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5" /> Client
@@ -552,9 +572,12 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
           {/* Methodologies */}
           {store.selectedMethodologyIds.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5" /> Methodologies
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5" /> Methodologies
+                </p>
+                <SectionEditButton step={1} onGoToStep={onGoToStep} />
+              </div>
               <div className="flex flex-wrap gap-2">
                 {store.selectedMethodologyIds.map(id => (
                   <Badge key={id} variant="secondary" className="text-xs">
@@ -587,9 +610,12 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
           {/* Deliverables & Tasks */}
           {tasksByDeliverable.length > 0 && (
             <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Package className="w-3.5 h-3.5" /> Deliverables & Tasks
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5" /> Deliverables & Tasks
+                </p>
+                <SectionEditButton step={1} onGoToStep={onGoToStep} />
+              </div>
               {tasksByDeliverable.map(group => (
                 <div key={group.deliverable.id} className="border border-border rounded-lg overflow-hidden">
                   <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/50">
@@ -631,9 +657,12 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
           {/* Team Members */}
           {store.teamMembers.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5" /> Team Members ({store.teamMembers.length})
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5" /> Team Members ({store.teamMembers.length})
+                </p>
+                <SectionEditButton step={2} onGoToStep={onGoToStep} />
+              </div>
               <div className="border border-border rounded-lg divide-y divide-border">
                 {store.teamMembers.map(m => (
                   <div key={m.id} className="flex items-center justify-between px-4 py-2.5">
@@ -657,10 +686,13 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3Defi
       {store.projectDeliverables.length > 0 && store.projectTasks.some(t => t.startDate && t.endDate) && (
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-primary" />
-              Cronograma Project Framework
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-primary" />
+                Cronograma Project Framework
+              </CardTitle>
+              <SectionEditButton step={2} onGoToStep={onGoToStep} />
+            </div>
             <p className="text-sm text-muted-foreground">
               Graphic representation of project stages
             </p>

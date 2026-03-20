@@ -158,7 +158,13 @@ const ProjectSetup = () => {
       case 2:
         return <Step2TeamSchedule />;
       case 3:
-        return <Step3Definition onStartProject={handleStartProject} isSubmitting={isSubmitting} onPrevious={handlePrevious} />;
+        return <Step3Definition onStartProject={handleStartProject} isSubmitting={isSubmitting} onPrevious={handlePrevious} onGoToStep={(step) => {
+          setCurrentStep(step);
+          if (!completedSteps.includes(step)) {
+            setCompletedSteps(prev => [...prev, step]);
+          }
+          window.scrollTo(0, 0);
+        }} />;
       default:
         return null;
     }
