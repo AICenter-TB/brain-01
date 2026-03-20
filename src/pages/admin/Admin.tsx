@@ -140,16 +140,32 @@ export default function Admin() {
   } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
-      console.log('[Admin] Fetching users...');
-      const { data, error } = await entityApi.profiles.list({ limit: 100 });
-      if (error) {
-        console.error('[Admin] Users error:', error);
-        throw new Error(error.message);
+      console.log('[Admin] Fetching all users with pagination...');
+      const allUsers: any[] = [];
+      let page = 1;
+      const limit = 100;
+      let hasMore = true;
+
+      while (hasMore) {
+        const { data, error } = await entityApi.profiles.list({ page, limit });
+        if (error) {
+          console.error('[Admin] Users error:', error);
+          throw new Error(error.message);
+        }
+        const result = data as any;
+        const usersList = result?.data || result || [];
+        allUsers.push(...usersList);
+
+        const pagination = result?.pagination;
+        if (pagination && page < pagination.totalPages) {
+          page++;
+        } else {
+          hasMore = false;
+        }
       }
-      console.log('[Admin] Users data received:', data);
-      // A API retorna { data: [...], pagination: {...} }
-      const usersList = (data as any)?.data || data || [];
-      return (usersList as any[]).map(user => ({
+
+      console.log(`[Admin] Total users fetched: ${allUsers.length}`);
+      return allUsers.map(user => ({
         ...user,
         user_role: user.user_role || 'especialista'
       })) as User[];
