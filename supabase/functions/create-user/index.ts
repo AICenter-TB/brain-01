@@ -145,7 +145,7 @@ serve(async (req) => {
     // Create project role assignments
     if (project_assignments && project_assignments.length > 0) {
       const projectRoles = project_assignments.map((assignment: any) => ({
-        user_id: userData.user.id,
+        user_id: userId,
         project_id: assignment.project_id,
         role: assignment.role,
         custom_permissions: assignment.custom_permissions || [],
