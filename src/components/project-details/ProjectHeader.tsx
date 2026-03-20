@@ -40,6 +40,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState(project.nome);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
