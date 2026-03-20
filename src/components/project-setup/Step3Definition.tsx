@@ -530,7 +530,11 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Identity */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Identity</p>
+            <SectionEditButton step={1} onGoToStep={onGoToStep} />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 -mt-2">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5" /> Client
