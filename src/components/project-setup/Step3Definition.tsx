@@ -610,9 +610,12 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
           {/* Deliverables & Tasks */}
           {tasksByDeliverable.length > 0 && (
             <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Package className="w-3.5 h-3.5" /> Deliverables & Tasks
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5" /> Deliverables & Tasks
+                </p>
+                <SectionEditButton step={1} onGoToStep={onGoToStep} />
+              </div>
               {tasksByDeliverable.map(group => (
                 <div key={group.deliverable.id} className="border border-border rounded-lg overflow-hidden">
                   <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/50">
