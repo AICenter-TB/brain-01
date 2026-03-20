@@ -76,6 +76,7 @@ interface Step3DefinitionProps {
   onStartProject: () => void;
   isSubmitting: boolean;
   onPrevious?: () => void;
+  onGoToStep?: (step: number) => void;
 }
 
 // Sanitize text for PDF (Helvetica doesn't support special chars)
