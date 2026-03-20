@@ -13,9 +13,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Eye, Play, Plus, Layers, Calendar, Pencil, Check, X,
-  KanbanSquare, Presentation, Brain, Loader2, ChevronDown, ChevronUp
+  KanbanSquare, Presentation, Brain, Loader2, ChevronDown, ChevronUp, FileDown
 } from "lucide-react";
 import type { ProjectDetails, ProjectMethodology } from "@/hooks/useProjectDetails";
+import { generateProjectReport } from "@/lib/utils/projectReportGenerator";
 
 interface ProjectHeaderProps {
   project: ProjectDetails;
@@ -147,6 +148,10 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
           {/* Action buttons */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button onClick={() => generateProjectReport(project)}
+              variant="outline" size="sm" className="gap-2 h-9">
+              <FileDown className="h-4 w-4" /> Report
+            </Button>
             <Button onClick={() => window.open(`/projects/${project.id}/preview`, "_blank")}
               variant="outline" size="sm" className="gap-2 h-9">
               <Eye className="h-4 w-4" /> Preview Project
