@@ -274,6 +274,21 @@ const Step2TeamSchedule = () => {
     toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned as'} responsible.` });
   };
 
+  // Assign member to a specific task
+  const handleAssignTaskMember = (member: typeof store.teamMembers[0]) => {
+    if (!activeTaskId) return;
+    const task = store.projectTasks.find(t => t.id === activeTaskId);
+    const currentIds = task?.assigneeIds || [];
+    const isAlreadyAssigned = currentIds.includes(member.id);
+    
+    const newIds = isAlreadyAssigned
+      ? currentIds.filter(id => id !== member.id)
+      : [...currentIds, member.id];
+
+    store.updateTask(activeTaskId, { assigneeIds: newIds });
+    toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned to'} task.` });
+  };
+
   const allEndDates = store.projectTasks
     .filter(t => t.endDate)
     .map(t => new Date(t.endDate!).getTime());
