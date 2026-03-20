@@ -195,6 +195,42 @@ async function handleDeletarUsuario(context: RequestContext): Promise<Response> 
 
   secureLog('profiles-api: Delete user request', { targetUserId });
 
+  // Reassign projects owned by the target user to the admin performing the deletion
+  const { error: reassignError } = await supabaseAdmin
+    .from('projects')
+    .update({ user_id: userId })
+    .eq('user_id', targetUserId);
+
+  if (reassignError) {
+    secureLog('profiles-api: Error reassigning projects', { error: reassignError.message });
+    return createErrorResponse(`Failed to reassign projects: ${reassignError.message}`, 500);
+  }
+
+  // Update project_roles: reassign ownership roles from target user to admin
+  await supabaseAdmin
+    .from('project_roles')
+    .update({ user_id: userId })
+    .eq('user_id', targetUserId)
+    .eq('role', 'owner');
+
+  // Delete non-owner project_roles for the target user (member/viewer roles)
+  await supabaseAdmin
+    .from('project_roles')
+    .delete()
+    .eq('user_id', targetUserId);
+
+  // Clean up user_permission_overrides
+  await supabaseAdmin
+    .from('user_permission_overrides')
+    .delete()
+    .eq('user_id', targetUserId);
+
+  // Clean up user_roles
+  await supabaseAdmin
+    .from('user_roles')
+    .delete()
+    .eq('user_id', targetUserId);
+
   // Delete user from auth.users (cascades to profiles)
   const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(targetUserId);
 
