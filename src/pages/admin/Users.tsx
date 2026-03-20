@@ -108,6 +108,16 @@ export default function AdminUsers() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  // Auto-close invite dialog when user is created
+  const handleCloseInviteDialog = useCallback(() => {
+    setIsInviteDialogOpen(false);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('close-invite-dialog', handleCloseInviteDialog);
+    return () => window.removeEventListener('close-invite-dialog', handleCloseInviteDialog);
+  }, [handleCloseInviteDialog]);
+
   const filteredUsers = useMemo(() => 
     users?.filter(user =>
       user.email?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
