@@ -3,8 +3,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bot, Search, Filter } from "lucide-react";
+import { Bot, Search, Filter, Check, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -29,13 +30,15 @@ interface AddAgentTaskModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (agent: Agent) => void;
+  alreadySelectedIds?: string[];
 }
 
-const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalProps) => {
+const AddAgentTaskModal = ({ open, onOpenChange, onSelect, alreadySelectedIds = [] }: AddAgentTaskModalProps) => {
   const [agents, setAgents] = useState<AgentWithDeliverable[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
+  const [sessionSelected, setSessionSelected] = useState<AgentWithDeliverable[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -43,14 +46,12 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
     const fetchAgents = async () => {
       setLoading(true);
 
-      // Fetch agents
       const { data: agentsData, error } = await supabase
         .from("agents")
         .select("id, name, description, color, icon, icone_url, category, is_plus")
         .eq("status", "available")
         .order("name", { ascending: true });
 
-      // Fetch mappings: stage_agents → stages → stage_categories → methodologies
       const { data: mappings } = await supabase
         .from("stage_agents")
         .select("agent_id, stages!inner(category_id, stage_categories:stage_categories!inner(name, methodology_id, methodologies:methodologies!inner(name)))");
@@ -84,9 +85,9 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
     fetchAgents();
     setActiveFilter("all");
     setSearchTerm("");
+    setSessionSelected([]);
   }, [open]);
 
-  // Build filter options
   const filterOptions = useMemo(() => {
     const methodologies = new Set<string>();
     agents.forEach(a => { if (a.methodology_name) methodologies.add(a.methodology_name); });
@@ -95,7 +96,12 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
 
   const hasUncategorized = agents.some(a => !a.methodology_name);
 
-  // Filter
+  const allSelectedIds = useMemo(() => {
+    const ids = new Set(alreadySelectedIds);
+    sessionSelected.forEach(a => ids.add(a.id));
+    return ids;
+  }, [alreadySelectedIds, sessionSelected]);
+
   const filteredAgents = useMemo(() => {
     return agents.filter(a => {
       if (activeFilter !== "all") {
@@ -116,7 +122,6 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
     });
   }, [agents, activeFilter, searchTerm]);
 
-  // Group by deliverable
   const grouped = useMemo(() => {
     const groups: Record<string, AgentWithDeliverable[]> = {};
     filteredAgents.forEach(a => {
@@ -131,9 +136,20 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
     });
   }, [filteredAgents]);
 
-  const handleSelect = (agent: AgentWithDeliverable) => {
-    onSelect(agent);
-    onOpenChange(false);
+  const handleToggleAgent = (agent: AgentWithDeliverable) => {
+    if (alreadySelectedIds.includes(agent.id)) return;
+
+    const alreadyInSession = sessionSelected.find(a => a.id === agent.id);
+    if (alreadyInSession) {
+      setSessionSelected(prev => prev.filter(a => a.id !== agent.id));
+    } else {
+      setSessionSelected(prev => [...prev, agent]);
+      onSelect(agent);
+    }
+  };
+
+  const handleRemoveSessionAgent = (agentId: string) => {
+    setSessionSelected(prev => prev.filter(a => a.id !== agentId));
   };
 
   return (
@@ -142,9 +158,41 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">Select Agent (Task)</DialogTitle>
           <DialogDescription>
-            Choose an AI agent to add as a task to this deliverable.
+            Choose AI agents to add as tasks. You can select multiple before closing.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Selected in this session */}
+        {sessionSelected.length > 0 && (
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
+            <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-primary" />
+              Added in this session ({sessionSelected.length})
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {sessionSelected.map(agent => (
+                <Badge
+                  key={agent.id}
+                  variant="secondary"
+                  className="text-xs gap-1 pr-1 bg-primary/10 text-primary border-primary/20"
+                >
+                  <Bot className="w-3 h-3" />
+                  {agent.name}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveSessionAgent(agent.id);
+                    }}
+                    className="ml-0.5 rounded-full p-0.5 hover:bg-primary/20 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Search */}
         <div className="relative">
@@ -227,14 +275,24 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
                 <div className="space-y-2">
                   {catAgents.map((agent) => {
                     const color = agent.color || "#6366f1";
+                    const isSelected = allSelectedIds.has(agent.id);
+                    const isPreviouslySelected = alreadySelectedIds.includes(agent.id);
                     return (
                       <button
                         key={agent.id}
                         type="button"
-                        onClick={() => handleSelect(agent)}
-                        className="w-full flex items-start gap-3 p-3 rounded-xl border-2 border-border hover:shadow-md bg-card cursor-pointer transition-all duration-200 text-left"
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = color; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = ""; }}
+                        onClick={() => handleToggleAgent(agent)}
+                        disabled={isPreviouslySelected}
+                        className={cn(
+                          "w-full flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 text-left",
+                          isPreviouslySelected
+                            ? "border-muted bg-muted/30 opacity-60 cursor-not-allowed"
+                            : isSelected
+                              ? "border-primary bg-primary/5 shadow-md"
+                              : "border-border hover:shadow-md bg-card"
+                        )}
+                        onMouseEnter={(e) => { if (!isSelected && !isPreviouslySelected) (e.currentTarget as HTMLElement).style.borderColor = color; }}
+                        onMouseLeave={(e) => { if (!isSelected && !isPreviouslySelected) (e.currentTarget as HTMLElement).style.borderColor = ""; }}
                       >
                         <div
                           className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
@@ -254,6 +312,11 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
                                 Plus
                               </Badge>
                             )}
+                            {isPreviouslySelected && (
+                              <Badge variant="secondary" className="text-[9px] h-4">
+                                Already added
+                              </Badge>
+                            )}
                           </div>
                           {agent.description && (
                             <p className="text-xs text-muted-foreground line-clamp-2">{agent.description}</p>
@@ -262,10 +325,16 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
                             <p className="text-[10px] text-muted-foreground/70 mt-0.5">{agent.methodology_name}</p>
                           )}
                         </div>
-                        <div
-                          className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5"
-                          style={{ backgroundColor: color }}
-                        />
+                        {isSelected ? (
+                          <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0 mt-1">
+                            <Check className="w-3 h-3 text-primary-foreground" />
+                          </div>
+                        ) : (
+                          <div
+                            className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5"
+                            style={{ backgroundColor: color }}
+                          />
+                        )}
                       </button>
                     );
                   })}
@@ -273,6 +342,18 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect }: AddAgentTaskModalPr
               </div>
             ))
           )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between pt-3 border-t border-border">
+          <p className="text-xs text-muted-foreground">
+            {sessionSelected.length > 0
+              ? `${sessionSelected.length} task${sessionSelected.length > 1 ? 's' : ''} added`
+              : 'Click agents to add them'}
+          </p>
+          <Button size="sm" onClick={() => onOpenChange(false)}>
+            Done
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
