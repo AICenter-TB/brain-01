@@ -171,7 +171,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: true, 
-        user: { id: userData.user.id, email: userData.user.email },
+        user: { id: userId, email },
         temporaryPassword: password ? undefined : userPassword // Only return generated password
       }),
       {
