@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { supabase } from '@/integrations/supabase/client';
@@ -107,6 +107,16 @@ export default function AdminUsers() {
     const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
     return () => clearTimeout(timer);
   }, [searchTerm]);
+
+  // Auto-close invite dialog when user is created
+  const handleCloseInviteDialog = useCallback(() => {
+    setIsInviteDialogOpen(false);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('close-invite-dialog', handleCloseInviteDialog);
+    return () => window.removeEventListener('close-invite-dialog', handleCloseInviteDialog);
+  }, [handleCloseInviteDialog]);
 
   const filteredUsers = useMemo(() => 
     users?.filter(user =>

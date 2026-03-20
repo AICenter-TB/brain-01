@@ -71,7 +71,9 @@ serve(async (req) => {
 
     const userPassword = password || generatePassword()
 
-    // Create user with admin privileges (without sending email)
+    // Try to create user with admin privileges (without sending email)
+    let userId: string
+
     const { data: userData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: userPassword,
@@ -82,12 +84,34 @@ serve(async (req) => {
       }
     })
 
-    if (authError || !userData.user) {
-      secureLog('Error creating user in auth', { error: authError?.message })
-      throw new Error(authError?.message || 'Failed to create user')
+    if (authError) {
+      // If user already exists, find them and update instead
+      if (authError.message?.includes('already been registered')) {
+        secureLog('User already exists, finding and updating', { email })
+        
+        const { data: existingUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers()
+        if (listError) throw new Error('Failed to find existing user')
+        
+        const existingUser = existingUsers.users.find(u => u.email === email)
+        if (!existingUser) throw new Error('User exists in auth but could not be found')
+        
+        userId = existingUser.id
+
+        // Update password if provided
+        if (password) {
+          await supabaseAdmin.auth.admin.updateUserById(userId, { password: userPassword })
+        }
+      } else {
+        secureLog('Error creating user in auth', { error: authError.message })
+        throw new Error(authError.message || 'Failed to create user')
+      }
+    } else if (!userData.user) {
+      throw new Error('Failed to create user')
+    } else {
+      userId = userData.user.id
     }
 
-    secureLog('User created successfully', { userId: userData.user.id })
+    secureLog('User created/updated successfully', { userId })
 
     // Update profile with user_role and foto_perfil
     const { error: profileError } = await supabaseAdmin
@@ -97,7 +121,7 @@ serve(async (req) => {
         display_name: display_name,
         foto_perfil: foto_perfil || null
       })
-      .eq('id', userData.user.id)
+      .eq('id', userId)
 
     if (profileError) {
       secureLog('Error updating profile', { error: profileError.message })
@@ -108,7 +132,7 @@ serve(async (req) => {
     const { error: roleError } = await supabaseAdmin
       .from('user_roles')
       .upsert({ 
-        user_id: userData.user.id, 
+        user_id: userId, 
         role: roleToAssign 
       }, { 
         onConflict: 'user_id' 
@@ -121,7 +145,7 @@ serve(async (req) => {
     // Create project role assignments
     if (project_assignments && project_assignments.length > 0) {
       const projectRoles = project_assignments.map((assignment: any) => ({
-        user_id: userData.user.id,
+        user_id: userId,
         project_id: assignment.project_id,
         role: assignment.role,
         custom_permissions: assignment.custom_permissions || [],
@@ -140,14 +164,14 @@ serve(async (req) => {
     await supabaseAdmin.from('auth_logs').insert({
       event_type: 'user_created',
       email: email,
-      user_id: userData.user.id,
+      user_id: userId,
       user_agent: `Created by admin. Role: ${user_role || 'especialista'}, System: ${system_role || 'user'}`,
     })
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        user: { id: userData.user.id, email: userData.user.email },
+        user: { id: userId, email },
         temporaryPassword: password ? undefined : userPassword // Only return generated password
       }),
       {
