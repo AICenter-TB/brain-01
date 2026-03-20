@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Eye, Play, Plus, Layers, Calendar, Pencil, Check, X,
-  KanbanSquare, Presentation, Brain, Loader2
+  KanbanSquare, Presentation, Brain, Loader2, ChevronDown, ChevronUp
 } from "lucide-react";
 import type { ProjectDetails, ProjectMethodology } from "@/hooks/useProjectDetails";
 
@@ -40,6 +40,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState(project.nome);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -123,7 +124,24 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
             {/* Description */}
             {project.descricao && (
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl line-clamp-2">{project.descricao}</p>
+              <div>
+                <p className={cn(
+                  "text-sm text-muted-foreground leading-relaxed max-w-2xl",
+                  !isDescExpanded && "line-clamp-2"
+                )}>
+                  {project.descricao}
+                </p>
+                <button
+                  onClick={() => setIsDescExpanded(!isDescExpanded)}
+                  className="text-xs text-primary hover:text-primary/80 font-medium mt-1 flex items-center gap-0.5 transition-colors"
+                >
+                  {isDescExpanded ? (
+                    <>View less <ChevronUp className="h-3 w-3" /></>
+                  ) : (
+                    <>View more <ChevronDown className="h-3 w-3" /></>
+                  )}
+                </button>
+              </div>
             )}
           </div>
 
