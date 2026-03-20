@@ -100,6 +100,21 @@ function sanitizeForPdf(text: string): string {
     });
 }
 
+const SectionEditButton = ({ step, onGoToStep }: { step: number; onGoToStep?: (step: number) => void }) => {
+  if (!onGoToStep) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-7 px-2 text-xs text-muted-foreground hover:text-primary gap-1"
+      onClick={() => onGoToStep(step)}
+    >
+      <Pencil className="w-3 h-3" />
+      Edit
+    </Button>
+  );
+};
+
 const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep }: Step3DefinitionProps) => {
   const store = useNewProjectSetupStore();
   const warnings = getProjectSetupWarnings(store);
