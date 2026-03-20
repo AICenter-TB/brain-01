@@ -320,6 +320,11 @@ const TaskSelector = () => {
       <AddAgentTaskModal
         open={addModalOpen}
         onOpenChange={setAddModalOpen}
+        alreadySelectedIds={
+          addModalDeliverableId
+            ? projectTasks.filter(t => t.deliverableId === addModalDeliverableId).map(t => t.templateAgentId)
+            : []
+        }
         onSelect={(agent) => {
           if (!addModalDeliverableId) return;
           const alreadyExists = projectTasks.some(
