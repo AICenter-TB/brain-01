@@ -73,11 +73,13 @@ const DeliverableScheduleCard = ({
   tasks,
   onDelete,
   onAddMember,
+  onAddTaskMember,
   onUpdateTask,
   onDeleteTask,
   onAddTask,
   onUpdateDeliverable,
   responsibles = [],
+  taskResponsibles = {},
 }: DeliverableScheduleCardProps) => {
   const [expanded, setExpanded] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
