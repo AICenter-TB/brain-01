@@ -689,16 +689,23 @@ async function handleDeleteMindMap(context: RequestContext): Promise<Response> {
 // ============= HANDLER: SYNC SHAREPOINT =============
 
 async function handleSyncSharepoint(context: RequestContext): Promise<Response> {
-  const { supabaseUser, userId, body } = context;
+  const { supabaseUser, supabaseAdmin, userId, body } = context;
 
   if (!body.id || !isValidUUID(body.id)) {
     return createErrorResponse('ID de projeto inválido', 400);
   }
 
-  // Buscar projeto para verificar se já tem pasta no SharePoint
+  // Buscar projeto com deliverables e tasks para montar toda a hierarquia
   const { data: project, error: projectError } = await supabaseUser
     .from('projects')
-    .select('id, nome, cliente, sharepoint_folder_id, sharepoint_drive_id, sharepoint_setup_folder_id')
+    .select(`
+      id, nome, cliente, descricao, status, tipo_projeto,
+      sharepoint_folder_id, sharepoint_drive_id, sharepoint_setup_folder_id,
+      project_objectives(objetivo),
+      project_priorities(prioridade),
+      project_team_members(nome, email, cargo, papel),
+      project_deliverables(id, name, sharepoint_folder_id, project_tasks(id, name, sharepoint_folder_id, status))
+    `)
     .eq('id', body.id)
     .single();
 
@@ -706,9 +713,24 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
     return createErrorResponse('Projeto não encontrado', 404);
   }
 
-  // Se já tem todas as referências, retornar sem fazer nada
-  if (project.sharepoint_folder_id && project.sharepoint_drive_id && project.sharepoint_setup_folder_id) {
-    secureLog('projects-api: SharePoint já sincronizado', { projectId: project.id });
+  const deliverables = (project as any).project_deliverables || [];
+  const allFoldersExist = project.sharepoint_folder_id && project.sharepoint_drive_id && project.sharepoint_setup_folder_id;
+
+  // Verificar se TODAS as pastas de deliverables e tasks já existem
+  let allSubfoldersExist = true;
+  if (allFoldersExist) {
+    for (const del of deliverables) {
+      if (!del.sharepoint_folder_id) { allSubfoldersExist = false; break; }
+      for (const task of (del.project_tasks || [])) {
+        if (!task.sharepoint_folder_id) { allSubfoldersExist = false; break; }
+      }
+      if (!allSubfoldersExist) break;
+    }
+  }
+
+  // Se tudo já está sincronizado, retornar sem fazer nada
+  if (allFoldersExist && allSubfoldersExist) {
+    secureLog('projects-api: SharePoint já sincronizado (completo)', { projectId: project.id });
     return createSuccessResponse({ 
       message: 'SharePoint already synced',
       alreadySynced: true,
@@ -718,32 +740,106 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
     });
   }
 
-  // Criar estrutura de pastas no SharePoint
+  // Criar/garantir estrutura de pastas no SharePoint
   try {
-    const spResult = await ensureProjectFolder(project.nome, project.cliente || undefined);
-    secureLog('projects-api: SharePoint sincronizado com sucesso', {
-      projectId: project.id,
-      driveId: spResult.driveId,
-      projectFolderId: spResult.projectFolderId,
-      setupFolderId: spResult.setupFolderId,
-    });
+    let driveId = project.sharepoint_drive_id;
+    let projectFolderId = project.sharepoint_folder_id;
+    let setupFolderId = project.sharepoint_setup_folder_id;
 
-    // Salvar referências no banco
-    await supabaseUser
-      .from('projects')
-      .update({
-        sharepoint_folder_id: spResult.projectFolderId,
-        sharepoint_drive_id: spResult.driveId,
-        sharepoint_setup_folder_id: spResult.setupFolderId,
-      })
-      .eq('id', project.id);
+    // 1. Criar pasta raiz do projeto + setup (se ainda não existem)
+    if (!driveId || !projectFolderId || !setupFolderId) {
+      const spResult = await ensureProjectFolder(project.nome, project.cliente || undefined);
+      driveId = spResult.driveId;
+      projectFolderId = spResult.projectFolderId;
+      setupFolderId = spResult.setupFolderId;
+
+      await supabaseAdmin
+        .from('projects')
+        .update({
+          sharepoint_folder_id: projectFolderId,
+          sharepoint_drive_id: driveId,
+          sharepoint_setup_folder_id: setupFolderId,
+        })
+        .eq('id', project.id);
+
+      secureLog('projects-api: Pasta raiz criada no SharePoint', { projectId: project.id });
+    }
+
+    // 2. Criar pastas de deliverables e tasks
+    for (const del of deliverables) {
+      try {
+        const delFolders = await ensureDeliverableTaskFolder(driveId, projectFolderId, del.name);
+
+        // Salvar folder ID do deliverable se novo
+        if (!del.sharepoint_folder_id && delFolders.deliverableFolderId) {
+          await supabaseAdmin
+            .from('project_deliverables')
+            .update({ sharepoint_folder_id: delFolders.deliverableFolderId })
+            .eq('id', del.id);
+        }
+
+        const deliverableFolderId = delFolders.deliverableFolderId;
+
+        // Criar pastas de tasks dentro do deliverable
+        for (const task of (del.project_tasks || [])) {
+          if (task.sharepoint_folder_id) continue; // já tem pasta
+          try {
+            const taskFolders = await ensureDeliverableTaskFolder(driveId, projectFolderId, del.name, task.name);
+            if (taskFolders.taskFolderId) {
+              await supabaseAdmin
+                .from('project_tasks')
+                .update({ sharepoint_folder_id: taskFolders.taskFolderId })
+                .eq('id', task.id);
+            }
+          } catch (taskErr) {
+            secureLog('projects-api: Erro ao criar pasta de task (continuando)', {
+              taskName: task.name,
+              error: (taskErr as Error).message,
+            });
+          }
+        }
+      } catch (delErr) {
+        secureLog('projects-api: Erro ao criar pasta de deliverable (continuando)', {
+          deliverableName: del.name,
+          error: (delErr as Error).message,
+        });
+      }
+    }
+
+    // 3. Gerar e enviar a "Ficha do Projeto" ao SharePoint
+    try {
+      const sheetContent = generateProjectSheetContent({
+        nome: project.nome,
+        cliente: project.cliente,
+        descricao: (project as any).descricao,
+        status: project.status,
+        tipo_projeto: (project as any).tipo_projeto,
+        deliverables: deliverables.map((d: any) => ({
+          name: d.name,
+          tasks: (d.project_tasks || []).map((t: any) => ({ name: t.name, status: t.status })),
+        })),
+        team_members: (project as any).project_team_members || [],
+        objectives: (project as any).project_objectives || [],
+        priorities: (project as any).project_priorities || [],
+      });
+
+      const encoder = new TextEncoder();
+      const contentBytes = encoder.encode(sheetContent);
+      const accessToken = await getSharePointAccessToken();
+      await uploadFileToSharePoint(accessToken, driveId, 'Ficha do Projeto.txt', contentBytes, projectFolderId);
+      secureLog('projects-api: Ficha do Projeto gerada', { projectId: project.id });
+    } catch (sheetErr) {
+      secureLog('projects-api: Erro ao gerar Ficha do Projeto (não-crítico)', {
+        error: (sheetErr as Error).message,
+      });
+    }
 
     return createSuccessResponse({
       message: 'SharePoint synced successfully',
       alreadySynced: false,
-      driveId: spResult.driveId,
-      folderId: spResult.projectFolderId,
-      setupFolderId: spResult.setupFolderId,
+      driveId,
+      folderId: projectFolderId,
+      setupFolderId,
     });
   } catch (spError) {
     secureLog('projects-api: Erro ao sincronizar SharePoint', {
@@ -916,7 +1012,9 @@ async function handleRegenerateProjectSheet(context: RequestContext): Promise<Re
     const encoder = new TextEncoder();
     const contentBytes = encoder.encode(content);
 
+    const accessToken = await getSharePointAccessToken();
     await uploadFileToSharePoint(
+      accessToken,
       project.sharepoint_drive_id,
       'Ficha do Projeto.txt',
       contentBytes,
