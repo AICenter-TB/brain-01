@@ -141,7 +141,7 @@ export default function Admin() {
     queryKey: ['admin-users'],
     queryFn: async () => {
       console.log('[Admin] Fetching users...');
-      const { data, error } = await entityApi.profiles.list();
+      const { data, error } = await entityApi.profiles.list({ limit: 100 });
       if (error) {
         console.error('[Admin] Users error:', error);
         throw new Error(error.message);
