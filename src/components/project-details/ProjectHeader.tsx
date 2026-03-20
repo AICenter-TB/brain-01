@@ -148,6 +148,10 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
           {/* Action buttons */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button onClick={() => generateProjectReport(project)}
+              variant="outline" size="sm" className="gap-2 h-9">
+              <FileDown className="h-4 w-4" /> Report
+            </Button>
             <Button onClick={() => window.open(`/projects/${project.id}/preview`, "_blank")}
               variant="outline" size="sm" className="gap-2 h-9">
               <Eye className="h-4 w-4" /> Preview Project
