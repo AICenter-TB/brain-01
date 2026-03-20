@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Eye, Play, Plus, Layers, Calendar, Pencil, Check, X,
-  KanbanSquare, Presentation, Brain, Loader2
+  KanbanSquare, Presentation, Brain, Loader2, ChevronDown, ChevronUp
 } from "lucide-react";
 import type { ProjectDetails, ProjectMethodology } from "@/hooks/useProjectDetails";
 
