@@ -1012,7 +1012,9 @@ async function handleRegenerateProjectSheet(context: RequestContext): Promise<Re
     const encoder = new TextEncoder();
     const contentBytes = encoder.encode(content);
 
+    const accessToken = await getSharePointAccessToken();
     await uploadFileToSharePoint(
+      accessToken,
       project.sharepoint_drive_id,
       'Ficha do Projeto.txt',
       contentBytes,
