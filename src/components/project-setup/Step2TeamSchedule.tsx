@@ -34,6 +34,8 @@ const Step2TeamSchedule = () => {
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [activeDeliverableId, setActiveDeliverableId] = useState<string | null>(null);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [showTaskAssignModal, setShowTaskAssignModal] = useState(false);
   const [isGeneratingDates, setIsGeneratingDates] = useState(false);
 
   // === AI Auto-fill dates ===
@@ -272,6 +274,21 @@ const Step2TeamSchedule = () => {
     toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned as'} responsible.` });
   };
 
+  // Assign member to a specific task
+  const handleAssignTaskMember = (member: typeof store.teamMembers[0]) => {
+    if (!activeTaskId) return;
+    const task = store.projectTasks.find(t => t.id === activeTaskId);
+    const currentIds = task?.assigneeIds || [];
+    const isAlreadyAssigned = currentIds.includes(member.id);
+    
+    const newIds = isAlreadyAssigned
+      ? currentIds.filter(id => id !== member.id)
+      : [...currentIds, member.id];
+
+    store.updateTask(activeTaskId, { assigneeIds: newIds });
+    toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned to'} task.` });
+  };
+
   const allEndDates = store.projectTasks
     .filter(t => t.endDate)
     .map(t => new Date(t.endDate!).getTime());
@@ -505,11 +522,26 @@ const Step2TeamSchedule = () => {
                       tasks={tasks}
                       onDelete={handleDeleteDeliverable}
                       onAddMember={handleAddMemberToDeliverable}
+                      onAddTaskMember={(taskId) => {
+                        setActiveTaskId(taskId);
+                        setShowTaskAssignModal(true);
+                      }}
                       onUpdateTask={(taskId, updates) => store.updateTask(taskId, updates)}
                       onDeleteTask={handleDeleteTask}
                       onAddTask={handleAddTask}
                       onUpdateDeliverable={handleUpdateDeliverable}
                       responsibles={responsibles.map(r => ({ name: r!.name, avatarUrl: r!.avatarUrl }))}
+                      taskResponsibles={
+                        tasks.reduce((acc, t) => {
+                          const members = t.assigneeIds
+                            .map(id => store.teamMembers.find(m => m.id === id))
+                            .filter(Boolean);
+                          if (members.length > 0) {
+                            acc[t.id] = members.map(m => ({ name: m!.name, avatarUrl: m!.avatarUrl }));
+                          }
+                          return acc;
+                        }, {} as Record<string, Array<{ name: string; avatarUrl?: string }>>)
+                      }
                     />
                   );
                 })}
@@ -593,7 +625,19 @@ const Step2TeamSchedule = () => {
         }
       />
 
-      {/* Add Deliverable Modal */}
+      {/* Assign Member to Task Modal */}
+      <AssignMemberModal
+        open={showTaskAssignModal}
+        onOpenChange={setShowTaskAssignModal}
+        teamMembers={store.teamMembers}
+        onSelect={handleAssignTaskMember}
+        alreadyAssignedIds={
+          activeTaskId
+            ? store.projectTasks.find(t => t.id === activeTaskId)?.assigneeIds || []
+            : []
+        }
+      />
+
       <AddDeliverableModal
         open={showDeliverableModal}
         onOpenChange={setShowDeliverableModal}
