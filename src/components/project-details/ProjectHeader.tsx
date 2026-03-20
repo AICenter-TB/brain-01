@@ -124,7 +124,24 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
             {/* Description */}
             {project.descricao && (
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl line-clamp-2">{project.descricao}</p>
+              <div>
+                <p className={cn(
+                  "text-sm text-muted-foreground leading-relaxed max-w-2xl",
+                  !isDescExpanded && "line-clamp-2"
+                )}>
+                  {project.descricao}
+                </p>
+                <button
+                  onClick={() => setIsDescExpanded(!isDescExpanded)}
+                  className="text-xs text-primary hover:text-primary/80 font-medium mt-1 flex items-center gap-0.5 transition-colors"
+                >
+                  {isDescExpanded ? (
+                    <>View less <ChevronUp className="h-3 w-3" /></>
+                  ) : (
+                    <>View more <ChevronDown className="h-3 w-3" /></>
+                  )}
+                </button>
+              </div>
             )}
           </div>
 
