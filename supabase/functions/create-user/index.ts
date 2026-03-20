@@ -111,7 +111,7 @@ serve(async (req) => {
       userId = userData.user.id
     }
 
-    secureLog('User created successfully', { userId: userData.user.id })
+    secureLog('User created/updated successfully', { userId })
 
     // Update profile with user_role and foto_perfil
     const { error: profileError } = await supabaseAdmin
