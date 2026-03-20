@@ -121,7 +121,7 @@ serve(async (req) => {
         display_name: display_name,
         foto_perfil: foto_perfil || null
       })
-      .eq('id', userData.user.id)
+      .eq('id', userId)
 
     if (profileError) {
       secureLog('Error updating profile', { error: profileError.message })
