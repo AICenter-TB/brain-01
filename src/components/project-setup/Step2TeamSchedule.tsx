@@ -34,6 +34,8 @@ const Step2TeamSchedule = () => {
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [activeDeliverableId, setActiveDeliverableId] = useState<string | null>(null);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [showTaskAssignModal, setShowTaskAssignModal] = useState(false);
   const [isGeneratingDates, setIsGeneratingDates] = useState(false);
 
   // === AI Auto-fill dates ===
