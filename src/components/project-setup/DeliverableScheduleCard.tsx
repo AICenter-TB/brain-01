@@ -59,11 +59,13 @@ interface DeliverableScheduleCardProps {
   tasks: ProjectTask[];
   onDelete: (id: string) => void;
   onAddMember: (deliverableId: string) => void;
+  onAddTaskMember: (taskId: string) => void;
   onUpdateTask: (taskId: string, updates: Partial<ProjectTask>) => void;
   onDeleteTask: (taskId: string) => void;
   onAddTask: (deliverableId: string) => void;
   onUpdateDeliverable: (id: string, updates: Partial<ProjectDeliverable>) => void;
   responsibles?: Array<{ name: string; avatarUrl?: string }>;
+  taskResponsibles?: Record<string, Array<{ name: string; avatarUrl?: string }>>;
 }
 
 const DeliverableScheduleCard = ({
