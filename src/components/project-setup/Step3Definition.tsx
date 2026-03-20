@@ -686,10 +686,13 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
       {store.projectDeliverables.length > 0 && store.projectTasks.some(t => t.startDate && t.endDate) && (
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-primary" />
-              Cronograma Project Framework
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-primary" />
+                Cronograma Project Framework
+              </CardTitle>
+              <SectionEditButton step={2} onGoToStep={onGoToStep} />
+            </div>
             <p className="text-sm text-muted-foreground">
               Graphic representation of project stages
             </p>
