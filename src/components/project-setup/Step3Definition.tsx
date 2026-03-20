@@ -100,7 +100,7 @@ function sanitizeForPdf(text: string): string {
     });
 }
 
-const Step3Definition = ({ onStartProject, isSubmitting, onPrevious }: Step3DefinitionProps) => {
+const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep }: Step3DefinitionProps) => {
   const store = useNewProjectSetupStore();
   const warnings = getProjectSetupWarnings(store);
   const errors = warnings.filter(w => w.severity === 'error');
