@@ -657,9 +657,12 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
           {/* Team Members */}
           {store.teamMembers.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5" /> Team Members ({store.teamMembers.length})
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5" /> Team Members ({store.teamMembers.length})
+                </p>
+                <SectionEditButton step={2} onGoToStep={onGoToStep} />
+              </div>
               <div className="border border-border rounded-lg divide-y divide-border">
                 {store.teamMembers.map(m => (
                   <div key={m.id} className="flex items-center justify-between px-4 py-2.5">
