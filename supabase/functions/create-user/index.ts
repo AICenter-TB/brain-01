@@ -132,7 +132,7 @@ serve(async (req) => {
     const { error: roleError } = await supabaseAdmin
       .from('user_roles')
       .upsert({ 
-        user_id: userData.user.id, 
+        user_id: userId, 
         role: roleToAssign 
       }, { 
         onConflict: 'user_id' 
