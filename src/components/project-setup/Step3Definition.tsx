@@ -9,7 +9,7 @@ import GanttChart from "./GanttChart";
 import { jsPDF } from "jspdf";
 import {
   CheckCircle, AlertTriangle, Rocket, Building2, Layers, Package, Bot, Users,
-  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2, ArrowLeft
+  FileText, FolderOpen, Calendar, Network, BarChart3, Download, Loader2, ArrowLeft, Pencil
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
