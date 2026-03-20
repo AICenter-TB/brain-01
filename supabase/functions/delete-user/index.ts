@@ -120,6 +120,42 @@ Deno.serve(async (req) => {
 
     secureLog('Delete user request', { targetUserId: userId, adminUserId: session.user_id })
 
+    // Reassign projects owned by the target user to the admin performing the deletion
+    const { error: reassignError } = await supabaseAdmin
+      .from('projects')
+      .update({ user_id: session.user_id })
+      .eq('user_id', userId)
+
+    if (reassignError) {
+      secureLog('Error reassigning projects', { error: reassignError.message })
+      return createErrorResponse(`Failed to reassign projects: ${reassignError.message}`, 500)
+    }
+
+    // Update project_roles: reassign ownership roles from target user to admin
+    await supabaseAdmin
+      .from('project_roles')
+      .update({ user_id: session.user_id })
+      .eq('user_id', userId)
+      .eq('role', 'owner')
+
+    // Delete non-owner project_roles for the target user
+    await supabaseAdmin
+      .from('project_roles')
+      .delete()
+      .eq('user_id', userId)
+
+    // Clean up user_permission_overrides
+    await supabaseAdmin
+      .from('user_permission_overrides')
+      .delete()
+      .eq('user_id', userId)
+
+    // Clean up user_roles
+    await supabaseAdmin
+      .from('user_roles')
+      .delete()
+      .eq('user_id', userId)
+
     // Delete user from auth.users (cascades to profiles)
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
