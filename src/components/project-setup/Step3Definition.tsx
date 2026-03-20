@@ -572,9 +572,12 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
           {/* Methodologies */}
           {store.selectedMethodologyIds.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5" /> Methodologies
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5" /> Methodologies
+                </p>
+                <SectionEditButton step={1} onGoToStep={onGoToStep} />
+              </div>
               <div className="flex flex-wrap gap-2">
                 {store.selectedMethodologyIds.map(id => (
                   <Badge key={id} variant="secondary" className="text-xs">
