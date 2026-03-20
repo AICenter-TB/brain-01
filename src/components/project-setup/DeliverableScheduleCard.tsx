@@ -237,13 +237,52 @@ const DeliverableScheduleCard = ({
                 key={task.id}
                 className="bg-card border border-border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-3 group"
               >
-                <div className="flex-1 min-w-0 flex items-center gap-2">
-                  <Bot className="w-4 h-4 text-muted-foreground shrink-0" />
-                  <div className="min-w-0">
+                <div className="flex-1 min-w-0 flex items-start gap-2">
+                  <Bot className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-foreground truncate">{task.name}</p>
                     {task.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{task.description}</p>
                     )}
+                    {/* Task responsibles */}
+                    <div className="mt-1.5">
+                      {(taskResponsibles[task.id] || []).length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onAddTaskMember(task.id)}
+                          className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                        >
+                          <div className="flex -space-x-1">
+                            {taskResponsibles[task.id].slice(0, 3).map((r, i) => (
+                              r.avatarUrl ? (
+                                <img key={i} src={r.avatarUrl} alt={r.name} className="w-5 h-5 rounded-full object-cover ring-1 ring-background" />
+                              ) : (
+                                <span key={i} className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[9px] font-semibold ring-1 ring-background">
+                                  {r.name.charAt(0).toUpperCase()}
+                                </span>
+                              )
+                            ))}
+                            {taskResponsibles[task.id].length > 3 && (
+                              <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[9px] font-semibold ring-1 ring-background">
+                                +{taskResponsibles[task.id].length - 3}
+                              </span>
+                            )}
+                          </div>
+                          {taskResponsibles[task.id].length === 1
+                            ? taskResponsibles[task.id][0].name
+                            : `${taskResponsibles[task.id].length} members`}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onAddTaskMember(task.id)}
+                          className="inline-flex items-center gap-1 text-[11px] text-primary hover:text-primary/80 transition-colors"
+                        >
+                          <UserCheck className="w-3 h-3" />
+                          + Add responsible
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 

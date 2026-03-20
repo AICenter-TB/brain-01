@@ -505,11 +505,26 @@ const Step2TeamSchedule = () => {
                       tasks={tasks}
                       onDelete={handleDeleteDeliverable}
                       onAddMember={handleAddMemberToDeliverable}
+                      onAddTaskMember={(taskId) => {
+                        setActiveTaskId(taskId);
+                        setShowTaskAssignModal(true);
+                      }}
                       onUpdateTask={(taskId, updates) => store.updateTask(taskId, updates)}
                       onDeleteTask={handleDeleteTask}
                       onAddTask={handleAddTask}
                       onUpdateDeliverable={handleUpdateDeliverable}
                       responsibles={responsibles.map(r => ({ name: r!.name, avatarUrl: r!.avatarUrl }))}
+                      taskResponsibles={
+                        tasks.reduce((acc, t) => {
+                          const members = t.assigneeIds
+                            .map(id => store.teamMembers.find(m => m.id === id))
+                            .filter(Boolean);
+                          if (members.length > 0) {
+                            acc[t.id] = members.map(m => ({ name: m!.name, avatarUrl: m!.avatarUrl }));
+                          }
+                          return acc;
+                        }, {} as Record<string, Array<{ name: string; avatarUrl?: string }>>)
+                      }
                     />
                   );
                 })}
