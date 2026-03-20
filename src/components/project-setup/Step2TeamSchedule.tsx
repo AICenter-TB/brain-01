@@ -625,7 +625,19 @@ const Step2TeamSchedule = () => {
         }
       />
 
-      {/* Add Deliverable Modal */}
+      {/* Assign Member to Task Modal */}
+      <AssignMemberModal
+        open={showTaskAssignModal}
+        onOpenChange={setShowTaskAssignModal}
+        teamMembers={store.teamMembers}
+        onSelect={handleAssignTaskMember}
+        alreadyAssignedIds={
+          activeTaskId
+            ? store.projectTasks.find(t => t.id === activeTaskId)?.assigneeIds || []
+            : []
+        }
+      />
+
       <AddDeliverableModal
         open={showDeliverableModal}
         onOpenChange={setShowDeliverableModal}
