@@ -265,7 +265,7 @@ export default function DashboardBackOffice() {
         </div>
 
         {/* ── Tabs ── */}
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue="overview" className="space-y-6" onValueChange={(val) => trackTabChange(val)}>
           <TabsList className="w-auto">
             <TabsTrigger value="overview" className="flex items-center gap-1.5">
               <BarChart3 className="h-3.5 w-3.5" />
