@@ -121,6 +121,16 @@ const STATUS_COLORS: Record<string, string> = {
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
   const { canAccessBackoffice, canAccessAdminPanel, loading: permLoading } = useSystemPermissions();
+  const { user, userProfile } = useSecureAuth();
+  const { trackPageView, trackCreateProjectClick, trackShortcutClick, trackTabChange } = useBackofficeTelemetry(
+    user?.id || null,
+    userProfile?.email || user?.email || null
+  );
+
+  // Track page view on mount
+  useEffect(() => {
+    trackPageView();
+  }, [trackPageView]);
 
   useEffect(() => {
     if (!permLoading && !canAccessBackoffice) {
