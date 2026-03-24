@@ -524,13 +524,7 @@ function AgentActivityFeed() {
   const { data, isLoading } = useQuery({
     queryKey: ["backoffice-agent-activity"],
     queryFn: async () => {
-      // Use a project-agnostic approach: fetch agent documents from a known endpoint
-      // Since entityApi.documents doesn't have a global list, we'll return empty for now
-      // and rely on the dashboard stats for activity data
       return [] as any[];
-      return docs
-        .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 10);
     },
     staleTime: 5 * 60 * 1000,
   });
