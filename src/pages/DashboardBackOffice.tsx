@@ -258,7 +258,7 @@ export default function DashboardBackOffice() {
             <h1 className="text-3xl font-bold text-foreground">BackOffice</h1>
             <p className="text-muted-foreground mt-1">Monitor your AI projects, track progress, and manage risks</p>
           </div>
-          <Button onClick={() => navigate("/projects/new")} className="w-full sm:w-auto">
+          <Button onClick={() => { trackCreateProjectClick(); navigate("/projects/new"); }} className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Create Project
           </Button>
