@@ -23,6 +23,8 @@ import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { format, differenceInDays, subMonths, startOfMonth, isAfter, isBefore } from "date-fns";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
+import { useBackofficeTelemetry } from "@/hooks/useBackofficeTelemetry";
 
 // ─── Metric Card ───────────────────────────────────────────────
 interface MetricCardProps {
@@ -119,6 +121,16 @@ const STATUS_COLORS: Record<string, string> = {
 export default function DashboardBackOffice() {
   const navigate = useNavigate();
   const { canAccessBackoffice, canAccessAdminPanel, loading: permLoading } = useSystemPermissions();
+  const { user, userProfile } = useSecureAuth();
+  const { trackPageView, trackCreateProjectClick, trackShortcutClick, trackTabChange } = useBackofficeTelemetry(
+    user?.id || null,
+    userProfile?.email || user?.email || null
+  );
+
+  // Track page view on mount
+  useEffect(() => {
+    trackPageView();
+  }, [trackPageView]);
 
   useEffect(() => {
     if (!permLoading && !canAccessBackoffice) {
@@ -246,14 +258,14 @@ export default function DashboardBackOffice() {
             <h1 className="text-3xl font-bold text-foreground">BackOffice</h1>
             <p className="text-muted-foreground mt-1">Monitor your AI projects, track progress, and manage risks</p>
           </div>
-          <Button onClick={() => navigate("/projects/new")} className="w-full sm:w-auto">
+          <Button onClick={() => { trackCreateProjectClick(); navigate("/projects/new"); }} className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Create Project
           </Button>
         </div>
 
         {/* ── Tabs ── */}
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue="overview" className="space-y-6" onValueChange={(val) => trackTabChange(val)}>
           <TabsList className="w-auto">
             <TabsTrigger value="overview" className="flex items-center gap-1.5">
               <BarChart3 className="h-3.5 w-3.5" />
@@ -476,8 +488,8 @@ export default function DashboardBackOffice() {
                       role="button"
                       tabIndex={0}
                       aria-label={item.title}
-                      onClick={() => navigate(item.route)}
-                      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(item.route); } }}
+                      onClick={() => { trackShortcutClick(item.title); navigate(item.route); }}
+                      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trackShortcutClick(item.title); navigate(item.route); } }}
                       className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors cursor-pointer group"
                     >
                       <div className="h-9 w-9 rounded-lg grid place-items-center bg-primary/10 text-primary shrink-0">
