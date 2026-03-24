@@ -488,8 +488,8 @@ export default function DashboardBackOffice() {
                       role="button"
                       tabIndex={0}
                       aria-label={item.title}
-                      onClick={() => navigate(item.route)}
-                      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(item.route); } }}
+                      onClick={() => { trackShortcutClick(item.title); navigate(item.route); }}
+                      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trackShortcutClick(item.title); navigate(item.route); } }}
                       className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors cursor-pointer group"
                     >
                       <div className="h-9 w-9 rounded-lg grid place-items-center bg-primary/10 text-primary shrink-0">
