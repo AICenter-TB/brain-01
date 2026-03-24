@@ -23,6 +23,8 @@ import { useSystemPermissions } from "@/hooks/useSystemPermissions";
 import { entityApi } from "@/lib/secureClient";
 import { toast } from "sonner";
 import { format, differenceInDays, subMonths, startOfMonth, isAfter, isBefore } from "date-fns";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
+import { useBackofficeTelemetry } from "@/hooks/useBackofficeTelemetry";
 
 // ─── Metric Card ───────────────────────────────────────────────
 interface MetricCardProps {
