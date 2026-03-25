@@ -50,6 +50,7 @@ const MindMap = lazyRetry(() => import("@/pages/MindMap"));
 const Messages = lazyRetry(() => import("@/pages/Messages"));
 const Slides = lazyRetry(() => import("@/pages/Slides"));
 const FillingGuide = lazyRetry(() => import("@/pages/FillingGuide"));
+const Features = lazyRetry(() => import("@/pages/Features"));
 const PMDashboard = lazyRetry(() => import("@/pages/PMDashboard"));
 const MarketingDashboard = lazyRetry(() => import("@/pages/MarketingDashboard"));
 const BakeryTest = lazyRetry(() => import("@/pages/BakeryTest"));
@@ -113,6 +114,7 @@ const App: React.FC = () => {
                   <Route path="/projects/:id/setup" element={<ProtectedRoute><MainLayout><ProjectSetup /></MainLayout></ProtectedRoute>} />
                   <Route path="/documents/:id" element={<ProtectedRoute><MainLayout><DocumentView /></MainLayout></ProtectedRoute>} />
                   <Route path="/filling-guide" element={<ProtectedRoute><MainLayout><FillingGuide /></MainLayout></ProtectedRoute>} />
+                  <Route path="/features" element={<ProtectedRoute><MainLayout><Features /></MainLayout></ProtectedRoute>} />
                   <Route path="/pm-dashboard" element={<ProtectedRoute><MainLayout><PMDashboard /></MainLayout></ProtectedRoute>} />
                   <Route path="/marketing" element={<ProtectedRoute><MainLayout><MarketingDashboard /></MainLayout></ProtectedRoute>} />
                   <Route path="/bakery-test" element={<ProtectedRoute><MainLayout><BakeryTest /></MainLayout></ProtectedRoute>} />
