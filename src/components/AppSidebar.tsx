@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Moon,
   Sun,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,7 +122,13 @@ export function AppSidebar() {
       title: "Marketing",
       icon: LayoutDashboard,
       href: "/marketing",
-      show: false, // Temporarily hidden
+      show: false,
+    },
+    {
+      title: "Features",
+      icon: BookOpen,
+      href: "/features",
+      show: true,
     },
     {
       title: "Admin Panel",
