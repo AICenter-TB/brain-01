@@ -602,7 +602,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                 </div>
                 {/* Actions for assistant messages */}
                 {message.role === "assistant" && (
-                  <MessageActions content={message.content} projectName={projectName} />
+                  <MessageActions content={message.content} projectName={projectName} projectId={projectData?.id} />
                 )}
               </div>
               {message.role === "user" && (
