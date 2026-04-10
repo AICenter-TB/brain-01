@@ -360,8 +360,8 @@ function SessionsSidebar({
 
   return (
     <>
-      <div className="flex flex-col h-full border-r border-border bg-muted/20">
-        <div className="p-3 border-b border-border">
+      <div className="flex flex-col h-full border-r border-border/30 bg-muted/20">
+        <div className="p-3 border-b border-border/30">
           <Button onClick={onNewSession} size="sm" className="w-full gap-2 h-8 text-xs">
             <Plus className="h-3.5 w-3.5" /> New Chat
           </Button>
