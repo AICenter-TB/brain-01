@@ -177,6 +177,7 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const queryClient = useQueryClient();
 
   const handleCopy = useCallback(() => {
     navigator.clipboard.writeText(content);
