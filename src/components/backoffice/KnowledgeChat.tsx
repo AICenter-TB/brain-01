@@ -628,8 +628,9 @@ export function KnowledgeChat() {
   const handleGeneratePdf = async (messageId: string, content: string) => {
     setMessages(prev => prev.map(m => m.id === messageId ? { ...m, isGeneratingPdf: true } : m));
     try {
+      const docTitle = `Knowledge Base - ${new Date().toLocaleDateString('en-US')}`;
       const { data, error } = await supabase.functions.invoke('generate-knowledge-pdf', {
-        body: { content, title: `Knowledge Base - ${new Date().toLocaleDateString('en-US')}` }
+        body: { content, title: docTitle }
       });
       if (error) throw error;
       if (data.pdfBase64) {
@@ -640,6 +641,34 @@ export function KnowledgeChat() {
         link.click();
         document.body.removeChild(link);
         toast.success('PDF generated successfully!');
+
+        // Persist document in agent_documents for project context
+        // Try to resolve projectId from the selected project name
+        if (selectedProjectName && userId) {
+          try {
+            const { data: projectMatch } = await supabase
+              .from('projects')
+              .select('id')
+              .ilike('nome', `%${selectedProjectName}%`)
+              .limit(1)
+              .single();
+
+            if (projectMatch?.id) {
+              const CHAT_BRAIN_AGENT_ID = '00000000-0000-0000-0000-000000000001';
+              await supabase.from('agent_documents').insert({
+                project_id: projectMatch.id,
+                agent_id: CHAT_BRAIN_AGENT_ID,
+                title: docTitle,
+                content: content,
+                document_type: 'chat_brain',
+                status: 'generated',
+                metadata: { origin: 'chat_brain', session_id: sessionId, file_type: 'pdf' } as any,
+              });
+            }
+          } catch (persistErr) {
+            console.error('Failed to persist Chat Brain document:', persistErr);
+          }
+        }
       }
     } catch (error: any) {
       console.error('PDF generation error:', error);
