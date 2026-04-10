@@ -4,7 +4,8 @@
  * SEGURANÇA: Migrado para arquitetura Keyless usando entityApi.
  * 
  * Features: text chat, file upload, audio transcription,
- * per-message actions (PDF, copy, TTS), streaming, auto-scroll
+ * per-message actions (PDF, copy, TTS), streaming, auto-scroll,
+ * saved sessions sidebar, history context (max 10 messages)
  */
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
@@ -15,7 +16,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   Send, Loader2, Bot, User, Layers, Users, Target, ListChecks,
   Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
-  Copy, Check, FileDown, Volume2, Square, Save
+  Copy, Check, FileDown, Volume2, Square, Save, Plus,
+  MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen
 } from "lucide-react";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
@@ -32,6 +34,13 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   attachments?: { name: string; type: string }[];
+}
+
+interface ChatSession {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface ProjectChatProps {
@@ -62,7 +71,7 @@ function generateMessagePdf(content: string, projectName: string) {
 
   // Blue branded header bar
   const barHeight = 14;
-  pdf.setFillColor(99, 91, 255); // primary purple-blue
+  pdf.setFillColor(99, 91, 255);
   pdf.rect(0, 0, pageWidth, barHeight, 'F');
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
@@ -190,15 +199,37 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      // Generate a title from the first line of content
       const firstLine = content.split('\n').find(l => l.trim())?.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim() || 'AI Response';
       const docTitle = firstLine.length > 80 ? firstLine.slice(0, 80) + '...' : firstLine;
 
-      const CHAT_BRAIN_AGENT_ID = '00000000-0000-0000-0000-000000000001';
+      // Try to find or use a generic agent for chat_brain docs
+      const { data: existingAgent } = await supabase
+        .from('agents')
+        .select('id')
+        .eq('name', 'Chat Brain')
+        .maybeSingle();
+
+      let agentId = existingAgent?.id;
+
+      if (!agentId) {
+        // Use the first available agent as fallback
+        const { data: anyAgent } = await supabase
+          .from('agents')
+          .select('id')
+          .limit(1)
+          .single();
+        agentId = anyAgent?.id;
+      }
+
+      if (!agentId) {
+        toast.error("No agent available to save document");
+        setIsSaving(false);
+        return;
+      }
 
       const { error } = await supabase.from('agent_documents').insert({
         project_id: projectId,
-        agent_id: CHAT_BRAIN_AGENT_ID,
+        agent_id: agentId,
         title: docTitle,
         content: content,
         document_type: 'chat_brain',
@@ -211,7 +242,7 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       setShowSaveDialog(false);
     } catch (err: any) {
       console.error('Error saving document:', err);
-      toast.error("Failed to save document");
+      toast.error(err?.message || "Failed to save document");
     } finally {
       setIsSaving(false);
     }
@@ -304,6 +335,93 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
 }
 
 // ──────────────────────────────────────
+// Sessions Sidebar Component
+// ──────────────────────────────────────
+function SessionsSidebar({
+  sessions,
+  activeSessionId,
+  onSelectSession,
+  onNewSession,
+  onDeleteSession,
+  isLoading,
+}: {
+  sessions: ChatSession[];
+  activeSessionId: string | null;
+  onSelectSession: (id: string) => void;
+  onNewSession: () => void;
+  onDeleteSession: (id: string) => void;
+  isLoading: boolean;
+}) {
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+
+  return (
+    <>
+      <div className="flex flex-col h-full border-r border-border bg-muted/20">
+        <div className="p-3 border-b border-border">
+          <Button onClick={onNewSession} size="sm" className="w-full gap-2 h-8 text-xs">
+            <Plus className="h-3.5 w-3.5" /> New Chat
+          </Button>
+        </div>
+        <ScrollArea className="flex-1">
+          <div className="p-2 space-y-1">
+            {isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-10 rounded-lg bg-muted animate-pulse" />
+              ))
+            ) : sessions.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-4 px-2">
+                No saved chats yet. Start a conversation!
+              </p>
+            ) : (
+              sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className={`group flex items-center gap-2 px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors ${
+                    activeSessionId === s.id
+                      ? 'bg-primary/10 text-primary font-semibold'
+                      : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => onSelectSession(s.id)}
+                >
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate flex-1">{s.title}</span>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setDeleteTarget(s.id); }}
+                    className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Chat</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this chat and all its messages. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (deleteTarget) { onDeleteSession(deleteTarget); setDeleteTarget(null); } }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+// ──────────────────────────────────────
 // Main Chat Component
 // ──────────────────────────────────────
 export function ProjectChat({ projectData }: ProjectChatProps) {
@@ -314,6 +432,10 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -321,16 +443,137 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const projectId = projectData?.id;
   const projectName = projectData?.nome || 'Project';
 
-  // Auto-scroll to bottom on new messages or streaming content
+  // ── Load sessions ──
+  const loadSessions = useCallback(async () => {
+    if (!projectId) return;
+    setSessionsLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from('project_chat_sessions')
+        .select('*')
+        .eq('project_id', projectId)
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false });
+
+      if (error) throw error;
+      setSessions((data || []) as ChatSession[]);
+    } catch (err) {
+      console.error('Error loading sessions:', err);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => { loadSessions(); }, [loadSessions]);
+
+  // ── Load messages for a session ──
+  const loadSessionMessages = useCallback(async (sessionId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('project_chat_messages')
+        .select('*')
+        .eq('session_id', sessionId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      const msgs: Message[] = (data || []).map((m: any) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+        attachments: m.attachments && Array.isArray(m.attachments) && m.attachments.length > 0 ? m.attachments : undefined,
+      }));
+      setMessages(msgs);
+    } catch (err) {
+      console.error('Error loading messages:', err);
+    }
+  }, []);
+
+  // ── Select session ──
+  const handleSelectSession = useCallback((id: string) => {
+    setActiveSessionId(id);
+    loadSessionMessages(id);
+  }, [loadSessionMessages]);
+
+  // ── Create new session ──
+  const handleNewSession = useCallback(async () => {
+    setActiveSessionId(null);
+    setMessages([]);
+    setInput("");
+    setStreamingContent("");
+  }, []);
+
+  // ── Delete session ──
+  const handleDeleteSession = useCallback(async (id: string) => {
+    try {
+      const { error } = await supabase.from('project_chat_sessions').delete().eq('id', id);
+      if (error) throw error;
+      if (activeSessionId === id) {
+        setActiveSessionId(null);
+        setMessages([]);
+      }
+      setSessions(prev => prev.filter(s => s.id !== id));
+      toast.success("Chat deleted");
+    } catch (err) {
+      console.error('Error deleting session:', err);
+      toast.error("Failed to delete chat");
+    }
+  }, [activeSessionId]);
+
+  // ── Save message to DB ──
+  const persistMessage = useCallback(async (sessionId: string, role: string, content: string, attachments?: any[]) => {
+    try {
+      await supabase.from('project_chat_messages').insert({
+        session_id: sessionId,
+        role,
+        content,
+        attachments: attachments || [],
+      });
+    } catch (err) {
+      console.error('Error persisting message:', err);
+    }
+  }, []);
+
+  // ── Ensure a session exists (create if needed) ──
+  const ensureSession = useCallback(async (firstMessageContent: string): Promise<string | null> => {
+    if (activeSessionId) return activeSessionId;
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || !projectId) return null;
+
+      // Generate title from first message
+      const title = firstMessageContent.length > 50
+        ? firstMessageContent.slice(0, 50) + '...'
+        : firstMessageContent;
+
+      const { data, error } = await supabase
+        .from('project_chat_sessions')
+        .insert({ project_id: projectId, user_id: user.id, title })
+        .select()
+        .single();
+
+      if (error) throw error;
+      const newSession = data as ChatSession;
+      setActiveSessionId(newSession.id);
+      setSessions(prev => [newSession, ...prev]);
+      return newSession.id;
+    } catch (err) {
+      console.error('Error creating session:', err);
+      return null;
+    }
+  }, [activeSessionId, projectId]);
+
+  // Auto-scroll
   const scrollToBottom = useCallback(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, streamingContent, scrollToBottom]);
+  useEffect(() => { scrollToBottom(); }, [messages, streamingContent, scrollToBottom]);
 
   const enrichedProjectData = useMemo(() => {
     if (!projectData) return projectData;
@@ -364,11 +607,20 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     setAttachedFiles(prev => prev.filter((_, i) => i !== idx));
   }, []);
 
-  const readFileAsText = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
+  const readFileContent = (file: File): Promise<string> => {
+    return new Promise((resolve) => {
+      // For binary files like PDF, just include metadata
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+        resolve(`[PDF file: ${file.name}, ${(file.size / 1024).toFixed(1)}KB - content extraction not supported in browser]`);
+        return;
+      }
+      if (file.type.startsWith('application/') && !file.type.includes('json') && !file.type.includes('xml')) {
+        resolve(`[Binary file: ${file.name}, ${(file.size / 1024).toFixed(1)}KB]`);
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
+      reader.onerror = () => resolve(`[Could not read file: ${file.name}]`);
       reader.readAsText(file);
     });
   };
@@ -442,13 +694,9 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     if (attachedFiles.length > 0) {
       for (const file of attachedFiles) {
         attachmentsMeta.push({ name: file.name, type: file.type || 'unknown' });
-        try {
-          const content = await readFileAsText(file);
-          const truncated = content.slice(0, 8000);
-          fileContext += `\n\n--- File: ${file.name} ---\n${truncated}${content.length > 8000 ? '\n[...truncated]' : ''}`;
-        } catch {
-          fileContext += `\n\n--- File: ${file.name} (could not read) ---`;
-        }
+        const content = await readFileContent(file);
+        const truncated = content.slice(0, 8000);
+        fileContext += `\n\n--- File: ${file.name} ---\n${truncated}${content.length > 8000 ? '\n[...truncated]' : ''}`;
       }
     }
 
@@ -468,9 +716,19 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     setIsLoading(true);
     setStreamingContent("");
 
+    // Ensure session exists and persist user message
+    const sessionId = await ensureSession(messageText);
+    if (sessionId) {
+      persistMessage(sessionId, 'user', fullContent, attachmentsMeta);
+    }
+
     try {
+      // Send last 10 messages for context
+      const historyMessages = [...messages, { role: "user" as const, content: fullContent }];
+      const contextMessages = historyMessages.slice(-10);
+
       const response = await entityApi.call('project-chat', 'enviar', {
-        messages: [...messages, { role: "user", content: fullContent }],
+        messages: contextMessages,
         projectData: enrichedProjectData,
       });
 
@@ -490,18 +748,25 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
       const assistantContent = response.data?.content || response.data?.response || 'Unable to get response. Please try again.';
 
-      // Simulate streaming effect for better UX
+      // Simulate streaming
       setStreamingContent("");
       const words = assistantContent.split(' ');
       let accumulated = "";
       for (let i = 0; i < words.length; i++) {
         accumulated += (i > 0 ? ' ' : '') + words[i];
         setStreamingContent(accumulated);
-        await new Promise(r => setTimeout(r, 15)); // Fast streaming simulation
+        await new Promise(r => setTimeout(r, 15));
       }
 
       setStreamingContent("");
       setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
+
+      // Persist assistant message
+      if (sessionId) {
+        persistMessage(sessionId, 'assistant', assistantContent);
+        // Update session timestamp
+        await supabase.from('project_chat_sessions').update({ updated_at: new Date().toISOString() }).eq('id', sessionId);
+      }
     } catch (error) {
       console.error("Chat error:", error);
       toast.error("Failed to send message");
@@ -527,210 +792,245 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={ACCEPTED_FILE_TYPES}
-        multiple
-        className="hidden"
-        onChange={handleFileSelect}
-      />
+    <div className="flex h-full min-h-0">
+      {/* Sessions sidebar */}
+      {sidebarOpen && (
+        <div className="w-[220px] shrink-0 h-full">
+          <SessionsSidebar
+            sessions={sessions}
+            activeSessionId={activeSessionId}
+            onSelectSession={handleSelectSession}
+            onNewSession={handleNewSession}
+            onDeleteSession={handleDeleteSession}
+            isLoading={sessionsLoading}
+          />
+        </div>
+      )}
 
-      <div className="flex-1 overflow-y-auto pr-2 py-3 min-h-0" ref={scrollContainerRef}>
-        <div className="space-y-4">
-          {messages.length === 0 && !streamingContent && (
-            <div className="space-y-4 py-6">
-              <div className="text-center text-muted-foreground">
-                <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                  <Bot className="h-6 w-6 text-primary" />
-                </div>
-                <p className="text-sm font-semibold text-foreground mb-1">Project Assistant</p>
-                <p className="text-xs">Ask questions, upload files, or use voice input</p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 max-w-md mx-auto">
-                {SUGGESTIONS.map((s) => (
-                  <Button
-                    key={s.label}
-                    variant="outline"
-                    size="sm"
-                    className="h-auto py-2.5 px-3 text-xs justify-start gap-2 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
-                    onClick={() => handleSend(s.query)}
-                    disabled={isLoading}
-                  >
-                    <s.icon className="h-3.5 w-3.5 shrink-0 text-primary/70" />
-                    <span className="truncate">{s.label}</span>
-                  </Button>
-                ))}
-              </div>
-            </div>
+      {/* Chat area */}
+      <div className="flex flex-col flex-1 min-w-0 min-h-0">
+        {/* Toggle sidebar button */}
+        <div className="flex items-center px-2 py-1.5 border-b border-border/50">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+              >
+                {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{sidebarOpen ? "Hide chats" : "Show chats"}</TooltipContent>
+          </Tooltip>
+          {activeSessionId && (
+            <span className="text-xs text-muted-foreground ml-2 truncate">
+              {sessions.find(s => s.id === activeSessionId)?.title || 'Chat'}
+            </span>
           )}
+        </div>
 
-          {messages.map((message, index) => (
-            <div
-              key={index}
-              className={`flex gap-3 group ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              {message.role === "assistant" && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPTED_FILE_TYPES}
+          multiple
+          className="hidden"
+          onChange={handleFileSelect}
+        />
+
+        <div className="flex-1 overflow-y-auto pr-2 py-3 min-h-0 px-3" ref={scrollContainerRef}>
+          <div className="space-y-4">
+            {messages.length === 0 && !streamingContent && (
+              <div className="space-y-4 py-6">
+                <div className="text-center text-muted-foreground">
+                  <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
+                    <Bot className="h-6 w-6 text-primary" />
+                  </div>
+                  <p className="text-sm font-semibold text-foreground mb-1">Project Assistant</p>
+                  <p className="text-xs">Ask questions, upload files, or use voice input</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 max-w-md mx-auto">
+                  {SUGGESTIONS.map((s) => (
+                    <Button
+                      key={s.label}
+                      variant="outline"
+                      size="sm"
+                      className="h-auto py-2.5 px-3 text-xs justify-start gap-2 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
+                      onClick={() => handleSend(s.query)}
+                      disabled={isLoading}
+                    >
+                      <s.icon className="h-3.5 w-3.5 shrink-0 text-primary/70" />
+                      <span className="truncate">{s.label}</span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {messages.map((message, index) => (
+              <div
+                key={index}
+                className={`flex gap-3 group ${message.role === "user" ? "justify-end" : "justify-start"}`}
+              >
+                {message.role === "assistant" && (
+                  <div className="flex-shrink-0 mt-1">
+                    <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <Bot className="h-3.5 w-3.5 text-primary" />
+                    </div>
+                  </div>
+                )}
+                <div className="max-w-[85%]">
+                  <div className={`rounded-xl px-4 py-2.5 ${
+                    message.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted/80 border border-border/50"
+                  }`}>
+                    {message.attachments && message.attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mb-1.5">
+                        {message.attachments.map((a, i) => (
+                          <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
+                            <FileText className="h-2.5 w-2.5" />
+                            {a.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {message.role === "user" ? (
+                      <p className="text-sm whitespace-pre-wrap">{displayContent(message)}</p>
+                    ) : (
+                      <FormattedText text={message.content} className="text-sm" />
+                    )}
+                  </div>
+                  {message.role === "assistant" && (
+                    <MessageActions content={message.content} projectName={projectName} projectId={projectId} />
+                  )}
+                </div>
+                {message.role === "user" && (
+                  <div className="flex-shrink-0 mt-1">
+                    <div className="h-7 w-7 rounded-lg bg-muted flex items-center justify-center">
+                      <User className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Streaming content */}
+            {streamingContent && (
+              <div className="flex gap-3 justify-start">
                 <div className="flex-shrink-0 mt-1">
                   <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
                     <Bot className="h-3.5 w-3.5 text-primary" />
                   </div>
                 </div>
-              )}
-              <div className="max-w-[85%]">
-                <div className={`rounded-xl px-4 py-2.5 ${
-                  message.role === "user"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/80 border border-border/50"
-                }`}>
-                  {message.attachments && message.attachments.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-1.5">
-                      {message.attachments.map((a, i) => (
-                        <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
-                          <FileText className="h-2.5 w-2.5" />
-                          {a.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {message.role === "user" ? (
-                    <p className="text-sm whitespace-pre-wrap">{displayContent(message)}</p>
-                  ) : (
-                    <FormattedText text={message.content} className="text-sm" />
-                  )}
+                <div className="rounded-xl px-4 py-2.5 bg-muted/80 border border-border/50 max-w-[85%]">
+                  <FormattedText text={streamingContent} className="text-sm" />
+                  <span className="inline-block w-1.5 h-4 bg-primary/60 animate-pulse ml-0.5 rounded-sm" />
                 </div>
-                {/* Actions for assistant messages */}
-                {message.role === "assistant" && (
-                  <MessageActions content={message.content} projectName={projectName} projectId={projectData?.id} />
-                )}
               </div>
-              {message.role === "user" && (
+            )}
+
+            {/* Loading dots */}
+            {isLoading && !streamingContent && messages[messages.length - 1]?.role === "user" && (
+              <div className="flex gap-3 justify-start">
                 <div className="flex-shrink-0 mt-1">
-                  <div className="h-7 w-7 rounded-lg bg-muted flex items-center justify-center">
-                    <User className="h-3.5 w-3.5" />
+                  <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Bot className="h-3.5 w-3.5 text-primary" />
                   </div>
                 </div>
-              )}
-            </div>
-          ))}
-
-          {/* Streaming content */}
-          {streamingContent && (
-            <div className="flex gap-3 justify-start">
-              <div className="flex-shrink-0 mt-1">
-                <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Bot className="h-3.5 w-3.5 text-primary" />
+                <div className="rounded-xl px-4 py-3 bg-muted/80 border border-border/50">
+                  <div className="flex gap-1.5">
+                    <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                    <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                    <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce" />
+                  </div>
                 </div>
               </div>
-              <div className="rounded-xl px-4 py-2.5 bg-muted/80 border border-border/50 max-w-[85%]">
-                <FormattedText text={streamingContent} className="text-sm" />
-                <span className="inline-block w-1.5 h-4 bg-primary/60 animate-pulse ml-0.5 rounded-sm" />
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Loading dots (before streaming starts) */}
-          {isLoading && !streamingContent && messages[messages.length - 1]?.role === "user" && (
-            <div className="flex gap-3 justify-start">
-              <div className="flex-shrink-0 mt-1">
-                <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Bot className="h-3.5 w-3.5 text-primary" />
-                </div>
-              </div>
-              <div className="rounded-xl px-4 py-3 bg-muted/80 border border-border/50">
-                <div className="flex gap-1.5">
-                  <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                  <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                  <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce" />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Scroll anchor */}
-          <div ref={bottomRef} />
-        </div>
-      </div>
-
-      {/* Attached files preview */}
-      {attachedFiles.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 px-1 py-2 border-t border-border/50">
-          {attachedFiles.map((file, idx) => (
-            <div key={idx} className="flex items-center gap-1.5 bg-muted rounded-lg px-2.5 py-1.5 text-xs group">
-              <FileIcon className="h-3 w-3 text-primary shrink-0" />
-              <span className="truncate max-w-[120px]">{file.name}</span>
-              <button onClick={() => removeFile(idx)} className="text-muted-foreground hover:text-destructive transition-colors">
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Input area */}
-      <div className="flex items-end gap-2 pt-3 border-t border-border flex-shrink-0">
-        <div className="flex gap-1 shrink-0">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 w-9 p-0"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isLoading}
-              >
-                <Paperclip className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Attach file (PDF, TXT, DOCX...)</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={isRecording ? "destructive" : "ghost"}
-                size="sm"
-                className={`h-9 w-9 p-0 ${isRecording ? "animate-pulse" : ""}`}
-                onClick={isRecording ? stopRecording : startRecording}
-                disabled={isTranscribing || isLoading}
-              >
-                {isTranscribing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : isRecording ? (
-                  <MicOff className="h-4 w-4" />
-                ) : (
-                  <Mic className="h-4 w-4" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{isRecording ? "Stop recording" : isTranscribing ? "Transcribing..." : "Voice input"}</TooltipContent>
-          </Tooltip>
+            <div ref={bottomRef} />
+          </div>
         </div>
 
-        <Textarea
-          ref={textareaRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={isRecording ? "🎙 Recording... click stop when done" : "Ask about the project, attach files..."}
-          disabled={isLoading || isRecording}
-          className="min-h-[40px] max-h-[100px] resize-none text-sm py-2.5 flex-1"
-          rows={1}
-        />
+        {/* Attached files preview */}
+        {attachedFiles.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-3 py-2 border-t border-border/50">
+            {attachedFiles.map((file, idx) => (
+              <div key={idx} className="flex items-center gap-1.5 bg-muted rounded-lg px-2.5 py-1.5 text-xs group">
+                <FileIcon className="h-3 w-3 text-primary shrink-0" />
+                <span className="truncate max-w-[120px]">{file.name}</span>
+                <button onClick={() => removeFile(idx)} className="text-muted-foreground hover:text-destructive transition-colors">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
-        <Button
-          onClick={() => handleSend()}
-          disabled={isLoading || (!input.trim() && attachedFiles.length === 0)}
-          size="sm"
-          className="h-9 w-9 p-0 shrink-0"
-        >
-          {isLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Send className="h-4 w-4" />
-          )}
-        </Button>
+        {/* Input area */}
+        <div className="flex items-end gap-2 px-3 pt-3 pb-2 border-t border-border flex-shrink-0">
+          <div className="flex gap-1 shrink-0">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 w-9 p-0"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isLoading}
+                >
+                  <Paperclip className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Attach file (PDF, TXT, DOCX...)</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={isRecording ? "destructive" : "ghost"}
+                  size="sm"
+                  className={`h-9 w-9 p-0 ${isRecording ? "animate-pulse" : ""}`}
+                  onClick={isRecording ? stopRecording : startRecording}
+                  disabled={isTranscribing || isLoading}
+                >
+                  {isTranscribing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isRecording ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{isRecording ? "Stop recording" : isTranscribing ? "Transcribing..." : "Voice input"}</TooltipContent>
+            </Tooltip>
+          </div>
+
+          <Textarea
+            ref={textareaRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={isRecording ? "🎙 Recording... click stop when done" : "Ask about the project, attach files..."}
+            disabled={isLoading || isRecording}
+            className="min-h-[40px] max-h-[100px] resize-none text-sm py-2.5 flex-1"
+            rows={1}
+          />
+
+          <Button
+            onClick={() => handleSend()}
+            disabled={isLoading || (!input.trim() && attachedFiles.length === 0)}
+            size="sm"
+            className="h-9 w-9 p-0 shrink-0"
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );
