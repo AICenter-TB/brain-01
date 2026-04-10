@@ -852,7 +852,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
-                    onClick={() => handleDeleteSession(activeSessionId)}
+                    onClick={() => setDeleteConfirmId(activeSessionId)}
                     className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors text-muted-foreground ml-1 shrink-0"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -1067,6 +1067,27 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
           </Button>
         </div>
       </div>
+
+      {/* Delete confirmation dialog for top bar */}
+      <AlertDialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Chat</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this chat and all its messages. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (deleteConfirmId) { handleDeleteSession(deleteConfirmId); setDeleteConfirmId(null); } }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
