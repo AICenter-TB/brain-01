@@ -9,6 +9,7 @@
  */
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -176,6 +177,7 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const queryClient = useQueryClient();
 
   const handleCopy = useCallback(() => {
     navigator.clipboard.writeText(content);
@@ -238,6 +240,8 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       });
 
       if (error) throw error;
+      // Invalidate the documents cache so the list updates immediately
+      queryClient.invalidateQueries({ queryKey: ['chat-brain-documents', projectId] });
       toast.success("Document saved successfully!");
       setShowSaveDialog(false);
     } catch (err: any) {
