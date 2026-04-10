@@ -13,10 +13,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Eye, Play, Plus, Layers, Calendar, Pencil, Check, X,
-  KanbanSquare, Presentation, Brain, Loader2, ChevronDown, ChevronUp, FileDown
+  KanbanSquare, Presentation, Brain, Loader2, ChevronDown, ChevronUp, FileDown, MessageCircle
 } from "lucide-react";
+import { FormattedText } from "@/components/FormattedText";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { ProjectDetails, ProjectMethodology } from "@/hooks/useProjectDetails";
 import { generateProjectReport } from "@/lib/utils/projectReportGenerator";
+import { ProjectChat } from "@/components/pm-dashboard/ProjectChat";
 
 interface ProjectHeaderProps {
   project: ProjectDetails;
@@ -126,12 +129,12 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
             {/* Description */}
             {project.descricao && (
               <div>
-                <p className={cn(
-                  "text-sm text-muted-foreground leading-relaxed max-w-2xl",
-                  !isDescExpanded && "line-clamp-2"
+                <div className={cn(
+                  "max-w-2xl",
+                  !isDescExpanded && "line-clamp-2 overflow-hidden"
                 )}>
-                  {project.descricao}
-                </p>
+                  <FormattedText text={project.descricao} className="text-sm text-muted-foreground leading-relaxed [&_p]:mb-0.5 [&_strong]:text-foreground" />
+                </div>
                 <button
                   onClick={() => setIsDescExpanded(!isDescExpanded)}
                   className="text-xs text-primary hover:text-primary/80 font-medium mt-1 flex items-center gap-0.5 transition-colors"
@@ -152,6 +155,29 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
               variant="outline" size="sm" className="gap-2 h-9">
               <FileDown className="h-4 w-4" /> Report
             </Button>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-2 h-9">
+                  <MessageCircle className="h-4 w-4" /> Chat Brain
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-full sm:w-[480px] md:w-[540px] p-0 flex flex-col">
+                <SheetHeader className="px-5 py-4 border-b border-border bg-muted/30">
+                  <SheetTitle className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <Brain className="h-4 w-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">Chat Brain</p>
+                      <p className="text-[10px] text-muted-foreground font-normal">AI assistant for this project</p>
+                    </div>
+                  </SheetTitle>
+                </SheetHeader>
+                <div className="flex-1 min-h-0 p-4">
+                  <ProjectChat projectData={project} />
+                </div>
+              </SheetContent>
+            </Sheet>
             <Button onClick={() => window.open(`/projects/${project.id}/preview`, "_blank")}
               variant="outline" size="sm" className="gap-2 h-9">
               <Eye className="h-4 w-4" /> Preview Project

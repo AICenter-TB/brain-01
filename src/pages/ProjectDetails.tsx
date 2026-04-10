@@ -12,7 +12,7 @@ import { DocumentUpload } from "@/components/DocumentUpload";
 import { ProjectFilesManager } from "@/components/project-details/ProjectFilesManager";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
-import { ProjectChat } from "@/components/pm-dashboard/ProjectChat";
+
 import { AgentProjectChat } from "@/components/AgentProjectChat";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -537,22 +537,6 @@ export default function ProjectDetails() {
 
           {/* ─── RIGHT SIDEBAR (1/3) ─── */}
           <div className="lg:col-span-1 space-y-5">
-
-            {/* Project Assistant Chat */}
-            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden flex flex-col" style={{ height: '520px' }}>
-              <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Brain className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-sm">Project Assistant</h4>
-                  <p className="text-[10px] text-muted-foreground">Ask questions about this project</p>
-                </div>
-              </div>
-              <div className="flex-1 min-h-0 p-3">
-                <ProjectChat projectData={project} />
-              </div>
-            </div>
 
             {/* Generated Documents */}
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
