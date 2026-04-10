@@ -166,7 +166,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
                   <MessageCircle className="h-4 w-4" /> Chat Brain
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-full sm:w-[640px] md:w-[50vw] lg:w-[50vw] xl:w-[45vw] !max-w-none p-0 flex flex-col">
+              <SheetContent side="right" className="w-full sm:w-[700px] md:w-[55vw] lg:w-[55vw] xl:w-[50vw] !max-w-none p-0 flex flex-col">
                 <SheetHeader className="px-5 py-3 border-b border-border bg-muted/30">
                   <SheetTitle className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
