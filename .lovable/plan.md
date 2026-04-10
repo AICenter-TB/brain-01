@@ -1,101 +1,76 @@
 
 
-## Plan: BackOffice Page Facelift
+## Plano: Bloco "Generated Documents" para documentos do Chat Brain
 
-### Current State
-The existing `DashboardBackOffice.tsx` has a centered layout with "Welcome to Backoffice" title, 3 large cards (Projects Status, Deadlines, Agent Activity), Quick Info stats, and Quick Access shortcuts. It already has tabs (Overview, Knowledge, Predictive) and uses recharts.
+### Contexto
 
-### Target State (from screenshot)
-A professional dashboard with left-aligned header, 4 metric cards in a row, "Projects Requiring Attention" alert section, side-by-side charts (line chart + donut), and bottom row with Shortcuts + AI Agent Activity.
+O Chat Brain (Knowledge Chat no Backoffice) gera PDFs sob demanda via `generate-knowledge-pdf`, mas atualmente esses documentos sao baixados diretamente sem persistencia. Para implementar o card solicitado, precisamos de duas partes: (1) persistir os documentos gerados pelo Chat Brain vinculados ao projeto, e (2) criar o componente de listagem.
 
----
+### Diagnostico
 
-### Implementation Steps
-
-#### 1. Restructure Header (BCKFCE02-04)
-- Move breadcrumb to top-left: `Home > BackOffice`
-- Left-align title "BackOffice" with subtitle "Monitor your AI projects, track progress, and manage risks"
-- Add `+ Create Project` button on the right, navigating to `/projects/new`
-- Responsive: stack on mobile
-
-#### 2. Tabs Refinement (BCKFCE05-06)
-- Keep existing 3 tabs (Overview, Knowledge, Predictive)
-- Left-align tabs instead of centered
-- Add `BarChart3` icon to Overview tab, `TrendingUp` icon to Predictive tab
-- Remove max-width constraint on TabsList
-
-#### 3. Metric Cards Row (BCKFCE07-11)
-Replace "Quick Info" section with 4 top-level metric cards in a single row:
-
-| Card | Data Source | Display |
-|------|------------|---------|
-| Total Projects | `projects.length` | Count + "All time" |
-| Active Projects | `filter(status=active)` | Count + "+N vs last month" (compare `created_at` this month vs last) |
-| Avg Progress | Compute from `project_stages` completed ratio | Percentage |
-| At Risk | Projects past due or 0% progress near deadline | Count + red styling |
-
-Each card: icon top-right, large number, subtitle, optional badge. Loading skeleton support.
-
-#### 4. Projects Requiring Attention (BCKFCE12-17)
-New section below metric cards:
-- Header with `AlertTriangle` icon + title + red badge showing count
-- List of at-risk projects (overdue or 0% progress with upcoming deadline)
-- Each item: project name, thin progress bar, "Due DD/MM/YYYY", risk badge (High/Medium/Low)
-- Empty state: "No projects at risk"
-- Initially show up to 4-5 items
-
-Risk criteria:
-- **High**: past due date OR < 10% progress with < 30 days remaining
-- **Medium**: < 30% progress with < 60 days remaining
-- **Low**: otherwise flagged
-
-#### 5. Charts Section (BCKFCE18-24)
-Two cards side-by-side (2/3 + 1/3 ratio):
-
-**Left - Project Trends & Predictions (Line Chart)**
-- Replace existing bar chart with dual-line chart
-- Line 1: "Started" projects per month (blue)
-- Line 2: "Completed" projects per month (green)
-- Data: group projects by `created_at` month for started; by status=completed + `updated_at` for completed
-- Add dashed forecast line using simple linear projection for next 1-2 months
-- X-axis: Oct-Mar (last 6 months), Y-axis: count
-
-**Right - Status Distribution (Donut Chart)**
-- Replace existing project status list with a donut/pie chart
-- Colors: Active=green, Draft=gray, Completed=blue/purple
-- Legend below chart
-
-#### 6. Bottom Section (BCKFCE25-33)
-Two cards side-by-side:
-
-**Left - Shortcuts**
-- Keep existing shortcuts (Marketing Agent, Knowledge Management, Admin Panel)
-- Restyle as list items with icon + title + description (not centered cards)
-- Admin Panel: conditionally shown based on `canAccessAdminPanel`
-
-**Right - AI Agent Activity**
-- Title: "AI Agent Activity" with subtitle "Recent actions by AI agents across projects"
-- Query `agent_documents` table for recent activity (agent name, action, project, timestamp)
-- Empty state with icon: "No recent agent activity - Activity will appear here as agents perform tasks"
-- Limit: 10 most recent
-
-#### 7. Loading & Error States (BCKFCE34-35)
-- Skeleton placeholders for each section (metric cards, chart areas, lists)
-- Error boundary with fallback UI
-- Already using react-query for caching (staleTime can be set to 5min)
-
-#### 8. Responsiveness (BCKFCE36)
-- Metric cards: 4 cols desktop -> 2 cols tablet -> 1 col mobile
-- Charts: side-by-side desktop -> stacked mobile
-- Bottom section: side-by-side desktop -> stacked mobile
+- A tabela `agent_documents` ja existe e tem campos adequados (`project_id`, `title`, `content`, `document_type`, `status`, `metadata`).
+- O Chat Brain nao salva documentos gerados na base de dados atualmente.
+- O componente `GeneratedDocuments.tsx` ja existe mas lista documentos de agentes IA, nao do Chat Brain especificamente.
 
 ---
 
-### Files to Modify
-| File | Change |
-|------|--------|
-| `src/pages/DashboardBackOffice.tsx` | Complete rewrite of the Overview tab content with new layout |
+### Etapas de implementacao
 
-### No Backend Changes Required
-All data (projects, stages, status counts) is already available from `entityApi.projects.list()`. Risk calculation and trend grouping will be computed client-side from existing project data.
+#### 1. Persistir documentos do Chat Brain na tabela `agent_documents`
+
+**Arquivo**: `src/components/backoffice/KnowledgeChat.tsx`
+
+Na funcao `handleGeneratePdf` (linha ~327), apos gerar o PDF com sucesso, salvar o registro na tabela `agent_documents` com:
+- `project_id`: obtido do contexto do projeto selecionado no sidebar (precisa receber essa info)
+- `document_type`: `'chat_brain'`
+- `title`: titulo do documento gerado
+- `content`: conteudo original da mensagem
+- `metadata`: `{ origin: 'chat_brain', session_id: sessionId }`
+- `status`: `'generated'`
+- `agent_id`: usar um ID fixo/placeholder para "Chat Brain" ou criar um agente virtual
+
+**Desafio**: O KnowledgeChat atualmente nao tem contexto de `project_id`. Sera necessario verificar se o chat esta vinculado a um projeto (via `KnowledgeChatProjectList` ou sidebar) e propagar esse ID.
+
+#### 2. Criar componente `ChatBrainDocuments`
+
+**Novo arquivo**: `src/components/project-details/ChatBrainDocuments.tsx`
+
+Estrutura:
+- Card com titulo "Generated Documents" e subtitulo "Documents generated in Chat Brain"
+- Query na tabela `agent_documents` filtrada por `project_id` e `document_type = 'chat_brain'` (ou `metadata->origin = 'chat_brain'`)
+- Lista de items com:
+  - Icone de documento (FileText)
+  - Nome do arquivo
+  - Badge de tipo (pdf, docx, txt)
+  - Data de criacao formatada
+  - Botao de visualizar (abre PDF em nova aba)
+  - Botao de download
+- Estados: loading (skeleton), vazio ("No generated documents yet"), erro, e lista
+
+#### 3. Integrar na pagina ProjectDetails
+
+**Arquivo**: `src/pages/ProjectDetails.tsx`
+
+Adicionar o novo componente `ChatBrainDocuments` como um card separado, posicionado proximo ao bloco "Generated Documents" existente (apos linha ~571), com o mesmo padrao visual de card com header.
+
+#### 4. Alternativa simplificada (recomendada)
+
+Em vez de criar um componente separado, **filtrar e adicionar uma secao dentro do `GeneratedDocuments` existente** que agrupe documentos por origem (`chat_brain` vs `agent`). Isso evita duplicacao e mantem consistencia visual.
+
+---
+
+### Detalhes tecnicos
+
+- **Busca de dados**: Via `secureClient.from('agent_documents')` com filtro `document_type = 'chat_brain'` ou `metadata->>origin = chat_brain`
+- **Download**: Usar o `file_url` armazenado ou regenerar PDF via `PDFGenerator`
+- **Ordenacao**: `created_at DESC`
+- **Badge de tipo**: Extrair extensao do `document_type` ou `metadata.file_type`
+- **Skeleton**: 3-4 linhas de skeleton com altura fixa durante loading
+
+### Dependencia critica
+
+O Chat Brain precisa receber e usar o `project_id` ao gerar documentos. Atualmente o `KnowledgeChat` nao tem essa associacao clara. Precisamos:
+1. Verificar como o projeto e selecionado no contexto do backoffice
+2. Propagar `project_id` para a funcao de geracao de PDF
+3. Salvar o registro com `project_id` correto
 
