@@ -129,17 +129,17 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
             {/* Description */}
             {project.descricao && (
               <div>
-                <div className={cn(
-                  "max-w-2xl relative",
-                  !isDescExpanded && "max-h-[3.6em] overflow-hidden"
-                )}>
-                  <p className={cn(
-                    "text-sm text-muted-foreground leading-[1.2em]",
-                    !isDescExpanded && "line-clamp-3"
-                  )}>
-                    {project.descricao.replace(/[*#_`~>\-\[\]()]/g, '').replace(/\n+/g, ' ').trim()}
-                  </p>
-                </div>
+                {isDescExpanded ? (
+                  <div className="max-w-2xl">
+                    <FormattedText text={project.descricao} className="text-sm text-muted-foreground leading-relaxed [&_p]:mb-0.5 [&_strong]:text-foreground" />
+                  </div>
+                ) : (
+                  <div className="max-w-2xl max-h-[3.6em] overflow-hidden">
+                    <p className="text-sm text-muted-foreground leading-[1.2em] line-clamp-3">
+                      {project.descricao.replace(/[*#_`~>\-\[\]()]/g, '').replace(/\n+/g, ' ').trim()}
+                    </p>
+                  </div>
+                )}
                 <button
                   onClick={() => setIsDescExpanded(!isDescExpanded)}
                   className="text-xs text-primary hover:text-primary/80 font-medium mt-1 flex items-center gap-0.5 transition-colors"
