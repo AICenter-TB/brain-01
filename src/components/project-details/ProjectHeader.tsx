@@ -167,14 +167,14 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-full sm:w-[640px] md:w-[50vw] lg:w-[50vw] xl:w-[45vw] !max-w-none p-0 flex flex-col">
-                <SheetHeader className="px-5 py-4 border-b border-border bg-muted/30">
+                <SheetHeader className="px-5 py-3 border-b border-border bg-muted/30">
                   <SheetTitle className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Brain className="h-4 w-4 text-primary" />
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Brain className="h-5 w-5 text-primary" />
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold">Chat Brain</p>
-                      <p className="text-[10px] text-muted-foreground font-normal">AI assistant for this project</p>
+                    <div className="space-y-0">
+                      <p className="text-base font-bold leading-tight">Chat Brain</p>
+                      <p className="text-[11px] text-muted-foreground font-normal leading-tight">AI Assistant for this project</p>
                     </div>
                   </SheetTitle>
                 </SheetHeader>

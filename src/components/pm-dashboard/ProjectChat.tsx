@@ -2,9 +2,9 @@
  * ProjectChat - Chat com assistente IA sobre o projeto
  * 
  * SEGURANÇA: Migrado para arquitetura Keyless usando entityApi.
- * Não expõe VITE_SUPABASE_ANON_KEY no frontend.
  * 
- * Features: text chat, file upload (PDF/TXT/DOCX), audio transcription
+ * Features: text chat, file upload, audio transcription,
+ * per-message actions (PDF, copy, TTS), streaming, auto-scroll
  */
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
@@ -14,12 +14,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Send, Loader2, Bot, User, Layers, Users, Target, ListChecks,
-  Paperclip, Mic, MicOff, X, FileText, File as FileIcon
+  Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
+  Copy, Check, FileDown, Volume2, Square
 } from "lucide-react";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
 import { entityApi } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
+import jsPDF from "jspdf";
 
 interface Message {
   role: "user" | "assistant";
@@ -40,24 +42,221 @@ const SUGGESTIONS = [
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
 
+// ──────────────────────────────────────
+// PDF Generation utility
+// ──────────────────────────────────────
+function generateMessagePdf(content: string, projectName: string) {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 20;
+  const maxWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const dateStr = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  // Header
+  pdf.setFontSize(18);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(30, 30, 80);
+  pdf.text('Brain', margin, y);
+  const brandWidth = pdf.getTextWidth('Brain');
+  pdf.setFontSize(8);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setTextColor(120);
+  pdf.text('AI Assistant', margin + brandWidth + 2, y);
+  y += 8;
+
+  // Project name
+  pdf.setFontSize(11);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(60);
+  const projLines = pdf.splitTextToSize(projectName || 'Project', maxWidth);
+  projLines.forEach((line: string) => {
+    pdf.text(line, margin, y);
+    y += 5;
+  });
+  y += 2;
+
+  // Date
+  pdf.setFontSize(9);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setTextColor(130);
+  pdf.text(dateStr, margin, y);
+  y += 6;
+
+  // Separator
+  pdf.setDrawColor(200);
+  pdf.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // Watermark function
+  const addWatermark = (pageNum: number) => {
+    pdf.setPage(pageNum);
+    pdf.setFontSize(40);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(230, 230, 240);
+    pdf.text('Brain', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 45 });
+  };
+
+  // Content rendering
+  const lines = content.split('\n');
+  pdf.setTextColor(30, 30, 30);
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) { y += 3; continue; }
+
+    let fontSize = 11;
+    let fontStyle: 'normal' | 'bold' = 'normal';
+    let text = trimmed;
+
+    if (trimmed.startsWith('# ')) { fontSize = 16; fontStyle = 'bold'; text = trimmed.slice(2); y += 4; }
+    else if (trimmed.startsWith('## ')) { fontSize = 14; fontStyle = 'bold'; text = trimmed.slice(3); y += 3; }
+    else if (trimmed.startsWith('### ')) { fontSize = 12; fontStyle = 'bold'; text = trimmed.slice(4); y += 2; }
+    else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) { text = '•  ' + trimmed.slice(2); }
+
+    // Clean markdown markers
+    text = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1').replace(/`(.*?)`/g, '$1');
+
+    pdf.setFontSize(fontSize);
+    pdf.setFont('helvetica', fontStyle);
+    const wrapped = pdf.splitTextToSize(text, maxWidth);
+
+    for (const wl of wrapped) {
+      if (y > pageHeight - margin - 10) {
+        addWatermark(pdf.getNumberOfPages());
+        pdf.addPage();
+        y = margin;
+      }
+      pdf.setTextColor(30, 30, 30);
+      pdf.text(wl, margin, y);
+      y += fontSize * 0.45 + 2;
+    }
+  }
+
+  // Add watermark to all pages
+  const pageCount = pdf.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    addWatermark(i);
+    // Footer
+    pdf.setPage(i);
+    pdf.setFontSize(8);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setTextColor(150);
+    pdf.text(`Page ${i} of ${pageCount}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+  }
+
+  pdf.save(`brain-response-${Date.now()}.pdf`);
+}
+
+// ──────────────────────────────────────
+// Message Actions Component
+// ──────────────────────────────────────
+function MessageActions({ content, projectName }: { content: string; projectName: string }) {
+  const [copied, setCopied] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  const handleCopy = useCallback(() => {
+    navigator.clipboard.writeText(content);
+    setCopied(true);
+    toast.success("Copied to clipboard");
+    setTimeout(() => setCopied(false), 2000);
+  }, [content]);
+
+  const handlePdf = useCallback(() => {
+    generateMessagePdf(content, projectName);
+    toast.success("PDF downloaded");
+  }, [content, projectName]);
+
+  const handleTts = useCallback(() => {
+    if (isPlaying) {
+      speechSynthesis.cancel();
+      setIsPlaying(false);
+      return;
+    }
+    // Clean markdown for speech
+    const cleanText = content
+      .replace(/#{1,6}\s?/g, '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/\*(.*?)\*/g, '$1')
+      .replace(/`(.*?)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[-*]\s/g, '');
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.rate = 1.4; // Faster speech
+    utterance.lang = 'pt-BR';
+    utterance.onend = () => setIsPlaying(false);
+    utterance.onerror = () => setIsPlaying(false);
+    utteranceRef.current = utterance;
+    setIsPlaying(true);
+    speechSynthesis.speak(utterance);
+  }, [content, isPlaying]);
+
+  useEffect(() => {
+    return () => { speechSynthesis.cancel(); };
+  }, []);
+
+  return (
+    <div className="flex items-center gap-0.5 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button onClick={handleCopy} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+            {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Copy</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button onClick={handlePdf} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+            <FileDown className="h-3.5 w-3.5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Download PDF</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button onClick={handleTts} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+            {isPlaying ? <Square className="h-3.5 w-3.5 text-destructive" /> : <Volume2 className="h-3.5 w-3.5" />}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{isPlaying ? "Stop audio" : "Listen (1.4x)"}</TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
+// ──────────────────────────────────────
+// Main Chat Component
+// ──────────────────────────────────────
 export function ProjectChat({ projectData }: ProjectChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [streamingContent, setStreamingContent] = useState("");
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const projectName = projectData?.nome || 'Project';
+
+  // Auto-scroll to bottom on new messages or streaming content
+  const scrollToBottom = useCallback(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
+    scrollToBottom();
+  }, [messages, streamingContent, scrollToBottom]);
 
   const enrichedProjectData = useMemo(() => {
     if (!projectData) return projectData;
@@ -79,7 +278,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   // --- File handling ---
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    const validFiles = files.filter(f => f.size <= 10 * 1024 * 1024); // 10MB max
+    const validFiles = files.filter(f => f.size <= 10 * 1024 * 1024);
     if (validFiles.length < files.length) {
       toast.warning("Some files exceeded 10MB and were excluded.");
     }
@@ -164,7 +363,6 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     const messageText = text || input.trim();
     if ((!messageText && attachedFiles.length === 0) || isLoading) return;
 
-    // Build file context
     let fileContext = "";
     const attachmentsMeta: { name: string; type: string }[] = [];
     if (attachedFiles.length > 0) {
@@ -194,6 +392,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     setInput("");
     setAttachedFiles([]);
     setIsLoading(true);
+    setStreamingContent("");
 
     try {
       const response = await entityApi.call('project-chat', 'enviar', {
@@ -216,6 +415,18 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       }
 
       const assistantContent = response.data?.content || response.data?.response || 'Unable to get response. Please try again.';
+
+      // Simulate streaming effect for better UX
+      setStreamingContent("");
+      const words = assistantContent.split(' ');
+      let accumulated = "";
+      for (let i = 0; i < words.length; i++) {
+        accumulated += (i > 0 ? ' ' : '') + words[i];
+        setStreamingContent(accumulated);
+        await new Promise(r => setTimeout(r, 15)); // Fast streaming simulation
+      }
+
+      setStreamingContent("");
       setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
     } catch (error) {
       console.error("Chat error:", error);
@@ -223,6 +434,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setIsLoading(false);
+      setStreamingContent("");
     }
   };
 
@@ -233,7 +445,6 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     }
   };
 
-  // Display-friendly content (strip file context from display)
   const displayContent = (msg: Message) => {
     if (msg.role === "user" && msg.content.includes("[Attached files context]:")) {
       return msg.content.split("[Attached files context]:")[0].trim();
@@ -252,9 +463,9 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         onChange={handleFileSelect}
       />
 
-      <ScrollArea className="flex-1 pr-2 py-3 min-h-0" ref={scrollRef}>
+      <div className="flex-1 overflow-y-auto pr-2 py-3 min-h-0" ref={scrollContainerRef}>
         <div className="space-y-4">
-          {messages.length === 0 && (
+          {messages.length === 0 && !streamingContent && (
             <div className="space-y-4 py-6">
               <div className="text-center text-muted-foreground">
                 <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
@@ -284,7 +495,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
           {messages.map((message, index) => (
             <div
               key={index}
-              className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`flex gap-3 group ${message.role === "user" ? "justify-end" : "justify-start"}`}
             >
               {message.role === "assistant" && (
                 <div className="flex-shrink-0 mt-1">
@@ -293,26 +504,31 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   </div>
                 </div>
               )}
-              <div className={`rounded-xl px-4 py-2.5 max-w-[85%] ${
-                message.role === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted/80 border border-border/50"
-              }`}>
-                {/* File attachments badges */}
-                {message.attachments && message.attachments.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-1.5">
-                    {message.attachments.map((a, i) => (
-                      <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
-                        <FileText className="h-2.5 w-2.5" />
-                        {a.name}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {message.role === "user" ? (
-                  <p className="text-sm whitespace-pre-wrap">{displayContent(message)}</p>
-                ) : (
-                  <FormattedText text={message.content} className="text-sm" />
+              <div className="max-w-[85%]">
+                <div className={`rounded-xl px-4 py-2.5 ${
+                  message.role === "user"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted/80 border border-border/50"
+                }`}>
+                  {message.attachments && message.attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {message.attachments.map((a, i) => (
+                        <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
+                          <FileText className="h-2.5 w-2.5" />
+                          {a.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {message.role === "user" ? (
+                    <p className="text-sm whitespace-pre-wrap">{displayContent(message)}</p>
+                  ) : (
+                    <FormattedText text={message.content} className="text-sm" />
+                  )}
+                </div>
+                {/* Actions for assistant messages */}
+                {message.role === "assistant" && (
+                  <MessageActions content={message.content} projectName={projectName} />
                 )}
               </div>
               {message.role === "user" && (
@@ -325,7 +541,23 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             </div>
           ))}
 
-          {isLoading && messages[messages.length - 1]?.role === "user" && (
+          {/* Streaming content */}
+          {streamingContent && (
+            <div className="flex gap-3 justify-start">
+              <div className="flex-shrink-0 mt-1">
+                <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Bot className="h-3.5 w-3.5 text-primary" />
+                </div>
+              </div>
+              <div className="rounded-xl px-4 py-2.5 bg-muted/80 border border-border/50 max-w-[85%]">
+                <FormattedText text={streamingContent} className="text-sm" />
+                <span className="inline-block w-1.5 h-4 bg-primary/60 animate-pulse ml-0.5 rounded-sm" />
+              </div>
+            </div>
+          )}
+
+          {/* Loading dots (before streaming starts) */}
+          {isLoading && !streamingContent && messages[messages.length - 1]?.role === "user" && (
             <div className="flex gap-3 justify-start">
               <div className="flex-shrink-0 mt-1">
                 <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -341,8 +573,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
               </div>
             </div>
           )}
+
+          {/* Scroll anchor */}
+          <div ref={bottomRef} />
         </div>
-      </ScrollArea>
+      </div>
 
       {/* Attached files preview */}
       {attachedFiles.length > 0 && (
