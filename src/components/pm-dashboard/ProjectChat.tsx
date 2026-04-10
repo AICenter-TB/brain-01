@@ -376,7 +376,7 @@ function SessionsSidebar({
               sessions.map((s) => (
                 <div
                   key={s.id}
-                  className={`group flex items-center gap-2 px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors ${
+                  className={`group flex items-center gap-2 px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors min-w-0 overflow-hidden ${
                     activeSessionId === s.id
                       ? 'bg-primary/10 text-primary font-semibold'
                       : 'hover:bg-muted text-muted-foreground hover:text-foreground'
@@ -384,7 +384,7 @@ function SessionsSidebar({
                   onClick={() => onSelectSession(s.id)}
                 >
                   <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate flex-1">{s.title}</span>
+                  <span className="truncate flex-1 min-w-0">{s.title}</span>
                   <button
                     onClick={(e) => { e.stopPropagation(); setDeleteTarget(s.id); }}
                     className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all"
