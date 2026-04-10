@@ -550,10 +550,25 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || !projectId) return null;
 
-      // Generate title from first message
-      const title = firstMessageContent.length > 50
-        ? firstMessageContent.slice(0, 50) + '...'
+      // Generate a short title from the message
+      let title = firstMessageContent.length > 30
+        ? firstMessageContent.slice(0, 30) + '...'
         : firstMessageContent;
+
+      // Try to generate a smarter title via AI (fire-and-forget update)
+      const generateSmartTitle = async (sessionId: string, content: string) => {
+        try {
+          const res = await entityApi.call('project-chat', 'enviar', {
+            messages: [{ role: 'user', content: `Generate a very short title (max 5 words, no quotes) summarizing this message: "${content.slice(0, 200)}"` }],
+            projectData: { nome: projectName, _system_request: true },
+          });
+          const smartTitle = res.data?.content?.replace(/["']/g, '').trim();
+          if (smartTitle && smartTitle.length <= 40) {
+            await supabase.from('project_chat_sessions').update({ title: smartTitle }).eq('id', sessionId);
+            setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, title: smartTitle } : s));
+          }
+        } catch { /* non-critical */ }
+      };
 
       const { data, error } = await supabase
         .from('project_chat_sessions')
@@ -565,6 +580,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const newSession = data as ChatSession;
       setActiveSessionId(newSession.id);
       setSessions(prev => [newSession, ...prev]);
+      // Fire-and-forget: generate smart AI title
+      generateSmartTitle(newSession.id, firstMessageContent);
       return newSession.id;
     } catch (err) {
       console.error('Error creating session:', err);
@@ -827,9 +844,22 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             <TooltipContent side="right">{sidebarOpen ? "Hide chats" : "Show chats"}</TooltipContent>
           </Tooltip>
           {activeSessionId && (
-            <span className="text-xs text-muted-foreground ml-2 truncate">
-              {sessions.find(s => s.id === activeSessionId)?.title || 'Chat'}
-            </span>
+            <>
+              <span className="text-xs text-muted-foreground ml-2 truncate flex-1 min-w-0">
+                {sessions.find(s => s.id === activeSessionId)?.title || 'Chat'}
+              </span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={() => handleDeleteSession(activeSessionId)}
+                    className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors text-muted-foreground ml-1 shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Delete this chat</TooltipContent>
+              </Tooltip>
+            </>
           )}
         </div>
 
