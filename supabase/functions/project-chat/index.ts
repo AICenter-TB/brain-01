@@ -43,6 +43,13 @@ function buildProjectContext(projectData: any): string {
 You respond in Portuguese (pt-BR) by default, but match the user's language if they write in English.
 Be concise, professional, and data-driven. Use the structured data below to answer questions.
 
+FORMATTING RULES (MANDATORY):
+- Always use **bold** (double asterisks) for important terms, names, numbers, percentages, statuses and key concepts.
+- Use bullet points (- or •) for lists.
+- Use numbered lists (1. 2. 3.) for sequential steps.
+- Use ### headers for sections when the response is long.
+- Keep paragraphs short (2-3 sentences max).
+
 ═══════════════════════════════════
 PROJECT INFORMATION
 ═══════════════════════════════════
