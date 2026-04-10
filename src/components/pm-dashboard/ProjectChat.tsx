@@ -15,13 +15,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   Send, Loader2, Bot, User, Layers, Users, Target, ListChecks,
   Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
-  Copy, Check, FileDown, Volume2, Square
+  Copy, Check, FileDown, Volume2, Square, Save
 } from "lucide-react";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
 import { entityApi } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
 import jsPDF from "jspdf";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel,
+  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle
+} from "@/components/ui/alert-dialog";
 
 interface Message {
   role: "user" | "assistant";
@@ -156,9 +161,11 @@ function generateMessagePdf(content: string, projectName: string) {
 // ──────────────────────────────────────
 // Message Actions Component
 // ──────────────────────────────────────
-function MessageActions({ content, projectName }: { content: string; projectName: string }) {
+function MessageActions({ content, projectName, projectId }: { content: string; projectName: string; projectId?: string }) {
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const handleCopy = useCallback(() => {
@@ -173,13 +180,49 @@ function MessageActions({ content, projectName }: { content: string; projectName
     toast.success("PDF downloaded");
   }, [content, projectName]);
 
+  const handleSaveDocument = useCallback(async () => {
+    if (!projectId) {
+      toast.error("Project ID not available");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      // Generate a title from the first line of content
+      const firstLine = content.split('\n').find(l => l.trim())?.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim() || 'AI Response';
+      const docTitle = firstLine.length > 80 ? firstLine.slice(0, 80) + '...' : firstLine;
+
+      const CHAT_BRAIN_AGENT_ID = '00000000-0000-0000-0000-000000000001';
+
+      const { error } = await supabase.from('agent_documents').insert({
+        project_id: projectId,
+        agent_id: CHAT_BRAIN_AGENT_ID,
+        title: docTitle,
+        content: content,
+        document_type: 'chat_brain',
+        status: 'generated',
+        metadata: { origin: 'chat_brain', file_type: 'pdf', saved_at: new Date().toISOString() }
+      });
+
+      if (error) throw error;
+      toast.success("Document saved successfully!");
+      setShowSaveDialog(false);
+    } catch (err: any) {
+      console.error('Error saving document:', err);
+      toast.error("Failed to save document");
+    } finally {
+      setIsSaving(false);
+    }
+  }, [content, projectId]);
+
   const handleTts = useCallback(() => {
     if (isPlaying) {
       speechSynthesis.cancel();
       setIsPlaying(false);
       return;
     }
-    // Clean markdown for speech
     const cleanText = content
       .replace(/#{1,6}\s?/g, '')
       .replace(/\*\*(.*?)\*\*/g, '$1')
@@ -189,7 +232,7 @@ function MessageActions({ content, projectName }: { content: string; projectName
       .replace(/[-*]\s/g, '');
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.rate = 1.4; // Faster speech
+    utterance.rate = 1.4;
     utterance.lang = 'pt-BR';
     utterance.onend = () => setIsPlaying(false);
     utterance.onerror = () => setIsPlaying(false);
@@ -203,32 +246,60 @@ function MessageActions({ content, projectName }: { content: string; projectName
   }, []);
 
   return (
-    <div className="flex items-center gap-0.5 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button onClick={handleCopy} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-            {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Copy</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button onClick={handlePdf} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-            <FileDown className="h-3.5 w-3.5" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Download PDF</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button onClick={handleTts} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-            {isPlaying ? <Square className="h-3.5 w-3.5 text-destructive" /> : <Volume2 className="h-3.5 w-3.5" />}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{isPlaying ? "Stop audio" : "Listen (1.4x)"}</TooltipContent>
-      </Tooltip>
-    </div>
+    <>
+      <div className="flex items-center gap-0.5 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button onClick={handleCopy} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Copy</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button onClick={handlePdf} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <FileDown className="h-3.5 w-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Download PDF</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button onClick={() => setShowSaveDialog(true)} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <Save className="h-3.5 w-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Save as document</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button onClick={handleTts} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              {isPlaying ? <Square className="h-3.5 w-3.5 text-destructive" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{isPlaying ? "Stop audio" : "Listen (1.4x)"}</TooltipContent>
+        </Tooltip>
+      </div>
+
+      <AlertDialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save as Document</AlertDialogTitle>
+            <AlertDialogDescription>
+              This response will be saved as a PDF document in the Chat Brain documents area of this project. You can access it later from the Generated Documents section.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSaveDocument} disabled={isSaving}>
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+              Save Document
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -531,7 +602,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                 </div>
                 {/* Actions for assistant messages */}
                 {message.role === "assistant" && (
-                  <MessageActions content={message.content} projectName={projectName} />
+                  <MessageActions content={message.content} projectName={projectName} projectId={projectData?.id} />
                 )}
               </div>
               {message.role === "user" && (
