@@ -130,10 +130,15 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
             {project.descricao && (
               <div>
                 <div className={cn(
-                  "max-w-2xl",
-                  !isDescExpanded && "line-clamp-2 overflow-hidden"
+                  "max-w-2xl relative",
+                  !isDescExpanded && "max-h-[3.6em] overflow-hidden"
                 )}>
-                  <FormattedText text={project.descricao} className="text-sm text-muted-foreground leading-relaxed [&_p]:mb-0.5 [&_strong]:text-foreground" />
+                  <p className={cn(
+                    "text-sm text-muted-foreground leading-[1.2em]",
+                    !isDescExpanded && "line-clamp-3"
+                  )}>
+                    {project.descricao.replace(/[*#_`~>\-\[\]()]/g, '').replace(/\n+/g, ' ').trim()}
+                  </p>
                 </div>
                 <button
                   onClick={() => setIsDescExpanded(!isDescExpanded)}
@@ -161,7 +166,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
                   <MessageCircle className="h-4 w-4" /> Chat Brain
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-full sm:w-[480px] md:w-[540px] p-0 flex flex-col">
+              <SheetContent side="right" className="w-full sm:w-[600px] md:w-[720px] lg:w-[800px] p-0 flex flex-col">
                 <SheetHeader className="px-5 py-4 border-b border-border bg-muted/30">
                   <SheetTitle className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
