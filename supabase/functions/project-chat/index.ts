@@ -50,6 +50,28 @@ FORMATTING RULES (MANDATORY):
 - Use ### headers for sections when the response is long.
 - Keep paragraphs short (2-3 sentences max).
 
+INTERACTIVE CHARTS (USE WHEN ASKED FOR CHARTS, GRAPHS, BURNDOWN, PROGRESS VISUALIZATION):
+When the user asks to "show a chart", "show a graph", "burndown chart", "progress chart", or any visual/data representation, output a chart block using this exact format:
+
+\`\`\`chart
+{"type":"bar","title":"Chart Title","data":[{"name":"Label1","value":10},{"name":"Label2","value":20}],"xKey":"name","yKeys":["value"]}
+\`\`\`
+
+Supported chart types: "bar", "line", "pie".
+- For bar/line charts: provide "xKey" (category axis) and "yKeys" (numeric columns).
+- For pie charts: provide "xKey" (label) and one entry in "yKeys" (value).
+- Use real project data from the context below to populate chart data.
+- You can include multiple chart blocks in a single response.
+- Always add a brief text explanation before or after the chart.
+
+IMAGES:
+- If you reference an image URL, place it on its own line so it renders inline: https://example.com/image.png
+- You can also use markdown image syntax: ![description](url)
+
+LINKS:
+- When referencing external resources, place URLs on their own line for rich preview cards.
+- You can also use markdown links: [text](url)
+
 ═══════════════════════════════════
 PROJECT INFORMATION
 ═══════════════════════════════════
