@@ -55,17 +55,20 @@ function generateMessagePdf(content: string, projectName: string) {
 
   const dateStr = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-  // Header
-  pdf.setFontSize(18);
+  // Blue branded header bar
+  const barHeight = 14;
+  pdf.setFillColor(99, 91, 255); // primary purple-blue
+  pdf.rect(0, 0, pageWidth, barHeight, 'F');
+  pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(30, 30, 80);
-  pdf.text('Brain', margin, y);
+  pdf.setTextColor(255, 255, 255);
+  pdf.text('Brain', margin, barHeight - 4);
   const brandWidth = pdf.getTextWidth('Brain');
   pdf.setFontSize(8);
   pdf.setFont('helvetica', 'normal');
-  pdf.setTextColor(120);
-  pdf.text('AI Assistant', margin + brandWidth + 2, y);
-  y += 8;
+  pdf.setTextColor(220, 220, 255);
+  pdf.text('AI Assistant', margin + brandWidth + 2, barHeight - 4);
+  y = barHeight + 8;
 
   // Project name
   pdf.setFontSize(11);
@@ -90,13 +93,15 @@ function generateMessagePdf(content: string, projectName: string) {
   pdf.line(margin, y, pageWidth - margin, y);
   y += 8;
 
-  // Watermark function
-  const addWatermark = (pageNum: number) => {
+  // Blue header bar for each page
+  const addHeaderBar = (pageNum: number) => {
     pdf.setPage(pageNum);
-    pdf.setFontSize(40);
+    pdf.setFillColor(99, 91, 255);
+    pdf.rect(0, 0, pageWidth, barHeight, 'F');
+    pdf.setFontSize(14);
     pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(230, 230, 240);
-    pdf.text('Brain', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 45 });
+    pdf.setTextColor(255, 255, 255);
+    pdf.text('Brain', margin, barHeight - 4);
   };
 
   // Content rendering
@@ -125,9 +130,8 @@ function generateMessagePdf(content: string, projectName: string) {
 
     for (const wl of wrapped) {
       if (y > pageHeight - margin - 10) {
-        addWatermark(pdf.getNumberOfPages());
         pdf.addPage();
-        y = margin;
+        y = barHeight + 8;
       }
       pdf.setTextColor(30, 30, 30);
       pdf.text(wl, margin, y);
@@ -135,11 +139,10 @@ function generateMessagePdf(content: string, projectName: string) {
     }
   }
 
-  // Add watermark to all pages
+  // Add header bar and footer to all pages
   const pageCount = pdf.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
-    addWatermark(i);
-    // Footer
+    addHeaderBar(i);
     pdf.setPage(i);
     pdf.setFontSize(8);
     pdf.setFont('helvetica', 'normal');

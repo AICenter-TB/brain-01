@@ -114,7 +114,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
             {/* Title */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-2 group">
-                <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight truncate">{project.nome}</h1>
+                <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight truncate max-w-[500px]" title={project.nome}>{project.nome}</h1>
               </div>
               <Badge className={`${statusInfo.className} border text-xs font-medium px-2.5 py-0.5 shrink-0`}>
                 {statusInfo.label}
