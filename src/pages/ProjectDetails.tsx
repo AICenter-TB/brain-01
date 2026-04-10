@@ -8,6 +8,7 @@ import { useProjectDetails, ProjectDeliverable, ProjectTask } from "@/hooks/useP
 import { DeliverableListDnD } from "@/components/project-details/DeliverableListDnD";
 import { useProjectOwnership } from "@/hooks/useProjectOwnership";
 import { GeneratedDocuments } from "@/components/GeneratedDocuments";
+import { ChatBrainDocuments } from "@/components/project-details/ChatBrainDocuments";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { ProjectFilesManager } from "@/components/project-details/ProjectFilesManager";
 import { SelectPMPOModal } from "@/components/pm-dashboard/SelectPMPOModal";
@@ -538,7 +539,7 @@ export default function ProjectDetails() {
           {/* ─── RIGHT SIDEBAR (1/3) ─── */}
           <div className="lg:col-span-1 space-y-5">
 
-            {/* Generated Documents */}
+            {/* Generated Documents (AI Agents) */}
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
               <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -551,6 +552,26 @@ export default function ProjectDetails() {
               </div>
               <div className="p-4">
                 <GeneratedDocuments projectId={id!} />
+              </div>
+            </div>
+
+            {/* Chat Brain Documents */}
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Brain className="h-4 w-4 text-primary" />
+                </div>
+                <div>
+                  <h4 className="font-semibold text-sm">Chat Brain Documents</h4>
+                  <p className="text-[10px] text-muted-foreground">Documents generated in Chat Brain</p>
+                </div>
+              </div>
+              <div className="p-4">
+                <ChatBrainDocuments
+                  projectId={id!}
+                  projectName={project.nome}
+                  clientName={project.cliente || undefined}
+                />
               </div>
             </div>
 
