@@ -240,6 +240,8 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       });
 
       if (error) throw error;
+      // Invalidate the documents cache so the list updates immediately
+      queryClient.invalidateQueries({ queryKey: ['chat-brain-documents', projectId] });
       toast.success("Document saved successfully!");
       setShowSaveDialog(false);
     } catch (err: any) {
