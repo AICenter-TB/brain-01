@@ -71,12 +71,12 @@ function ChatPromptSection() {
   useEffect(() => {
     const load = async () => {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('system_settings')
           .select('value')
           .eq('key', 'chat_system_prompt')
-          .single();
-        if (data) setChatPrompt(data.value || '');
+          .maybeSingle();
+        if (data?.value) setChatPrompt(data.value);
       } catch (err) {
         console.error('Error loading chat prompt:', err);
       } finally {
