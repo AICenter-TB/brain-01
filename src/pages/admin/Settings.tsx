@@ -85,14 +85,14 @@ export default function AdminSettings() {
   const saveChatPrompt = async () => {
     setIsSavingPrompt(true);
     try {
-      const { error } = await supabase
-        .from('system_settings')
-        .update({ value: chatPrompt })
-        .eq('key', 'chat_system_prompt');
-      if (error) throw error;
+      const result = await entityApi.call('settings-api', 'salvar_prompt', { 
+        prompt_value: chatPrompt 
+      });
+      if (result.error) throw new Error(typeof result.error === 'string' ? result.error : JSON.stringify(result.error));
       toast({ title: "Sucesso", description: "Prompt do chat salvo com sucesso" });
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message || "Falha ao salvar prompt", variant: "destructive" });
+      const message = typeof err === 'object' && err.message ? err.message : String(err);
+      toast({ title: "Erro", description: message, variant: "destructive" });
     } finally {
       setIsSavingPrompt(false);
     }
