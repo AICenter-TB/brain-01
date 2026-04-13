@@ -229,7 +229,12 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
     messagesCount: messages?.length 
   });
 
+  // Load custom prompt from settings
+  const customPrompt = await getCustomSystemPrompt();
   const projectContext = buildProjectContext(projectData);
+  const fullSystemPrompt = customPrompt 
+    ? customPrompt + '\n\n' + projectContext 
+    : projectContext;
 
   try {
     const response = await fetch(LOVABLE_AI_URL, {
@@ -241,7 +246,7 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
       body: JSON.stringify({
         model: DEFAULT_MODEL,
         messages: [
-          { role: "system", content: projectContext },
+          { role: "system", content: fullSystemPrompt },
           ...messages,
         ],
         stream: false,
