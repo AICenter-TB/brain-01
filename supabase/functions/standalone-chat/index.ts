@@ -157,20 +157,19 @@ Be helpful, concise, and professional. Respond in the same language the user wri
 }
 
 /**
- * Processa a conversa com pesquisa web via Perplexity API
+ * Processa a conversa com pesquisa web via OpenAI Web Search (gpt-5-search-api)
  */
 async function processWebSearch(messages: any[], agentId?: string): Promise<Response> {
-  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
-  if (!PERPLEXITY_API_KEY) {
-    return createErrorResponse("PERPLEXITY_API_KEY is not configured. Web search is unavailable.", 500);
+  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+  if (!OPENAI_API_KEY) {
+    return createErrorResponse("OPENAI_API_KEY is not configured. Web search is unavailable.", 500);
   }
 
-  secureLog('Standalone web search request', { 
+  secureLog('Standalone web search request (OpenAI)', { 
     agentId: agentId || 'general',
     messagesCount: messages?.length 
   });
 
-  // Sanitize messages - Perplexity only accepts { role, content }
   const sanitizedMessages = (messages || []).map((m: any) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
     content: String(m.content || ''),
@@ -180,7 +179,7 @@ async function processWebSearch(messages: any[], agentId?: string): Promise<Resp
     return createErrorResponse("No valid messages provided", 400);
   }
 
-  let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sources.
+  let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sourced citations.
 
 FORMATTING RULES (MANDATORY):
 - Always use **bold** for important terms, names, numbers, percentages, statuses and key concepts.
@@ -203,28 +202,25 @@ Respond in the same language the user writes in.`;
   }
 
   try {
-    const requestBody = {
-      model: "sonar",
-      messages: [
-        { role: "system", content: systemPrompt },
-        ...sanitizedMessages,
-      ],
-    };
-
-    secureLog('Perplexity request', { messageCount: sanitizedMessages.length });
-
-    const response = await fetch("https://api.perplexity.ai/chat/completions", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(requestBody),
+      body: JSON.stringify({
+        model: "gpt-5-search-api",
+        web_search_options: {},
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...sanitizedMessages,
+        ],
+      }),
     });
 
     if (!response.ok) {
       const errorBody = await response.text();
-      secureLog("Perplexity API error", { status: response.status, body: errorBody.substring(0, 200) });
+      secureLog("OpenAI Web Search error", { status: response.status, body: errorBody.substring(0, 200) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
@@ -232,13 +228,28 @@ Respond in the same language the user writes in.`;
     }
 
     const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const choice = data.choices?.[0]?.message;
+    const content = choice?.content || 'Unable to generate response.';
     
-    // Extract citations from Perplexity response
-    const citations = data.citations || [];
+    // Extract url_citation annotations from OpenAI response
+    const annotations = choice?.annotations || [];
     let finalContent = content;
-    if (citations.length > 0) {
-      finalContent += '\n\n---\n**Sources:**\n' + citations.map((url: string, i: number) => `${i + 1}. ${url}`).join('\n');
+    
+    if (annotations.length > 0) {
+      const uniqueSources = new Map<string, string>();
+      for (const ann of annotations) {
+        if (ann.type === 'url_citation' && ann.url) {
+          uniqueSources.set(ann.url, ann.title || ann.url);
+        }
+      }
+      if (uniqueSources.size > 0) {
+        finalContent += '\n\n---\n**Sources:**\n';
+        let i = 1;
+        for (const [url, title] of uniqueSources) {
+          finalContent += `${i}. [${title}](${url})\n`;
+          i++;
+        }
+      }
     }
     
     return createSuccessResponse({ content: finalContent, response: finalContent });
