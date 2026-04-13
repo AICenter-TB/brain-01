@@ -321,7 +321,7 @@ export default function ChatBrain() {
     } finally {
       setIsLoading(false);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
