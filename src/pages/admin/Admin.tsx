@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Textarea } from '@/components/ui/textarea';
-import { Bot, Save } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban, Shield } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban, Shield, Save } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { supabase } from '@/integrations/supabase/client';
 import PermissionsModal from '@/components/admin/PermissionsModal';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
