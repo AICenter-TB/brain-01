@@ -1,0 +1,660 @@
+/**
+ * ChatBrain - Standalone AI Chat (like ChatGPT)
+ * 
+ * Full-featured chat with:
+ * - Session persistence (sidebar)
+ * - Agent selection
+ * - File upload context
+ * - Audio transcription
+ * - PDF export, copy, TTS per message
+ * - Charts, images, link previews inline
+ */
+
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
+import {
+  Send, Loader2, Bot, User, Plus, Trash2,
+  PanelLeftClose, PanelLeftOpen, Paperclip, Mic, MicOff, X,
+  FileText, Copy, Check, FileDown, Volume2, Square,
+  MessageSquare, Brain, Sparkles
+} from "lucide-react";
+import { toast } from "sonner";
+import { FormattedText } from "@/components/FormattedText";
+import { entityApi } from "@/lib/secureClient";
+import { supabase } from "@/integrations/supabase/client";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
+import jsPDF from "jspdf";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel,
+  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle
+} from "@/components/ui/alert-dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select";
+
+interface Message {
+  role: "user" | "assistant";
+  content: string;
+  attachments?: { name: string; type: string }[];
+}
+
+interface ChatSession {
+  id: string;
+  title: string;
+  agent_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface Agent {
+  id: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  description: string | null;
+}
+
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
+
+function generateMessagePdf(content: string) {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 20;
+  const maxWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const barHeight = 14;
+  pdf.setFillColor(99, 91, 255);
+  pdf.rect(0, 0, pageWidth, barHeight, 'F');
+  pdf.setFontSize(14);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(255, 255, 255);
+  pdf.text('Chat Brain', margin, barHeight - 4);
+
+  const dateStr = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  pdf.setFontSize(9);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text(dateStr, pageWidth - margin, barHeight - 4, { align: 'right' });
+
+  y = barHeight + 10;
+  pdf.setTextColor(51, 51, 51);
+  pdf.setFontSize(11);
+  pdf.setFont('helvetica', 'normal');
+
+  const clean = content
+    .replace(/```chart[\s\S]*?```/g, '[Chart]')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/### (.*)/g, '\n$1\n')
+    .replace(/[•●]/g, '-');
+
+  const lines = pdf.splitTextToSize(clean, maxWidth);
+  for (const line of lines) {
+    if (y > pageHeight - margin) { pdf.addPage(); y = margin; }
+    pdf.text(line, margin, y);
+    y += 6;
+  }
+
+  pdf.save(`chat-brain-${Date.now()}.pdf`);
+}
+
+export default function ChatBrain() {
+  const { user } = useSecureAuth();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [deleteSessionId, setDeleteSessionId] = useState<string | null>(null);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Load agents
+  useEffect(() => {
+    supabase
+      .from('agents')
+      .select('id, name, icon, color, description')
+      .eq('status', 'available')
+      .order('name')
+      .then(({ data }) => {
+        if (data) setAgents(data);
+      });
+  }, []);
+
+  // Load sessions
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from('standalone_chat_sessions')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('updated_at', { ascending: false })
+      .then(({ data }) => {
+        if (data) setSessions(data as any);
+      });
+  }, [user?.id]);
+
+  // Load messages when session changes
+  useEffect(() => {
+    if (!activeSessionId) { setMessages([]); return; }
+    supabase
+      .from('standalone_chat_messages')
+      .select('*')
+      .eq('session_id', activeSessionId)
+      .order('created_at', { ascending: true })
+      .then(({ data }) => {
+        if (data) {
+          setMessages(data.map((m: any) => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+            attachments: m.attachments || undefined,
+          })));
+        }
+      });
+    // Set agent from session
+    const session = sessions.find(s => s.id === activeSessionId);
+    if (session?.agent_id) setSelectedAgentId(session.agent_id);
+  }, [activeSessionId]);
+
+  // Auto scroll
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isLoading]);
+
+  const createNewSession = useCallback(async () => {
+    if (!user?.id) return;
+    const { data, error } = await supabase
+      .from('standalone_chat_sessions')
+      .insert({ user_id: user.id, title: 'New Chat', agent_id: selectedAgentId })
+      .select()
+      .single();
+
+    if (data) {
+      setSessions(prev => [data as any, ...prev]);
+      setActiveSessionId(data.id);
+      setMessages([]);
+    }
+  }, [user?.id, selectedAgentId]);
+
+  const deleteSession = useCallback(async (sessionId: string) => {
+    await supabase.from('standalone_chat_messages').delete().eq('session_id', sessionId);
+    await supabase.from('standalone_chat_sessions').delete().eq('id', sessionId);
+    setSessions(prev => prev.filter(s => s.id !== sessionId));
+    if (activeSessionId === sessionId) {
+      setActiveSessionId(null);
+      setMessages([]);
+    }
+    setDeleteSessionId(null);
+    toast.success('Chat deleted');
+  }, [activeSessionId]);
+
+  const generateSmartTitle = useCallback(async (sessionId: string, content: string) => {
+    if (isGeneratingTitle) return;
+    setIsGeneratingTitle(true);
+    try {
+      const res = await entityApi.call('standalone-chat', 'enviar', {
+        messages: [{ role: 'user', content: `Generate a very short title (max 5 words, no quotes) summarizing: "${content.slice(0, 200)}"` }],
+      });
+      const smartTitle = res.data?.content?.replace(/["']/g, '').trim().slice(0, 50);
+      if (smartTitle) {
+        await supabase.from('standalone_chat_sessions').update({ title: smartTitle }).eq('id', sessionId);
+        setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, title: smartTitle } : s));
+      }
+    } catch {} finally { setIsGeneratingTitle(false); }
+  }, [isGeneratingTitle]);
+
+  const handleSend = useCallback(async () => {
+    const trimmed = input.trim();
+    if (!trimmed && uploadedFiles.length === 0) return;
+    if (!user?.id) return;
+
+    // Auto-create session if needed
+    let sessionId = activeSessionId;
+    if (!sessionId) {
+      const { data } = await supabase
+        .from('standalone_chat_sessions')
+        .insert({ user_id: user.id, title: 'New Chat', agent_id: selectedAgentId })
+        .select()
+        .single();
+      if (!data) { toast.error('Failed to create session'); return; }
+      sessionId = data.id;
+      setSessions(prev => [data as any, ...prev]);
+      setActiveSessionId(sessionId);
+    }
+
+    // Build user message content
+    let userContent = trimmed;
+    if (uploadedFiles.length > 0) {
+      const fileContexts: string[] = [];
+      for (const f of uploadedFiles) {
+        try {
+          const text = await f.text();
+          fileContexts.push(`[File: ${f.name}]\n${text.slice(0, 8000)}`);
+        } catch {}
+      }
+      if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
+    }
+
+    const userMsg: Message = {
+      role: "user",
+      content: trimmed,
+      attachments: uploadedFiles.map(f => ({ name: f.name, type: f.type })),
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    setInput("");
+    setUploadedFiles([]);
+    setIsLoading(true);
+
+    // Save user message to DB
+    await supabase.from('standalone_chat_messages').insert({
+      session_id: sessionId,
+      role: 'user',
+      content: trimmed,
+      attachments: uploadedFiles.length > 0 ? uploadedFiles.map(f => ({ name: f.name, type: f.type })) : null,
+    });
+
+    try {
+      // Build context (last 10 messages)
+      const contextMessages = [...messages.slice(-9), { role: 'user', content: userContent }]
+        .map(m => ({ role: m.role, content: m.content }));
+
+      const res = await entityApi.call('standalone-chat', 'enviar', {
+        messages: contextMessages,
+        agentId: selectedAgentId,
+      });
+
+      const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
+      const assistantMsg: Message = { role: "assistant", content: aiContent };
+      setMessages(prev => [...prev, assistantMsg]);
+
+      // Save assistant message
+      await supabase.from('standalone_chat_messages').insert({
+        session_id: sessionId,
+        role: 'assistant',
+        content: aiContent,
+      });
+
+      // Update session timestamp
+      await supabase.from('standalone_chat_sessions').update({ updated_at: new Date().toISOString() }).eq('id', sessionId);
+
+      // Generate smart title on first message
+      if (messages.length === 0) {
+        generateSmartTitle(sessionId, trimmed);
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error communicating with AI');
+      setMessages(prev => [...prev, { role: 'assistant', content: '⚠️ Error generating response. Please try again.' }]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle]);
+
+  // Audio recording
+  const toggleRecording = useCallback(async () => {
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => audioChunksRef.current.push(e.data);
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const formData = new FormData();
+        formData.append('file', blob, 'audio.webm');
+        try {
+          const res = await fetch(`https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/transcribe-audio`, {
+            method: 'POST', body: formData,
+          });
+          const data = await res.json();
+          if (data.text) setInput(prev => prev + (prev ? ' ' : '') + data.text);
+        } catch { toast.error('Transcription failed'); }
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+    } catch { toast.error('Microphone access denied'); }
+  }, [isRecording]);
+
+  // TTS
+  const handleSpeak = useCallback((content: string, idx: number) => {
+    if (speakingIdx === idx) {
+      speechSynthesis.cancel();
+      setSpeakingIdx(null);
+      return;
+    }
+    const clean = content.replace(/```[\s\S]*?```/g, '').replace(/\*\*/g, '').replace(/###/g, '');
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = 'pt-BR';
+    utterance.onend = () => setSpeakingIdx(null);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+    setSpeakingIdx(idx);
+  }, [speakingIdx]);
+
+  const handleCopy = useCallback((content: string, idx: number) => {
+    navigator.clipboard.writeText(content);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 2000);
+  }, []);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  }, [handleSend]);
+
+  const selectedAgent = agents.find(a => a.id === selectedAgentId);
+
+  return (
+    <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden">
+      {/* Sessions Sidebar */}
+      <div className={`${sidebarOpen ? 'w-72' : 'w-0'} transition-all duration-300 overflow-hidden border-r border-border/30 bg-muted/30 flex flex-col`}>
+        <div className="p-3 border-b border-border/30 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-foreground truncate">Chat History</h3>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={createNewSession}>
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+        <ScrollArea className="flex-1 p-2">
+          <div className="space-y-1">
+            {sessions.map(session => (
+              <button
+                key={session.id}
+                onClick={() => setActiveSessionId(session.id)}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors group flex items-center gap-2 min-w-0 ${
+                  activeSessionId === session.id
+                    ? 'bg-primary/10 text-primary font-medium'
+                    : 'text-muted-foreground hover:bg-accent/50'
+                }`}
+              >
+                <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate flex-1">{session.title}</span>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setDeleteSessionId(session.id); }}
+                  className="opacity-0 group-hover:opacity-100 shrink-0 hover:text-destructive transition-opacity"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </button>
+            ))}
+            {sessions.length === 0 && (
+              <p className="text-xs text-muted-foreground text-center py-4">No conversations yet</p>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+
+      {/* Main Chat */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <div className="flex items-center gap-2 px-4 py-3 border-b border-border/30">
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setSidebarOpen(!sidebarOpen)}>
+            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+          </Button>
+          <Brain className="h-5 w-5 text-primary shrink-0" />
+          <h2 className="text-base font-semibold text-foreground truncate">Chat Brain</h2>
+          <div className="flex-1" />
+          
+          {/* Agent selector */}
+          <Select
+            value={selectedAgentId || "general"}
+            onValueChange={(v) => setSelectedAgentId(v === "general" ? null : v)}
+          >
+            <SelectTrigger className="w-48 h-8 text-xs">
+              <SelectValue placeholder="General Assistant" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="general">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>General Assistant</span>
+                </div>
+              </SelectItem>
+              {agents.map(agent => (
+                <SelectItem key={agent.id} value={agent.id}>
+                  <div className="flex items-center gap-2">
+                    <div className="h-3.5 w-3.5 rounded-full shrink-0" style={{ backgroundColor: agent.color || '#6366f1' }} />
+                    <span className="truncate">{agent.name}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {activeSessionId && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteSessionId(activeSessionId)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Delete chat</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+
+        {/* Messages area */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth">
+          {messages.length === 0 && !isLoading ? (
+            <div className="flex flex-col items-center justify-center h-full text-center space-y-6">
+              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                <Brain className="h-8 w-8 text-primary" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-foreground mb-1">Chat Brain</h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  {selectedAgent
+                    ? `Conversando com ${selectedAgent.name}. ${selectedAgent.description || ''}`
+                    : 'Your personal AI assistant. Ask anything — strategy, writing, analysis, brainstorming, and more.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-lg w-full">
+                {[
+                  "Help me write a project proposal",
+                  "Analyze pros and cons of...",
+                  "Create a marketing strategy",
+                  "Brainstorm ideas for..."
+                ].map((suggestion, i) => (
+                  <button
+                    key={i}
+                    onClick={() => { setInput(suggestion); textareaRef.current?.focus(); }}
+                    className="px-4 py-3 text-sm text-left text-muted-foreground rounded-xl border border-border/50 hover:bg-accent/50 hover:text-foreground transition-colors"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((msg, idx) => (
+              <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                {msg.role === 'assistant' && (
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-1">
+                    <Bot className="h-4 w-4 text-primary" />
+                  </div>
+                )}
+                <div className={`max-w-[75%] rounded-2xl px-4 py-3 ${
+                  msg.role === 'user'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted/60 text-foreground border border-border/30'
+                }`}>
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {msg.attachments.map((a, i) => (
+                        <Badge key={i} variant="secondary" className="text-[10px] gap-1">
+                          <FileText className="h-3 w-3" />{a.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  {msg.role === 'assistant' ? (
+                    <div className="prose prose-sm dark:prose-invert max-w-none">
+                      <FormattedText text={msg.content} />
+                    </div>
+                  ) : (
+                    <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                  )}
+                  {msg.role === 'assistant' && (
+                    <div className="flex gap-1 mt-2 pt-2 border-t border-border/20">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(msg.content, idx)}>
+                            {copiedIdx === idx ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Copy</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => generateMessagePdf(msg.content)}>
+                            <FileDown className="h-3 w-3" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Export PDF</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleSpeak(msg.content, idx)}>
+                            {speakingIdx === idx ? <Square className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{speakingIdx === idx ? 'Stop' : 'Read aloud'}</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  )}
+                </div>
+                {msg.role === 'user' && (
+                  <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center shrink-0 mt-1">
+                    <User className="h-4 w-4" />
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+          {isLoading && (
+            <div className="flex gap-3">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                <Bot className="h-4 w-4 text-primary" />
+              </div>
+              <div className="bg-muted/60 border border-border/30 rounded-2xl px-4 py-3">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Thinking...</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Input area */}
+        <div className="border-t border-border/30 px-4 py-3">
+          {uploadedFiles.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {uploadedFiles.map((f, i) => (
+                <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
+                  <FileText className="h-3 w-3" />{f.name}
+                  <button onClick={() => setUploadedFiles(prev => prev.filter((_, j) => j !== i))} className="ml-1 hover:text-destructive">
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          )}
+          <div className="flex items-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_FILE_TYPES}
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) setUploadedFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                e.target.value = '';
+              }}
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()}>
+                  <Paperclip className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Attach file</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`h-9 w-9 shrink-0 ${isRecording ? 'text-destructive animate-pulse' : ''}`}
+                  onClick={toggleRecording}
+                >
+                  {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{isRecording ? 'Stop recording' : 'Voice input'}</TooltipContent>
+            </Tooltip>
+            <Textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat Brain anything..."}
+              className="min-h-[44px] max-h-[120px] resize-none flex-1 text-sm"
+              rows={1}
+            />
+            <Button
+              onClick={handleSend}
+              disabled={isLoading || (!input.trim() && uploadedFiles.length === 0)}
+              size="icon"
+              className="h-9 w-9 shrink-0"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={!!deleteSessionId} onOpenChange={() => setDeleteSessionId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+            <AlertDialogDescription>This action cannot be undone. All messages will be permanently removed.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteSessionId && deleteSession(deleteSessionId)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

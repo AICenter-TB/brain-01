@@ -19,6 +19,7 @@ import {
   Moon,
   Sun,
   BookOpen,
+  Brain,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -105,6 +106,12 @@ export function AppSidebar() {
       href: "/projects",
       show: true,
       hasSubmenu: true,
+    },
+    {
+      title: "Chat Brain",
+      icon: Brain,
+      href: "/chat-brain",
+      show: true,
     },
     {
       title: "BackOffice",
