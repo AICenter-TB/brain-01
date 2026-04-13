@@ -206,6 +206,9 @@ async function processWebSearch(messages: any[], agentId?: string): Promise<Resp
     return createErrorResponse("No valid messages provided", 400);
   }
 
+  // Load custom prompt
+  const customPrompt = await getCustomSystemPrompt();
+
   let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sourced citations.
 
 FORMATTING RULES (MANDATORY):
@@ -219,10 +222,14 @@ FORMATTING RULES (MANDATORY):
 
 Be helpful, concise, and professional. Respond in the same language the user writes in.`;
 
+  if (customPrompt) {
+    systemPrompt = customPrompt + '\n\n' + systemPrompt;
+  }
+
   if (agentId) {
     const agentPrompt = await getAgentPrompt(agentId);
     if (agentPrompt) {
-      systemPrompt = agentPrompt + `\n\nYou have web search capabilities. Include source URLs in your answers.
+      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nYou have web search capabilities. Include source URLs in your answers.
 FORMATTING RULES: Use **bold**, bullet points, ### headers, and short paragraphs.
 Respond in the same language the user writes in.`;
     }
