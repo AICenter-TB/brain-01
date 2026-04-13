@@ -244,6 +244,7 @@ export default function ChatBrain() {
       if (!data) { toast.error('Failed to create session'); return; }
       sessionId = data.id;
       setSessions(prev => [data as any, ...prev]);
+      skipNextLoadRef.current = true;
       setActiveSessionId(sessionId);
     }
 
