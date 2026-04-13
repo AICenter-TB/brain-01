@@ -121,6 +121,7 @@ export default function ChatBrain() {
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const skipNextLoadRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
