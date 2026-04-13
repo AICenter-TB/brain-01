@@ -18,10 +18,12 @@ import {
   AlertTriangle,
   CheckCircle,
   LogOut,
-  Bot
+  Bot,
+  User
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
+import { useUserProfile } from '@/hooks/useUserProfile';
 import { entityApi, isSecureModeEnabled } from '@/lib/secureClient';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -60,6 +62,7 @@ export default function AdminSettings() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { signOut } = useSecureAuth();
+  const { profile } = useUserProfile();
 
   useEffect(() => {
     loadDbStats();
@@ -87,9 +90,9 @@ export default function AdminSettings() {
         .update({ value: chatPrompt })
         .eq('key', 'chat_system_prompt');
       if (error) throw error;
-      toast({ title: "Success", description: "Chat prompt saved successfully" });
+      toast({ title: "Sucesso", description: "Prompt do chat salvo com sucesso" });
     } catch (err: any) {
-      toast({ title: "Error", description: err.message || "Failed to save prompt", variant: "destructive" });
+      toast({ title: "Erro", description: err.message || "Falha ao salvar prompt", variant: "destructive" });
     } finally {
       setIsSavingPrompt(false);
     }
@@ -120,10 +123,10 @@ export default function AdminSettings() {
       return newSettings;
     },
     onSuccess: () => {
-      toast({ title: "Success", description: "Settings saved successfully" });
+      toast({ title: "Sucesso", description: "Configurações salvas com sucesso" });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to save settings", variant: "destructive" });
+      toast({ title: "Erro", description: "Falha ao salvar configurações", variant: "destructive" });
     }
   });
 
@@ -140,9 +143,9 @@ export default function AdminSettings() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Configurações</h1>
             <p className="text-muted-foreground">
-              Manage system configuration and preferences
+              Gerencie configurações do sistema e preferências
             </p>
           </div>
           <div className="flex gap-2">
@@ -152,16 +155,77 @@ export default function AdminSettings() {
             </Button>
             <Button onClick={handleSaveSettings} disabled={saveSettingsMutation.isPending}>
               <Save className="mr-2 h-4 w-4" />
-              {saveSettingsMutation.isPending ? 'Saving...' : 'Save Changes'}
+              {saveSettingsMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
             </Button>
           </div>
         </div>
 
-        {/* System Status */}
+        {/* Perfil do Usuário */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Perfil do Usuário
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">Edite suas informações pessoais</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label>Nome de Exibição</Label>
+              <Input value={profile?.display_name || ''} disabled className="mt-1" />
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input value={profile?.email || ''} disabled className="mt-1" />
+            </div>
+            <div>
+              <Label>Papel do Usuário</Label>
+              <div className="mt-1">
+                <Badge variant="outline">{profile?.user_role || 'N/A'}</Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Chat AI Prompt */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Bot className="h-5 w-5" />
+              Prompt dos Chats com IA
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Configure o prompt base para todos os chats com IA da plataforma
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="chatPrompt">System Prompt Personalizado</Label>
+              <p className="text-sm text-muted-foreground mb-2">
+                Este prompt será aplicado a todas as interações dos chats com IA (standalone e dentro de projetos). 
+                Deixe vazio para usar o prompt padrão.
+              </p>
+              <Textarea
+                id="chatPrompt"
+                value={chatPrompt}
+                onChange={(e) => setChatPrompt(e.target.value)}
+                placeholder="Ex: Você é um assistente da nossa empresa. Sempre responda em Português e siga nossas diretrizes de marca..."
+                rows={8}
+                className="font-mono text-sm"
+              />
+            </div>
+            <Button onClick={saveChatPrompt} disabled={isSavingPrompt}>
+              <Save className="mr-2 h-4 w-4" />
+              {isSavingPrompt ? 'Salvando...' : 'Salvar Prompt'}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* System Status Cards */}
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+              <CardTitle className="text-sm font-medium">Total de Usuários</CardTitle>
               <Globe className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -171,7 +235,7 @@ export default function AdminSettings() {
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+              <CardTitle className="text-sm font-medium">Projetos Ativos</CardTitle>
               <Database className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -181,7 +245,7 @@ export default function AdminSettings() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Available Agents</CardTitle>
+              <CardTitle className="text-sm font-medium">Agentes Disponíveis</CardTitle>
               <Shield className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -190,80 +254,49 @@ export default function AdminSettings() {
           </Card>
         </div>
 
-        {/* Chat AI Prompt */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bot className="h-5 w-5" />
-              AI Chat System Prompt
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label htmlFor="chatPrompt">Custom System Prompt</Label>
-              <p className="text-sm text-muted-foreground mb-2">
-                This prompt will be prepended to all AI chat interactions (standalone and project chats). 
-                Leave empty to use the default prompt.
-              </p>
-              <Textarea
-                id="chatPrompt"
-                value={chatPrompt}
-                onChange={(e) => setChatPrompt(e.target.value)}
-                placeholder="e.g. You are a helpful assistant for our company. Always respond in Portuguese and follow our brand guidelines..."
-                rows={8}
-                className="font-mono text-sm"
-              />
-            </div>
-            <Button onClick={saveChatPrompt} disabled={isSavingPrompt} variant="secondary">
-              <Save className="mr-2 h-4 w-4" />
-              {isSavingPrompt ? 'Saving...' : 'Save Prompt'}
-            </Button>
-          </CardContent>
-        </Card>
-
         {/* General Settings */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <SettingsIcon className="h-5 w-5" />
-              General Settings
+              Configurações Gerais
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <Label htmlFor="appName">Application Name</Label>
+                <Label htmlFor="appName">Nome da Aplicação</Label>
                 <Input
                   id="appName"
                   value={settings.app_name}
                   onChange={(e) => updateSetting('app_name', e.target.value)}
-                  placeholder="Enter application name"
+                  placeholder="Nome da aplicação"
                 />
               </div>
               <div>
-                <Label htmlFor="defaultUserType">Default User Type</Label>
+                <Label htmlFor="defaultUserType">Tipo de Usuário Padrão</Label>
                 <Input
                   id="defaultUserType"
                   value={settings.default_user_type}
                   onChange={(e) => updateSetting('default_user_type', e.target.value)}
-                  placeholder="Default user type for new registrations"
+                  placeholder="Tipo padrão para novos registros"
                 />
               </div>
             </div>
             
             <div>
-              <Label htmlFor="appDescription">Application Description</Label>
+              <Label htmlFor="appDescription">Descrição da Aplicação</Label>
               <Textarea
                 id="appDescription"
                 value={settings.app_description}
                 onChange={(e) => updateSetting('app_description', e.target.value)}
-                placeholder="Describe your application"
+                placeholder="Descreva sua aplicação"
                 rows={3}
               />
             </div>
 
             <div>
-              <Label htmlFor="maxFileSize">Max File Size (MB)</Label>
+              <Label htmlFor="maxFileSize">Tamanho Máximo de Arquivo (MB)</Label>
               <Input
                 id="maxFileSize"
                 type="number"
@@ -281,15 +314,15 @@ export default function AdminSettings() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              Security & Access
+              Segurança e Acesso
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label>Maintenance Mode</Label>
+                <Label>Modo Manutenção</Label>
                 <p className="text-sm text-muted-foreground">
-                  Temporarily disable access for maintenance
+                  Desabilitar acesso temporariamente para manutenção
                 </p>
               </div>
               <Switch
@@ -302,9 +335,9 @@ export default function AdminSettings() {
             
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label>Allow New Registrations</Label>
+                <Label>Permitir Novos Registros</Label>
                 <p className="text-sm text-muted-foreground">
-                  Allow new users to register accounts
+                  Permitir que novos usuários criem contas
                 </p>
               </div>
               <Switch
@@ -317,9 +350,9 @@ export default function AdminSettings() {
 
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label>Email Notifications</Label>
+                <Label>Notificações por Email</Label>
                 <p className="text-sm text-muted-foreground">
-                  Send system notifications via email
+                  Enviar notificações do sistema via email
                 </p>
               </div>
               <Switch
@@ -335,40 +368,40 @@ export default function AdminSettings() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Database className="h-5 w-5" />
-              System Status
+              Status do Sistema
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Database Connection</span>
+                <span className="text-sm font-medium">Conexão com Banco de Dados</span>
                 <Badge variant="default" className="bg-green-500">
                   <CheckCircle className="h-3 w-3 mr-1" />
-                  Connected
+                  Conectado
                 </Badge>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Storage Service</span>
+                <span className="text-sm font-medium">Serviço de Storage</span>
                 <Badge variant="default" className="bg-green-500">
                   <CheckCircle className="h-3 w-3 mr-1" />
-                  Operational
+                  Operacional
                 </Badge>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Email Service</span>
+                <span className="text-sm font-medium">Serviço de Email</span>
                 <Badge variant="secondary">
                   <AlertTriangle className="h-3 w-3 mr-1" />
-                  Not Configured
+                  Não Configurado
                 </Badge>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">AI Services</span>
+                <span className="text-sm font-medium">Serviços de IA</span>
                 <Badge variant="default" className="bg-green-500">
                   <CheckCircle className="h-3 w-3 mr-1" />
-                  Available
+                  Disponível
                 </Badge>
               </div>
             </div>
