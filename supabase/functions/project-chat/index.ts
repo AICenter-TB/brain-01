@@ -259,15 +259,14 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
 }
 
 /**
- * Processa a conversa com pesquisa web via Perplexity API
+ * Processa a conversa com pesquisa web via OpenAI Web Search (gpt-5-search-api)
  */
 async function processWebSearch(messages: any[], projectData: any): Promise<Response> {
-  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
-  if (!PERPLEXITY_API_KEY) {
-    return createErrorResponse("PERPLEXITY_API_KEY is not configured. Web search is unavailable.", 500);
+  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+  if (!OPENAI_API_KEY) {
+    return createErrorResponse("OPENAI_API_KEY is not configured. Web search is unavailable.", 500);
   }
 
-  // Sanitize messages - Perplexity only accepts { role, content }
   const sanitizedMessages = (messages || []).map((m: any) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
     content: String(m.content || ''),
@@ -277,24 +276,24 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
     return createErrorResponse("No valid messages provided", 400);
   }
 
-  secureLog('Project web search request', { 
+  secureLog('Project web search request (OpenAI)', { 
     projectName: projectData?.nome, 
     messagesCount: sanitizedMessages.length 
   });
 
   const projectContext = buildProjectContext(projectData);
-
   const systemPrompt = projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL).`;
 
   try {
-    const response = await fetch("https://api.perplexity.ai/chat/completions", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "sonar",
+        model: "gpt-5-search-api",
+        web_search_options: {},
         messages: [
           { role: "system", content: systemPrompt },
           ...sanitizedMessages,
@@ -304,7 +303,7 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
 
     if (!response.ok) {
       const errorBody = await response.text();
-      secureLog("Perplexity API error", { status: response.status, body: errorBody.substring(0, 200) });
+      secureLog("OpenAI Web Search error", { status: response.status, body: errorBody.substring(0, 200) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
@@ -312,12 +311,28 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
     }
 
     const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const choice = data.choices?.[0]?.message;
+    const content = choice?.content || 'Unable to generate response.';
     
-    const citations = data.citations || [];
+    // Extract url_citation annotations from OpenAI response
+    const annotations = choice?.annotations || [];
     let finalContent = content;
-    if (citations.length > 0) {
-      finalContent += '\n\n---\n**Sources:**\n' + citations.map((url: string, i: number) => `${i + 1}. ${url}`).join('\n');
+    
+    if (annotations.length > 0) {
+      const uniqueSources = new Map<string, string>();
+      for (const ann of annotations) {
+        if (ann.type === 'url_citation' && ann.url) {
+          uniqueSources.set(ann.url, ann.title || ann.url);
+        }
+      }
+      if (uniqueSources.size > 0) {
+        finalContent += '\n\n---\n**Sources:**\n';
+        let i = 1;
+        for (const [url, title] of uniqueSources) {
+          finalContent += `${i}. [${title}](${url})\n`;
+          i++;
+        }
+      }
     }
     
     return createSuccessResponse({ content: finalContent, response: finalContent });
