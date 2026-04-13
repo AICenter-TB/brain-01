@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban, Shield } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Bot, Settings, ArrowLeft, Database, FileText, Brain, FolderKanban, Shield, Save } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { supabase } from '@/integrations/supabase/client';
 import PermissionsModal from '@/components/admin/PermissionsModal';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
@@ -61,6 +63,81 @@ interface SystemSettings {
   maxFileSize: number;
   defaultUserType: string;
 }
+function ChatPromptSection() {
+  const [chatPrompt, setChatPrompt] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const { data } = await supabase
+          .from('system_settings')
+          .select('value')
+          .eq('key', 'chat_system_prompt')
+          .single();
+        if (data) setChatPrompt(data.value || '');
+      } catch (err) {
+        console.error('Error loading chat prompt:', err);
+      } finally {
+        setLoaded(true);
+      }
+    };
+    load();
+  }, []);
+
+  const savePrompt = async () => {
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
+        .from('system_settings')
+        .update({ value: chatPrompt })
+        .eq('key', 'chat_system_prompt');
+      if (error) throw error;
+      toast.success('Prompt do chat salvo com sucesso');
+    } catch (err: any) {
+      toast.error(err.message || 'Falha ao salvar prompt');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Bot className="h-5 w-5" />
+          Prompt dos Chats com IA
+        </CardTitle>
+        <CardDescription>
+          Configure o prompt base para todos os chats com IA da plataforma
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="chatPrompt">System Prompt Personalizado</Label>
+          <p className="text-sm text-muted-foreground">
+            Este prompt será aplicado a todas as interações dos chats com IA.
+            Deixe vazio para usar o prompt padrão.
+          </p>
+          <Textarea
+            id="chatPrompt"
+            value={chatPrompt}
+            onChange={(e) => setChatPrompt(e.target.value)}
+            placeholder="Ex: Você é um assistente da nossa empresa. Sempre responda em Português e siga nossas diretrizes de marca..."
+            rows={8}
+            className="font-mono text-sm"
+          />
+        </div>
+        <Button onClick={savePrompt} disabled={isSaving}>
+          <Save className="mr-2 h-4 w-4" />
+          {isSaving ? 'Salvando...' : 'Salvar Prompt'}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Admin() {
   const { signOut } = useSecureAuth();
   const navigate = useNavigate();
@@ -634,6 +711,9 @@ export default function Admin() {
                     </CardContent>
                   </Card>
                 )}
+
+                {/* Chat AI Prompt Section */}
+                <ChatPromptSection />
               </TabsContent>
             </Tabs>
           </div>
