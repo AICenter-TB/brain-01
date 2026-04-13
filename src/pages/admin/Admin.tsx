@@ -91,8 +91,7 @@ function ChatPromptSection() {
     try {
       const { error } = await supabase
         .from('system_settings')
-        .update({ value: chatPrompt })
-        .eq('key', 'chat_system_prompt');
+        .upsert({ key: 'chat_system_prompt', value: chatPrompt }, { onConflict: 'key' });
       if (error) throw error;
       toast.success('Prompt do chat salvo com sucesso');
     } catch (err: any) {
