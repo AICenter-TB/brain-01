@@ -91,6 +91,9 @@ async function processChat(messages: any[], agentId?: string): Promise<Response>
     messagesCount: messages?.length 
   });
 
+  // Load custom prompt from settings
+  const customPrompt = await getCustomSystemPrompt();
+
   let systemPrompt = `You are Chat Brain, a versatile AI assistant. You help users with any topic — strategy, writing, analysis, brainstorming, coding, research, and more.
 
 FORMATTING RULES (MANDATORY):
@@ -117,11 +120,16 @@ LINKS:
 
 Be helpful, concise, and professional. Respond in the same language the user writes in.`;
 
+  // Prepend custom prompt if configured
+  if (customPrompt) {
+    systemPrompt = customPrompt + '\n\n' + systemPrompt;
+  }
+
   // If an agent is selected, use its prompt
   if (agentId) {
     const agentPrompt = await getAgentPrompt(agentId);
     if (agentPrompt) {
-      systemPrompt = agentPrompt + `\n\nFORMATTING RULES (MANDATORY):
+      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nFORMATTING RULES (MANDATORY):
 - Always use **bold** for important terms.
 - Use bullet points for lists.
 - Use ### headers for long responses.
