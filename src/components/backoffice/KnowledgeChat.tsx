@@ -1051,9 +1051,9 @@ export function KnowledgeChat() {
       {/* Session Sidebar */}
       <div className={cn(
         "transition-all duration-300 ease-in-out overflow-hidden border-r border-border/40",
-        sidebarOpen ? 'w-72' : 'w-0'
+        sidebarOpen ? 'w-56' : 'w-0'
       )}>
-        <div className="w-72 h-full bg-card/30 backdrop-blur-sm">
+        <div className="w-56 h-full bg-card/30 backdrop-blur-sm">
           <KnowledgeChatSidebar
             currentSessionId={sessionId}
             onSessionChange={handleSessionChange}

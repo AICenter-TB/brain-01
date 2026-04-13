@@ -36,6 +36,25 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
 }
 
 /**
+ * Busca o prompt customizado da tabela system_settings
+ */
+async function getCustomSystemPrompt(): Promise<string> {
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const sb = createClient(supabaseUrl, supabaseKey);
+    const { data } = await sb
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'chat_system_prompt')
+      .single();
+    return data?.value || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Constrói o contexto estruturado do projeto para o LLM
  */
 function buildProjectContext(projectData: any): string {
@@ -211,7 +230,12 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
     messagesCount: messages?.length 
   });
 
+  // Load custom prompt from settings
+  const customPrompt = await getCustomSystemPrompt();
   const projectContext = buildProjectContext(projectData);
+  const fullSystemPrompt = customPrompt 
+    ? customPrompt + '\n\n' + projectContext 
+    : projectContext;
 
   try {
     const response = await fetch(LOVABLE_AI_URL, {
@@ -223,7 +247,7 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
       body: JSON.stringify({
         model: DEFAULT_MODEL,
         messages: [
-          { role: "system", content: projectContext },
+          { role: "system", content: fullSystemPrompt },
           ...messages,
         ],
         stream: false,
@@ -281,8 +305,9 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
     messagesCount: sanitizedMessages.length 
   });
 
+  const customPrompt = await getCustomSystemPrompt();
   const projectContext = buildProjectContext(projectData);
-  const systemPrompt = projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL).`;
+  const systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL).`;
 
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {

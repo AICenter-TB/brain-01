@@ -37,6 +37,25 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
 }
 
 /**
+ * Busca o prompt customizado da tabela system_settings
+ */
+async function getCustomSystemPrompt(): Promise<string> {
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { data } = await supabase
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'chat_system_prompt')
+      .single();
+    return data?.value || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Busca o prompt de um agente específico
  */
 async function getAgentPrompt(agentId: string): Promise<string | null> {
@@ -72,6 +91,9 @@ async function processChat(messages: any[], agentId?: string): Promise<Response>
     messagesCount: messages?.length 
   });
 
+  // Load custom prompt from settings
+  const customPrompt = await getCustomSystemPrompt();
+
   let systemPrompt = `You are Chat Brain, a versatile AI assistant. You help users with any topic — strategy, writing, analysis, brainstorming, coding, research, and more.
 
 FORMATTING RULES (MANDATORY):
@@ -98,11 +120,16 @@ LINKS:
 
 Be helpful, concise, and professional. Respond in the same language the user writes in.`;
 
+  // Prepend custom prompt if configured
+  if (customPrompt) {
+    systemPrompt = customPrompt + '\n\n' + systemPrompt;
+  }
+
   // If an agent is selected, use its prompt
   if (agentId) {
     const agentPrompt = await getAgentPrompt(agentId);
     if (agentPrompt) {
-      systemPrompt = agentPrompt + `\n\nFORMATTING RULES (MANDATORY):
+      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nFORMATTING RULES (MANDATORY):
 - Always use **bold** for important terms.
 - Use bullet points for lists.
 - Use ### headers for long responses.
@@ -179,6 +206,9 @@ async function processWebSearch(messages: any[], agentId?: string): Promise<Resp
     return createErrorResponse("No valid messages provided", 400);
   }
 
+  // Load custom prompt
+  const customPrompt = await getCustomSystemPrompt();
+
   let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sourced citations.
 
 FORMATTING RULES (MANDATORY):
@@ -192,10 +222,14 @@ FORMATTING RULES (MANDATORY):
 
 Be helpful, concise, and professional. Respond in the same language the user writes in.`;
 
+  if (customPrompt) {
+    systemPrompt = customPrompt + '\n\n' + systemPrompt;
+  }
+
   if (agentId) {
     const agentPrompt = await getAgentPrompt(agentId);
     if (agentPrompt) {
-      systemPrompt = agentPrompt + `\n\nYou have web search capabilities. Include source URLs in your answers.
+      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nYou have web search capabilities. Include source URLs in your answers.
 FORMATTING RULES: Use **bold**, bullet points, ### headers, and short paragraphs.
 Respond in the same language the user writes in.`;
     }

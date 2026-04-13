@@ -117,6 +117,7 @@ export default function ChatBrain() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
@@ -338,7 +339,7 @@ export default function ChatBrain() {
       recorder.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        // Convert blob to base64 as the edge function expects JSON { audio: base64 }
+        setIsTranscribing(true);
         const reader = new FileReader();
         reader.onloadend = async () => {
           const base64Audio = (reader.result as string).split(',')[1];
@@ -349,6 +350,7 @@ export default function ChatBrain() {
             if (error) throw error;
             if (data?.text) setInput(prev => prev + (prev ? ' ' : '') + data.text);
           } catch { toast.error('Transcription failed'); }
+          finally { setIsTranscribing(false); }
         };
         reader.readAsDataURL(blob);
       };
@@ -392,7 +394,7 @@ export default function ChatBrain() {
   return (
     <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden">
       {/* Sessions Sidebar */}
-      <div className={`${sidebarOpen ? 'w-72' : 'w-0'} transition-all duration-300 overflow-hidden border-r border-border/30 bg-muted/30 flex flex-col`}>
+      <div className={`${sidebarOpen ? 'w-56' : 'w-0'} transition-all duration-300 overflow-hidden border-r border-border/30 bg-muted/30 flex flex-col`}>
         <div className="p-3 border-b border-border/30 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-foreground truncate">Chat History</h3>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={createNewSession}>
@@ -631,11 +633,18 @@ export default function ChatBrain() {
                   size="icon"
                   className={`h-9 w-9 shrink-0 ${isRecording ? 'text-destructive animate-pulse' : ''}`}
                   onClick={toggleRecording}
+                  disabled={isTranscribing || isLoading}
                 >
-                  {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {isTranscribing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isRecording ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{isRecording ? 'Stop recording' : 'Voice input'}</TooltipContent>
+              <TooltipContent>{isTranscribing ? 'Transcribing...' : isRecording ? 'Stop recording' : 'Voice input'}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
