@@ -285,8 +285,9 @@ export default function ChatBrain() {
     });
 
     try {
-      // Build context (last 10 messages)
-      const contextMessages = [...messages.slice(-9), { role: 'user', content: userContent }]
+      // Build context using ref for latest messages (avoids stale closure)
+      const currentMessages = messagesRef.current;
+      const contextMessages = [...currentMessages.slice(-10), { role: 'user' as const, content: userContent }]
         .map(m => ({ role: m.role, content: m.content }));
 
       const res = await entityApi.call('standalone-chat', 'enviar', {
