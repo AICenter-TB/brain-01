@@ -170,6 +170,16 @@ async function processWebSearch(messages: any[], agentId?: string): Promise<Resp
     messagesCount: messages?.length 
   });
 
+  // Sanitize messages - Perplexity only accepts { role, content }
+  const sanitizedMessages = (messages || []).map((m: any) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: String(m.content || ''),
+  })).filter((m: any) => m.content.trim().length > 0);
+
+  if (sanitizedMessages.length === 0) {
+    return createErrorResponse("No valid messages provided", 400);
+  }
+
   let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sources.
 
 FORMATTING RULES (MANDATORY):
@@ -193,27 +203,32 @@ Respond in the same language the user writes in.`;
   }
 
   try {
+    const requestBody = {
+      model: "sonar",
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...sanitizedMessages,
+      ],
+    };
+
+    secureLog('Perplexity request', { messageCount: sanitizedMessages.length });
+
     const response = await fetch("https://api.perplexity.ai/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: "sonar",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...messages,
-        ],
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     if (!response.ok) {
+      const errorBody = await response.text();
+      secureLog("Perplexity API error", { status: response.status, body: errorBody.substring(0, 200) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
-      secureLog("Perplexity API error", { status: response.status });
-      return createErrorResponse("Web search error", 500);
+      return createErrorResponse("Web search error: " + response.status, 500);
     }
 
     const data = await response.json();

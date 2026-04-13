@@ -267,9 +267,19 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
     return createErrorResponse("PERPLEXITY_API_KEY is not configured. Web search is unavailable.", 500);
   }
 
+  // Sanitize messages - Perplexity only accepts { role, content }
+  const sanitizedMessages = (messages || []).map((m: any) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: String(m.content || ''),
+  })).filter((m: any) => m.content.trim().length > 0);
+
+  if (sanitizedMessages.length === 0) {
+    return createErrorResponse("No valid messages provided", 400);
+  }
+
   secureLog('Project web search request', { 
     projectName: projectData?.nome, 
-    messagesCount: messages?.length 
+    messagesCount: sanitizedMessages.length 
   });
 
   const projectContext = buildProjectContext(projectData);
@@ -287,17 +297,18 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
         model: "sonar",
         messages: [
           { role: "system", content: systemPrompt },
-          ...messages,
+          ...sanitizedMessages,
         ],
       }),
     });
 
     if (!response.ok) {
+      const errorBody = await response.text();
+      secureLog("Perplexity API error", { status: response.status, body: errorBody.substring(0, 200) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
-      secureLog("Perplexity API error", { status: response.status });
-      return createErrorResponse("Web search error", 500);
+      return createErrorResponse("Web search error: " + response.status, 500);
     }
 
     const data = await response.json();
