@@ -117,6 +117,7 @@ export default function ChatBrain() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
