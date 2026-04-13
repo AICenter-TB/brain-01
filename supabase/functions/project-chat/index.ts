@@ -52,6 +52,7 @@ async function getCustomSystemPrompt(): Promise<string> {
   } catch {
     return '';
   }
+}
 
 /**
  * Constrói o contexto estruturado do projeto para o LLM
