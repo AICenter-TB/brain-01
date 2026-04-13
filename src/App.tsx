@@ -53,6 +53,7 @@ const FillingGuide = lazyRetry(() => import("@/pages/FillingGuide"));
 const Features = lazyRetry(() => import("@/pages/Features"));
 const PMDashboard = lazyRetry(() => import("@/pages/PMDashboard"));
 const MarketingDashboard = lazyRetry(() => import("@/pages/MarketingDashboard"));
+const ChatBrain = lazyRetry(() => import("@/pages/ChatBrain"));
 const BakeryTest = lazyRetry(() => import("@/pages/BakeryTest"));
 const CopilotTest = lazyRetry(() => import("@/pages/CopilotTest"));
 const AuthCallback = lazyRetry(() => import("@/pages/AuthCallback"));
@@ -119,6 +120,7 @@ const App: React.FC = () => {
                   <Route path="/marketing" element={<ProtectedRoute><MainLayout><MarketingDashboard /></MainLayout></ProtectedRoute>} />
                   <Route path="/bakery-test" element={<ProtectedRoute><MainLayout><BakeryTest /></MainLayout></ProtectedRoute>} />
                   <Route path="/copilot-test" element={<ProtectedRoute><MainLayout><CopilotTest /></MainLayout></ProtectedRoute>} />
+                  <Route path="/chat-brain" element={<ProtectedRoute><MainLayout><ChatBrain /></MainLayout></ProtectedRoute>} />
                   <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
