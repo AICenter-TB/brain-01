@@ -339,7 +339,7 @@ export default function ChatBrain() {
       recorder.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        // Convert blob to base64 as the edge function expects JSON { audio: base64 }
+        setIsTranscribing(true);
         const reader = new FileReader();
         reader.onloadend = async () => {
           const base64Audio = (reader.result as string).split(',')[1];
@@ -350,6 +350,7 @@ export default function ChatBrain() {
             if (error) throw error;
             if (data?.text) setInput(prev => prev + (prev ? ' ' : '') + data.text);
           } catch { toast.error('Transcription failed'); }
+          finally { setIsTranscribing(false); }
         };
         reader.readAsDataURL(blob);
       };
