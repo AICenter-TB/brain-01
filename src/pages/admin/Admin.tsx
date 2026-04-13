@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { Bot, Save } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -634,6 +637,9 @@ export default function Admin() {
                     </CardContent>
                   </Card>
                 )}
+
+                {/* Chat AI Prompt Section */}
+                <ChatPromptSection />
               </TabsContent>
             </Tabs>
           </div>
