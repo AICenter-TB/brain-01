@@ -1082,6 +1082,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
           </Button>
           </div>
         </div>
+      </div>
 
       {/* Delete confirmation dialog for top bar */}
       <AlertDialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
