@@ -155,6 +155,11 @@ export default function ChatBrain() {
   // Load messages when session changes
   useEffect(() => {
     if (!activeSessionId) { setMessages([]); return; }
+    // Skip reload if we just created this session programmatically
+    if (skipNextLoadRef.current) {
+      skipNextLoadRef.current = false;
+      return;
+    }
     supabase
       .from('standalone_chat_messages')
       .select('*')
