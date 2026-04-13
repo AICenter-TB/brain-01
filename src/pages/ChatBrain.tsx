@@ -637,6 +637,23 @@ export default function ChatBrain() {
               </TooltipTrigger>
               <TooltipContent>{isRecording ? 'Stop recording' : 'Voice input'}</TooltipContent>
             </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={webSearchEnabled ? "default" : "ghost"}
+                  size="icon"
+                  className={`h-9 w-9 shrink-0 transition-all ${
+                    webSearchEnabled
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+                >
+                  <Globe className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{webSearchEnabled ? 'Web search ON — click to disable' : 'Enable web search'}</TooltipContent>
+            </Tooltip>
             <Textarea
               ref={textareaRef}
               value={input}
