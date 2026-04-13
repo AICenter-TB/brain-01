@@ -2,6 +2,8 @@
  * STANDALONE-CHAT - Edge Function for standalone Chat Brain (no project context)
  * 
  * Supports free-form AI chat with optional agent selection.
+ * Uses Lovable AI Gateway (openai/gpt-5.2) by default.
+ * Supports web search mode via Perplexity API.
  * Uses entityApi pattern via baseHandler.
  */
 
@@ -18,13 +20,19 @@ import {
   type RequestContext,
 } from '../_shared/baseHandler.ts';
 
+const LOVABLE_AI_URL = 'https://ai.gateway.lovable.dev/v1/chat/completions';
+const DEFAULT_MODEL = 'openai/gpt-5.2';
+
 /**
  * Handler para envio de mensagem no chat standalone
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, agentId } = body;
+  const { messages, agentId, webSearch } = body;
   
+  if (webSearch) {
+    return await processWebSearch(messages, agentId);
+  }
   return await processChat(messages, agentId);
 }
 
@@ -51,12 +59,12 @@ ${data.capabilities?.length ? `\nCapabilities: ${data.capabilities.join(', ')}` 
 }
 
 /**
- * Processa a conversa com o assistente IA
+ * Processa a conversa com o assistente IA via Lovable AI Gateway
  */
 async function processChat(messages: any[], agentId?: string): Promise<Response> {
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  if (!OPENAI_API_KEY) {
-    return createErrorResponse("OPENAI_API_KEY is not configured", 500);
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  if (!LOVABLE_API_KEY) {
+    return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
   }
 
   secureLog('Standalone chat request', { 
@@ -104,14 +112,14 @@ Be helpful, concise, and professional. Respond in the same language the user wri
   }
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch(LOVABLE_AI_URL, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o",
+        model: DEFAULT_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages,
@@ -124,12 +132,15 @@ Be helpful, concise, and professional. Respond in the same language the user wri
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
+      if (response.status === 402) {
+        return createErrorResponse("AI credits exhausted. Please add funds in Settings > Workspace > Usage.", 402);
+      }
       if (response.status === 401) {
-        secureLog("OpenAI API key is invalid", {});
+        secureLog("Lovable AI key is invalid", {});
         return createErrorResponse("AI service configuration error.", 500);
       }
-      secureLog("OpenAI API error", { status: response.status });
-      return createErrorResponse("OpenAI API error", 500);
+      secureLog("Lovable AI error", { status: response.status });
+      return createErrorResponse("AI gateway error", 500);
     }
 
     const data = await response.json();
@@ -138,6 +149,86 @@ Be helpful, concise, and professional. Respond in the same language the user wri
     return createSuccessResponse({ content, response: content });
   } catch (error) {
     secureLog("Standalone chat error", { error: error instanceof Error ? error.message : "Unknown" });
+    return createErrorResponse(
+      error instanceof Error ? error.message : "Unknown error",
+      500
+    );
+  }
+}
+
+/**
+ * Processa a conversa com pesquisa web via Perplexity API
+ */
+async function processWebSearch(messages: any[], agentId?: string): Promise<Response> {
+  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
+  if (!PERPLEXITY_API_KEY) {
+    return createErrorResponse("PERPLEXITY_API_KEY is not configured. Web search is unavailable.", 500);
+  }
+
+  secureLog('Standalone web search request', { 
+    agentId: agentId || 'general',
+    messagesCount: messages?.length 
+  });
+
+  let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sources.
+
+FORMATTING RULES (MANDATORY):
+- Always use **bold** for important terms, names, numbers, percentages, statuses and key concepts.
+- Use bullet points (- or •) for lists.
+- Use numbered lists (1. 2. 3.) for sequential steps.
+- Use ### headers for sections when the response is long.
+- Keep paragraphs short (2-3 sentences max).
+- Always include source URLs when referencing web information.
+- Format sources as: [Source Title](URL)
+
+Be helpful, concise, and professional. Respond in the same language the user writes in.`;
+
+  if (agentId) {
+    const agentPrompt = await getAgentPrompt(agentId);
+    if (agentPrompt) {
+      systemPrompt = agentPrompt + `\n\nYou have web search capabilities. Include source URLs in your answers.
+FORMATTING RULES: Use **bold**, bullet points, ### headers, and short paragraphs.
+Respond in the same language the user writes in.`;
+    }
+  }
+
+  try {
+    const response = await fetch("https://api.perplexity.ai/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "sonar",
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...messages,
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
+      }
+      secureLog("Perplexity API error", { status: response.status });
+      return createErrorResponse("Web search error", 500);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    
+    // Extract citations from Perplexity response
+    const citations = data.citations || [];
+    let finalContent = content;
+    if (citations.length > 0) {
+      finalContent += '\n\n---\n**Sources:**\n' + citations.map((url: string, i: number) => `${i + 1}. ${url}`).join('\n');
+    }
+    
+    return createSuccessResponse({ content: finalContent, response: finalContent });
+  } catch (error) {
+    secureLog("Web search error", { error: error instanceof Error ? error.message : "Unknown" });
     return createErrorResponse(
       error instanceof Error ? error.message : "Unknown error",
       500

@@ -20,7 +20,7 @@ import {
   Send, Loader2, Bot, User, Plus, Trash2,
   PanelLeftClose, PanelLeftOpen, Paperclip, Mic, MicOff, X,
   FileText, Copy, Check, FileDown, Volume2, Square,
-  MessageSquare, Brain, Sparkles
+  MessageSquare, Brain, Sparkles, Globe
 } from "lucide-react";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
@@ -119,6 +119,7 @@ export default function ChatBrain() {
   const [isRecording, setIsRecording] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
@@ -293,6 +294,7 @@ export default function ChatBrain() {
       const res = await entityApi.call('standalone-chat', 'enviar', {
         messages: contextMessages,
         agentId: selectedAgentId,
+        webSearch: webSearchEnabled,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
@@ -319,7 +321,7 @@ export default function ChatBrain() {
     } finally {
       setIsLoading(false);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
@@ -634,6 +636,23 @@ export default function ChatBrain() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{isRecording ? 'Stop recording' : 'Voice input'}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={webSearchEnabled ? "default" : "ghost"}
+                  size="icon"
+                  className={`h-9 w-9 shrink-0 transition-all ${
+                    webSearchEnabled
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+                >
+                  <Globe className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{webSearchEnabled ? 'Web search ON — click to disable' : 'Enable web search'}</TooltipContent>
             </Tooltip>
             <Textarea
               ref={textareaRef}
