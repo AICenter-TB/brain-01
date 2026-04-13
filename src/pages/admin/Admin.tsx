@@ -89,10 +89,10 @@ function ChatPromptSection() {
   const savePrompt = async () => {
     setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from('system_settings')
-        .upsert({ key: 'chat_system_prompt', value: chatPrompt }, { onConflict: 'key' });
-      if (error) throw error;
+      const result = await entityApi.call('settings-api', 'salvar_prompt', { 
+        prompt_value: chatPrompt 
+      });
+      if (result.error) throw new Error(result.error);
       toast.success('Prompt do chat salvo com sucesso');
     } catch (err: any) {
       toast.error(err.message || 'Falha ao salvar prompt');
