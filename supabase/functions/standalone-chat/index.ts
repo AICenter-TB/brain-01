@@ -37,6 +37,25 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
 }
 
 /**
+ * Busca o prompt customizado da tabela system_settings
+ */
+async function getCustomSystemPrompt(): Promise<string> {
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { data } = await supabase
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'chat_system_prompt')
+      .single();
+    return data?.value || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Busca o prompt de um agente específico
  */
 async function getAgentPrompt(agentId: string): Promise<string | null> {
