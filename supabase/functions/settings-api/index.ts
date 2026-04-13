@@ -339,6 +339,26 @@ async function getDashboardStats(context: RequestContext): Promise<Response> {
   }
 }
 
+/**
+ * Salva o prompt do chat na tabela system_settings
+ */
+async function salvarPrompt(context: RequestContext): Promise<Response> {
+  const { supabaseAdmin, body } = context;
+  
+  const promptValue = body.prompt_value ?? '';
+  
+  const { error } = await supabaseAdmin
+    .from('system_settings')
+    .upsert({ key: 'chat_system_prompt', value: promptValue }, { onConflict: 'key' });
+  
+  if (error) {
+    secureLog('settings-api: Erro ao salvar prompt', { error: error.message });
+    return createErrorResponse('Erro ao salvar prompt do chat', 500);
+  }
+  
+  return createSuccessResponse({ message: 'Prompt salvo com sucesso' });
+}
+
 // ============= HANDLER PRINCIPAL =============
 
 const handler = createEntityHandler({
@@ -350,6 +370,7 @@ const handler = createEntityHandler({
     atualizar: atualizarSetting,
     deletar: deletarSetting,
     dashboard_stats: getDashboardStats,
+    salvar_prompt: salvarPrompt,
   },
 });
 
