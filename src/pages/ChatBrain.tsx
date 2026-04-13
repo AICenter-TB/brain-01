@@ -331,15 +331,19 @@ export default function ChatBrain() {
       recorder.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const formData = new FormData();
-        formData.append('file', blob, 'audio.webm');
-        try {
-          const res = await fetch(`https://dmlbkuaohfxhresubrgo.supabase.co/functions/v1/transcribe-audio`, {
-            method: 'POST', body: formData,
-          });
-          const data = await res.json();
-          if (data.text) setInput(prev => prev + (prev ? ' ' : '') + data.text);
-        } catch { toast.error('Transcription failed'); }
+        // Convert blob to base64 as the edge function expects JSON { audio: base64 }
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          const base64Audio = (reader.result as string).split(',')[1];
+          try {
+            const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+              body: { audio: base64Audio },
+            });
+            if (error) throw error;
+            if (data?.text) setInput(prev => prev + (prev ? ' ' : '') + data.text);
+          } catch { toast.error('Transcription failed'); }
+        };
+        reader.readAsDataURL(blob);
       };
       recorder.start();
       mediaRecorderRef.current = recorder;
