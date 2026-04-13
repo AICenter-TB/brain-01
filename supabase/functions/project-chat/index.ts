@@ -1,11 +1,9 @@
 /**
  * PROJECT-CHAT - Edge Function para chat com assistente de projetos
  * 
- * Migrado para suportar arquitetura Keyless:
- * - Aceita chamadas via baseHandler (action: 'enviar')
- * - Mantém compatibilidade com chamadas diretas
- * - Valida tokens opacos quando disponíveis
- * - Contexto enriquecido: tasks, deliverables, status, team
+ * Usa Lovable AI Gateway (openai/gpt-5.2) por padrão.
+ * Suporta web search via Perplexity API.
+ * Aceita chamadas via baseHandler (action: 'enviar')
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
@@ -21,13 +19,19 @@ import {
   type RequestContext,
 } from '../_shared/baseHandler.ts';
 
+const LOVABLE_AI_URL = 'https://ai.gateway.lovable.dev/v1/chat/completions';
+const DEFAULT_MODEL = 'openai/gpt-5.2';
+
 /**
  * Handler para envio de mensagem no chat
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, projectData } = body;
+  const { messages, projectData, webSearch } = body;
   
+  if (webSearch) {
+    return await processWebSearch(messages, projectData);
+  }
   return await processChat(messages, projectData);
 }
 
@@ -194,12 +198,12 @@ INSTRUCTIONS
 }
 
 /**
- * Processa a conversa com o assistente IA
+ * Processa a conversa com o assistente IA via Lovable AI Gateway
  */
 async function processChat(messages: any[], projectData: any): Promise<Response> {
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  if (!OPENAI_API_KEY) {
-    return createErrorResponse("OPENAI_API_KEY is not configured", 500);
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  if (!LOVABLE_API_KEY) {
+    return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
   }
 
   secureLog('Project chat request', { 
@@ -210,14 +214,14 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
   const projectContext = buildProjectContext(projectData);
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch(LOVABLE_AI_URL, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o",
+        model: DEFAULT_MODEL,
         messages: [
           { role: "system", content: projectContext },
           ...messages,
@@ -230,13 +234,15 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
+      if (response.status === 402) {
+        return createErrorResponse("AI credits exhausted. Please add funds.", 402);
+      }
       if (response.status === 401) {
-        secureLog("OpenAI API key is invalid", {});
+        secureLog("Lovable AI key is invalid", {});
         return createErrorResponse("AI service configuration error.", 500);
       }
-      const errorText = await response.text();
-      secureLog("OpenAI API error", { status: response.status });
-      return createErrorResponse("OpenAI API error", 500);
+      secureLog("Lovable AI error", { status: response.status });
+      return createErrorResponse("AI gateway error", 500);
     }
 
     const data = await response.json();
@@ -252,7 +258,67 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
   }
 }
 
-// Handler principal com suporte a entityApi
+/**
+ * Processa a conversa com pesquisa web via Perplexity API
+ */
+async function processWebSearch(messages: any[], projectData: any): Promise<Response> {
+  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
+  if (!PERPLEXITY_API_KEY) {
+    return createErrorResponse("PERPLEXITY_API_KEY is not configured. Web search is unavailable.", 500);
+  }
+
+  secureLog('Project web search request', { 
+    projectName: projectData?.nome, 
+    messagesCount: messages?.length 
+  });
+
+  const projectContext = buildProjectContext(projectData);
+
+  const systemPrompt = projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL).`;
+
+  try {
+    const response = await fetch("https://api.perplexity.ai/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "sonar",
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...messages,
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
+      }
+      secureLog("Perplexity API error", { status: response.status });
+      return createErrorResponse("Web search error", 500);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    
+    const citations = data.citations || [];
+    let finalContent = content;
+    if (citations.length > 0) {
+      finalContent += '\n\n---\n**Sources:**\n' + citations.map((url: string, i: number) => `${i + 1}. ${url}`).join('\n');
+    }
+    
+    return createSuccessResponse({ content: finalContent, response: finalContent });
+  } catch (error) {
+    secureLog("Web search error", { error: error instanceof Error ? error.message : "Unknown" });
+    return createErrorResponse(
+      error instanceof Error ? error.message : "Unknown error",
+      500
+    );
+  }
+}
+
 const handler = createEntityHandler({
   entityName: 'project-chat',
   handlers: {
