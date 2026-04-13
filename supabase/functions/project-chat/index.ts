@@ -304,8 +304,9 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
     messagesCount: sanitizedMessages.length 
   });
 
+  const customPrompt = await getCustomSystemPrompt();
   const projectContext = buildProjectContext(projectData);
-  const systemPrompt = projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL).`;
+  const systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL).`;
 
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
