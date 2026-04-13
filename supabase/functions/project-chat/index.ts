@@ -36,6 +36,24 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
 }
 
 /**
+ * Busca o prompt customizado da tabela system_settings
+ */
+async function getCustomSystemPrompt(): Promise<string> {
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const sb = createClient(supabaseUrl, supabaseKey);
+    const { data } = await sb
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'chat_system_prompt')
+      .single();
+    return data?.value || '';
+  } catch {
+    return '';
+  }
+
+/**
  * Constrói o contexto estruturado do projeto para o LLM
  */
 function buildProjectContext(projectData: any): string {
