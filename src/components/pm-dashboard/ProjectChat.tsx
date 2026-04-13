@@ -817,7 +817,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     <div className="flex h-full min-h-0">
       {/* Sessions sidebar */}
       {sidebarOpen && (
-        <div className="w-[220px] shrink-0 h-full">
+        <div className="w-[180px] shrink-0 h-full">
           <SessionsSidebar
             sessions={sessions}
             activeSessionId={activeSessionId}
@@ -1003,7 +1003,22 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         )}
 
         {/* Input area */}
-        <div className="flex items-end gap-2 px-3 pt-3 pb-2 border-t border-border flex-shrink-0">
+        <div className="flex flex-col px-3 pt-2 pb-2 border-t border-border flex-shrink-0">
+          {/* Transcribing indicator */}
+          {isTranscribing && (
+            <div className="flex items-center gap-3 px-3 py-2 mb-2 bg-primary/10 border border-primary/20 rounded-xl animate-fade-in">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <span className="text-sm font-medium text-primary">Transcribing audio...</span>
+            </div>
+          )}
+          {/* Recording indicator */}
+          {isRecording && (
+            <div className="flex items-center gap-3 px-3 py-2 mb-2 bg-destructive/10 border border-destructive/20 rounded-xl animate-fade-in">
+              <MicOff className="h-4 w-4 text-destructive animate-pulse" />
+              <span className="text-sm font-medium text-destructive">Recording...</span>
+            </div>
+          )}
+          <div className="flex items-end gap-2">
           <div className="flex gap-1 shrink-0">
             <Tooltip>
               <TooltipTrigger asChild>
