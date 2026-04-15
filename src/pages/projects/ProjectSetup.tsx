@@ -9,6 +9,7 @@ import { saveNewProject } from "@/lib/services/newProjectService";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import NewProjectStepper from "@/components/project-setup/NewProjectStepper";
 import Step1BasicInfo from "@/components/project-setup/Step1BasicInfo";
+import Step2ExecutionBlocks from "@/components/project-setup/Step2ExecutionBlocks";
 import Step2TeamSchedule from "@/components/project-setup/Step2TeamSchedule";
 import Step3Definition from "@/components/project-setup/Step3Definition";
 import { useSystemPermissions } from "@/hooks/useSystemPermissions";
