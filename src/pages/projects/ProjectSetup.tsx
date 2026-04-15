@@ -37,7 +37,7 @@ const ProjectSetup = () => {
     }
   }, [permissionsLoading, canCreateProject, navigate, toast]);
 
-  const totalSteps = 3;
+  const totalSteps = 4;
 
   const canProceed = () => {
     switch (currentStep) {
@@ -46,6 +46,8 @@ const ProjectSetup = () => {
       case 2:
         return true;
       case 3:
+        return true;
+      case 4:
         return true;
       default:
         return false;
@@ -157,8 +159,10 @@ const ProjectSetup = () => {
       case 1:
         return <Step1BasicInfo />;
       case 2:
-        return <Step2TeamSchedule />;
+        return <Step2ExecutionBlocks />;
       case 3:
+        return <Step2TeamSchedule />;
+      case 4:
         return <Step3Definition onStartProject={handleStartProject} isSubmitting={isSubmitting} onPrevious={handlePrevious} onGoToStep={(step) => {
           setCurrentStep(step);
           if (!completedSteps.includes(step)) {
@@ -200,7 +204,7 @@ const ProjectSetup = () => {
           </div>
 
           {/* Navigation Buttons */}
-          {currentStep < 3 && (
+          {currentStep < 4 && (
             <div className="flex items-center justify-between pt-4 border-t border-border">
               <Button variant="outline" onClick={handlePrevious}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
