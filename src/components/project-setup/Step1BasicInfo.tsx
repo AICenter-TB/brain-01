@@ -242,8 +242,12 @@ const Step1BasicInfo = () => {
                   value={store.projectName}
                   onChange={e => store.setProjectName(e.target.value)}
                   placeholder="Enter the project name"
+                  maxLength={80}
                   className="h-9 text-sm"
                 />
+                <span className="text-[10px] text-muted-foreground text-right">
+                  {store.projectName.length}/80
+                </span>
               </div>
 
               {/* Sector/Industry */}
