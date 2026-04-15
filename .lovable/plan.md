@@ -1,76 +1,132 @@
 
 
-## Plano: Bloco "Generated Documents" para documentos do Chat Brain
+# Plano: Reestruturar o Setup de Projetos (Metodologia Bespoke - 4 Steps)
 
-### Contexto
+## Resumo
 
-O Chat Brain (Knowledge Chat no Backoffice) gera PDFs sob demanda via `generate-knowledge-pdf`, mas atualmente esses documentos sao baixados diretamente sem persistencia. Para implementar o card solicitado, precisamos de duas partes: (1) persistir os documentos gerados pelo Chat Brain vinculados ao projeto, e (2) criar o componente de listagem.
-
-### Diagnostico
-
-- A tabela `agent_documents` ja existe e tem campos adequados (`project_id`, `title`, `content`, `document_type`, `status`, `metadata`).
-- O Chat Brain nao salva documentos gerados na base de dados atualmente.
-- O componente `GeneratedDocuments.tsx` ja existe mas lista documentos de agentes IA, nao do Chat Brain especificamente.
+Reorganizar o wizard de criação de projetos de **3 steps para 4 steps**, separando o conteúdo conforme os mockups fornecidos. A lógica e os componentes existentes serão reaproveitados, mas redistribuídos entre os novos steps.
 
 ---
 
-### Etapas de implementacao
+## Estrutura Atual vs Nova
 
-#### 1. Persistir documentos do Chat Brain na tabela `agent_documents`
-
-**Arquivo**: `src/components/backoffice/KnowledgeChat.tsx`
-
-Na funcao `handleGeneratePdf` (linha ~327), apos gerar o PDF com sucesso, salvar o registro na tabela `agent_documents` com:
-- `project_id`: obtido do contexto do projeto selecionado no sidebar (precisa receber essa info)
-- `document_type`: `'chat_brain'`
-- `title`: titulo do documento gerado
-- `content`: conteudo original da mensagem
-- `metadata`: `{ origin: 'chat_brain', session_id: sessionId }`
-- `status`: `'generated'`
-- `agent_id`: usar um ID fixo/placeholder para "Chat Brain" ou criar um agente virtual
-
-**Desafio**: O KnowledgeChat atualmente nao tem contexto de `project_id`. Sera necessario verificar se o chat esta vinculado a um projeto (via `KnowledgeChatProjectList` ou sidebar) e propagar esse ID.
-
-#### 2. Criar componente `ChatBrainDocuments`
-
-**Novo arquivo**: `src/components/project-details/ChatBrainDocuments.tsx`
-
-Estrutura:
-- Card com titulo "Generated Documents" e subtitulo "Documents generated in Chat Brain"
-- Query na tabela `agent_documents` filtrada por `project_id` e `document_type = 'chat_brain'` (ou `metadata->origin = 'chat_brain'`)
-- Lista de items com:
-  - Icone de documento (FileText)
-  - Nome do arquivo
-  - Badge de tipo (pdf, docx, txt)
-  - Data de criacao formatada
-  - Botao de visualizar (abre PDF em nova aba)
-  - Botao de download
-- Estados: loading (skeleton), vazio ("No generated documents yet"), erro, e lista
-
-#### 3. Integrar na pagina ProjectDetails
-
-**Arquivo**: `src/pages/ProjectDetails.tsx`
-
-Adicionar o novo componente `ChatBrainDocuments` como um card separado, posicionado proximo ao bloco "Generated Documents" existente (apos linha ~571), com o mesmo padrao visual de card com header.
-
-#### 4. Alternativa simplificada (recomendada)
-
-Em vez de criar um componente separado, **filtrar e adicionar uma secao dentro do `GeneratedDocuments` existente** que agrupe documentos por origem (`chat_brain` vs `agent`). Isso evita duplicacao e mantem consistencia visual.
+```text
+ATUAL (3 steps)                    NOVO (4 steps)
+─────────────────                  ──────────────────
+Step 1: Basic Info                 Step 1: Basic Info
+  - Client, Name, Sector             - Client, Name, Sector
+  - Description + Briefing           - Description + Briefing
+  - Upload Documents                 - Upload Documents
+  - Methodologies                    - Preview sidebar
+  - Deliverables
+  - Tasks                          Step 2: Execution Blocks
+  - Independent Items                - Execution Blocks (blocos com deliverables/tasks)
+  - Similar Projects                 - Create Task modal (novo)
+  - Preview sidebar                  - Independent Items / Free Tasks
+                                     - Similar Projects
+Step 2: Team & Schedule
+  - Team Configuration             Step 3: Team & Schedule
+  - Schedule Deliverables             - Team Configuration
+  - Gantt Chart                      - Execution Blocks com datas
+  - Preview sidebar                  - Auto-fill Dates AI
+                                     - Gantt Chart
+Step 3: Definition                   - Preview sidebar
+  - Review + Launch
+                                   Step 4: Definition
+                                     - Review + Launch
+```
 
 ---
 
-### Detalhes tecnicos
+## Etapas de Implementação
 
-- **Busca de dados**: Via `secureClient.from('agent_documents')` com filtro `document_type = 'chat_brain'` ou `metadata->>origin = chat_brain`
-- **Download**: Usar o `file_url` armazenado ou regenerar PDF via `PDFGenerator`
-- **Ordenacao**: `created_at DESC`
-- **Badge de tipo**: Extrair extensao do `document_type` ou `metadata.file_type`
-- **Skeleton**: 3-4 linhas de skeleton com altura fixa durante loading
+### 1. Atualizar o Stepper para 4 steps
 
-### Dependencia critica
+**Arquivo**: `src/components/project-setup/NewProjectStepper.tsx`
 
-O Chat Brain precisa receber e usar o `project_id` ao gerar documentos. Atualmente o `KnowledgeChat` nao tem essa associacao clara. Precisamos:
-1. Verificar como o projeto e selecionado no contexto do backoffice
-2. Propagar `project_id` para a funcao de geracao de PDF
-3. Salvar o registro com `project_id` correto
+- Alterar o array `STEPS` de 3 para 4:
+  1. "Basic Info" / "Identity, Structure & documents"
+  2. "Execution Blocks" / "Choose methodology and tasks"
+  3. "Team & Schedule" / "Members, dates & timeline"
+  4. "Definition" / "Review & Launch"
+
+### 2. Refatorar Step1BasicInfo (simplificar)
+
+**Arquivo**: `src/components/project-setup/Step1BasicInfo.tsx`
+
+- **Remover** as seções: Methodologies, Deliverables, Tasks, Independent Items, Similar Projects
+- **Manter** apenas: Header, Basic Information card, Project Description card, Upload Documents card, Preview sidebar
+- Resultado: step leve com apenas identidade do projeto
+
+### 3. Criar Step2ExecutionBlocks (novo componente)
+
+**Novo arquivo**: `src/components/project-setup/Step2ExecutionBlocks.tsx`
+
+- Título: "Project Structure" / "Select methodologies, deliverables, and tasks..."
+- **Mover** para cá: MethodologySelector, DeliverableSelector, TaskSelector
+- **Adicionar conceito de "Execution Block"**: card numerado com nome editável, contendo deliverables e tasks
+  - Drag para reordenar blocos
+  - Botão duplicar bloco
+  - Botão remover bloco (com confirmação modal)
+  - Botão "Add Default Tasks" (insere tasks do template)
+  - Botão "Create Task" (abre modal novo)
+  - Botão "+ Add Block" (adiciona bloco vazio)
+- **Mover** para cá: Independent Items (StandaloneDeliverablesSection, FreeTasksSection)
+- **Mover** para cá: SimilarProjectsSection
+
+### 4. Criar modal "Create Task" (novo componente)
+
+**Novo arquivo**: `src/components/project-setup/CreateTaskModal.tsx`
+
+Conforme mockup (TELA 3), com:
+- Task title (input, 80 chars, obrigatório)
+- Description (textarea, 80 chars)
+- Type of execution (radio): "Add AI agent" / "No AI agent"
+- Data scope (checkbox múltiplo): "Internal Analysis" / "External Search"
+- Botões Cancel e Save Task
+- Mensagem "Tasks can be edited later."
+- Salva task no store vinculada ao bloco ativo
+
+### 5. Atualizar o store para suportar Execution Blocks
+
+**Arquivo**: `src/lib/stores/newProjectSetupStore.ts`
+
+- Adicionar type `ExecutionBlock` com: `id`, `name`, `order`, `deliverableIds[]`
+- Adicionar campo `executionBlocks: ExecutionBlock[]` ao store
+- Adicionar actions: `addBlock`, `removeBlock`, `updateBlock`, `reorderBlocks`, `duplicateBlock`
+- Manter compatibilidade com deliverables/tasks existentes (blocos referenciam deliverableIds)
+
+### 6. Renumerar Step2TeamSchedule → Step3TeamSchedule
+
+**Arquivo**: `src/components/project-setup/Step2TeamSchedule.tsx` (rename lógico)
+
+- Nenhuma mudança funcional, apenas será renderizado no step 3 agora
+- O conteúdo de "Execution Blocks com datas" já existe lá (DeliverableScheduleCard)
+- Renomear seção header para "Execution Blocks" conforme mockup
+
+### 7. Atualizar Step3Definition → Step4
+
+**Arquivo**: `src/components/project-setup/Step3Definition.tsx`
+
+- Nenhuma mudança funcional, será renderizado no step 4
+
+### 8. Atualizar ProjectSetup.tsx (orquestrador)
+
+**Arquivo**: `src/pages/projects/ProjectSetup.tsx`
+
+- `totalSteps = 4`
+- Adicionar `Step2ExecutionBlocks` no `renderStep` case 2
+- Mover `Step2TeamSchedule` para case 3
+- Mover `Step3Definition` para case 4
+- Ajustar validação `canProceed()` para 4 steps
+- Ajustar navegação (botões Previous/Next aparecem nos steps 1-3)
+
+---
+
+## Detalhes Técnicos
+
+- **Execution Blocks**: Estrutura local no Zustand store. Cada bloco agrupa deliverableIds. Na persistência final (saveNewProject), os blocos são convertidos em metadata ou na hierarquia existente.
+- **Create Task modal**: Tasks criadas manualmente terão `templateAgentId` vazio e flags `hasAgent`, `dataScope` (internal/external).
+- **Reorder**: Usar `@dnd-kit` já instalado no projeto para drag-and-drop de blocos.
+- **Duplicate block**: Clona o bloco e suas tasks associadas com novos IDs.
 
