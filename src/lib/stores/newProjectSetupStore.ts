@@ -86,13 +86,16 @@ interface NewProjectSetupStore {
   projectDeliverables: ProjectDeliverable[];
   projectTasks: ProjectTask[];
 
+  // Step 2 - Execution Blocks
+  executionBlocks: ExecutionBlock[];
+
   // Step 1 - Documents
   uploadedDocuments: UploadedDoc[];
 
   // AI
   similarProjects: SimilarProject[];
 
-  // Step 2 - Team
+  // Step 3 - Team
   teamMembers: TeamMember[];
 
   // Lifecycle
