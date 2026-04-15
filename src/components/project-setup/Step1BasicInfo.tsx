@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { useClients } from "@/hooks/useClients";
 import { useSectors } from "@/hooks/useSectors";
