@@ -11,9 +11,10 @@ interface NewProjectStepperProps {
 }
 
 const STEPS = [
-  { number: 1, title: "Basic Info", description: "Identity, structure & documents" },
-  { number: 2, title: "Team & Schedule", description: "Members, dates & timeline" },
-  { number: 3, title: "Definition", description: "Review & launch" },
+  { number: 1, title: "Basic Info", description: "Identity & documents" },
+  { number: 2, title: "Execution Blocks", description: "Methodology & tasks" },
+  { number: 3, title: "Team & Schedule", description: "Members, dates & timeline" },
+  { number: 4, title: "Definition", description: "Review & launch" },
 ];
 
 const NewProjectStepper = ({ currentStep, completedSteps, onStepClick, canProceedToNext = false, onPrevious }: NewProjectStepperProps) => {

@@ -30,6 +30,15 @@ export interface ProjectTask {
   endDate: string | null; // ISO date
   color?: string;
   icon?: string;
+  hasAgent?: boolean; // true if AI agent executes this task
+  dataScope?: ('internal' | 'external')[]; // data scope for agent tasks
+}
+
+export interface ExecutionBlock {
+  id: string;
+  name: string;
+  order: number;
+  deliverableIds: string[]; // references to ProjectDeliverable.id
 }
 
 export interface TeamMember {
