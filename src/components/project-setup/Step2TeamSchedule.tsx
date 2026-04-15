@@ -366,7 +366,19 @@ const Step2TeamSchedule = () => {
                             <span className="text-muted-foreground text-sm truncate">{member.email}</span>
                           </div>
                           <div className="col-span-3">
-                            <Badge variant="secondary" className="text-xs">{member.role}</Badge>
+                            <Select
+                              value={member.role}
+                              onValueChange={(val) => store.updateTeamMember(member.id, { role: val })}
+                            >
+                              <SelectTrigger className="h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {["Especialista", "Project Manager / PO", "Designer", "C-Level", "Admin"].map(role => (
+                                  <SelectItem key={role} value={role}>{role}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
                           <div className="col-span-1 flex justify-center">
                             <AlertDialog>
@@ -447,7 +459,19 @@ const Step2TeamSchedule = () => {
                             </AlertDialogContent>
                           </AlertDialog>
                         </div>
-                        <Badge variant="secondary" className="text-xs">{member.role}</Badge>
+                        <Select
+                          value={member.role}
+                          onValueChange={(val) => store.updateTeamMember(member.id, { role: val })}
+                        >
+                          <SelectTrigger className="h-8 text-xs w-44">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["Especialista", "Project Manager / PO", "Designer", "C-Level", "Admin"].map(role => (
+                              <SelectItem key={role} value={role}>{role}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     ))}
                   </div>
