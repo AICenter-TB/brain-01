@@ -60,7 +60,6 @@ const ProjectPreviewSidebar = () => {
       </CardHeader>
       <CardContent className="p-0">
           <div className="px-4 pb-4 space-y-4">
-          <div className="px-4 pb-4 space-y-4">
             {/* Identity */}
             <div className="space-y-2">
               {store.projectName ? (
@@ -230,7 +229,6 @@ const ProjectPreviewSidebar = () => {
               </>
             )}
           </div>
-        </div>
       </CardContent>
     </Card>
   );
