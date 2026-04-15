@@ -229,7 +229,6 @@ const ProjectPreviewSidebar = () => {
               </>
             )}
           </div>
-        </div>
       </CardContent>
     </Card>
   );
