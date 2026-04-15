@@ -138,6 +138,13 @@ interface NewProjectSetupStore {
   updateTeamMember: (id: string, updates: Partial<TeamMember>) => void;
   setTeamMembers: (members: TeamMember[]) => void;
 
+  // Execution Blocks
+  addBlock: (name?: string) => void;
+  removeBlock: (id: string) => void;
+  updateBlock: (id: string, updates: Partial<ExecutionBlock>) => void;
+  reorderBlocks: (blocks: ExecutionBlock[]) => void;
+  duplicateBlock: (id: string) => void;
+
   // Lifecycle
   setStatus: (status: ProjectStatus) => void;
 
@@ -155,6 +162,7 @@ const initialState = {
   selectedMethodologyIds: [] as string[],
   projectDeliverables: [] as ProjectDeliverable[],
   projectTasks: [] as ProjectTask[],
+  executionBlocks: [] as ExecutionBlock[],
   uploadedDocuments: [] as UploadedDoc[],
   similarProjects: [] as SimilarProject[],
   teamMembers: [] as TeamMember[],
