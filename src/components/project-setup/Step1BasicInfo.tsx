@@ -104,6 +104,23 @@ const Step1BasicInfo = () => {
         }));
         store.setProjectDeliverables(newDeliverables);
 
+        // Create execution blocks grouped by methodology
+        const methodologyGroups = new Map<string, string[]>();
+        newDeliverables.forEach(d => {
+          const key = d.methodologyId || '__ungrouped__';
+          const existing = methodologyGroups.get(key) || [];
+          existing.push(d.id);
+          methodologyGroups.set(key, existing);
+        });
+
+        const blocks = Array.from(methodologyGroups.entries()).map(([methId, delivIds], idx) => ({
+          id: crypto.randomUUID(),
+          name: `Execution Block ${idx + 1}`,
+          order: idx,
+          deliverableIds: delivIds,
+        }));
+        store.reorderBlocks(blocks);
+
         // Adicionar tasks vinculadas aos deliverables
         if (data.structure.tasks?.length > 0) {
           const newTasks = data.structure.tasks.map(t => {
