@@ -6,20 +6,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { useClients } from "@/hooks/useClients";
 import { useSectors } from "@/hooks/useSectors";
 import { clientService } from "@/lib/services/clientService";
 import {
-  Building2, FileText, Layers, Package, Bot, Upload, Sparkles, Plus, X, File, Unlink
+  Building2, FileText, Upload, Sparkles, Plus, X, File
 } from "lucide-react";
-import MethodologySelector from "./MethodologySelector";
-import DeliverableSelector from "./DeliverableSelector";
-import TaskSelector from "./TaskSelector";
-import StandaloneDeliverablesSection from "./StandaloneDeliverablesSection";
-import FreeTasksSection from "./FreeTasksSection";
-import SimilarProjectsSection from "./SimilarProjectsSection";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import { AIAutofillDialog, GeneratedProjectData } from "./AIAutofillDialog";
 import { toast } from "sonner";
@@ -403,99 +397,6 @@ const Step1BasicInfo = () => {
           </CardContent>
         </Card>
 
-        {/* ═══════════════════════════════════════════ */}
-        {/* SECTION 3: Project Structure */}
-        {/* ═══════════════════════════════════════════ */}
-        <div className="space-y-1">
-          <h3 className="text-lg font-bold text-foreground">Project Structure</h3>
-          <p className="text-xs text-muted-foreground">
-            Select methodologies, deliverables, and tasks to define the project scope.
-          </p>
-        </div>
-
-        {/* 3a. Methodologies */}
-        <Card className="border-border/60">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Layers className="w-4 h-4 text-primary" />
-              Methodologies
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
-              Select the strategic frameworks that will guide your project execution.
-            </p>
-          </CardHeader>
-          <CardContent>
-            <MethodologySelector />
-          </CardContent>
-        </Card>
-
-        {/* 3b. Deliverables */}
-        <Card className="border-border/60">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Package className="w-4 h-4 text-primary" />
-              Deliverables
-              {store.selectedMethodologyIds.length === 0 && (
-                <span className="text-xs font-normal text-muted-foreground ml-1">
-                  (select a methodology first)
-                </span>
-              )}
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
-              Choose the deliverables to include — each one groups related tasks and outputs.
-            </p>
-          </CardHeader>
-          <CardContent>
-            <DeliverableSelector />
-          </CardContent>
-        </Card>
-
-        {/* 3c. Tasks */}
-        <Card className="border-border/60">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Bot className="w-4 h-4 text-primary" />
-              Tasks
-              {store.projectDeliverables.length === 0 && (
-                <span className="text-xs font-normal text-muted-foreground ml-1">
-                  (select deliverables first)
-                </span>
-              )}
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
-              Select the AI-powered tasks (agents) that will execute within each deliverable.
-            </p>
-          </CardHeader>
-          <CardContent>
-            <TaskSelector />
-          </CardContent>
-        </Card>
-
-        {/* ═══════════════════════════════════════════ */}
-        {/* SECTION 4: Similar Projects */}
-        {/* ═══════════════════════════════════════════ */}
-        <Separator />
-        <SimilarProjectsSection />
-
-        {/* ═══════════════════════════════════════════ */}
-        {/* SECTION 5: Standalone Items */}
-        {/* ═══════════════════════════════════════════ */}
-        <Separator />
-
-        <div className="space-y-1">
-          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-            <Unlink className="w-4 h-4 text-muted-foreground" />
-            Independent Items
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Deliverables and tasks not attached to any methodology — add them independently.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6">
-          <StandaloneDeliverablesSection />
-          <FreeTasksSection />
-        </div>
       </div>
 
       {/* Right column - Preview Sidebar */}

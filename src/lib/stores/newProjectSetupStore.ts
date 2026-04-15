@@ -30,6 +30,15 @@ export interface ProjectTask {
   endDate: string | null; // ISO date
   color?: string;
   icon?: string;
+  hasAgent?: boolean; // true if AI agent executes this task
+  dataScope?: ('internal' | 'external')[]; // data scope for agent tasks
+}
+
+export interface ExecutionBlock {
+  id: string;
+  name: string;
+  order: number;
+  deliverableIds: string[]; // references to ProjectDeliverable.id
 }
 
 export interface TeamMember {
@@ -77,13 +86,16 @@ interface NewProjectSetupStore {
   projectDeliverables: ProjectDeliverable[];
   projectTasks: ProjectTask[];
 
+  // Step 2 - Execution Blocks
+  executionBlocks: ExecutionBlock[];
+
   // Step 1 - Documents
   uploadedDocuments: UploadedDoc[];
 
   // AI
   similarProjects: SimilarProject[];
 
-  // Step 2 - Team
+  // Step 3 - Team
   teamMembers: TeamMember[];
 
   // Lifecycle
@@ -126,6 +138,13 @@ interface NewProjectSetupStore {
   updateTeamMember: (id: string, updates: Partial<TeamMember>) => void;
   setTeamMembers: (members: TeamMember[]) => void;
 
+  // Execution Blocks
+  addBlock: (name?: string) => void;
+  removeBlock: (id: string) => void;
+  updateBlock: (id: string, updates: Partial<ExecutionBlock>) => void;
+  reorderBlocks: (blocks: ExecutionBlock[]) => void;
+  duplicateBlock: (id: string) => void;
+
   // Lifecycle
   setStatus: (status: ProjectStatus) => void;
 
@@ -143,6 +162,7 @@ const initialState = {
   selectedMethodologyIds: [] as string[],
   projectDeliverables: [] as ProjectDeliverable[],
   projectTasks: [] as ProjectTask[],
+  executionBlocks: [] as ExecutionBlock[],
   uploadedDocuments: [] as UploadedDoc[],
   similarProjects: [] as SimilarProject[],
   teamMembers: [] as TeamMember[],
@@ -231,6 +251,63 @@ export const useNewProjectSetupStore = create<NewProjectSetupStore>()(
         ),
       })),
       setTeamMembers: (members) => set({ teamMembers: members }),
+
+      // Execution Blocks
+      addBlock: (name) => set((state) => {
+        const order = state.executionBlocks.length + 1;
+        return {
+          executionBlocks: [...state.executionBlocks, {
+            id: crypto.randomUUID(),
+            name: name || `Block ${order}`,
+            order,
+            deliverableIds: [],
+          }],
+        };
+      }),
+      removeBlock: (id) => set((state) => ({
+        executionBlocks: state.executionBlocks.filter(b => b.id !== id),
+      })),
+      updateBlock: (id, updates) => set((state) => ({
+        executionBlocks: state.executionBlocks.map(b =>
+          b.id === id ? { ...b, ...updates } : b
+        ),
+      })),
+      reorderBlocks: (blocks) => set({ executionBlocks: blocks }),
+      duplicateBlock: (id) => set((state) => {
+        const block = state.executionBlocks.find(b => b.id === id);
+        if (!block) return {};
+        const newBlockId = crypto.randomUUID();
+        // Clone deliverables and tasks for this block
+        const newDeliverables: ProjectDeliverable[] = [];
+        const newTasks: ProjectTask[] = [];
+        const delivIdMap: Record<string, string> = {};
+
+        block.deliverableIds.forEach(dId => {
+          const deliv = state.projectDeliverables.find(d => d.id === dId);
+          if (deliv) {
+            const newDelivId = crypto.randomUUID();
+            delivIdMap[dId] = newDelivId;
+            newDeliverables.push({ ...deliv, id: newDelivId });
+            // Clone tasks for this deliverable
+            state.projectTasks
+              .filter(t => t.deliverableId === dId)
+              .forEach(t => {
+                newTasks.push({ ...t, id: crypto.randomUUID(), deliverableId: newDelivId });
+              });
+          }
+        });
+
+        return {
+          executionBlocks: [...state.executionBlocks, {
+            id: newBlockId,
+            name: `${block.name} (copy)`,
+            order: state.executionBlocks.length + 1,
+            deliverableIds: newDeliverables.map(d => d.id),
+          }],
+          projectDeliverables: [...state.projectDeliverables, ...newDeliverables],
+          projectTasks: [...state.projectTasks, ...newTasks],
+        };
+      }),
 
       // Lifecycle
       setStatus: (status) => set({ status }),
