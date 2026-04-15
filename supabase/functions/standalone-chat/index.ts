@@ -156,6 +156,8 @@ Be helpful, concise, and professional. Respond in the same language the user wri
     });
 
     if (!response.ok) {
+      const errorBody = await response.text().catch(() => '');
+      secureLog("Lovable AI non-OK response", { status: response.status, body: errorBody.substring(0, 300) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
@@ -163,15 +165,23 @@ Be helpful, concise, and professional. Respond in the same language the user wri
         return createErrorResponse("AI credits exhausted. Please add funds in Settings > Workspace > Usage.", 402);
       }
       if (response.status === 401) {
-        secureLog("Lovable AI key is invalid", {});
         return createErrorResponse("AI service configuration error.", 500);
       }
-      secureLog("Lovable AI error", { status: response.status });
-      return createErrorResponse("AI gateway error", 500);
+      return createErrorResponse(`AI gateway error (${response.status})`, 500);
     }
 
     const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const content = data.choices?.[0]?.message?.content;
+    
+    if (!content) {
+      secureLog("Lovable AI empty content", { 
+        hasChoices: !!data.choices, 
+        choicesLength: data.choices?.length,
+        firstChoice: data.choices?.[0] ? JSON.stringify(data.choices[0]).substring(0, 200) : 'none',
+        responseKeys: Object.keys(data).join(','),
+      });
+      return createErrorResponse("AI returned empty response. Please try again.", 500);
+    }
     
     return createSuccessResponse({ content, response: content });
   } catch (error) {

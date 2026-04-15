@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { entityApi, useSecureMode, secureClient } from '@/lib/secureClient';
@@ -93,13 +94,22 @@ export function useProjects() {
   const fetchProjectsSecure = useCallback(async () => {
     console.log('[useProjects] Fetching via Entity API (secure mode)');
     
-    const response = await entityApi.projects.list();
+    const response = await entityApi.projects.list({ limit: 100 });
     
     if (response.error) {
+      console.error('[useProjects] Entity API error:', response.error);
       throw new Error(response.error.message || 'Erro ao carregar projetos');
     }
     
-    return processProjectData(response.data || []);
+    // Handle nested data format from projects-api
+    const rawData = response.data;
+    const projectsArray = Array.isArray(rawData) 
+      ? rawData 
+      : (rawData?.data || rawData?.projects || rawData?.items || []);
+    
+    console.log('[useProjects] Raw data type:', typeof rawData, 'isArray:', Array.isArray(rawData), 'extracted:', projectsArray.length);
+    
+    return processProjectData(projectsArray);
   }, [processProjectData]);
 
   /**
@@ -156,7 +166,9 @@ export function useProjects() {
       setProjects(projectsWithDetails);
     } catch (err) {
       console.error('[useProjects] Error:', err);
-      setError(err instanceof Error ? err.message : 'Erro ao carregar projetos');
+      const msg = err instanceof Error ? err.message : 'Erro ao carregar projetos';
+      setError(msg);
+      toast.error('Failed to load projects', { description: msg });
     } finally {
       setIsLoading(false);
     }
