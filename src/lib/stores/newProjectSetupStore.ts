@@ -252,6 +252,63 @@ export const useNewProjectSetupStore = create<NewProjectSetupStore>()(
       })),
       setTeamMembers: (members) => set({ teamMembers: members }),
 
+      // Execution Blocks
+      addBlock: (name) => set((state) => {
+        const order = state.executionBlocks.length + 1;
+        return {
+          executionBlocks: [...state.executionBlocks, {
+            id: crypto.randomUUID(),
+            name: name || `Block ${order}`,
+            order,
+            deliverableIds: [],
+          }],
+        };
+      }),
+      removeBlock: (id) => set((state) => ({
+        executionBlocks: state.executionBlocks.filter(b => b.id !== id),
+      })),
+      updateBlock: (id, updates) => set((state) => ({
+        executionBlocks: state.executionBlocks.map(b =>
+          b.id === id ? { ...b, ...updates } : b
+        ),
+      })),
+      reorderBlocks: (blocks) => set({ executionBlocks: blocks }),
+      duplicateBlock: (id) => set((state) => {
+        const block = state.executionBlocks.find(b => b.id === id);
+        if (!block) return {};
+        const newBlockId = crypto.randomUUID();
+        // Clone deliverables and tasks for this block
+        const newDeliverables: ProjectDeliverable[] = [];
+        const newTasks: ProjectTask[] = [];
+        const delivIdMap: Record<string, string> = {};
+
+        block.deliverableIds.forEach(dId => {
+          const deliv = state.projectDeliverables.find(d => d.id === dId);
+          if (deliv) {
+            const newDelivId = crypto.randomUUID();
+            delivIdMap[dId] = newDelivId;
+            newDeliverables.push({ ...deliv, id: newDelivId });
+            // Clone tasks for this deliverable
+            state.projectTasks
+              .filter(t => t.deliverableId === dId)
+              .forEach(t => {
+                newTasks.push({ ...t, id: crypto.randomUUID(), deliverableId: newDelivId });
+              });
+          }
+        });
+
+        return {
+          executionBlocks: [...state.executionBlocks, {
+            id: newBlockId,
+            name: `${block.name} (copy)`,
+            order: state.executionBlocks.length + 1,
+            deliverableIds: newDeliverables.map(d => d.id),
+          }],
+          projectDeliverables: [...state.projectDeliverables, ...newDeliverables],
+          projectTasks: [...state.projectTasks, ...newTasks],
+        };
+      }),
+
       // Lifecycle
       setStatus: (status) => set({ status }),
 
