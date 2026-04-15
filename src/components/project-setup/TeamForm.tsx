@@ -91,7 +91,6 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
     const updatedMembers = teamMembers.filter((_, i) => i !== index);
     setTeamMembers(updatedMembers);
 
-    // Immediately sync with store
     const formData = { membros: updatedMembers };
     const validation = teamConfigSchema.safeParse(formData);
     if (validation.success) {
@@ -102,6 +101,13 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
       title: "Member removed",
       description: "Member was removed from the team."
     });
+  };
+
+  const handleUpdateRole = (index: number, role: string) => {
+    const updatedMembers = teamMembers.map((m, i) =>
+      i === index ? { ...m, papel: role } : m
+    );
+    setTeamMembers(updatedMembers);
   };
 
 
