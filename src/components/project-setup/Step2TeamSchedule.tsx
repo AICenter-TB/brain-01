@@ -330,10 +330,10 @@ const Step2TeamSchedule = () => {
                 <div className="text-center py-10 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
                   <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                   <h4 className="text-base font-medium text-foreground mb-1">
-                    Nenhum membro adicionado
+                    No members added
                   </h4>
                   <p className="text-sm text-muted-foreground">
-                    Adicione pelo menos um membro para continuar
+                    Add at least one member to continue
                   </p>
                 </div>
               ) : (
