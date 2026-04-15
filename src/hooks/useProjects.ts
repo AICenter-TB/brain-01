@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { entityApi, useSecureMode, secureClient } from '@/lib/secureClient';
@@ -165,7 +166,9 @@ export function useProjects() {
       setProjects(projectsWithDetails);
     } catch (err) {
       console.error('[useProjects] Error:', err);
-      setError(err instanceof Error ? err.message : 'Erro ao carregar projetos');
+      const msg = err instanceof Error ? err.message : 'Erro ao carregar projetos';
+      setError(msg);
+      toast.error('Failed to load projects', { description: msg });
     } finally {
       setIsLoading(false);
     }
