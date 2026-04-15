@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
 import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail, Sparkles, CalendarClock, Loader2, Plus } from "lucide-react";
@@ -329,10 +330,10 @@ const Step2TeamSchedule = () => {
                 <div className="text-center py-10 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
                   <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                   <h4 className="text-base font-medium text-foreground mb-1">
-                    Nenhum membro adicionado
+                    No members added
                   </h4>
                   <p className="text-sm text-muted-foreground">
-                    Adicione pelo menos um membro para continuar
+                    Add at least one member to continue
                   </p>
                 </div>
               ) : (
@@ -365,7 +366,19 @@ const Step2TeamSchedule = () => {
                             <span className="text-muted-foreground text-sm truncate">{member.email}</span>
                           </div>
                           <div className="col-span-3">
-                            <Badge variant="secondary" className="text-xs">{member.role}</Badge>
+                            <Select
+                              value={member.role}
+                              onValueChange={(val) => store.updateTeamMember(member.id, { role: val })}
+                            >
+                              <SelectTrigger className="h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {["Especialista", "Project Manager / PO", "Designer", "C-Level", "Admin"].map(role => (
+                                  <SelectItem key={role} value={role}>{role}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
                           <div className="col-span-1 flex justify-center">
                             <AlertDialog>
@@ -446,7 +459,19 @@ const Step2TeamSchedule = () => {
                             </AlertDialogContent>
                           </AlertDialog>
                         </div>
-                        <Badge variant="secondary" className="text-xs">{member.role}</Badge>
+                        <Select
+                          value={member.role}
+                          onValueChange={(val) => store.updateTeamMember(member.id, { role: val })}
+                        >
+                          <SelectTrigger className="h-8 text-xs w-44">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["Especialista", "Project Manager / PO", "Designer", "C-Level", "Admin"].map(role => (
+                              <SelectItem key={role} value={role}>{role}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     ))}
                   </div>
