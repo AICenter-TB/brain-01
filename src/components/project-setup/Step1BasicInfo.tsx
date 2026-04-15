@@ -12,14 +12,8 @@ import { useClients } from "@/hooks/useClients";
 import { useSectors } from "@/hooks/useSectors";
 import { clientService } from "@/lib/services/clientService";
 import {
-  Building2, FileText, Layers, Package, Bot, Upload, Sparkles, Plus, X, File, Unlink
+  Building2, FileText, Upload, Sparkles, Plus, X, File
 } from "lucide-react";
-import MethodologySelector from "./MethodologySelector";
-import DeliverableSelector from "./DeliverableSelector";
-import TaskSelector from "./TaskSelector";
-import StandaloneDeliverablesSection from "./StandaloneDeliverablesSection";
-import FreeTasksSection from "./FreeTasksSection";
-import SimilarProjectsSection from "./SimilarProjectsSection";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import { AIAutofillDialog, GeneratedProjectData } from "./AIAutofillDialog";
 import { toast } from "sonner";
