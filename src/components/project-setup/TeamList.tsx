@@ -1,23 +1,26 @@
 import { Trash2, User, Mail, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type TeamMemberFormData } from "@/lib/validation/projectSchemas";
+
+const TEAM_ROLES = ["Especialista", "Project Manager", "Designer", "C-Level", "Admin"] as const;
 
 interface TeamListProps {
   members: TeamMemberFormData[];
   onRemove: (index: number) => void;
+  onUpdateRole?: (index: number, role: string) => void;
 }
 
-const TeamList = ({ members, onRemove }: TeamListProps) => {
+const TeamList = ({ members, onRemove, onUpdateRole }: TeamListProps) => {
   if (members.length === 0) {
     return (
       <div className="text-center py-12 px-6 bg-muted/50 rounded-lg border-2 border-dashed border-border">
         <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
         <h4 className="text-lg font-medium text-foreground mb-2">
-          Nenhum membro adicionado
+          No members added
         </h4>
         <p className="text-muted-foreground">
-          Adicione pelo menos um membro para continuar
+          Add at least one member to continue
         </p>
       </div>
     );
@@ -28,10 +31,10 @@ const TeamList = ({ members, onRemove }: TeamListProps) => {
       {/* Desktop Table View */}
       <div className="hidden md:block">
         <div className="bg-muted/50 rounded-lg p-4 grid grid-cols-12 gap-4 text-sm font-medium text-muted-foreground border border-border">
-          <div className="col-span-4">Nome</div>
+          <div className="col-span-4">Name</div>
           <div className="col-span-4">Email</div>
-          <div className="col-span-3">Papel</div>
-          <div className="col-span-1 text-center">Ações</div>
+          <div className="col-span-3">Role</div>
+          <div className="col-span-1 text-center">Actions</div>
         </div>
         
         <div className="space-y-2 mt-2">
@@ -55,9 +58,23 @@ const TeamList = ({ members, onRemove }: TeamListProps) => {
               </div>
               
               <div className="col-span-3">
-                <Badge variant="secondary">
-                  Especialista
-                </Badge>
+                {onUpdateRole ? (
+                  <Select
+                    value={member.papel}
+                    onValueChange={(val) => onUpdateRole(index, val)}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TEAM_ROLES.map(role => (
+                        <SelectItem key={role} value={role}>{role}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <span className="text-sm text-muted-foreground">{member.papel}</span>
+                )}
               </div>
               
               <div className="col-span-1 flex justify-center">
@@ -66,7 +83,7 @@ const TeamList = ({ members, onRemove }: TeamListProps) => {
                   size="sm"
                   onClick={() => onRemove(index)}
                   className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
-                  aria-label={`Remover ${member.nome}`}
+                  aria-label={`Remove ${member.nome}`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>
@@ -95,23 +112,35 @@ const TeamList = ({ members, onRemove }: TeamListProps) => {
                 </div>
               </div>
               
-              <div className="flex">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onRemove(index)}
-                  className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
-                  aria-label={`Remover ${member.nome}`}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onRemove(index)}
+                className="h-8 w-8 p-0 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+                aria-label={`Remove ${member.nome}`}
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
             </div>
             
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary">
-                Especialista
-              </Badge>
+            <div>
+              {onUpdateRole ? (
+                <Select
+                  value={member.papel}
+                  onValueChange={(val) => onUpdateRole(index, val)}
+                >
+                  <SelectTrigger className="h-8 text-xs w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TEAM_ROLES.map(role => (
+                      <SelectItem key={role} value={role}>{role}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="text-sm text-muted-foreground">{member.papel}</span>
+              )}
             </div>
           </div>
         ))}
