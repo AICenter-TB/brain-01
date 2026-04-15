@@ -150,6 +150,7 @@ const TeamForm = ({ onSubmit, defaultValues }: TeamFormProps) => {
         <TeamList 
           members={teamMembers}
           onRemove={handleRemoveMember}
+          onUpdateRole={handleUpdateRole}
         />
       </div>
 
