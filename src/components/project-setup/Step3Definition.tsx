@@ -32,17 +32,7 @@ function getProjectSetupWarnings(store: {
   if (!store.clientId) warnings.push({ message: "No client selected", severity: 'error' });
   if (!store.projectName.trim()) warnings.push({ message: "Project name is empty", severity: 'error' });
   if (!store.sectorId) warnings.push({ message: "No sector selected", severity: 'error' });
-  if (store.selectedMethodologyIds.length === 0) warnings.push({ message: "No methodology selected", severity: 'warning' });
-  if (store.projectDeliverables.length === 0) warnings.push({ message: "No deliverables selected", severity: 'warning' });
   if (store.projectTasks.length === 0) warnings.push({ message: "No tasks selected", severity: 'warning' });
-
-  // Check deliverables without tasks
-  store.projectDeliverables.forEach(d => {
-    const hasTasks = store.projectTasks.some(t => t.deliverableId === d.id);
-    if (!hasTasks) {
-      warnings.push({ message: `Deliverable "${d.name}" has no tasks`, severity: 'warning' });
-    }
-  });
 
   // Check for tasks without assignee
   const unassigned = store.projectTasks.filter(t => t.assigneeIds.length === 0);
@@ -123,36 +113,11 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
 
   const selectedSimilar = store.similarProjects.filter(p => p.selected);
 
-  // Fetch methodology names
-  const [methodologyNames, setMethodologyNames] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (store.selectedMethodologyIds.length === 0) return;
-    const fetchNames = async () => {
-      const { data } = await supabase
-        .from('methodologies')
-        .select('id, name')
-        .in('id', store.selectedMethodologyIds);
-      if (data) {
-        const map: Record<string, string> = {};
-        data.forEach(m => { map[m.id] = m.name; });
-        setMethodologyNames(map);
-      }
-    };
-    fetchNames();
-  }, [store.selectedMethodologyIds]);
-
   // Compute completion date
   const allEndDates = store.projectTasks
     .filter(t => t.endDate)
     .map(t => new Date(t.endDate!).getTime());
   const projectCompletionDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates)) : null;
-
-  // Group tasks by deliverable for display
-  const tasksByDeliverable = store.projectDeliverables.map(d => ({
-    deliverable: d,
-    tasks: store.projectTasks.filter(t => t.deliverableId === d.id && !t.isPlus),
-    plusTasks: store.projectTasks.filter(t => t.deliverableId === d.id && t.isPlus),
-  }));
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
@@ -294,85 +259,28 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
         y += 4;
       }
 
-      // === METHODOLOGIES ===
-      if (store.selectedMethodologyIds.length > 0) {
-        drawSectionHeader('Methodologies');
-        let methX = margin;
-        store.selectedMethodologyIds.forEach(id => {
-          checkPage(10);
-          const name = s(methodologyNames[id] || id);
-          const badgeW = doc.getTextWidth(name) + 10;
-          if (methX + badgeW > pageWidth - margin) {
-            methX = margin;
-            y += 10;
+      // === TASKS (flat) ===
+      if (store.projectTasks.length > 0) {
+        drawSectionHeader('Tasks');
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        store.projectTasks.forEach((t, idx) => {
+          checkPage(7);
+          if (idx % 2 === 0) {
+            doc.setFillColor(250, 250, 252);
+            doc.rect(margin, y - 3, contentWidth, 6, 'F');
           }
-          doc.setFillColor(...PRIMARY_LIGHT);
-          doc.roundedRect(methX, y - 3, badgeW, 8, 3, 3, 'F');
-          doc.setFontSize(9);
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(...PRIMARY);
-          doc.text(name, methX + 5, y + 2.5);
-          methX += badgeW + 4;
-        });
-        y += 12;
-      }
-
-      // === DELIVERABLES & TASKS ===
-      if (store.projectDeliverables.length > 0) {
-        drawSectionHeader('Deliverables & Tasks');
-
-        tasksByDeliverable.forEach(group => {
-          if (group.tasks.length === 0 && group.plusTasks.length === 0) return;
-          checkPage(14);
-
-          // Deliverable header with color dot
-          const color = group.deliverable.color || '#6366f1';
-          const r = parseInt(color.slice(1, 3), 16);
-          const g = parseInt(color.slice(3, 5), 16);
-          const b = parseInt(color.slice(5, 7), 16);
-
-          doc.setFillColor(r, g, b);
-          doc.circle(margin + 3, y + 1.5, 2, 'F');
-          doc.setFontSize(11);
-          doc.setFont('helvetica', 'bold');
           doc.setTextColor(...DARK);
-          doc.text(s(group.deliverable.name), margin + 8, y + 3);
-          y += 8;
-
-          doc.setFontSize(9);
-          doc.setFont('helvetica', 'normal');
-          group.tasks.forEach((t, idx) => {
-            checkPage(7);
-            // Alternating row bg
-            if (idx % 2 === 0) {
-              doc.setFillColor(250, 250, 252);
-              doc.rect(margin + 6, y - 3, contentWidth - 6, 6, 'F');
-            }
-            doc.setTextColor(...DARK);
-            doc.text(`${s(t.name)}`, margin + 10, y);
-
-            // Date range if available
-            if (t.startDate && t.endDate) {
-              const dateRange = `${new Date(t.startDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} - ${new Date(t.endDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
-              doc.setTextColor(...GRAY);
-              doc.setFontSize(8);
-              const drWidth = doc.getTextWidth(dateRange);
-              doc.text(dateRange, pageWidth - margin - drWidth, y);
-              doc.setFontSize(9);
-            }
-            y += 6;
-          });
-
-          // Plus tasks
-          group.plusTasks.forEach(t => {
-            checkPage(7);
-            doc.setTextColor(...PRIMARY);
-            doc.setFont('helvetica', 'italic');
-            doc.text(`+ ${s(t.name)}`, margin + 10, y);
-            y += 6;
-          });
-          doc.setFont('helvetica', 'normal');
-          y += 3;
+          doc.text(s(t.name), margin + 4, y);
+          if (t.startDate && t.endDate) {
+            const dateRange = `${new Date(t.startDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} - ${new Date(t.endDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+            doc.setTextColor(...GRAY);
+            doc.setFontSize(8);
+            const drWidth = doc.getTextWidth(dateRange);
+            doc.text(dateRange, pageWidth - margin - drWidth, y);
+            doc.setFontSize(9);
+          }
+          y += 6;
         });
         y += 3;
       }
@@ -456,7 +364,7 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
     } finally {
       setIsExportingPdf(false);
     }
-  }, [store, methodologyNames, tasksByDeliverable, warnings]);
+  }, [store, warnings]);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
