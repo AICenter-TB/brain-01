@@ -109,13 +109,16 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
       <div className="p-6 space-y-5">
         {/* Row 1: Title + Status + Actions */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2 flex-1 min-w-0">
             {/* Title */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 group">
-                <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight truncate max-w-[500px]" title={project.nome}>{project.nome}</h1>
-              </div>
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h1
+                className="text-2xl md:text-3xl font-bold text-foreground tracking-tight break-words min-w-0"
+                title={project.nome}
+              >
+                {project.nome}
+              </h1>
               <Badge className={`${statusInfo.className} border text-xs font-medium px-2.5 py-0.5 shrink-0`}>
                 {statusInfo.label}
               </Badge>
@@ -155,7 +158,7 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
           </div>
 
           {/* Action buttons */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 lg:justify-end lg:max-w-[55%]">
             <Button onClick={() => generateProjectReport(project)}
               variant="outline" size="sm" className="gap-2 h-9">
               <FileDown className="h-4 w-4" /> Report
@@ -273,16 +276,9 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
 
           <div className="flex items-center gap-1.5">
             {!isReadOnly && (
-              <>
-                <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs" onClick={onAddDeliverable}>
-                  <Plus className="h-3.5 w-3.5" /> Add Deliverable
-                </Button>
-                {parsedMethodologies.length === 0 && (
-                  <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
-                    <Plus className="h-3.5 w-3.5" /> Add Methodology
-                  </Button>
-                )}
-              </>
+              <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs" onClick={onAddDeliverable}>
+                <Plus className="h-3.5 w-3.5" /> Add Block
+              </Button>
             )}
           </div>
         </div>
