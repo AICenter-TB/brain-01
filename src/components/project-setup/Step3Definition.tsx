@@ -364,7 +364,7 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
     } finally {
       setIsExportingPdf(false);
     }
-  }, [store, methodologyNames, tasksByDeliverable, warnings]);
+  }, [store, warnings]);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
