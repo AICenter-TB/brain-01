@@ -375,6 +375,52 @@ const Step2ExecutionBlocks = () => {
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className={cn(
+                            "h-8 gap-1.5 text-xs",
+                            block.dueDate && "border-primary/40 text-primary"
+                          )}
+                        >
+                          <CalendarIcon className="w-3.5 h-3.5" />
+                          {block.dueDate
+                            ? format(new Date(block.dueDate + "T00:00:00"), "MMM d, yy")
+                            : "Set date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-3 bg-popover" align="end">
+                        <div className="space-y-2">
+                          <p className="text-xs font-medium text-foreground px-1">Block due date</p>
+                          <Calendar
+                            mode="single"
+                            selected={block.dueDate ? new Date(block.dueDate + "T00:00:00") : undefined}
+                            onSelect={(date) => {
+                              if (!date) return;
+                              const yyyy = date.getFullYear();
+                              const mm = String(date.getMonth() + 1).padStart(2, "0");
+                              const dd = String(date.getDate()).padStart(2, "0");
+                              store.updateBlock(block.id, { dueDate: `${yyyy}-${mm}-${dd}` });
+                            }}
+                            initialFocus
+                            className={cn("p-0 pointer-events-auto")}
+                          />
+                          {block.dueDate && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 w-full text-xs text-destructive hover:text-destructive"
+                              onClick={() => store.updateBlock(block.id, { dueDate: null })}
+                            >
+                              Clear date
+                            </Button>
+                          )}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                     <Button
                       size="sm"
                       variant="outline"
