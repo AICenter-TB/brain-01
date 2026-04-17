@@ -310,7 +310,7 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [], onView
         <div className="flex items-center justify-between mb-2">
           {!compact && (
             <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-              📋 Project Deliverables
+              📋 Project Blocks
             </h4>
           )}
         </div>
@@ -375,16 +375,16 @@ export function ProjectGanttChart({ project }: ProjectGanttChartProps) {
             <div>
               <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-primary" />
-                Cronograma Project Framework
+                Project Schedule
               </h3>
               <p className="text-sm text-muted-foreground">
-                Graphic representation of deliverables and tasks timeline
+                Graphic representation of blocks and tasks timeline
               </p>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               {dateSummary && (
                 <div className="hidden md:flex items-center gap-4 text-xs text-muted-foreground">
-                  <span>{dateSummary.totalDeliverables} deliverables</span>
+                  <span>{dateSummary.totalDeliverables} blocks</span>
                   <span>{dateSummary.totalTasks} tasks</span>
                   <span>
                     {fmtDate(dateSummary.start)} → {fmtDate(dateSummary.end)}
@@ -414,7 +414,7 @@ export function ProjectGanttChart({ project }: ProjectGanttChartProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5 text-primary" />
-              Deliverable Cronogram — {project.nome}
+              Project Schedule — {project.nome}
             </DialogTitle>
           </DialogHeader>
           <div className="mt-4">
