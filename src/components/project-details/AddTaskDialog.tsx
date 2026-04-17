@@ -7,7 +7,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Search, Brain, Check, Filter } from "lucide-react";
+import { Loader2, Search, Brain, Check, Filter, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -40,8 +40,9 @@ export function AddTaskDialog({
 }: AddTaskDialogProps) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>("all");
+  const [selected, setSelected] = useState<AgentWithCategory[]>([]);
+  const [saving, setSaving] = useState(false);
 
   // Fetch agents with their deliverable (stage_category) info
   const { data: agentsData = [], isLoading } = useQuery({
@@ -99,7 +100,6 @@ export function AddTaskDialog({
   // Filter and search
   const filtered = useMemo(() => {
     return agentsData.filter(a => {
-      // Apply methodology filter
       if (activeFilter !== "all") {
         if (activeFilter === "uncategorized") {
           if (a.methodology_name) return false;
@@ -107,11 +107,10 @@ export function AddTaskDialog({
           if (a.methodology_name !== activeFilter) return false;
         }
       }
-      // Apply search
       if (search.trim()) {
         const q = search.toLowerCase();
-        return a.name?.toLowerCase().includes(q) || 
-               a.description?.toLowerCase().includes(q) || 
+        return a.name?.toLowerCase().includes(q) ||
+               a.description?.toLowerCase().includes(q) ||
                a.deliverable_name?.toLowerCase().includes(q) ||
                a.methodology_name?.toLowerCase().includes(q);
       }
@@ -127,7 +126,6 @@ export function AddTaskDialog({
       if (!groups[key]) groups[key] = [];
       groups[key].push(a);
     });
-    // Sort groups: categorized first, then uncategorized
     const sorted = Object.entries(groups).sort(([a], [b]) => {
       if (a === "Uncategorized") return 1;
       if (b === "Uncategorized") return -1;
@@ -136,9 +134,29 @@ export function AddTaskDialog({
     return sorted;
   }, [filtered]);
 
-  const handleAdd = async (agent: AgentWithCategory) => {
-    setAdding(agent.id);
+  const selectedIds = useMemo(() => new Set(selected.map(s => s.id)), [selected]);
+
+  const toggleAgent = (agent: AgentWithCategory) => {
+    if (existingTaskAgentIds.includes(agent.id)) return;
+    setSelected(prev =>
+      prev.some(p => p.id === agent.id)
+        ? prev.filter(p => p.id !== agent.id)
+        : [...prev, agent]
+    );
+  };
+
+  const handleClose = () => {
+    setSelected([]);
+    setSearch("");
+    setActiveFilter("all");
+    onOpenChange(false);
+  };
+
+  const handleSave = async () => {
+    if (selected.length === 0 || saving) return;
+    setSaving(true);
     try {
+      // Get current max order for this block
       const { data: existing } = await secureClient
         .from('project_tasks')
         .select('order')
@@ -146,9 +164,10 @@ export function AddTaskDialog({
         .order('order', { ascending: false })
         .limit(1)
         .execute();
-      const maxOrder = (existing && existing.length > 0) ? (existing[0] as any).order + 1 : 0;
+      const startOrder = (existing && existing.length > 0) ? (existing[0] as any).order + 1 : 0;
 
-      const newTask = {
+      // Build payloads
+      const payloads = selected.map((agent, idx) => ({
         project_id: projectId,
         deliverable_id: deliverableId,
         name: agent.name,
@@ -157,20 +176,22 @@ export function AddTaskDialog({
         is_plus: agent.is_plus || false,
         color: agent.color || '#6366f1',
         icon: agent.icon || null,
-        order: maxOrder,
+        order: startOrder + idx,
         status: 'not_started' as const,
-      };
+      }));
 
-      const { data: insertedData, error } = await secureClient
-        .from('project_tasks')
-        .insert(newTask);
+      // Insert one-by-one to keep response shape consistent across secureClient
+      const inserted: any[] = [];
+      for (const p of payloads) {
+        const { data, error } = await secureClient
+          .from('project_tasks')
+          .insert(p);
+        if (error) throw error;
+        const row = Array.isArray(data) ? data[0] : data;
+        inserted.push(row || { ...p, id: crypto.randomUUID(), created_at: new Date().toISOString() });
+      }
 
-      if (error) throw error;
-
-      // Optimistic update: inject the new task directly into the cache
-      const insertedTask = (Array.isArray(insertedData) ? insertedData[0] : insertedData) || { ...newTask, id: crypto.randomUUID(), created_at: new Date().toISOString() };
-      
-      // Use partial key match since queryKey includes userId
+      // Optimistic cache update
       queryClient.setQueriesData(
         { queryKey: ['project-details', projectId] },
         (old: any) => {
@@ -183,7 +204,7 @@ export function AddTaskDialog({
                 ...d,
                 project_tasks: [
                   ...(d.project_tasks || []),
-                  { ...insertedTask, assignee_ids: [] }
+                  ...inserted.map(i => ({ ...i, assignee_ids: [] }))
                 ]
               };
             })
@@ -191,47 +212,82 @@ export function AddTaskDialog({
         }
       );
 
-      toast.success(`Task "${agent.name}" added!`);
-      // Background: create SharePoint folder for the task
-      entityApi.projects.manageTaskFolder({
-        project_id: projectId,
-        task_id: insertedTask.id,
-        deliverable_id: deliverableId,
-        action: 'create',
-        deliverable_name: deliverableName,
-        task_name: agent.name,
-      }).catch(err => console.error('SharePoint folder creation failed (non-blocking):', err));
-      // Background: regenerate project sheet
+      toast.success(
+        selected.length === 1
+          ? `Task "${selected[0].name}" added`
+          : `${selected.length} tasks added to ${deliverableName}`
+      );
+
+      // Background SharePoint folders + sheet regen
+      for (const i of inserted) {
+        entityApi.projects.manageTaskFolder({
+          project_id: projectId,
+          task_id: i.id,
+          deliverable_id: deliverableId,
+          action: 'create',
+          deliverable_name: deliverableName,
+          task_name: i.name,
+        }).catch(err => console.error('SharePoint folder creation failed (non-blocking):', err));
+      }
       entityApi.projects.regenerateProjectSheet(projectId)
         .catch(err => console.error('Project sheet regen failed (non-blocking):', err));
-      // Background refetch to sync with server (non-blocking)
+
       queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
-      onOpenChange(false);
+      onAdded();
+      handleClose();
     } catch (err: any) {
-      console.error('Error adding task:', err);
-      toast.error(err.message || 'Failed to add task');
+      console.error('Error adding tasks:', err);
+      toast.error(err.message || 'Failed to add tasks');
     } finally {
-      setAdding(null);
+      setSaving(false);
     }
   };
 
   const hasUncategorized = agentsData.some(a => !a.methodology_name);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
+    <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); else onOpenChange(o); }}>
+      <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            Add Task
+            Add Tasks
             <Badge variant="secondary" className="text-[10px] font-normal">{deliverableName}</Badge>
           </DialogTitle>
         </DialogHeader>
+
+        {/* Selected chips */}
+        {selected.length > 0 && (
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-2.5 space-y-1.5">
+            <p className="text-[11px] font-medium text-foreground flex items-center gap-1.5">
+              <Check className="w-3 h-3 text-primary" />
+              Selected ({selected.length})
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {selected.map(agent => (
+                <Badge
+                  key={agent.id}
+                  variant="secondary"
+                  className="text-[11px] gap-1 pr-1 bg-primary/10 text-primary border-primary/20"
+                >
+                  {agent.name}
+                  <button
+                    type="button"
+                    onClick={() => setSelected(prev => prev.filter(p => p.id !== agent.id))}
+                    className="ml-0.5 rounded-full p-0.5 hover:bg-primary/20"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Search */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search agents / tasks..."
+            placeholder="Search tasks..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="pl-9"
@@ -284,14 +340,14 @@ export function AddTaskDialog({
           )}
         </div>
 
-        {/* Agent list grouped by deliverable */}
-        <div className="flex-1 overflow-y-auto space-y-4 min-h-0 max-h-[50vh] pr-1" style={{ scrollbarWidth: 'thin' }}>
+        {/* Agent list */}
+        <div className="flex-1 overflow-y-auto space-y-4 min-h-0 max-h-[45vh] pr-1" style={{ scrollbarWidth: 'thin' }}>
           {isLoading ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : grouped.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">No agents found.</p>
+            <p className="text-sm text-muted-foreground text-center py-8">No tasks found.</p>
           ) : (
             grouped.map(([groupName, agents]) => (
               <div key={groupName}>
@@ -304,22 +360,30 @@ export function AddTaskDialog({
                 <div className="space-y-1.5">
                   {agents.map((agent) => {
                     const alreadyAdded = existingTaskAgentIds.includes(agent.id);
+                    const isSelected = selectedIds.has(agent.id);
                     return (
-                      <div
+                      <button
                         key={agent.id}
+                        type="button"
+                        onClick={() => toggleAgent(agent)}
+                        disabled={alreadyAdded}
                         className={cn(
-                          "flex items-center gap-3 p-3 rounded-lg border transition-colors",
-                          alreadyAdded ? "opacity-50 bg-muted/30" : "hover:bg-muted/50"
+                          "w-full flex items-center gap-3 p-3 rounded-lg border-2 transition-all text-left",
+                          alreadyAdded
+                            ? "opacity-50 bg-muted/30 cursor-not-allowed border-border"
+                            : isSelected
+                              ? "border-primary bg-primary/5 shadow-sm"
+                              : "border-border hover:bg-muted/50 hover:border-muted-foreground/30"
                         )}
                       >
                         <div
                           className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: `${agent.color || '#6366f1'}20` }}
+                          style={{ backgroundColor: `${agent.color || 'hsl(var(--primary))'}20` }}
                         >
                           {agent.icone_url ? (
                             <img src={agent.icone_url} alt="" className="w-5 h-5" />
                           ) : (
-                            <Brain className="w-4 h-4" style={{ color: agent.color || '#6366f1' }} />
+                            <Brain className="w-4 h-4" style={{ color: agent.color || 'hsl(var(--primary))' }} />
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -338,24 +402,38 @@ export function AddTaskDialog({
                         </div>
                         {alreadyAdded ? (
                           <Check className="h-4 w-4 text-green-500 shrink-0" />
+                        ) : isSelected ? (
+                          <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3 text-primary-foreground" />
+                          </div>
                         ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-xs shrink-0"
-                            disabled={!!adding}
-                            onClick={() => handleAdd(agent)}
-                          >
-                            {adding === agent.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Add'}
-                          </Button>
+                          <div className="w-5 h-5 rounded-full border-2 border-border shrink-0" />
                         )}
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
               </div>
             ))
           )}
+        </div>
+
+        {/* Footer with Save */}
+        <div className="flex items-center justify-between pt-3 border-t border-border">
+          <p className="text-xs text-muted-foreground">
+            {selected.length > 0
+              ? `${selected.length} task${selected.length > 1 ? 's' : ''} selected`
+              : 'Select tasks to add'}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={handleClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={selected.length === 0 || saving} className="gap-1.5">
+              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+              Save{selected.length > 0 ? ` (${selected.length})` : ''}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
