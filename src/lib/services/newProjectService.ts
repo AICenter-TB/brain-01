@@ -8,6 +8,7 @@
 
 import { entityApi, secureClient } from '@/lib/secureClient';
 import type {
+  ExecutionBlock,
   ProjectDeliverable,
   ProjectTask,
   TeamMember,
@@ -23,9 +24,11 @@ export interface NewProjectPayload {
   sectorName: string;
   description: string;
 
-  // Structure
+  // Structure (legacy — methodology/deliverable flow)
   selectedMethodologyIds: string[];
   projectDeliverables: ProjectDeliverable[];
+  // New flow — execution blocks
+  executionBlocks: ExecutionBlock[];
   projectTasks: ProjectTask[];
 
   // Team
