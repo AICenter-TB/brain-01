@@ -43,26 +43,18 @@ export interface GeneratedProjectData {
     dataFimPrevista: string;
   };
   structure?: {
-    methodologyIds: string[];
-    deliverables: Array<{
-      templateCategoryId: string;
-      methodologyId: string;
+    executionBlocks: Array<{
       name: string;
-      description?: string;
-      color?: string;
-      icon?: string;
-      iconUrl?: string;
-    }>;
-    tasks: Array<{
-      templateStageId: string;
-      templateAgentId: string;
-      templateCategoryId: string;
-      name: string;
-      description?: string;
-      isPlus: boolean;
-      color?: string;
-      icon?: string;
-      orderIndex: number;
+      tasks: Array<{
+        templateAgentId: string; // can be empty for custom tasks
+        name: string;
+        description?: string;
+        isPlus?: boolean;
+        hasAgent?: boolean;
+        isExternal?: boolean;
+        color?: string;
+        icon?: string;
+      }>;
     }>;
   };
 }
