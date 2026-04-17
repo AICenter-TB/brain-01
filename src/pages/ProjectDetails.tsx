@@ -36,6 +36,7 @@ import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
 import { TaskDetailModal } from "@/components/project-details/TaskDetailModal";
 import { TaskKanbanBoard } from "@/components/project-details/TaskKanbanBoard";
+import { BlocksKanbanView } from "@/components/project-details/BlocksKanbanView";
 import { ProjectTeamManager } from "@/components/project-details/ProjectTeamManager";
 import { CreateTaskPlusDialog } from "@/components/project-details/CreateTaskPlusDialog";
 import { TasksPlusOverview } from "@/components/project-details/TasksPlusOverview";
@@ -75,7 +76,7 @@ export default function ProjectDetails() {
   const [editingDoc, setEditingDoc] = useState<any>(null);
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [viewMode, setViewMode] = useState<'blocks' | 'list' | 'kanban'>('blocks');
   const [showCreateTaskPlus, setShowCreateTaskPlus] = useState(false);
   const [showAddDeliverable, setShowAddDeliverable] = useState(false);
   const [addTaskTarget, setAddTaskTarget] = useState<{ deliverableId: string; deliverableName: string } | null>(null);
