@@ -7,8 +7,6 @@
  */
 
 import { entityApi, secureClient } from '@/lib/secureClient';
-import { supabase } from '@/integrations/supabase/client';
-import { TokenManager } from '@/lib/secureClient';
 import type {
   ProjectDeliverable,
   ProjectTask,
