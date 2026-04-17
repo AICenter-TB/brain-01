@@ -393,12 +393,22 @@ export default function ProjectDetails() {
                         Run your project now
                       </h3>
                       <p className="text-sm text-muted-foreground">
-                        Manage deliverables, run tasks and generate documents
+                        Manage execution blocks, run tasks and generate documents
                       </p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {/* View toggle */}
                       <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+                        <button
+                          onClick={() => setViewMode('blocks')}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                            viewMode === 'blocks'
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Layers className="h-3.5 w-3.5" /> Blocks
+                        </button>
                         <button
                           onClick={() => setViewMode('list')}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
@@ -417,11 +427,11 @@ export default function ProjectDetails() {
                               : 'text-muted-foreground hover:text-foreground'
                           }`}
                         >
-                          <LayoutGrid className="h-3.5 w-3.5" /> Kanban
+                          <LayoutGrid className="h-3.5 w-3.5" /> Status
                         </button>
                       </div>
                       <Button variant="outline" className="gap-2" size="sm" onClick={() => setShowAddDeliverable(true)}>
-                        <Plus className="h-4 w-4" /> Add Deliverable
+                        <Plus className="h-4 w-4" /> Add Block
                       </Button>
                       <Button
                         variant="default"
