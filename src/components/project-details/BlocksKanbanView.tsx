@@ -198,7 +198,7 @@ export function BlocksKanbanView({
                   </div>
                 </div>
 
-                {/* Block progress + assignees */}
+                {/* Block progress + assignees + due date */}
                 <div className="mt-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Progress value={progress} className="h-1.5 flex-1" />
@@ -206,23 +206,73 @@ export function BlocksKanbanView({
                       {progress}%
                     </span>
                   </div>
-                  {blockAssignees.length > 0 && (
-                    <div className="flex -space-x-1.5">
-                      {blockAssignees.slice(0, 4).map((m: any) => (
-                        <Avatar key={m.id || m.email} className="h-5 w-5 border border-background">
-                          <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
-                          <AvatarFallback className="text-[8px] bg-primary/10 text-primary">
-                            {m.nome?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                      ))}
-                      {blockAssignees.length > 4 && (
-                        <div className="h-5 w-5 rounded-full bg-muted border border-background flex items-center justify-center text-[8px] font-medium text-muted-foreground">
-                          +{blockAssignees.length - 4}
+                  <div className="flex items-center justify-between gap-2">
+                    {blockAssignees.length > 0 ? (
+                      <div className="flex -space-x-1.5">
+                        {blockAssignees.slice(0, 4).map((m: any) => (
+                          <Avatar key={m.id || m.email} className="h-5 w-5 border border-background">
+                            <AvatarImage src={m.foto_perfil || undefined} alt={m.nome} />
+                            <AvatarFallback className="text-[8px] bg-primary/10 text-primary">
+                              {m.nome?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                        ))}
+                        {blockAssignees.length > 4 && (
+                          <div className="h-5 w-5 rounded-full bg-muted border border-background flex items-center justify-center text-[8px] font-medium text-muted-foreground">
+                            +{blockAssignees.length - 4}
+                          </div>
+                        )}
+                      </div>
+                    ) : <span />}
+
+                    {/* Due date */}
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          disabled={!canEditProject}
+                          className={cn(
+                            "flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md border transition-colors",
+                            block.due_date
+                              ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10"
+                              : "border-dashed border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                            !canEditProject && "opacity-60 cursor-not-allowed"
+                          )}
+                        >
+                          {savingDateBlockId === block.id ? (
+                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                          ) : (
+                            <CalendarIcon className="w-2.5 h-2.5" />
+                          )}
+                          {block.due_date
+                            ? new Date(block.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })
+                            : "Set date"}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-2" align="end">
+                        <div className="space-y-2">
+                          <p className="text-xs font-medium text-foreground">Block due date</p>
+                          <Input
+                            type="date"
+                            defaultValue={block.due_date ? block.due_date.slice(0, 10) : ""}
+                            onChange={(e) => handleSaveDueDate(block.id, e.target.value)}
+                            className="h-8 text-xs"
+                          />
+                          {block.due_date && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 w-full text-xs text-destructive hover:text-destructive"
+                              onClick={() => handleSaveDueDate(block.id, "")}
+                            >
+                              Clear date
+                            </Button>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  )}
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               </div>
 
