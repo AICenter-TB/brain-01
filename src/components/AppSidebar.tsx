@@ -21,6 +21,7 @@ import {
   BookOpen,
   Brain,
 } from "lucide-react";
+import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
