@@ -477,25 +477,6 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
 
           <Separator />
 
-          {/* Methodologies */}
-          {store.selectedMethodologyIds.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5" /> Methodologies
-                </p>
-                <SectionEditButton step={1} onGoToStep={onGoToStep} />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {store.selectedMethodologyIds.map(id => (
-                  <Badge key={id} variant="secondary" className="text-xs">
-                    {methodologyNames[id] || id}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Uploaded Documents */}
           {store.uploadedDocuments.length > 0 && (
             <div className="space-y-2">
@@ -515,48 +496,29 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
 
           <Separator />
 
-          {/* Deliverables & Tasks */}
-          {tasksByDeliverable.length > 0 && (
+          {/* Tasks */}
+          {store.projectTasks.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                  <Package className="w-3.5 h-3.5" /> Deliverables & Tasks
+                  <Package className="w-3.5 h-3.5" /> Tasks ({store.projectTasks.length})
                 </p>
                 <SectionEditButton step={1} onGoToStep={onGoToStep} />
               </div>
-              {tasksByDeliverable.map(group => (
-                <div key={group.deliverable.id} className="border border-border rounded-lg overflow-hidden">
-                  <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/50">
-                    <div
-                      className="w-3 h-3 rounded-full shrink-0"
-                      style={{ backgroundColor: group.deliverable.color || 'hsl(var(--primary))' }}
-                    />
-                    <span className="text-sm font-semibold text-foreground">{group.deliverable.name}</span>
-                    <Badge variant="outline" className="ml-auto text-[10px]">
-                      {group.tasks.length + group.plusTasks.length} tasks
-                    </Badge>
+              <div className="border border-border rounded-lg divide-y divide-border">
+                {store.projectTasks.map(t => (
+                  <div key={t.id} className="flex items-center justify-between px-4 py-2 text-sm">
+                    <span className={t.isPlus ? "text-primary italic" : "text-foreground"}>
+                      {t.isPlus ? `+ ${t.name}` : t.name}
+                    </span>
+                    {t.startDate && t.endDate && (
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(t.startDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} — {new Date(t.endDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                      </span>
+                    )}
                   </div>
-                  {(group.tasks.length > 0 || group.plusTasks.length > 0) && (
-                    <div className="divide-y divide-border">
-                      {group.tasks.map(t => (
-                        <div key={t.id} className="flex items-center justify-between px-4 py-2 text-sm">
-                          <span className="text-foreground">{t.name}</span>
-                          {t.startDate && t.endDate && (
-                            <span className="text-xs text-muted-foreground">
-                              {new Date(t.startDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} — {new Date(t.endDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                      {group.plusTasks.map(t => (
-                        <div key={t.id} className="flex items-center justify-between px-4 py-2 text-sm">
-                          <span className="text-primary italic">+ {t.name}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
