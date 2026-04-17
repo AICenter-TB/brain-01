@@ -76,10 +76,39 @@ const Step1BasicInfo = () => {
     return name.split('.').pop()?.toUpperCase() || '';
   };
 
-  const handleAIDataGenerated = (data: GeneratedProjectData) => {
+  const handleAIDataGenerated = async (data: GeneratedProjectData) => {
     if (data.basicInfo) {
       if (data.basicInfo.nomeProjeto) store.setProjectName(data.basicInfo.nomeProjeto);
       if (data.basicInfo.descricao) store.setDescription(data.basicInfo.descricao);
+
+      // Resolve / create client by name
+      if (data.basicInfo.cliente) {
+        const clientName = data.basicInfo.cliente.trim();
+        const matched = clients.find(c => c.name.toLowerCase() === clientName.toLowerCase());
+        if (matched) {
+          store.setClientId(matched.id, matched.name);
+        } else {
+          try {
+            const created = await clientService.createClient(clientName);
+            store.setClientId(created.id, created.name);
+            await refreshClients();
+          } catch (e) {
+            console.error('Failed to auto-create client', e);
+          }
+        }
+      }
+
+      // Resolve sector by name
+      if (data.basicInfo.setor) {
+        const sectorName = data.basicInfo.setor.trim();
+        const matched = sectors.find(s => s.name.toLowerCase() === sectorName.toLowerCase());
+        if (matched) {
+          store.setSectorId(matched.id, matched.name);
+        } else if (sectors.length > 0) {
+          // Fallback: use first sector to satisfy required field
+          store.setSectorId(sectors[0].id, sectors[0].name);
+        }
+      }
     }
 
     // Preencher estrutura (metodologias, deliverables, tasks)
