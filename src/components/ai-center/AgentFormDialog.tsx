@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,7 @@ const AVAILABLE_COLORS = [
 ];
 
 export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentFormDialogProps) {
+  const { user } = useSecureAuth();
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -201,6 +203,9 @@ export function AgentFormDialog({ isOpen, onClose, agent, onCreated }: AgentForm
         if (error) throw error;
         return null;
       } else {
+        // Stamp ownership on insert; project_id stays NULL (admin template)
+        agentData.created_by = user?.id || null;
+        agentData.project_id = null;
         const { data: insertData, error } = await supabase
           .from('agents')
           .insert(agentData as any)
