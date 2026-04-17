@@ -480,16 +480,34 @@ export default function ProjectDetails() {
                     onCreated={() => { refetch(); refetchDocs(); }}
                   />
 
-                  {/* KANBAN VIEW */}
-                  {viewMode === 'kanban' ? (
-                  <TaskKanbanBoard
+                  {/* BLOCKS VIEW (default) */}
+                  {viewMode === 'blocks' ? (
+                    <BlocksKanbanView
+                      blocks={deliverables}
+                      teamMembers={project.team_members}
+                      canExecuteTasks={canExecuteStages}
+                      canEditProject={!isReadOnly && canEditProject}
+                      onTaskClick={(task) => setSelectedTask(task)}
+                      onRunTask={handleRunTask}
+                      onAddTask={(blockId, blockName) =>
+                        setAddTaskTarget({ deliverableId: blockId, deliverableName: blockName })
+                      }
+                      onAssignMembers={(type, tid, name, ids) =>
+                        setAssignMembersTarget({ targetType: type, targetId: tid, targetName: name, currentAssigneeIds: ids })
+                      }
+                      onAddBlock={() => setShowAddDeliverable(true)}
+                      onDeleteBlock={canEditProject ? (bid, bname) => setDeleteDeliverableTarget({ id: bid, name: bname }) : undefined}
+                      updatingTaskId={updatingTaskId}
+                    />
+                  ) : viewMode === 'kanban' ? (
+                    <TaskKanbanBoard
                       deliverables={deliverables}
                       teamMembers={project.team_members}
                       onRefresh={() => { refetch(); refetchDocs(); }}
                       canExecuteTasks={canExecuteStages}
                     />
                   ) : (
-                    /* LIST VIEW - DELIVERABLE CARDS WITH DND */
+                    /* LIST VIEW - DELIVERABLE CARDS WITH DND (legacy) */
                     deliverables.length > 0 || freeTasks.length > 0 ? (
                       <DeliverableListDnD
                         deliverables={deliverables}
@@ -520,10 +538,10 @@ export default function ProjectDetails() {
                     ) : (
                       <div className="text-center py-10 text-muted-foreground">
                         <Layers className="h-10 w-10 mx-auto mb-3 opacity-40" />
-                        <p className="font-medium">No deliverables added yet</p>
-                        <p className="text-sm mt-1">Add a deliverable to start running your project.</p>
+                        <p className="font-medium">No blocks added yet</p>
+                        <p className="text-sm mt-1">Add a block to start running your project.</p>
                         <Button variant="outline" className="gap-2 mt-4" size="sm" onClick={() => setShowAddDeliverable(true)}>
-                          <Plus className="h-4 w-4" /> Add Deliverable
+                          <Plus className="h-4 w-4" /> Add Block
                         </Button>
                       </div>
                     )
