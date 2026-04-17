@@ -7,8 +7,6 @@
  */
 
 import { entityApi, secureClient } from '@/lib/secureClient';
-import { supabase } from '@/integrations/supabase/client';
-import { TokenManager } from '@/lib/secureClient';
 import type {
   ProjectDeliverable,
   ProjectTask,
@@ -180,30 +178,28 @@ export async function saveNewProject(
       }
     }
 
-    // 6. Upload de documentos do setup para a pasta "Documentos do Setup" no SharePoint
+    // 6. Upload real dos documentos do setup para o Storage + project_uploaded_documents
     if (payload.uploadedDocuments.length > 0) {
-      try {
-        const tokens = TokenManager.getTokens();
-        if (tokens) {
-          for (const doc of payload.uploadedDocuments) {
-            // Chamar sharepoint-api para fazer upload do documento na pasta de setup
-            await supabase.functions.invoke('sharepoint-api', {
-              headers: {
-                'x-opaque-token': tokens.opaqueToken,
-                'x-csrf-token': tokens.csrfToken,
-              },
-              body: {
-                action: 'upload_setup_document',
-                project_id: projectId,
-                file_name: doc.name,
-                file_path: doc.filePath, // Path do arquivo no Supabase Storage
-              },
-            });
-          }
+      for (const doc of payload.uploadedDocuments) {
+        if (!doc.fileData) {
+          console.warn('Skipping document without file data:', doc.name);
+          continue;
         }
-      } catch (uploadError) {
-        // Não falhar a criação do projeto por causa de uploads do setup
-        console.error('Error uploading setup documents to SharePoint:', uploadError);
+        try {
+          const { error: uploadError } = await entityApi.documents.uploadDocument({
+            project_id: projectId,
+            file_name: doc.name,
+            file_data: doc.fileData,
+            file_type: doc.fileType || 'application/octet-stream',
+            file_size: doc.fileSize || 0,
+          });
+          if (uploadError) {
+            console.error('Error uploading setup document:', doc.name, uploadError);
+          }
+        } catch (uploadError) {
+          // Não falhar a criação do projeto por causa de uploads do setup
+          console.error('Unexpected error uploading setup document:', doc.name, uploadError);
+        }
       }
     }
 

@@ -57,6 +57,7 @@ export interface UploadedDoc {
   fileType: string;
   fileSize: number;
   filePath: string;
+  fileData?: string; // base64 content (kept locally until project is saved)
   uploadedAt: string; // ISO date
 }
 
