@@ -76,7 +76,7 @@ function generateMessagePdf(content: string) {
   pdf.setFontSize(14);
   pdf.setFont('helvetica', 'bold');
   pdf.setTextColor(255, 255, 255);
-  pdf.text('Chat Brain', margin, barHeight - 4);
+  pdf.text('Chat-GPT', margin, barHeight - 4);
 
   const dateStr = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   pdf.setFontSize(9);
@@ -438,8 +438,8 @@ export default function ChatBrain() {
           <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setSidebarOpen(!sidebarOpen)}>
             {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
           </Button>
-          <Brain className="h-5 w-5 text-primary shrink-0" />
-          <h2 className="text-base font-semibold text-foreground truncate">Chat Brain</h2>
+          <ChatGptIcon size={20} className="text-primary shrink-0" />
+          <h2 className="text-base font-semibold text-foreground truncate">Chat-GPT</h2>
           <div className="flex-1" />
           
           {/* Agent selector */}
@@ -485,10 +485,10 @@ export default function ChatBrain() {
           {messages.length === 0 && !isLoading ? (
             <div className="flex flex-col items-center justify-center h-full text-center space-y-6">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-                <Brain className="h-8 w-8 text-primary" />
+                <ChatGptIcon size={32} className="text-primary" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-foreground mb-1">Chat Brain</h3>
+                <h3 className="text-xl font-bold text-foreground mb-1">Chat-GPT</h3>
                 <p className="text-sm text-muted-foreground max-w-md">
                   {selectedAgent
                     ? `Conversando com ${selectedAgent.name}. ${selectedAgent.description || ''}`
@@ -669,7 +669,7 @@ export default function ChatBrain() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat Brain anything..."}
+              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything..."}
               className="min-h-[44px] max-h-[120px] resize-none flex-1 text-sm"
               rows={1}
             />
