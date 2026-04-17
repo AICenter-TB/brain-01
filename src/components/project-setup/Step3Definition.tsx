@@ -32,17 +32,7 @@ function getProjectSetupWarnings(store: {
   if (!store.clientId) warnings.push({ message: "No client selected", severity: 'error' });
   if (!store.projectName.trim()) warnings.push({ message: "Project name is empty", severity: 'error' });
   if (!store.sectorId) warnings.push({ message: "No sector selected", severity: 'error' });
-  if (store.selectedMethodologyIds.length === 0) warnings.push({ message: "No methodology selected", severity: 'warning' });
-  if (store.projectDeliverables.length === 0) warnings.push({ message: "No deliverables selected", severity: 'warning' });
   if (store.projectTasks.length === 0) warnings.push({ message: "No tasks selected", severity: 'warning' });
-
-  // Check deliverables without tasks
-  store.projectDeliverables.forEach(d => {
-    const hasTasks = store.projectTasks.some(t => t.deliverableId === d.id);
-    if (!hasTasks) {
-      warnings.push({ message: `Deliverable "${d.name}" has no tasks`, severity: 'warning' });
-    }
-  });
 
   // Check for tasks without assignee
   const unassigned = store.projectTasks.filter(t => t.assigneeIds.length === 0);
@@ -123,36 +113,11 @@ const Step3Definition = ({ onStartProject, isSubmitting, onPrevious, onGoToStep 
 
   const selectedSimilar = store.similarProjects.filter(p => p.selected);
 
-  // Fetch methodology names
-  const [methodologyNames, setMethodologyNames] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (store.selectedMethodologyIds.length === 0) return;
-    const fetchNames = async () => {
-      const { data } = await supabase
-        .from('methodologies')
-        .select('id, name')
-        .in('id', store.selectedMethodologyIds);
-      if (data) {
-        const map: Record<string, string> = {};
-        data.forEach(m => { map[m.id] = m.name; });
-        setMethodologyNames(map);
-      }
-    };
-    fetchNames();
-  }, [store.selectedMethodologyIds]);
-
   // Compute completion date
   const allEndDates = store.projectTasks
     .filter(t => t.endDate)
     .map(t => new Date(t.endDate!).getTime());
   const projectCompletionDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates)) : null;
-
-  // Group tasks by deliverable for display
-  const tasksByDeliverable = store.projectDeliverables.map(d => ({
-    deliverable: d,
-    tasks: store.projectTasks.filter(t => t.deliverableId === d.id && !t.isPlus),
-    plusTasks: store.projectTasks.filter(t => t.deliverableId === d.id && t.isPlus),
-  }));
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
