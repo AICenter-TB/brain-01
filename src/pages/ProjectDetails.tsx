@@ -372,9 +372,6 @@ export default function ProjectDetails() {
           {/* ─── LEFT COLUMN (2/3) ─── */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* PROGRESS DASHBOARD */}
-            <ProgressDashboard project={project} />
-
             {/* TASKS PLUS OVERVIEW */}
             <TasksPlusOverview allTasks={allTasks} />
 
