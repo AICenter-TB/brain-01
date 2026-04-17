@@ -111,70 +111,38 @@ const Step1BasicInfo = () => {
       }
     }
 
-    // Preencher estrutura (metodologias, deliverables, tasks)
-    if (data.structure) {
-      // Selecionar metodologias
-      if (data.structure.methodologyIds?.length > 0) {
-        store.setSelectedMethodologyIds(data.structure.methodologyIds);
-      }
+    // Populate execution blocks + tasks
+    if (data.structure?.executionBlocks?.length) {
+      const newBlocks = data.structure.executionBlocks.map((b, idx) => ({
+        id: crypto.randomUUID(),
+        name: b.name || `Execution Block ${idx + 1}`,
+        order: idx,
+        deliverableIds: [] as string[],
+      }));
+      store.reorderBlocks(newBlocks);
 
-      // Adicionar deliverables
-      if (data.structure.deliverables?.length > 0) {
-        const newDeliverables = data.structure.deliverables.map(d => ({
+      const newTasks = data.structure.executionBlocks.flatMap((b, idx) => {
+        const block = newBlocks[idx];
+        return (b.tasks || []).map((t, tIdx) => ({
           id: crypto.randomUUID(),
-          templateCategoryId: d.templateCategoryId,
-          methodologyId: d.methodologyId,
-          name: d.name,
-          description: d.description,
-          color: d.color,
-          icon: d.icon,
-          iconUrl: d.iconUrl,
-          assigneeIds: [],
+          templateAgentId: t.templateAgentId || "",
+          deliverableId: block.id, // legacy compat
+          blockId: block.id,
+          name: t.name,
+          description: t.description,
+          isPlus: !!t.isPlus,
+          isExternal: !!t.isExternal,
+          order: tIdx,
+          assigneeIds: [] as string[],
+          startDate: null,
+          endDate: null,
+          color: t.color,
+          icon: t.icon,
+          hasAgent: t.hasAgent !== false,
+          dataScope: (t.isExternal ? ["external"] : ["internal"]) as ("internal" | "external")[],
         }));
-        store.setProjectDeliverables(newDeliverables);
-
-        // Create execution blocks grouped by methodology
-        const methodologyGroups = new Map<string, string[]>();
-        newDeliverables.forEach(d => {
-          const key = d.methodologyId || '__ungrouped__';
-          const existing = methodologyGroups.get(key) || [];
-          existing.push(d.id);
-          methodologyGroups.set(key, existing);
-        });
-
-        const blocks = Array.from(methodologyGroups.entries()).map(([methId, delivIds], idx) => ({
-          id: crypto.randomUUID(),
-          name: `Execution Block ${idx + 1}`,
-          order: idx,
-          deliverableIds: delivIds,
-        }));
-        store.reorderBlocks(blocks);
-
-        // Adicionar tasks vinculadas aos deliverables
-        if (data.structure.tasks?.length > 0) {
-          const newTasks = data.structure.tasks.map(t => {
-            // Encontrar o deliverable local pelo templateCategoryId
-            const deliv = newDeliverables.find(d => d.templateCategoryId === t.templateCategoryId);
-            return {
-              id: crypto.randomUUID(),
-              templateStageId: t.templateStageId,
-              templateAgentId: t.templateAgentId,
-              deliverableId: deliv?.id || '',
-              name: t.name,
-              description: t.description,
-              isPlus: t.isPlus,
-              isExternal: false,
-              order: t.orderIndex,
-              assigneeIds: [],
-              startDate: null,
-              endDate: null,
-              color: t.color,
-              icon: t.icon,
-            };
-          }).filter(t => t.deliverableId); // Só tasks com deliverable válido
-          store.setProjectTasks(newTasks);
-        }
-      }
+      });
+      store.setProjectTasks(newTasks);
     }
   };
 
