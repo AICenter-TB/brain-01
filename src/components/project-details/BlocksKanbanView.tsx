@@ -73,10 +73,30 @@ export function BlocksKanbanView({
   onDeleteBlock,
   updatingTaskId,
 }: BlocksKanbanViewProps) {
+  const queryClient = useQueryClient();
+  const [savingDateBlockId, setSavingDateBlockId] = useState<string | null>(null);
+
   const sortedBlocks = useMemo(
     () => [...blocks].sort((a, b) => (a.order || 0) - (b.order || 0)),
     [blocks]
   );
+
+  const handleSaveDueDate = async (blockId: string, value: string) => {
+    setSavingDateBlockId(blockId);
+    try {
+      const { error } = await secureClient
+        .from('project_deliverables')
+        .eq('id', blockId)
+        .update({ due_date: value || null });
+      if (error) throw error;
+      toast.success('Block date updated');
+      queryClient.invalidateQueries({ queryKey: ['project-details'] });
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update date');
+    } finally {
+      setSavingDateBlockId(null);
+    }
+  };
 
   if (sortedBlocks.length === 0) {
     return (
