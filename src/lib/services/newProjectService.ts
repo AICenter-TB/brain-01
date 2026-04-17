@@ -133,11 +133,14 @@ export async function saveNewProject(
     }
 
     // 3b. Execution blocks → project_deliverables (novo fluxo)
+    // Cada execution block é persistido como um project_deliverable.
+    // IMPORTANTE: blocos sem tasks também devem ser persistidos para aparecer no dashboard.
     if (payload.executionBlocks.length > 0) {
       const sortedBlocks = [...payload.executionBlocks].sort(
         (a, b) => (a.order || 0) - (b.order || 0)
       );
       const baseOrder = payload.projectDeliverables.length;
+      let blockInsertFailures = 0;
       for (let i = 0; i < sortedBlocks.length; i++) {
         const b = sortedBlocks[i];
         const newId = crypto.randomUUID();
@@ -157,11 +160,16 @@ export async function saveNewProject(
           .insert(blockData);
 
         if (bError) {
-          console.error('Error inserting execution block:', bError);
+          console.error('[saveNewProject] Failed to insert execution block:', b.name, bError);
+          blockInsertFailures++;
           continue;
         }
 
         blockIdMap[b.id] = newId;
+        console.log('[saveNewProject] Block persisted:', b.name, '→', newId);
+      }
+      if (blockInsertFailures > 0) {
+        console.warn(`[saveNewProject] ${blockInsertFailures}/${sortedBlocks.length} blocks failed to persist`);
       }
     }
 
