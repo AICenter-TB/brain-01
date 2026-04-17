@@ -44,30 +44,46 @@ const Step1BasicInfo = () => {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
-    Array.from(files).forEach(file => {
-      const allowedTypes = [
-        'application/pdf',
-        'text/plain',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      ];
+    const allowedTypes = [
+      'application/pdf',
+      'text/plain',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
+
+    for (const file of Array.from(files)) {
       if (!allowedTypes.includes(file.type)) {
         toast.error(`File type not supported: ${file.name}`);
-        return;
+        continue;
       }
-      store.addDocument({
-        id: crypto.randomUUID(),
-        name: file.name,
-        fileType: file.type,
-        fileSize: file.size,
-        filePath: '',
-        uploadedAt: new Date().toISOString(),
-      });
-    });
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`File too large (max 10MB): ${file.name}`);
+        continue;
+      }
+      try {
+        // Lê o arquivo como base64 e mantém em memória até o save
+        const arrayBuffer = await file.arrayBuffer();
+        const base64 = btoa(
+          new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
+        );
+        store.addDocument({
+          id: crypto.randomUUID(),
+          name: file.name,
+          fileType: file.type,
+          fileSize: file.size,
+          filePath: '',
+          fileData: base64,
+          uploadedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.error('Error reading file:', err);
+        toast.error(`Failed to read file: ${file.name}`);
+      }
+    }
 
     e.target.value = '';
   };
