@@ -757,7 +757,7 @@ export default function ProjectDetails() {
       <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Deliverable?</AlertDialogTitle>
+            <AlertDialogTitle>Delete Block?</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete "{deleteDeliverableTarget?.name}"? This will also remove all tasks and associated data. This action cannot be undone.
             </AlertDialogDescription>
