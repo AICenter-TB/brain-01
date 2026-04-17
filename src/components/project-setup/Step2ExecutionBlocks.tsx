@@ -326,8 +326,8 @@ const Step2ExecutionBlocks = () => {
           return (
             <Card key={block.id} className="border-border/60">
               <CardHeader className="pb-3">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
                     <Badge
                       variant="outline"
                       className="text-xs h-6 px-2 shrink-0 font-mono"
@@ -347,15 +347,15 @@ const Step2ExecutionBlocks = () => {
                             setRenameValue("");
                           }
                         }}
-                        className="h-8 text-sm max-w-xs"
+                        className="h-8 text-sm flex-1 min-w-0 max-w-xs"
                       />
                     ) : (
                       <button
                         type="button"
                         onClick={() => startRename(block)}
-                        className="group flex items-center gap-1.5 min-w-0"
+                        className="group flex items-center gap-1.5 min-w-0 flex-1"
                       >
-                        <CardTitle className="text-base text-foreground truncate">
+                        <CardTitle className="text-base text-foreground truncate min-w-0 text-left">
                           {block.name}
                         </CardTitle>
                         <Pencil className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 shrink-0" />
@@ -366,7 +366,7 @@ const Step2ExecutionBlocks = () => {
                     </Badge>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                     <Button
                       size="sm"
                       variant="outline"
