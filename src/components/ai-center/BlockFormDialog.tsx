@@ -85,7 +85,7 @@ export function BlockFormDialog({ isOpen, onClose, block }: BlockFormDialogProps
         // Stamp creator on insert; project_id stays NULL → admin template
         payload.created_by = user?.id || null;
         payload.project_id = null;
-        const { error } = await supabase.from("stages").insert(payload);
+        const { error } = await supabase.from("stages").insert(payload as any);
         if (error) throw error;
       }
     },

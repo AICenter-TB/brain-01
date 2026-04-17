@@ -36,6 +36,7 @@ import { AgentResultsDialog } from "@/components/AgentResultsDialog";
 import { DocumentEditModal } from "@/components/DocumentEditModal";
 import { TaskDetailModal } from "@/components/project-details/TaskDetailModal";
 import { TaskKanbanBoard } from "@/components/project-details/TaskKanbanBoard";
+import { BlocksKanbanView } from "@/components/project-details/BlocksKanbanView";
 import { ProjectTeamManager } from "@/components/project-details/ProjectTeamManager";
 import { CreateTaskPlusDialog } from "@/components/project-details/CreateTaskPlusDialog";
 import { TasksPlusOverview } from "@/components/project-details/TasksPlusOverview";
@@ -75,7 +76,7 @@ export default function ProjectDetails() {
   const [editingDoc, setEditingDoc] = useState<any>(null);
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [viewMode, setViewMode] = useState<'blocks' | 'list' | 'kanban'>('blocks');
   const [showCreateTaskPlus, setShowCreateTaskPlus] = useState(false);
   const [showAddDeliverable, setShowAddDeliverable] = useState(false);
   const [addTaskTarget, setAddTaskTarget] = useState<{ deliverableId: string; deliverableName: string } | null>(null);
@@ -392,12 +393,22 @@ export default function ProjectDetails() {
                         Run your project now
                       </h3>
                       <p className="text-sm text-muted-foreground">
-                        Manage deliverables, run tasks and generate documents
+                        Manage execution blocks, run tasks and generate documents
                       </p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {/* View toggle */}
                       <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+                        <button
+                          onClick={() => setViewMode('blocks')}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                            viewMode === 'blocks'
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Layers className="h-3.5 w-3.5" /> Blocks
+                        </button>
                         <button
                           onClick={() => setViewMode('list')}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
@@ -416,11 +427,11 @@ export default function ProjectDetails() {
                               : 'text-muted-foreground hover:text-foreground'
                           }`}
                         >
-                          <LayoutGrid className="h-3.5 w-3.5" /> Kanban
+                          <LayoutGrid className="h-3.5 w-3.5" /> Status
                         </button>
                       </div>
                       <Button variant="outline" className="gap-2" size="sm" onClick={() => setShowAddDeliverable(true)}>
-                        <Plus className="h-4 w-4" /> Add Deliverable
+                        <Plus className="h-4 w-4" /> Add Block
                       </Button>
                       <Button
                         variant="default"
@@ -469,16 +480,34 @@ export default function ProjectDetails() {
                     onCreated={() => { refetch(); refetchDocs(); }}
                   />
 
-                  {/* KANBAN VIEW */}
-                  {viewMode === 'kanban' ? (
-                  <TaskKanbanBoard
+                  {/* BLOCKS VIEW (default) */}
+                  {viewMode === 'blocks' ? (
+                    <BlocksKanbanView
+                      blocks={deliverables}
+                      teamMembers={project.team_members}
+                      canExecuteTasks={canExecuteStages}
+                      canEditProject={!isReadOnly && canEditProject}
+                      onTaskClick={(task) => setSelectedTask(task)}
+                      onRunTask={handleRunTask}
+                      onAddTask={(blockId, blockName) =>
+                        setAddTaskTarget({ deliverableId: blockId, deliverableName: blockName })
+                      }
+                      onAssignMembers={(type, tid, name, ids) =>
+                        setAssignMembersTarget({ targetType: type, targetId: tid, targetName: name, currentAssigneeIds: ids })
+                      }
+                      onAddBlock={() => setShowAddDeliverable(true)}
+                      onDeleteBlock={canEditProject ? (bid, bname) => setDeleteDeliverableTarget({ id: bid, name: bname }) : undefined}
+                      updatingTaskId={updatingTaskId}
+                    />
+                  ) : viewMode === 'kanban' ? (
+                    <TaskKanbanBoard
                       deliverables={deliverables}
                       teamMembers={project.team_members}
                       onRefresh={() => { refetch(); refetchDocs(); }}
                       canExecuteTasks={canExecuteStages}
                     />
                   ) : (
-                    /* LIST VIEW - DELIVERABLE CARDS WITH DND */
+                    /* LIST VIEW - DELIVERABLE CARDS WITH DND (legacy) */
                     deliverables.length > 0 || freeTasks.length > 0 ? (
                       <DeliverableListDnD
                         deliverables={deliverables}
@@ -509,10 +538,10 @@ export default function ProjectDetails() {
                     ) : (
                       <div className="text-center py-10 text-muted-foreground">
                         <Layers className="h-10 w-10 mx-auto mb-3 opacity-40" />
-                        <p className="font-medium">No deliverables added yet</p>
-                        <p className="text-sm mt-1">Add a deliverable to start running your project.</p>
+                        <p className="font-medium">No blocks added yet</p>
+                        <p className="text-sm mt-1">Add a block to start running your project.</p>
                         <Button variant="outline" className="gap-2 mt-4" size="sm" onClick={() => setShowAddDeliverable(true)}>
-                          <Plus className="h-4 w-4" /> Add Deliverable
+                          <Plus className="h-4 w-4" /> Add Block
                         </Button>
                       </div>
                     )
@@ -728,7 +757,7 @@ export default function ProjectDetails() {
       <AlertDialog open={!!deleteDeliverableTarget} onOpenChange={() => setDeleteDeliverableTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Deliverable?</AlertDialogTitle>
+            <AlertDialogTitle>Delete Block?</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete "{deleteDeliverableTarget?.name}"? This will also remove all tasks and associated data. This action cannot be undone.
             </AlertDialogDescription>

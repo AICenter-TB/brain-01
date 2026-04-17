@@ -136,6 +136,7 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect, alreadySelectedIds = 
     });
   }, [filteredAgents]);
 
+  // Toggle: only marks/unmarks locally. Real commit happens in handleSave.
   const handleToggleAgent = (agent: AgentWithDeliverable) => {
     if (alreadySelectedIds.includes(agent.id)) return;
 
@@ -144,12 +145,19 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect, alreadySelectedIds = 
       setSessionSelected(prev => prev.filter(a => a.id !== agent.id));
     } else {
       setSessionSelected(prev => [...prev, agent]);
-      onSelect(agent);
     }
   };
 
   const handleRemoveSessionAgent = (agentId: string) => {
     setSessionSelected(prev => prev.filter(a => a.id !== agentId));
+  };
+
+  // Save: emit all selected agents at once and close
+  const handleSave = () => {
+    if (sessionSelected.length === 0) return;
+    sessionSelected.forEach(agent => onSelect(agent));
+    setSessionSelected([]);
+    onOpenChange(false);
   };
 
   return (
@@ -348,12 +356,18 @@ const AddAgentTaskModal = ({ open, onOpenChange, onSelect, alreadySelectedIds = 
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <p className="text-xs text-muted-foreground">
             {sessionSelected.length > 0
-              ? `${sessionSelected.length} task${sessionSelected.length > 1 ? 's' : ''} added`
-              : 'Click agents to add them'}
+              ? `${sessionSelected.length} task${sessionSelected.length > 1 ? 's' : ''} selected`
+              : 'Click agents to select them'}
           </p>
-          <Button size="sm" onClick={() => onOpenChange(false)}>
-            Done
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={() => { setSessionSelected([]); onOpenChange(false); }}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={sessionSelected.length === 0} className="gap-1.5">
+              <Check className="w-3.5 h-3.5" />
+              Save{sessionSelected.length > 0 ? ` (${sessionSelected.length})` : ''}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
