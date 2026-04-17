@@ -78,6 +78,8 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [], onView
         if (t.start_date) allDates.push(new Date(t.start_date).getTime());
         if (t.end_date) allDates.push(new Date(t.end_date).getTime());
       });
+      // Include block due_date as a reference point for the timeline
+      if (d.due_date) allDates.push(new Date(d.due_date).getTime());
     });
 
     if (allDates.length < 2) return { months: [], bars: [], rowAssignments: [], totalRows: 0 };
@@ -109,6 +111,7 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [], onView
       taskId: string; label: string; left: number; width: number; right: number;
       color: string; assigneeId: string | null; index: number;
       startDate: Date; endDate: Date; deliverableName: string;
+      isBlock?: boolean;
     }[] = [];
     let idx = 0;
 
@@ -118,6 +121,27 @@ function GanttRenderer({ deliverables, compact = false, teamMembers = [], onView
         .sort((a, b) => new Date(a.start_date!).getTime() - new Date(b.start_date!).getTime());
 
       const barColor = deliverableColorMap[d.id] || FALLBACK_COLORS[0];
+
+      // Render a block-level bar when due_date is set and there are no dated tasks
+      if (d.due_date && dTasks.length === 0) {
+        const dueMs = new Date(d.due_date).getTime();
+        // Block bar spans from project start to its due date
+        const startMs = sMs + padded;
+        const left = ((Math.min(startMs, dueMs) - sMs) / tMs) * 100;
+        const width = Math.max(((dueMs - Math.min(startMs, dueMs)) / tMs) * 100, 2);
+        barList.push({
+          taskId: `block-${d.id}`,
+          label: `${d.name} (block)`,
+          left, width, right: left + width,
+          color: barColor, assigneeId: null, index: idx,
+          startDate: new Date(Math.min(startMs, dueMs)),
+          endDate: new Date(dueMs),
+          deliverableName: d.name,
+          isBlock: true,
+        });
+        idx++;
+      }
+
       dTasks.forEach(t => {
         const tStart = new Date(t.start_date!).getTime();
         const tEnd = new Date(t.end_date!).getTime();
