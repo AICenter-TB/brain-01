@@ -408,49 +408,6 @@ const Step2ExecutionBlocks = () => {
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 gap-1.5 text-xs"
-                      onClick={() => {
-                        setCatalogBlockId(block.id);
-                        setCatalogSearch("");
-                        setCatalogCategory("all");
-                      }}
-                    >
-                      <Bot className="w-3.5 h-3.5" />
-                      Browse Tasks
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 gap-1.5 text-xs"
-                      onClick={() => setCustomTaskBlockId(block.id)}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Custom Task
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8"
-                      onClick={() => handleDuplicateBlock(block.id)}
-                      title="Duplicate block"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-destructive hover:text-destructive"
-                      onClick={() => confirmDeleteBlock(block.id)}
-                      title="Remove block"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
                 </div>
               </CardHeader>
               <CardContent>
