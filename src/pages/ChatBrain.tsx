@@ -23,7 +23,6 @@ import {
   MessageSquare, Brain, Sparkles, Globe
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
-} from "lucide-react";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
 import { entityApi } from "@/lib/secureClient";
