@@ -36,6 +36,8 @@ function lazyRetry(factory: () => Promise<{ default: React.ComponentType<any> }>
   );
 }
 
+// Deployment trigger comment - ensuring fresh build
+
 // Lazy loaded (non-critical pages)
 const DashboardBackOffice = lazyRetry(() => import("./pages/DashboardBackOffice"));
 const ProjectsDashboard = lazyRetry(() => import("./pages/ProjectsDashboard"));
