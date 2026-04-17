@@ -12,7 +12,7 @@ interface NewProjectStepperProps {
 
 const STEPS = [
   { number: 1, title: "Basic Info", description: "Identity & documents" },
-  { number: 2, title: "Execution Blocks", description: "Methodology & tasks" },
+  { number: 2, title: "Tasks", description: "Pick tasks for the project" },
   { number: 3, title: "Team & Schedule", description: "Members, dates & timeline" },
   { number: 4, title: "Definition", description: "Review & launch" },
 ];

@@ -2,11 +2,14 @@ import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useNewProjectSetupStore } from "@/lib/stores/newProjectSetupStore";
-import { Users, UserPlus, BarChart3, Package, Trash2, User, Mail, Sparkles, CalendarClock, Loader2, Plus } from "lucide-react";
+import { useNewProjectSetupStore, type ProjectTask } from "@/lib/stores/newProjectSetupStore";
+import {
+  Users, UserPlus, Trash2, Mail, Sparkles, CalendarClock, Loader2, Bot, BarChart3, X
+} from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,31 +21,26 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import ProjectPreviewSidebar from "./ProjectPreviewSidebar";
 import TeamMemberModal from "./TeamMemberModal";
-import DeliverableScheduleCard from "./DeliverableScheduleCard";
 import GanttChart from "./GanttChart";
-import AddDeliverableModal from "./AddDeliverableModal";
-import AddAgentTaskModal from "./AddAgentTaskModal";
-import AssignMemberModal from "./AssignMemberModal";
 import { supabase } from "@/integrations/supabase/client";
 
 const Step2TeamSchedule = () => {
   const store = useNewProjectSetupStore();
   const { toast } = useToast();
   const [showMemberModal, setShowMemberModal] = useState(false);
-  const [showDeliverableModal, setShowDeliverableModal] = useState(false);
-  const [showAgentModal, setShowAgentModal] = useState(false);
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [activeDeliverableId, setActiveDeliverableId] = useState<string | null>(null);
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
-  const [showTaskAssignModal, setShowTaskAssignModal] = useState(false);
   const [isGeneratingDates, setIsGeneratingDates] = useState(false);
 
   // === AI Auto-fill dates ===
   const handleAutoFillDates = async () => {
-    if (store.projectDeliverables.length === 0 || store.projectTasks.length === 0) {
-      toast({ variant: "destructive", title: "No tasks", description: "Add deliverables and tasks first." });
+    if (store.projectTasks.length === 0) {
+      toast({ variant: "destructive", title: "No tasks", description: "Add tasks first." });
       return;
     }
 
@@ -52,14 +50,11 @@ const Step2TeamSchedule = () => {
         body: {
           projectName: store.projectName,
           projectDescription: store.description,
-          deliverables: store.projectDeliverables.map(d => ({
-            id: d.id,
-            name: d.name,
-            description: d.description,
-          })),
+          // Pass a single virtual deliverable so the function still works.
+          deliverables: [{ id: "__flat__", name: "Project Tasks", description: "" }],
           tasks: store.projectTasks.map(t => ({
             id: t.id,
-            deliverableId: t.deliverableId,
+            deliverableId: "__flat__",
             name: t.name,
             description: t.description,
           })),
@@ -124,176 +119,21 @@ const Step2TeamSchedule = () => {
     toast({ title: "Member removed", description: "Member was removed from the team." });
   };
 
-  // === Deliverable handlers ===
-  const handleDeleteDeliverable = (deliverableId: string) => {
-    store.removeDeliverable(deliverableId);
-    toast({ title: "Deliverable removed", description: "Deliverable and its tasks were removed." });
-  };
-
-  // Opens the assign member modal (only project team members)
-  const handleAddMemberToDeliverable = (deliverableId: string) => {
-    setActiveDeliverableId(deliverableId);
-    setShowAssignModal(true);
-  };
-
-  const handleDeleteTask = (taskId: string) => {
-    store.removeTask(taskId);
-    toast({ title: "Task removed" });
-  };
-
-  // Opens agent selection modal for adding a task
-  const handleAddTask = (deliverableId: string) => {
-    setActiveDeliverableId(deliverableId);
-    setShowAgentModal(true);
-  };
-
-  const handleAgentSelected = (agent: { id: string; name: string; description: string | null; is_plus: boolean }) => {
-    if (!activeDeliverableId) return;
-    store.addTask({
-      id: crypto.randomUUID(),
-      templateAgentId: agent.id,
-      deliverableId: activeDeliverableId,
-      name: agent.name,
-      description: agent.description || undefined,
-      isPlus: agent.is_plus,
-      isExternal: false,
-      order: store.projectTasks.filter(t => t.deliverableId === activeDeliverableId).length,
-      assigneeIds: [],
-      startDate: null,
-      endDate: null,
-    });
-    toast({ title: "Task added", description: `Agent "${agent.name}" added as task.` });
-  };
-
-  const handleUpdateDeliverable = (id: string, updates: Partial<typeof store.projectDeliverables[0]>) => {
-    store.setProjectDeliverables(
-      store.projectDeliverables.map(d => d.id === id ? { ...d, ...updates } : d)
-    );
-  };
-
-  const handleAddNewDeliverable = () => {
-    setShowDeliverableModal(true);
-  };
-
-  // Palette of distinct colors for deliverables
-  const DELIVERABLE_COLORS = [
-    "#7c3aed", "#2563eb", "#059669", "#d97706", "#dc2626",
-    "#0891b2", "#c026d3", "#4f46e5", "#ea580c", "#16a34a",
-    "#6d28d9", "#0284c7", "#b91c1c", "#ca8a04", "#9333ea",
-  ];
-
-  const getNextDeliverableColor = () => {
-    const usedColors = store.projectDeliverables.map(d => d.color).filter(Boolean);
-    const available = DELIVERABLE_COLORS.find(c => !usedColors.includes(c));
-    return available || DELIVERABLE_COLORS[store.projectDeliverables.length % DELIVERABLE_COLORS.length];
-  };
-
-  const handleDeliverableSelected = async (cat: { id: string; name: string; description: string | null; color: string | null; icon: string | null; icon_url: string | null; methodology_id: string | null; taskCount: number }) => {
-    const newDelivId = crypto.randomUUID();
-    const assignedColor = cat.color || getNextDeliverableColor();
-    store.addDeliverable({
-      id: newDelivId,
-      templateCategoryId: cat.id,
-      methodologyId: cat.methodology_id || store.selectedMethodologyIds[0] || "",
-      name: cat.name,
-      description: cat.description || undefined,
-      color: assignedColor,
-      icon: cat.icon || undefined,
-      iconUrl: cat.icon_url || undefined,
-      assigneeIds: [],
-    });
-
-    try {
-      const { data: stages } = await supabase
-        .from("stages")
-        .select("id, name, description, category_id, order_index")
-        .eq("category_id", cat.id)
-        .order("order_index", { ascending: true });
-
-      if (stages && stages.length > 0) {
-        const stageIds = stages.map(s => s.id);
-        const { data: stageAgents } = await supabase
-          .from("stage_agents")
-          .select("stage_id, agent_id, agents(id, name, icon, is_plus, agent_type)")
-          .in("stage_id", stageIds);
-
-        let order = 0;
-        stageAgents?.forEach((sa: any) => {
-          const agent = sa.agents;
-          if (agent) {
-            store.addTask({
-              id: crypto.randomUUID(),
-              templateStageId: sa.stage_id,
-              templateAgentId: agent.id,
-              deliverableId: newDelivId,
-              name: agent.name,
-              isPlus: agent.is_plus || false,
-              isExternal: agent.agent_type === "external",
-              order: order++,
-              assigneeIds: [],
-              startDate: null,
-              endDate: null,
-            });
-          }
-        });
-      }
-    } catch (err) {
-      console.error("Error loading tasks for deliverable:", err);
-    }
-
-    toast({ title: "Deliverable added", description: `"${cat.name}" was added with its tasks.` });
-  };
-
-  // Assign member from project team as responsible for the deliverable
-  const handleAssignMember = (member: typeof store.teamMembers[0]) => {
-    if (!activeDeliverableId) return;
-    // Toggle member in deliverable's assigneeIds
-    const deliv = store.projectDeliverables.find(d => d.id === activeDeliverableId);
-    const currentIds = deliv?.assigneeIds || [];
-    const isAlreadyAssigned = currentIds.includes(member.id);
-    
-    const newIds = isAlreadyAssigned
-      ? currentIds.filter(id => id !== member.id)
-      : [...currentIds, member.id];
-
-    store.setProjectDeliverables(
-      store.projectDeliverables.map(d =>
-        d.id === activeDeliverableId ? { ...d, assigneeIds: newIds } : d
-      )
-    );
-
-    // If adding (not removing), also assign to all unassigned tasks in this deliverable
-    if (!isAlreadyAssigned) {
-      const delivTasks = store.projectTasks.filter(t => t.deliverableId === activeDeliverableId);
-      delivTasks.forEach(t => {
-        if (t.assigneeIds.length === 0) {
-          store.updateTask(t.id, { assigneeIds: [member.id] });
-        }
-      });
-    }
-    
-    toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned as'} responsible.` });
-  };
-
-  // Assign member to a specific task
-  const handleAssignTaskMember = (member: typeof store.teamMembers[0]) => {
-    if (!activeTaskId) return;
-    const task = store.projectTasks.find(t => t.id === activeTaskId);
-    const currentIds = task?.assigneeIds || [];
-    const isAlreadyAssigned = currentIds.includes(member.id);
-    
-    const newIds = isAlreadyAssigned
-      ? currentIds.filter(id => id !== member.id)
-      : [...currentIds, member.id];
-
-    store.updateTask(activeTaskId, { assigneeIds: newIds });
-    toast({ title: isAlreadyAssigned ? "Responsible removed" : "Responsible assigned", description: `${member.name} ${isAlreadyAssigned ? 'removed from' : 'assigned to'} task.` });
-  };
-
   const allEndDates = store.projectTasks
     .filter(t => t.endDate)
     .map(t => new Date(t.endDate!).getTime());
   const projectCompletionDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates)) : null;
+
+  // Toggle assignee on a task
+  const toggleTaskAssignee = (taskId: string, memberId: string) => {
+    const task = store.projectTasks.find(t => t.id === taskId);
+    if (!task) return;
+    const exists = task.assigneeIds.includes(memberId);
+    const newIds = exists
+      ? task.assigneeIds.filter(id => id !== memberId)
+      : [...task.assigneeIds, memberId];
+    store.updateTask(taskId, { assigneeIds: newIds });
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
@@ -311,15 +151,11 @@ const Step2TeamSchedule = () => {
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Button
-              onClick={() => setShowMemberModal(true)}
-              className="gap-2"
-            >
+            <Button onClick={() => setShowMemberModal(true)} className="gap-2">
               <UserPlus className="w-4 h-4" />
               Select from Directory
             </Button>
 
-            {/* Team Members Header */}
             <div className="pt-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-3">
                 <Users className="w-4 h-4 text-primary" />
@@ -478,7 +314,6 @@ const Step2TeamSchedule = () => {
                 </div>
               )}
 
-              {/* Validation hint */}
               {store.teamMembers.length === 0 && (
                 <div className="mt-3 p-2 bg-destructive/10 border border-destructive/20 rounded-lg">
                   <p className="text-destructive text-xs">Add at least 1 member</p>
@@ -488,17 +323,17 @@ const Step2TeamSchedule = () => {
           </CardContent>
         </Card>
 
-        {/* Schedule Deliverables & Tasks */}
+        {/* Schedule Tasks */}
         <Card>
           <CardHeader className="pb-4">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Package className="w-5 h-5 text-primary" />
-                  Schedule Deliverables & Tasks
+                  <Bot className="w-5 h-5 text-primary" />
+                  Schedule Tasks
                 </CardTitle>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Create the cronogram for the Project Deliverables & Tasks
+                  Set start/end dates and assignees for each task
                 </p>
               </div>
 
@@ -526,87 +361,49 @@ const Step2TeamSchedule = () => {
               )}
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {store.projectDeliverables.length === 0 ? (
+          <CardContent className="space-y-3">
+            {store.projectTasks.length === 0 ? (
               <div className="text-center py-8 text-sm text-muted-foreground italic">
-                No deliverables selected. Go back to Step 1 to choose a methodology and deliverables.
+                No tasks selected. Go back to Step 2 to pick tasks for the project.
               </div>
             ) : (
-              <div className="space-y-3">
-                {store.projectDeliverables.map((deliverable) => {
-                  const tasks = store.projectTasks.filter(
-                    (t) => t.deliverableId === deliverable.id
-                  );
-                  const responsibles = deliverable.assigneeIds?.length
-                    ? deliverable.assigneeIds.map(id => store.teamMembers.find(m => m.id === id)).filter(Boolean)
-                    : [];
-                  return (
-                    <DeliverableScheduleCard
-                      key={deliverable.id}
-                      deliverable={deliverable}
-                      tasks={tasks}
-                      onDelete={handleDeleteDeliverable}
-                      onAddMember={handleAddMemberToDeliverable}
-                      onAddTaskMember={(taskId) => {
-                        setActiveTaskId(taskId);
-                        setShowTaskAssignModal(true);
-                      }}
-                      onUpdateTask={(taskId, updates) => store.updateTask(taskId, updates)}
-                      onDeleteTask={handleDeleteTask}
-                      onAddTask={handleAddTask}
-                      onUpdateDeliverable={handleUpdateDeliverable}
-                      responsibles={responsibles.map(r => ({ name: r!.name, avatarUrl: r!.avatarUrl }))}
-                      taskResponsibles={
-                        tasks.reduce((acc, t) => {
-                          const members = t.assigneeIds
-                            .map(id => store.teamMembers.find(m => m.id === id))
-                            .filter(Boolean);
-                          if (members.length > 0) {
-                            acc[t.id] = members.map(m => ({ name: m!.name, avatarUrl: m!.avatarUrl }));
-                          }
-                          return acc;
-                        }, {} as Record<string, Array<{ name: string; avatarUrl?: string }>>)
-                      }
-                    />
-                  );
-                })}
-
-                {/* Add new deliverable */}
-                <Button
-                  variant="ghost"
-                  className="w-full h-10 text-sm text-primary hover:text-primary/80 gap-2 border border-dashed border-border hover:border-primary/40 mt-2"
-                  onClick={handleAddNewDeliverable}
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Deliverables
-                </Button>
+              <div className="space-y-2">
+                {store.projectTasks.map((task) => (
+                  <TaskScheduleRow
+                    key={task.id}
+                    task={task}
+                    teamMembers={store.teamMembers}
+                    onUpdate={(updates) => store.updateTask(task.id, updates)}
+                    onToggleAssignee={(memberId) => toggleTaskAssignee(task.id, memberId)}
+                    onRemove={() => store.removeTask(task.id)}
+                  />
+                ))}
               </div>
             )}
           </CardContent>
         </Card>
 
         {/* Gantt Chart */}
-        {store.projectDeliverables.length > 0 && (
+        {store.projectTasks.some(t => t.startDate && t.endDate) && (
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-lg flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-primary" />
-                Graphic Representation of Deliverables & Tasks
+                Timeline
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Graphic representation of project stages
+                Graphic representation of project tasks
               </p>
             </CardHeader>
             <CardContent>
               <div className="bg-muted/30 border border-border rounded-xl p-4 overflow-x-auto">
                 <GanttChart
-                  deliverables={store.projectDeliverables}
+                  deliverables={[]}
                   tasks={store.projectTasks}
                   teamMembers={store.teamMembers}
                 />
               </div>
 
-              {/* Project completion */}
               {projectCompletionDate && (
                 <p className="mt-4 text-sm text-muted-foreground">
                   Project completion date:{" "}
@@ -629,54 +426,155 @@ const Step2TeamSchedule = () => {
         <ProjectPreviewSidebar />
       </div>
 
-      {/* Team Member Modal (full directory - for top-level team) */}
+      {/* Team Member Modal */}
       <TeamMemberModal
         open={showMemberModal}
         onOpenChange={setShowMemberModal}
         onSelect={handleAddTeamMember}
         selectedEmails={store.teamMembers.map(m => m.email.toLowerCase())}
       />
+    </div>
+  );
+};
 
-      {/* Assign Member Modal (only project team members) */}
-      <AssignMemberModal
-        open={showAssignModal}
-        onOpenChange={setShowAssignModal}
-        teamMembers={store.teamMembers}
-        onSelect={handleAssignMember}
-        alreadyAssignedIds={
-          activeDeliverableId
-            ? store.projectDeliverables.find(d => d.id === activeDeliverableId)?.assigneeIds || []
-            : []
-        }
-      />
+// =================== Task Schedule Row ===================
 
-      {/* Assign Member to Task Modal */}
-      <AssignMemberModal
-        open={showTaskAssignModal}
-        onOpenChange={setShowTaskAssignModal}
-        teamMembers={store.teamMembers}
-        onSelect={handleAssignTaskMember}
-        alreadyAssignedIds={
-          activeTaskId
-            ? store.projectTasks.find(t => t.id === activeTaskId)?.assigneeIds || []
-            : []
-        }
-      />
+interface TaskScheduleRowProps {
+  task: ProjectTask;
+  teamMembers: ReturnType<typeof useNewProjectSetupStore>["teamMembers"];
+  onUpdate: (updates: Partial<ProjectTask>) => void;
+  onToggleAssignee: (memberId: string) => void;
+  onRemove: () => void;
+}
 
-      <AddDeliverableModal
-        open={showDeliverableModal}
-        onOpenChange={setShowDeliverableModal}
-        methodologyIds={store.selectedMethodologyIds}
-        alreadySelectedCategoryIds={store.projectDeliverables.map(d => d.templateCategoryId).filter(Boolean)}
-        onSelect={handleDeliverableSelected}
-      />
+const TaskScheduleRow = ({ task, teamMembers, onUpdate, onToggleAssignee, onRemove }: TaskScheduleRowProps) => {
+  const assignees = teamMembers.filter(m => task.assigneeIds.includes(m.id));
 
-      {/* Add Agent Task Modal */}
-      <AddAgentTaskModal
-        open={showAgentModal}
-        onOpenChange={setShowAgentModal}
-        onSelect={handleAgentSelected}
-      />
+  return (
+    <div className="border border-border rounded-lg p-3 bg-card hover:bg-muted/30 transition-colors">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto_auto_auto] gap-3 items-center">
+        {/* Task name */}
+        <div className="min-w-0 flex items-center gap-2">
+          <Bot
+            className="w-4 h-4 shrink-0"
+            style={{ color: task.color || "hsl(var(--primary))" }}
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground truncate">{task.name}</p>
+            {task.description && (
+              <p className="text-[11px] text-muted-foreground truncate">{task.description}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Start date */}
+        <div className="flex flex-col">
+          <label className="text-[10px] text-muted-foreground mb-0.5">Start</label>
+          <Input
+            type="date"
+            value={task.startDate || ""}
+            onChange={(e) => onUpdate({ startDate: e.target.value || null })}
+            className="h-8 text-xs w-36"
+          />
+        </div>
+
+        {/* End date */}
+        <div className="flex flex-col">
+          <label className="text-[10px] text-muted-foreground mb-0.5">End</label>
+          <Input
+            type="date"
+            value={task.endDate || ""}
+            onChange={(e) => onUpdate({ endDate: e.target.value || null })}
+            className="h-8 text-xs w-36"
+          />
+        </div>
+
+        {/* Assignees */}
+        <div className="flex flex-col">
+          <label className="text-[10px] text-muted-foreground mb-0.5">Assignees</label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs gap-1.5 min-w-[100px] justify-start"
+                disabled={teamMembers.length === 0}
+              >
+                {assignees.length === 0 ? (
+                  <>
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Assign</span>
+                  </>
+                ) : (
+                  <div className="flex -space-x-1.5">
+                    {assignees.slice(0, 3).map(m => (
+                      <Avatar key={m.id} className="h-5 w-5 border border-background">
+                        <AvatarImage src={m.avatarUrl || undefined} />
+                        <AvatarFallback className="text-[8px] bg-muted">
+                          {m.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
+                    ))}
+                    {assignees.length > 3 && (
+                      <span className="text-[10px] text-muted-foreground ml-1">
+                        +{assignees.length - 3}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-2" align="end">
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
+                Team Members
+              </p>
+              <div className="space-y-0.5">
+                {teamMembers.map(m => {
+                  const isAssigned = task.assigneeIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onToggleAssignee(m.id)}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors text-left ${
+                        isAssigned ? "bg-primary/10" : "hover:bg-muted"
+                      }`}
+                    >
+                      <Avatar className="h-6 w-6 border border-border">
+                        <AvatarImage src={m.avatarUrl || undefined} />
+                        <AvatarFallback className="text-[9px] bg-muted">
+                          {m.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">{m.name}</p>
+                        <p className="text-[10px] text-muted-foreground truncate">{m.role}</p>
+                      </div>
+                      {isAssigned && <X className="w-3 h-3 text-muted-foreground shrink-0" />}
+                    </button>
+                  );
+                })}
+                {teamMembers.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-2">
+                    Add team members first.
+                  </p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+
+        {/* Remove */}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive shrink-0"
+          onClick={onRemove}
+          aria-label="Remove task"
+        >
+          <Trash2 className="w-4 h-4" />
+        </Button>
+      </div>
     </div>
   );
 };
