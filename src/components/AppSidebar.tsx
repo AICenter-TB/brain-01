@@ -108,8 +108,8 @@ export function AppSidebar() {
       hasSubmenu: true,
     },
     {
-      title: "Chat Brain",
-      icon: Brain,
+      title: "Chat-GPT",
+      icon: ChatGptIcon,
       href: "/chat-brain",
       show: true,
     },
