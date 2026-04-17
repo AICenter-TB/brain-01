@@ -213,7 +213,7 @@ export function AddDeliverableDialog({
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : grouped.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">No deliverables found.</p>
+            <p className="text-sm text-muted-foreground text-center py-8">No blocks found.</p>
           ) : (
             grouped.map(([groupName, items]) => (
               <div key={groupName}>
