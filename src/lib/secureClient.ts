@@ -693,6 +693,9 @@ export const entityApi = {
       entityApi.call('documents-api', 'listar', { document_type: 'uploaded', project_id: projectId }),
     deleteUploadedDocument: (id: string) => 
       entityApi.call('documents-api', 'deletar', { document_type: 'uploaded', id }),
+    // Upload de documentos via edge function (base64 -> Storage + DB)
+    uploadDocument: (data: { project_id: string; file_name: string; file_data: string; file_type: string; file_size: number }) =>
+      entityApi.call('upload-document', 'upload', data),
   },
   
   // Project Files API (centralized file management)
