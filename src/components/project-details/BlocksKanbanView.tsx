@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { secureClient } from "@/lib/secureClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { format } from "date-fns";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import {
   Plus, Layers, Bot, Sparkles, Clock, Loader2, CheckCircle2,
