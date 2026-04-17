@@ -129,12 +129,12 @@ export function AddDeliverableDialog({
         });
 
       if (error) throw error;
-      toast.success(`Deliverable "${item.name}" added!`);
+      toast.success(`Block "${item.name}" added!`);
       onAdded();
       onOpenChange(false);
     } catch (err: any) {
-      console.error('Error adding deliverable:', err);
-      toast.error(err.message || 'Failed to add deliverable');
+      console.error('Error adding block:', err);
+      toast.error(err.message || 'Failed to add block');
     } finally {
       setAdding(null);
     }
@@ -144,14 +144,14 @@ export function AddDeliverableDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Add Deliverable</DialogTitle>
+          <DialogTitle>Add Block</DialogTitle>
         </DialogHeader>
 
         {/* Search */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search deliverables..."
+            placeholder="Search blocks..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="pl-9"
