@@ -19,7 +19,8 @@ export interface ProjectTask {
   id: string; // local instance ID
   templateStageId?: string; // stages.id (null for custom)
   templateAgentId: string; // agents.id
-  deliverableId: string; // local deliverable ID
+  deliverableId: string; // local deliverable ID (legacy / virtual). Use blockId for the new flow.
+  blockId?: string; // execution block ID (new flow)
   name: string;
   description?: string;
   isPlus: boolean;
