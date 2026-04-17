@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import type { ProjectDetails, ProjectMethodology } from "@/hooks/useProjectDetails";
+import type { ProjectDetails } from "@/hooks/useProjectDetails";
 import { generateProjectReport } from "@/lib/utils/projectReportGenerator";
 import { ProjectChat } from "@/components/pm-dashboard/ProjectChat";
 
@@ -97,10 +97,6 @@ export function ProjectHeader({ project, overallProgress, deliveryDate, isReadOn
   };
 
   const statusInfo = STATUS_MAP[project.status] || STATUS_MAP.active;
-  const methodologies = project.methodologies || [];
-  const parsedMethodologies = methodologies
-    .map((m: ProjectMethodology) => m.methodologies)
-    .filter(Boolean);
 
   return (
     <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">

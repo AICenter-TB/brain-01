@@ -629,22 +629,9 @@ export default function ProjectDetails() {
                     <p className="font-medium text-xs mt-0.5">{project.tipo_projeto || '—'}</p>
                   </div>
                 </div>
-                {allMethodologies.length > 0 && (
-                  <div className="rounded-lg bg-muted/40 p-2.5">
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Methodologies</p>
-                    <div className="space-y-1">
-                      {allMethodologies.map((pm) => (
-                        <div key={pm.id} className="flex items-center gap-1.5">
-                          <Layers className="h-3 w-3 text-primary" />
-                          <span className="font-medium text-xs text-primary">{pm.methodologies?.name}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
                 {deliverables.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Deliverables</p>
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Blocks</p>
                     {deliverables.map((d, i) => {
                       const t = d.project_tasks || [];
                       const comp = t.filter(x => x.status === 'completed').length;
