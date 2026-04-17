@@ -114,14 +114,41 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
     }[] = [];
 
     let idx = 0;
-    deliverables.forEach((d) => {
-      const dTasks = tasks
-        .filter((t) => t.deliverableId === d.id && t.startDate && t.endDate)
+
+    if (deliverables.length > 0) {
+      // Legacy mode: group bars by deliverable color
+      deliverables.forEach((d) => {
+        const dTasks = tasks
+          .filter((t) => t.deliverableId === d.id && t.startDate && t.endDate)
+          .sort((a, b) => new Date(a.startDate!).getTime() - new Date(b.startDate!).getTime());
+
+        const barColor = deliverableColorMap[d.id] || FALLBACK_COLORS[0];
+
+        dTasks.forEach((t) => {
+          const tStart = new Date(t.startDate!).getTime();
+          const tEnd = new Date(t.endDate!).getTime();
+          const left = ((tStart - sMs) / tMs) * 100;
+          const width = Math.max(((tEnd - tStart) / tMs) * 100, 2);
+          barList.push({
+            taskId: t.id,
+            label: t.name,
+            left,
+            width,
+            right: left + width,
+            color: barColor,
+            assigneeIds: t.assigneeIds,
+            index: idx,
+          });
+          idx++;
+        });
+      });
+    } else {
+      // Flat mode: all tasks share a color rotation
+      const sorted = tasks
+        .filter((t) => t.startDate && t.endDate)
         .sort((a, b) => new Date(a.startDate!).getTime() - new Date(b.startDate!).getTime());
 
-      const barColor = deliverableColorMap[d.id] || FALLBACK_COLORS[0];
-
-      dTasks.forEach((t) => {
+      sorted.forEach((t, i) => {
         const tStart = new Date(t.startDate!).getTime();
         const tEnd = new Date(t.endDate!).getTime();
         const left = ((tStart - sMs) / tMs) * 100;
@@ -132,13 +159,13 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
           left,
           width,
           right: left + width,
-          color: barColor,
+          color: t.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
           assigneeIds: t.assigneeIds,
           index: idx,
         });
         idx++;
       });
-    });
+    }
 
     const assignments = packIntoRows(barList.map(b => ({ left: b.left, right: b.right, index: b.index })));
     const maxRow = assignments.length > 0 ? Math.max(...assignments) + 1 : 0;
@@ -268,30 +295,32 @@ const GanttChartInner = ({ deliverables, tasks, teamMembers = [], compact = fals
         })}
       </div>
 
-      {/* Legend - Deliverable date ranges */}
-      <div className={`${compact ? "pt-1.5 mt-0.5" : "border-t border-border pt-3 mt-1"}`}>
-        {!compact && (
-          <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            📋 Project Deliverables
-          </h4>
-        )}
-        <div className={`flex flex-wrap ${compact ? "gap-x-3 gap-y-1" : "gap-x-5 gap-y-1.5"}`}>
-          {deliverableDateRanges.map((item) => {
-            if (!item) return null;
-            const dotColor = deliverableColorMap[item.deliverable.id] || FALLBACK_COLORS[0];
-            return (
-              <div key={item.deliverable.id} className={`flex items-center gap-1 text-muted-foreground ${compact ? "text-[8px]" : "text-[11px]"}`}>
-                <div
-                  className={`rounded-full shrink-0 ${compact ? "w-1.5 h-1.5" : "w-2.5 h-2.5"}`}
-                  style={{ backgroundColor: dotColor }}
-                />
-                <span className="font-medium text-foreground">{item.deliverable.name}:</span>
-                <span>{formatDate(item.start)} à {formatDate(item.end)}</span>
-              </div>
-            );
-          })}
+      {/* Legend - Deliverable date ranges (only when deliverables exist) */}
+      {deliverableDateRanges.length > 0 && (
+        <div className={`${compact ? "pt-1.5 mt-0.5" : "border-t border-border pt-3 mt-1"}`}>
+          {!compact && (
+            <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+              📋 Project Deliverables
+            </h4>
+          )}
+          <div className={`flex flex-wrap ${compact ? "gap-x-3 gap-y-1" : "gap-x-5 gap-y-1.5"}`}>
+            {deliverableDateRanges.map((item) => {
+              if (!item) return null;
+              const dotColor = deliverableColorMap[item.deliverable.id] || FALLBACK_COLORS[0];
+              return (
+                <div key={item.deliverable.id} className={`flex items-center gap-1 text-muted-foreground ${compact ? "text-[8px]" : "text-[11px]"}`}>
+                  <div
+                    className={`rounded-full shrink-0 ${compact ? "w-1.5 h-1.5" : "w-2.5 h-2.5"}`}
+                    style={{ backgroundColor: dotColor }}
+                  />
+                  <span className="font-medium text-foreground">{item.deliverable.name}:</span>
+                  <span>{formatDate(item.start)} à {formatDate(item.end)}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
