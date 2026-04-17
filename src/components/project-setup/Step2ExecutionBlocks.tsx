@@ -326,8 +326,8 @@ const Step2ExecutionBlocks = () => {
           return (
             <Card key={block.id} className="border-border/60">
               <CardHeader className="pb-3">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
                     <Badge
                       variant="outline"
                       className="text-xs h-6 px-2 shrink-0 font-mono"
@@ -347,15 +347,15 @@ const Step2ExecutionBlocks = () => {
                             setRenameValue("");
                           }
                         }}
-                        className="h-8 text-sm max-w-xs"
+                        className="h-8 text-sm flex-1 min-w-0 max-w-xs"
                       />
                     ) : (
                       <button
                         type="button"
                         onClick={() => startRename(block)}
-                        className="group flex items-center gap-1.5 min-w-0"
+                        className="group flex items-center gap-1.5 min-w-0 flex-1"
                       >
-                        <CardTitle className="text-base text-foreground truncate">
+                        <CardTitle className="text-base text-foreground truncate min-w-0 text-left">
                           {block.name}
                         </CardTitle>
                         <Pencil className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 shrink-0" />
@@ -364,6 +364,49 @@ const Step2ExecutionBlocks = () => {
                     <Badge variant="secondary" className="text-[10px] h-5 shrink-0">
                       {blockTasks.length} task{blockTasks.length !== 1 ? "s" : ""}
                     </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 gap-1.5 text-xs"
+                      onClick={() => {
+                        setCatalogBlockId(block.id);
+                        setCatalogSearch("");
+                        setCatalogCategory("all");
+                      }}
+                    >
+                      <Bot className="w-3.5 h-3.5" />
+                      Browse Tasks
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 gap-1.5 text-xs"
+                      onClick={() => setCustomTaskBlockId(block.id)}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Custom Task
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8"
+                      onClick={() => handleDuplicateBlock(block.id)}
+                      title="Duplicate block"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      onClick={() => confirmDeleteBlock(block.id)}
+                      title="Remove block"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
 
                   <div className="flex items-center gap-1.5">
