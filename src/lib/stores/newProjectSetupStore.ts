@@ -40,6 +40,7 @@ export interface ExecutionBlock {
   name: string;
   order: number;
   deliverableIds: string[]; // references to ProjectDeliverable.id
+  dueDate?: string | null; // ISO date (YYYY-MM-DD) — optional, used for project schedule
 }
 
 export interface TeamMember {

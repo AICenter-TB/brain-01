@@ -120,6 +120,7 @@ const ProjectSetup = () => {
           description: store.description,
           selectedMethodologyIds: store.selectedMethodologyIds,
           projectDeliverables: store.projectDeliverables,
+          executionBlocks: store.executionBlocks,
           projectTasks: store.projectTasks,
           teamMembers: store.teamMembers,
           uploadedDocuments: store.uploadedDocuments,

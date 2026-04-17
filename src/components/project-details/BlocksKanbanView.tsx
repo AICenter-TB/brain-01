@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { secureClient } from "@/lib/secureClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { format } from "date-fns";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import {
   Plus, Layers, Bot, Sparkles, Clock, Loader2, CheckCircle2,
@@ -245,18 +246,25 @@ export function BlocksKanbanView({
                             <CalendarIcon className="w-2.5 h-2.5" />
                           )}
                           {block.due_date
-                            ? new Date(block.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })
+                            ? format(new Date(block.due_date + "T00:00:00"), "MMM d, yy")
                             : "Set date"}
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-auto p-2" align="end">
+                      <PopoverContent className="w-auto p-3 bg-popover" align="end">
                         <div className="space-y-2">
-                          <p className="text-xs font-medium text-foreground">Block due date</p>
-                          <Input
-                            type="date"
-                            defaultValue={block.due_date ? block.due_date.slice(0, 10) : ""}
-                            onChange={(e) => handleSaveDueDate(block.id, e.target.value)}
-                            className="h-8 text-xs"
+                          <p className="text-xs font-medium text-foreground px-1">Block due date</p>
+                          <Calendar
+                            mode="single"
+                            selected={block.due_date ? new Date(block.due_date + "T00:00:00") : undefined}
+                            onSelect={(date) => {
+                              if (!date) return;
+                              const yyyy = date.getFullYear();
+                              const mm = String(date.getMonth() + 1).padStart(2, "0");
+                              const dd = String(date.getDate()).padStart(2, "0");
+                              handleSaveDueDate(block.id, `${yyyy}-${mm}-${dd}`);
+                            }}
+                            initialFocus
+                            className={cn("p-0 pointer-events-auto")}
                           />
                           {block.due_date && (
                             <Button

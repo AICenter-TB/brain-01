@@ -8,6 +8,7 @@
 
 import { entityApi, secureClient } from '@/lib/secureClient';
 import type {
+  ExecutionBlock,
   ProjectDeliverable,
   ProjectTask,
   TeamMember,
@@ -23,9 +24,11 @@ export interface NewProjectPayload {
   sectorName: string;
   description: string;
 
-  // Structure
+  // Structure (legacy — methodology/deliverable flow)
   selectedMethodologyIds: string[];
   projectDeliverables: ProjectDeliverable[];
+  // New flow — execution blocks
+  executionBlocks: ExecutionBlock[];
   projectTasks: ProjectTask[];
 
   // Team
@@ -91,9 +94,12 @@ export async function saveNewProject(
     }
 
     // 3. Persistir deliverables instanciados
-    // Precisamos mapear IDs locais para IDs do banco
+    // Mapeia IDs locais para IDs do banco. No fluxo NOVO, cada execution block
+    // também é persistido como um project_deliverable (a tabela representa "blocos" no schema atual).
     const deliverableIdMap: Record<string, string> = {};
+    const blockIdMap: Record<string, string> = {};
 
+    // 3a. Legacy deliverables (mantemos para compat com fluxos antigos)
     if (payload.projectDeliverables.length > 0) {
       for (let i = 0; i < payload.projectDeliverables.length; i++) {
         const d = payload.projectDeliverables[i];
@@ -126,27 +132,67 @@ export async function saveNewProject(
       }
     }
 
+    // 3b. Execution blocks → project_deliverables (novo fluxo)
+    if (payload.executionBlocks.length > 0) {
+      const sortedBlocks = [...payload.executionBlocks].sort(
+        (a, b) => (a.order || 0) - (b.order || 0)
+      );
+      const baseOrder = payload.projectDeliverables.length;
+      for (let i = 0; i < sortedBlocks.length; i++) {
+        const b = sortedBlocks[i];
+        const newId = crypto.randomUUID();
+        const blockData = {
+          id: newId,
+          project_id: projectId,
+          name: b.name,
+          color: '#6366f1',
+          order: baseOrder + i,
+          status: 'not_started' as const,
+          completion_percentage: 0,
+          due_date: b.dueDate || null,
+        };
+
+        const { error: bError } = await secureClient
+          .from('project_deliverables')
+          .insert(blockData);
+
+        if (bError) {
+          console.error('Error inserting execution block:', bError);
+          continue;
+        }
+
+        blockIdMap[b.id] = newId;
+      }
+    }
+
     // 4. Persistir tasks instanciadas
     if (payload.projectTasks.length > 0) {
       const tasksToInsert = payload.projectTasks
-        .filter(t => deliverableIdMap[t.deliverableId]) // Só tasks cujo deliverable foi criado
-        .map(t => ({
-          project_id: projectId,
-          deliverable_id: deliverableIdMap[t.deliverableId],
-          template_stage_id: t.templateStageId || null,
-          template_agent_id: t.templateAgentId || null,
-          name: t.name,
-          description: t.description || null,
-          is_plus: t.isPlus,
-          is_external: t.isExternal,
-          order: t.order,
-          assignee_id: t.assigneeIds?.[0] || null,
-          start_date: t.startDate || null,
-          end_date: t.endDate || null,
-          color: t.color || null,
-          icon: t.icon || null,
-          status: 'not_started' as const,
-        }));
+        .map(t => {
+          // Prioriza blockId (novo flow) sobre deliverableId legacy
+          const targetDeliverableId = (t.blockId && blockIdMap[t.blockId])
+            || (t.deliverableId && deliverableIdMap[t.deliverableId])
+            || null;
+          if (!targetDeliverableId) return null;
+          return {
+            project_id: projectId,
+            deliverable_id: targetDeliverableId,
+            template_stage_id: t.templateStageId || null,
+            template_agent_id: t.templateAgentId || null,
+            name: t.name,
+            description: t.description || null,
+            is_plus: t.isPlus,
+            is_external: t.isExternal,
+            order: t.order,
+            assignee_id: t.assigneeIds?.[0] || null,
+            start_date: t.startDate || null,
+            end_date: t.endDate || null,
+            color: t.color || null,
+            icon: t.icon || null,
+            status: 'not_started' as const,
+          };
+        })
+        .filter((t): t is NonNullable<typeof t> => t !== null);
 
       if (tasksToInsert.length > 0) {
         const { error: tasksError } = await secureClient
