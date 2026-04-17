@@ -1,5 +1,7 @@
-import { Brain } from "lucide-react";
-import { MethodologiesView } from "@/components/ai-center/MethodologiesView";
+import { Brain, Layers, Bot } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BlocksManagement } from "@/components/ai-center/BlocksManagement";
+import { AgentsManagement } from "@/components/ai-center/AgentsManagement";
 import AdminLayout from "@/components/admin/AdminLayout";
 
 export default function AdminAICenter() {
@@ -12,11 +14,30 @@ export default function AdminAICenter() {
             AI Center
           </h1>
           <p className="text-muted-foreground">
-            Manage methodologies, stages and AI agents in a unified hierarchy
+            Manage execution blocks and AI tasks (agents). By default you only see admin templates — use the filters to inspect items created inside projects.
           </p>
         </div>
 
-        <MethodologiesView />
+        <Tabs defaultValue="tasks" className="w-full">
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="tasks" className="flex items-center gap-2">
+              <Bot className="w-4 h-4" />
+              Tasks
+            </TabsTrigger>
+            <TabsTrigger value="blocks" className="flex items-center gap-2">
+              <Layers className="w-4 h-4" />
+              Blocks
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="tasks" className="mt-6">
+            <AgentsManagement />
+          </TabsContent>
+
+          <TabsContent value="blocks" className="mt-6">
+            <BlocksManagement />
+          </TabsContent>
+        </Tabs>
       </div>
     </AdminLayout>
   );

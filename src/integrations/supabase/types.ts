@@ -133,6 +133,7 @@ export type Database = {
           category: string
           color: string | null
           created_at: string
+          created_by: string | null
           description: string | null
           external_prompts: Json | null
           icon: string | null
@@ -141,6 +142,7 @@ export type Database = {
           is_plus: boolean
           name: string
           plus_dependencies: string[] | null
+          project_id: string | null
           prompt: string | null
           status: string
           updated_at: string
@@ -151,6 +153,7 @@ export type Database = {
           category: string
           color?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           external_prompts?: Json | null
           icon?: string | null
@@ -159,6 +162,7 @@ export type Database = {
           is_plus?: boolean
           name: string
           plus_dependencies?: string[] | null
+          project_id?: string | null
           prompt?: string | null
           status?: string
           updated_at?: string
@@ -169,6 +173,7 @@ export type Database = {
           category?: string
           color?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           external_prompts?: Json | null
           icon?: string | null
@@ -177,11 +182,34 @@ export type Database = {
           is_plus?: boolean
           name?: string
           plus_dependencies?: string[] | null
+          project_id?: string | null
           prompt?: string | null
           status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "agents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "agents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ai_rate_limit_tracker: {
         Row: {
@@ -2520,12 +2548,14 @@ export type Database = {
           agent_id: string | null
           category_id: string | null
           created_at: string
+          created_by: string | null
           deliverables: string[] | null
           description: string | null
           estimated_duration: string | null
           id: string
           name: string
           order_index: number | null
+          project_id: string | null
           required_agents: string[] | null
           status: string
           updated_at: string
@@ -2534,12 +2564,14 @@ export type Database = {
           agent_id?: string | null
           category_id?: string | null
           created_at?: string
+          created_by?: string | null
           deliverables?: string[] | null
           description?: string | null
           estimated_duration?: string | null
           id?: string
           name: string
           order_index?: number | null
+          project_id?: string | null
           required_agents?: string[] | null
           status?: string
           updated_at?: string
@@ -2548,12 +2580,14 @@ export type Database = {
           agent_id?: string | null
           category_id?: string | null
           created_at?: string
+          created_by?: string | null
           deliverables?: string[] | null
           description?: string | null
           estimated_duration?: string | null
           id?: string
           name?: string
           order_index?: number | null
+          project_id?: string | null
           required_agents?: string[] | null
           status?: string
           updated_at?: string
@@ -2571,6 +2605,27 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "stage_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "stages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
