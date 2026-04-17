@@ -1,14 +1,19 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { secureClient } from "@/lib/secureClient";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import {
   Plus, Layers, Bot, Sparkles, Clock, Loader2, CheckCircle2,
-  AlertTriangle, Trash2, MoreVertical, Play, UserPlus, Users
+  AlertTriangle, Trash2, MoreVertical, Play, UserPlus, Users, CalendarIcon
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
