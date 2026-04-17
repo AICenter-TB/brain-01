@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useNewProjectSetupStore, type ProjectTask } from "@/lib/stores/newProjectSetupStore";
+import { useNewProjectSetupStore, type ProjectTask, type TeamMember } from "@/lib/stores/newProjectSetupStore";
 import {
   Users, UserPlus, Trash2, Mail, Sparkles, CalendarClock, Loader2, Bot, BarChart3, X
 } from "lucide-react";
@@ -441,7 +441,7 @@ const Step2TeamSchedule = () => {
 
 interface TaskScheduleRowProps {
   task: ProjectTask;
-  teamMembers: ReturnType<typeof useNewProjectSetupStore>["teamMembers"];
+  teamMembers: TeamMember[];
   onUpdate: (updates: Partial<ProjectTask>) => void;
   onToggleAssignee: (memberId: string) => void;
   onRemove: () => void;
