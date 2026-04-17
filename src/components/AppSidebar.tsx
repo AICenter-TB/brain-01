@@ -21,6 +21,7 @@ import {
   BookOpen,
   Brain,
 } from "lucide-react";
+import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -108,8 +109,8 @@ export function AppSidebar() {
       hasSubmenu: true,
     },
     {
-      title: "Chat Brain",
-      icon: Brain,
+      title: "Chat-GPT",
+      icon: ChatGptIcon,
       href: "/chat-brain",
       show: true,
     },
