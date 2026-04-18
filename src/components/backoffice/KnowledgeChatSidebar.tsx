@@ -285,7 +285,9 @@ export function KnowledgeChatSidebar({
                     <>
                       {/* Title and date - with proper overflow handling */}
                       <div className="flex-1 min-w-0 overflow-hidden pr-1">
-                        <p className="text-sm font-medium truncate">{session.title}</p>
+                        <p className="text-sm font-medium truncate">
+                          {session.title?.replace(/\*\*(.*?)\*\*/g, '$1').replace(/[#*_`>]/g, '').trim()}
+                        </p>
                         <p className="text-xs text-muted-foreground">{formatDate(session.updated_at)}</p>
                       </div>
 

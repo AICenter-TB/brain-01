@@ -191,7 +191,7 @@ export function BlocksKanbanView({
                     >
                       <Layers className="w-3.5 h-3.5" style={{ color }} />
                     </div>
-                    <h4 className="text-sm font-semibold text-foreground truncate flex-1">
+                    <h4 className="text-sm font-semibold text-foreground flex-1 break-words leading-snug">
                       {block.name}
                     </h4>
                   </div>

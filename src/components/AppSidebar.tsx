@@ -136,7 +136,7 @@ export function AppSidebar() {
       title: "Features",
       icon: BookOpen,
       href: "/features",
-      show: true,
+      show: false,
     },
     {
       title: "Admin Panel",
