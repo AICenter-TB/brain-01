@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { ProjectTask } from "@/hooks/useProjectDetails";
 import {
   CalendarIcon, Clock, Play, Eye, Pencil, CheckCircle2, Loader2, RotateCcw,
-  Brain, FileText, Upload, User, Timer, Save, X
+  Brain, FileText, Upload, User, Timer, Save, X, UserPlus, Users
 } from "lucide-react";
 
 const STATUS_OPTIONS = [
