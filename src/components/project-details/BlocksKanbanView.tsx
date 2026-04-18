@@ -14,12 +14,17 @@ import { format } from "date-fns";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import {
   Plus, Layers, Bot, Sparkles, Clock, Loader2, CheckCircle2,
-  AlertTriangle, Trash2, MoreVertical, Play, UserPlus, Users, CalendarIcon
+  AlertTriangle, Trash2, MoreVertical, Play, UserPlus, Users, CalendarIcon, Pencil
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const COLORS = [
   '#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6',
