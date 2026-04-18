@@ -348,6 +348,18 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   };
 
   return (
+    <>
+      <AILoadingOverlay
+        isVisible={isGeneratingDoc || genPhase === 'done' || genPhase === 'error'}
+        statusMessage={genStatus}
+        progress={
+          genPhase === 'generating' ? 'processing' :
+          genPhase === 'uploading' ? 'processing' :
+          genPhase === 'vectorizing' ? 'waiting' :
+          genPhase === 'done' ? 'done' :
+          genPhase === 'error' ? 'error' : 'processing'
+        }
+      />
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0"
