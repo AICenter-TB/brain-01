@@ -821,5 +821,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         </AlertDialogContent>
       </AlertDialog>
     </Dialog>
+    </>
   );
 }
