@@ -167,7 +167,7 @@ export function BlocksKanbanView({
           const completed = tasks.filter(t => t.status === 'completed').length;
           const progress = tasks.length > 0 ? Math.round((completed / tasks.length) * 100) : 0;
           const blockAssignees = (block.assignee_ids || [])
-            .map(uid => teamMembers.find(m => m.id === uid || m.email === uid))
+            .map(uid => teamMembers.find(m => m.profile_id === uid || m.id === uid || m.email === uid))
             .filter(Boolean);
 
           return (
@@ -348,7 +348,7 @@ export function BlocksKanbanView({
                       const meta = statusMeta(task.status);
                       const StatusIcon = meta.icon;
                       const taskAssignees = (task.assignee_ids || [])
-                        .map(uid => teamMembers.find(m => m.id === uid || m.email === uid))
+                        .map(uid => teamMembers.find(m => m.profile_id === uid || m.id === uid || m.email === uid))
                         .filter(Boolean);
                       const isUpdating = updatingTaskId === task.id;
                       const taskColor = task.color || color;

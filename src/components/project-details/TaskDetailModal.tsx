@@ -117,14 +117,14 @@ export function TaskDetailModal({
   const currentStatusConfig = STATUS_OPTIONS.find((s) => s.value === task.status) || STATUS_OPTIONS[0];
   const isUpdating = updatingTaskId === task.id;
 
-  const assignee = teamMembers.find((m) => m.id === task.assignee_id || m.email === task.assignee_id);
+  const assignee = teamMembers.find((m) => m.profile_id === task.assignee_id || m.id === task.assignee_id || m.email === task.assignee_id);
 
   // All assignees from assignee_ids[] join table (preferred). Fallback to legacy single assignee_id.
   const allAssigneeIds: string[] = (task.assignee_ids && task.assignee_ids.length > 0)
     ? task.assignee_ids
     : (task.assignee_id ? [task.assignee_id] : []);
   const assignedMembers = allAssigneeIds
-    .map((uid) => teamMembers.find((m) => m.id === uid || m.email === uid))
+    .map((uid) => teamMembers.find((m) => m.profile_id === uid || m.id === uid || m.email === uid))
     .filter(Boolean);
 
   const statusProgress =
