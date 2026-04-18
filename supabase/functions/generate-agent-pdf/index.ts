@@ -394,12 +394,64 @@ async function gerarPdf(context: RequestContext): Promise<Response> {
     secureLog('generate-agent-pdf: erro ao registrar log', { error: (logErr as Error)?.message });
   }
 
+  // Vetorização do conteúdo gerado para o RAG (tabela `documents`).
+  // Faz com que respostas futuras de outros agentes possam usar este conteúdo como contexto.
+  let vectorized = false;
+  try {
+    const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+    if (openAIApiKey) {
+      // Limita o conteúdo para o limite da OpenAI (8k tokens ~ 32k chars de margem segura)
+      const inputText = content.substring(0, 8000);
+      const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'text-embedding-3-small',
+          input: inputText,
+          encoding_format: 'float',
+        }),
+      });
+
+      if (embeddingResponse.ok) {
+        const embeddingData = await embeddingResponse.json();
+        const embedding = embeddingData?.data?.[0]?.embedding;
+        if (embedding) {
+          await supabaseUser.from('documents').insert({
+            project_id: projectId,
+            content,
+            document_type: 'agent_generated',
+            embedding,
+            metadata: {
+              source: 'generate-agent-pdf',
+              agent_id: agentId,
+              agent_name: agentName,
+              agent_document_id: docRow.id,
+              file_url: publicUrl,
+            },
+          });
+          vectorized = true;
+          secureLog('generate-agent-pdf: conteúdo vetorizado', { agentDocumentId: docRow.id });
+        }
+      } else {
+        secureLog('generate-agent-pdf: falha ao gerar embedding', { status: embeddingResponse.status });
+      }
+    }
+  } catch (vecErr) {
+    secureLog('generate-agent-pdf: AVISO - erro ao vetorizar (não-crítico)', {
+      error: (vecErr as Error)?.message,
+    });
+  }
+
   return createSuccessResponse({
     document_id: docRow.id,
     file_url: publicUrl,
     filename,
     approval_requested: approvalRequested,
     sharepoint_uploaded: sharepointUploaded,
+    vectorized,
   });
 }
 

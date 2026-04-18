@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MessageCircle, Send, Loader2, FileText, FileCheck, X, Upload, Trash2, ChevronLeft, ChevronRight, Image, Paperclip } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { AudioRecorder } from "@/components/AudioRecorder";
+import { AILoadingOverlay } from "@/components/ui/ai-loading-overlay";
 import { entityApi } from "@/lib/secureClient";
 
 interface ChatMessage {
@@ -73,7 +74,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [isDocumentsSidebarOpen, setIsDocumentsSidebarOpen] = useState(true);
   const { userId } = useSecureAuth();
   const { toast } = useToast();
-  const { generateDocument, isGenerating: isGeneratingDoc } = useAgentDocumentGenerator();
+  const { generateDocument, isGenerating: isGeneratingDoc, phase: genPhase, statusMessage: genStatus } = useAgentDocumentGenerator();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -347,6 +348,18 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   };
 
   return (
+    <>
+      <AILoadingOverlay
+        isVisible={isGeneratingDoc || genPhase === 'done' || genPhase === 'error'}
+        statusMessage={genStatus}
+        progress={
+          genPhase === 'generating' ? 'processing' :
+          genPhase === 'uploading' ? 'processing' :
+          genPhase === 'vectorizing' ? 'waiting' :
+          genPhase === 'done' ? 'done' :
+          genPhase === 'error' ? 'error' : 'processing'
+        }
+      />
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         className="max-w-[1500px] h-[90vh] w-[95vw] flex flex-col overflow-hidden p-0"
@@ -808,5 +821,6 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         </AlertDialogContent>
       </AlertDialog>
     </Dialog>
+    </>
   );
 }
