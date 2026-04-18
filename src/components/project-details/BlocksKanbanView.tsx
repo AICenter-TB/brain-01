@@ -14,12 +14,17 @@ import { format } from "date-fns";
 import type { ProjectDeliverable, ProjectTask } from "@/hooks/useProjectDetails";
 import {
   Plus, Layers, Bot, Sparkles, Clock, Loader2, CheckCircle2,
-  AlertTriangle, Trash2, MoreVertical, Play, UserPlus, Users, CalendarIcon
+  AlertTriangle, Trash2, MoreVertical, Play, UserPlus, Users, CalendarIcon, Pencil
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const COLORS = [
   '#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6',
@@ -76,6 +81,9 @@ export function BlocksKanbanView({
 }: BlocksKanbanViewProps) {
   const queryClient = useQueryClient();
   const [savingDateBlockId, setSavingDateBlockId] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const sortedBlocks = useMemo(
     () => [...blocks].sort((a, b) => (a.order || 0) - (b.order || 0)),
@@ -96,6 +104,39 @@ export function BlocksKanbanView({
       toast.error(err.message || 'Failed to update date');
     } finally {
       setSavingDateBlockId(null);
+    }
+  };
+
+  const openRename = (id: string, name: string) => {
+    setRenameTarget({ id, name });
+    setRenameValue(name);
+  };
+
+  const handleSaveRename = async () => {
+    if (!renameTarget) return;
+    const newName = renameValue.trim();
+    if (!newName) {
+      toast.error('Block name is required');
+      return;
+    }
+    if (newName === renameTarget.name) {
+      setRenameTarget(null);
+      return;
+    }
+    setRenaming(true);
+    try {
+      const { error } = await secureClient
+        .from('project_deliverables')
+        .eq('id', renameTarget.id)
+        .update({ name: newName });
+      if (error) throw error;
+      toast.success('Block renamed');
+      queryClient.invalidateQueries({ queryKey: ['project-details'] });
+      setRenameTarget(null);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to rename block');
+    } finally {
+      setRenaming(false);
     }
   };
 
@@ -176,6 +217,10 @@ export function BlocksKanbanView({
                           >
                             <Users className="w-3.5 h-3.5 mr-2" />
                             Assign members
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openRename(block.id, block.name)}>
+                            <Pencil className="w-3.5 h-3.5 mr-2" />
+                            Edit name
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => onAddTask(block.id, block.name)}>
                             <Plus className="w-3.5 h-3.5 mr-2" />
@@ -446,6 +491,40 @@ export function BlocksKanbanView({
         )}
       </div>
       <ScrollBar orientation="horizontal" />
+
+      {/* Rename block dialog */}
+      <Dialog open={!!renameTarget} onOpenChange={(o) => !o && setRenameTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-4 w-4 text-primary" />
+              Rename block
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="rename-block">Block name</Label>
+            <Input
+              id="rename-block"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              maxLength={120}
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !renaming) handleSaveRename();
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameTarget(null)} disabled={renaming}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveRename} disabled={renaming || !renameValue.trim()}>
+              {renaming ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </ScrollArea>
   );
 }
