@@ -44,6 +44,8 @@ interface TaskDetailModalProps {
   onApproveDoc: (doc: any) => void;
   approvingDocId: string | null;
   onRefresh: () => void;
+  onAssignMembers?: (taskId: string, taskName: string, currentAssigneeIds: string[]) => void;
+  canEditProject?: boolean;
 }
 
 export function TaskDetailModal({
