@@ -81,6 +81,9 @@ export function BlocksKanbanView({
 }: BlocksKanbanViewProps) {
   const queryClient = useQueryClient();
   const [savingDateBlockId, setSavingDateBlockId] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const sortedBlocks = useMemo(
     () => [...blocks].sort((a, b) => (a.order || 0) - (b.order || 0)),
@@ -101,6 +104,39 @@ export function BlocksKanbanView({
       toast.error(err.message || 'Failed to update date');
     } finally {
       setSavingDateBlockId(null);
+    }
+  };
+
+  const openRename = (id: string, name: string) => {
+    setRenameTarget({ id, name });
+    setRenameValue(name);
+  };
+
+  const handleSaveRename = async () => {
+    if (!renameTarget) return;
+    const newName = renameValue.trim();
+    if (!newName) {
+      toast.error('Block name is required');
+      return;
+    }
+    if (newName === renameTarget.name) {
+      setRenameTarget(null);
+      return;
+    }
+    setRenaming(true);
+    try {
+      const { error } = await secureClient
+        .from('project_deliverables')
+        .eq('id', renameTarget.id)
+        .update({ name: newName });
+      if (error) throw error;
+      toast.success('Block renamed');
+      queryClient.invalidateQueries({ queryKey: ['project-details'] });
+      setRenameTarget(null);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to rename block');
+    } finally {
+      setRenaming(false);
     }
   };
 
