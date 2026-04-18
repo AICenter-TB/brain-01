@@ -694,6 +694,15 @@ export default function ProjectDetails() {
         onApproveDoc={handleApproveDoc}
         approvingDocId={approvingDocId}
         onRefresh={refetch}
+        canEditProject={canEditProject}
+        onAssignMembers={(taskId, taskName, currentAssigneeIds) => {
+          setAssignMembersTarget({
+            targetType: 'task',
+            targetId: taskId,
+            targetName: taskName,
+            currentAssigneeIds,
+          });
+        }}
       />
 
       {/* Add Deliverable Dialog */}
