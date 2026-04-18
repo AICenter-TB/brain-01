@@ -360,7 +360,7 @@ export function BlocksKanbanView({
                               </Badge>
 
                               <div className="flex items-center gap-1.5">
-                                {taskAssignees.length > 0 ? (
+                                {taskAssignees.length > 0 && (
                                   <div className="flex -space-x-1">
                                     {taskAssignees.slice(0, 3).map((m: any) => (
                                       <Avatar key={m.id || m.email} className="h-4 w-4 border border-background">
@@ -370,20 +370,26 @@ export function BlocksKanbanView({
                                         </AvatarFallback>
                                       </Avatar>
                                     ))}
+                                    {taskAssignees.length > 3 && (
+                                      <div className="h-4 w-4 rounded-full bg-muted border border-background flex items-center justify-center text-[7px] font-medium text-muted-foreground">
+                                        +{taskAssignees.length - 3}
+                                      </div>
+                                    )}
                                   </div>
-                                ) : canEditProject ? (
+                                )}
+                                {canEditProject && (
                                   <button
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       onAssignMembers('task', task.id, task.name, task.assignee_ids || []);
                                     }}
-                                    className="text-muted-foreground hover:text-foreground"
-                                    title="Assign members"
+                                    className="h-4 w-4 rounded-full bg-muted hover:bg-primary/20 hover:text-primary flex items-center justify-center text-muted-foreground transition-colors"
+                                    title={taskAssignees.length > 0 ? "Manage members" : "Assign members"}
                                   >
-                                    <UserPlus className="w-3 h-3" />
+                                    <UserPlus className="w-2.5 h-2.5" />
                                   </button>
-                                ) : null}
+                                )}
 
                                 {canExecuteTasks && task.status !== 'completed' && task.template_agent_id && (
                                   <Button
