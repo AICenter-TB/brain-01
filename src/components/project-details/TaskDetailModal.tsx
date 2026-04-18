@@ -51,7 +51,7 @@ interface TaskDetailModalProps {
 export function TaskDetailModal({
   open, onOpenChange, task, teamMembers, agentDocs, projectId,
   onRunTask, onUpdateTaskStatus, updatingTaskId, onViewDoc, onEditDoc, onApproveDoc,
-  approvingDocId, onRefresh
+  approvingDocId, onRefresh, onAssignMembers, canEditProject = true
 }: TaskDetailModalProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
