@@ -251,22 +251,47 @@ export function TaskDetailModal({
                   </div>
                 </div>
               )}
-              <div className="flex items-center gap-2 text-sm">
-                <User className="h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-xs text-muted-foreground">Assigned To</p>
-                  {assignee ? (
-                    <div className="flex items-center gap-1.5">
-                      <Avatar className="h-5 w-5">
-                        <AvatarImage src={assignee.foto_perfil} />
-                        <AvatarFallback className="text-[8px] bg-primary/10 text-primary">
-                          {assignee.nome?.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="font-medium">{assignee.nome || assignee.email}</span>
+              <div className="flex items-start gap-2 text-sm col-span-2">
+                <Users className="h-4 w-4 text-muted-foreground mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <p className="text-xs text-muted-foreground">
+                      Assigned Members ({assignedMembers.length})
+                    </p>
+                    {canEditProject && onAssignMembers && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                        onClick={() => onAssignMembers(task.id, task.name, allAssigneeIds)}
+                      >
+                        <UserPlus className="h-3 w-3" />
+                        {assignedMembers.length > 0 ? "Manage" : "Add member"}
+                      </Button>
+                    )}
+                  </div>
+                  {assignedMembers.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {assignedMembers.map((m: any) => (
+                        <div
+                          key={m.id || m.email}
+                          className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-muted border border-border"
+                        >
+                          <Avatar className="h-4 w-4">
+                            <AvatarImage src={m.foto_perfil} />
+                            <AvatarFallback className="text-[7px] bg-primary/10 text-primary">
+                              {(m.nome || m.display_name || m.email || "?")
+                                .split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs font-medium truncate max-w-[120px]">
+                            {m.nome || m.display_name || m.email}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   ) : (
-                    <p className="text-muted-foreground italic">Unassigned</p>
+                    <p className="text-xs text-muted-foreground italic">No members assigned yet</p>
                   )}
                 </div>
               </div>
