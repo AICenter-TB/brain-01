@@ -105,9 +105,14 @@ export function TaskDetailModal({
 
   if (!task) return null;
 
-  const relatedDocs = agentDocs.filter(
-    (d) => d.agent_name === task.name || d.title?.includes(task.name)
-  );
+  // Match docs by the task's template agent (primary) or by name fallback (legacy).
+  // The previous filter compared agent name with task name and almost never matched.
+  const relatedDocs = agentDocs.filter((d) => {
+    if (task.template_agent_id && d.agent_id === task.template_agent_id) return true;
+    if (d.agent_name && d.agent_name === task.name) return true;
+    if (d.title && d.title.toLowerCase().includes(task.name.toLowerCase())) return true;
+    return false;
+  });
 
   const currentStatusConfig = STATUS_OPTIONS.find((s) => s.value === task.status) || STATUS_OPTIONS[0];
   const isUpdating = updatingTaskId === task.id;

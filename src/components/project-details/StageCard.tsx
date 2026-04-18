@@ -42,7 +42,13 @@ function TaskAgentCard({ task, projectId, agentDocs, teamMembers, onRunTask, onU
     ? task.assignee_ids
     : task.assignee_id ? [task.assignee_id] : [];
   const taskAssignees = taskAssigneeIds.map(id => teamMembers.find(m => m.profile_id === id || m.id === id || m.email === id)).filter(Boolean);
-  const relatedDocs = agentDocs.filter(d => d.agent_name === task.name || d.title?.includes(task.name));
+  // Match by template_agent_id (primary) with name fallback for legacy docs.
+  const relatedDocs = agentDocs.filter(d => {
+    if (task.template_agent_id && d.agent_id === task.template_agent_id) return true;
+    if (d.agent_name && d.agent_name === task.name) return true;
+    if (d.title && d.title.toLowerCase().includes(task.name.toLowerCase())) return true;
+    return false;
+  });
   const hasDocuments = relatedDocs.length > 0;
 
   const statusConfig: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
