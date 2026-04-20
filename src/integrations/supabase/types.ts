@@ -1129,6 +1129,75 @@ export type Database = {
           },
         ]
       }
+      moda_slide_jobs: {
+        Row: {
+          created_at: string
+          error: string | null
+          exports: Json | null
+          id: string
+          moda_canvas_id: string | null
+          moda_conversation_id: string | null
+          moda_job_id: string
+          model_tier: string | null
+          number_of_slides: number | null
+          project_id: string
+          prompt: string
+          result: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          exports?: Json | null
+          id?: string
+          moda_canvas_id?: string | null
+          moda_conversation_id?: string | null
+          moda_job_id: string
+          model_tier?: string | null
+          number_of_slides?: number | null
+          project_id: string
+          prompt: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          exports?: Json | null
+          id?: string
+          moda_canvas_id?: string | null
+          moda_conversation_id?: string | null
+          moda_job_id?: string
+          model_tier?: string | null
+          number_of_slides?: number | null
+          project_id?: string
+          prompt?: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moda_slide_jobs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "moda_slide_jobs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           category: string
