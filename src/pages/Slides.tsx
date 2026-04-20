@@ -394,8 +394,8 @@ export default function Slides() {
                   )}
 
                   {!ready && !failed && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 flex items-center gap-3">
-                      <Loader2 className="h-5 w-5 animate-spin text-amber-500" />
+                    <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex items-center gap-3">
+                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
                       <div>
                         <p className="text-sm font-medium">Moda is designing your deck...</p>
                         <p className="text-[11px] text-muted-foreground">This usually takes 30s–2min.</p>
