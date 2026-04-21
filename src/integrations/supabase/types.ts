@@ -1140,7 +1140,7 @@ export type Database = {
           moda_job_id: string
           model_tier: string | null
           number_of_slides: number | null
-          project_id: string
+          project_id: string | null
           prompt: string
           result: Json | null
           status: string
@@ -1157,7 +1157,7 @@ export type Database = {
           moda_job_id: string
           model_tier?: string | null
           number_of_slides?: number | null
-          project_id: string
+          project_id?: string | null
           prompt: string
           result?: Json | null
           status?: string
@@ -1174,7 +1174,7 @@ export type Database = {
           moda_job_id?: string
           model_tier?: string | null
           number_of_slides?: number | null
-          project_id?: string
+          project_id?: string | null
           prompt?: string
           result?: Json | null
           status?: string
