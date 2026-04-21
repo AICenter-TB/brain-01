@@ -158,7 +158,18 @@ export default function Slides() {
           model_tier: modelTier,
         },
       });
-      if (error) throw error;
+      if (error) {
+        // Try to surface the real Moda error message from the function response body
+        let detail = error.message;
+        try {
+          const ctx = (error as { context?: Response }).context;
+          if (ctx && typeof ctx.json === 'function') {
+            const body = await ctx.json();
+            if (body?.error) detail = body.error;
+          }
+        } catch { /* ignore */ }
+        throw new Error(detail);
+      }
       if (data?.error) throw new Error(data.error);
       setActiveJob(data.job as ModaJob);
       toast.success('Job submitted to Moda');
