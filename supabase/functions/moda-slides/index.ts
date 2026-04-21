@@ -179,26 +179,31 @@ Deno.serve(async (req) => {
         });
       }
 
-      const url = new URL(`${MODA_BASE}/designs/${canvas_id}/export`);
+      // Moda REST: POST /v1/canvases/{canvas_id}/export?format=pptx|pdf|png|jpeg
+      const url = new URL(`${MODA_BASE}/canvases/${canvas_id}/export`);
       url.searchParams.set('format', format);
 
       const modaRes = await fetch(url.toString(), { method: 'POST', headers: modaHeaders });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
-        return new Response(JSON.stringify({ error: modaData?.detail || `Moda error ${modaRes.status}` }), {
+        const msg = modaData?.error?.message || modaData?.detail || `Moda error ${modaRes.status}`;
+        return new Response(JSON.stringify({ error: msg }), {
           status: modaRes.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
+      // Moda may return either { url } or { download_url } / { signed_url }
+      const downloadUrl = modaData.url || modaData.download_url || modaData.signed_url || null;
+
       // Update exports map
-      if (job_row_id) {
+      if (job_row_id && downloadUrl) {
         const { data: cur } = await supabaseAdmin.from('moda_slide_jobs')
           .select('exports').eq('id', job_row_id).single();
-        const exports = { ...(cur?.exports || {}), [format]: { url: modaData.url, generated_at: new Date().toISOString() } };
+        const exports = { ...(cur?.exports || {}), [format]: { url: downloadUrl, generated_at: new Date().toISOString() } };
         await supabaseAdmin.from('moda_slide_jobs').update({ exports }).eq('id', job_row_id);
       }
 
-      return new Response(JSON.stringify({ success: true, url: modaData.url, format }), {
+      return new Response(JSON.stringify({ success: true, url: downloadUrl, format, raw: modaData }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
