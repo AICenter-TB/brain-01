@@ -177,15 +177,23 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ─── LIST JOBS for project ───
+    // ─── LIST JOBS (for project OR standalone for current user) ───
     if (action === 'list_jobs') {
       const { project_id } = body;
-      const { data, error } = await supabase
+      let query = supabase
         .from('moda_slide_jobs')
         .select('*')
-        .eq('project_id', project_id)
         .order('created_at', { ascending: false })
-        .limit(20);
+        .limit(50);
+
+      if (project_id) {
+        query = query.eq('project_id', project_id);
+      } else {
+        // Standalone: only current user's free slides
+        query = query.is('project_id', null).eq('user_id', user.id);
+      }
+
+      const { data, error } = await query;
       if (error) throw error;
       return new Response(JSON.stringify({ success: true, jobs: data }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
