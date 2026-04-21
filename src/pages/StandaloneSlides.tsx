@@ -141,6 +141,8 @@ function SlideCanvas({ slide, index, total }: { slide: SlideItem; index: number;
     </div>
   );
 }
+
+export default function StandaloneSlides() {
   const [prompt, setPrompt] = useState("");
   const [customPrompt, setCustomPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
