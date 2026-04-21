@@ -35,7 +35,112 @@ interface StandaloneSlide {
   updated_at: string;
 }
 
-export default function StandaloneSlides() {
+// Visual slide canvas with 16:9 aspect ratio and layout variations
+function SlideCanvas({ slide, index, total }: { slide: SlideItem; index: number; total: number }) {
+  const layout = slide.layout || 'content';
+  const isCover = layout === 'cover' || index === 0;
+  const isClosing = layout === 'closing' || index === total - 1;
+  const isQuote = layout === 'quote';
+  const isTwoCol = layout === 'two-column';
+
+  const gradient = isCover
+    ? 'bg-gradient-to-br from-primary via-primary to-primary/70 text-primary-foreground'
+    : isClosing
+    ? 'bg-gradient-to-br from-foreground via-foreground to-foreground/80 text-background'
+    : isQuote
+    ? 'bg-gradient-to-br from-accent/40 via-muted to-background text-foreground'
+    : 'bg-background text-foreground';
+
+  return (
+    <div className="relative rounded-xl border border-border shadow-md overflow-hidden group">
+      {/* 16:9 canvas */}
+      <div className={`relative w-full ${gradient}`} style={{ aspectRatio: '16 / 9' }}>
+        {/* Slide number */}
+        <div className="absolute top-4 right-4 text-[10px] font-mono opacity-60 z-10">
+          {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+        </div>
+
+        {/* Decorative elements */}
+        {isCover && (
+          <>
+            <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-white/10 blur-3xl" />
+            <div className="absolute -bottom-20 -left-20 w-72 h-72 rounded-full bg-white/10 blur-3xl" />
+          </>
+        )}
+
+        <div className="relative h-full w-full p-[5%] flex flex-col">
+          {isCover ? (
+            <div className="flex-1 flex flex-col justify-center">
+              <p className="text-[1.2vw] uppercase tracking-[0.3em] opacity-80 mb-4">Presentation</p>
+              <h2 className="text-[3.2vw] font-bold leading-tight">{slide.title}</h2>
+              {slide.subtitle && (
+                <p className="text-[1.4vw] opacity-90 mt-4 max-w-[75%]">{slide.subtitle}</p>
+              )}
+            </div>
+          ) : isQuote ? (
+            <div className="flex-1 flex flex-col justify-center items-center text-center">
+              <div className="text-[6vw] leading-none font-serif opacity-20 mb-2">"</div>
+              <h2 className="text-[2vw] font-medium italic max-w-[80%] leading-snug">{slide.title}</h2>
+              {slide.subtitle && (
+                <p className="text-[1.1vw] mt-6 opacity-70">— {slide.subtitle}</p>
+              )}
+            </div>
+          ) : isTwoCol ? (
+            <>
+              <h2 className="text-[1.8vw] font-bold mb-[2%]">{slide.title}</h2>
+              {slide.subtitle && <p className="text-[1.1vw] opacity-70 mb-[2%]">{slide.subtitle}</p>}
+              <div className="flex-1 grid grid-cols-2 gap-[3%]">
+                <div className="text-[1vw] leading-relaxed">
+                  {slide.body && <p className="whitespace-pre-wrap">{slide.body}</p>}
+                </div>
+                <div>
+                  {slide.bullets && (
+                    <ul className="space-y-[1.5%] text-[1vw]">
+                      {slide.bullets.map((b, i) => (
+                        <li key={i} className="flex gap-2">
+                          <span className="text-primary font-bold">•</span>
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : isClosing ? (
+            <div className="flex-1 flex flex-col justify-center items-center text-center">
+              <p className="text-[1vw] uppercase tracking-[0.3em] opacity-60 mb-3">The End</p>
+              <h2 className="text-[3vw] font-bold leading-tight">{slide.title}</h2>
+              {slide.subtitle && <p className="text-[1.3vw] opacity-80 mt-4">{slide.subtitle}</p>}
+            </div>
+          ) : (
+            // content
+            <>
+              <h2 className="text-[2vw] font-bold leading-tight mb-[2%]">{slide.title}</h2>
+              {slide.subtitle && <p className="text-[1.2vw] opacity-70 mb-[3%]">{slide.subtitle}</p>}
+              <div className="flex-1 flex flex-col gap-[2%]">
+                {slide.body && (
+                  <p className="text-[1.1vw] leading-relaxed whitespace-pre-wrap">{slide.body}</p>
+                )}
+                {slide.bullets && slide.bullets.length > 0 && (
+                  <ul className="space-y-[1.5%] text-[1.1vw]">
+                    {slide.bullets.map((b, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span className="text-primary font-bold shrink-0">›</span>
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="h-1 w-16 bg-primary rounded-full mt-auto" />
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
   const [prompt, setPrompt] = useState("");
   const [customPrompt, setCustomPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
