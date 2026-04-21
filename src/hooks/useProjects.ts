@@ -92,8 +92,6 @@ export function useProjects() {
    * Busca projetos via Entity API (modo seguro)
    */
   const fetchProjectsSecure = useCallback(async () => {
-    console.log('[useProjects] Fetching via Entity API (secure mode)');
-    
     const response = await entityApi.projects.list({ limit: 100 });
     
     if (response.error) {
@@ -107,8 +105,6 @@ export function useProjects() {
       ? rawData 
       : (rawData?.data || rawData?.projects || rawData?.items || []);
     
-    console.log('[useProjects] Raw data type:', typeof rawData, 'isArray:', Array.isArray(rawData), 'extracted:', projectsArray.length);
-    
     return processProjectData(projectsArray);
   }, [processProjectData]);
 
@@ -117,8 +113,6 @@ export function useProjects() {
    * Usa o proxy para garantir que RLS funcione com tokens opacos
    */
   const fetchProjectsLegacy = useCallback(async () => {
-    console.log('[useProjects] Fetching via secureClient (proxy mode)');
-    
     const { data: projectsData, error: projectsError } = await secureClient
       .from('projects')
       .select(`
@@ -141,13 +135,10 @@ export function useProjects() {
    */
   const fetchProjects = useCallback(async () => {
     if (!isAuthenticated) {
-      console.log('[useProjects] Not authenticated');
       setProjects([]);
       setIsLoading(false);
       return;
     }
-
-    console.log('[useProjects] User:', user?.id);
 
     try {
       setIsLoading(true);
@@ -162,7 +153,6 @@ export function useProjects() {
         projectsWithDetails = await fetchProjectsLegacy();
       }
 
-      console.log('[useProjects] Loaded:', projectsWithDetails.length, 'projects');
       setProjects(projectsWithDetails);
     } catch (err) {
       console.error('[useProjects] Error:', err);
@@ -188,7 +178,6 @@ export function useProjects() {
           table: 'projects'
         },
         () => {
-          console.log('[useProjects] Realtime update received');
           fetchProjects();
         }
       )
