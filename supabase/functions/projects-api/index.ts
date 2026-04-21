@@ -70,31 +70,45 @@ async function handleCriar(context: RequestContext): Promise<Response> {
 
   secureLog('projects-api: Projeto criado', { projectId: data.id, userId });
 
-  // Criar pasta do projeto no SharePoint dentro de "20. Brain"
-  // Inclui o nome do cliente na pasta e cria subpasta "Documentos do Setup"
+  // Criar pasta do projeto no SharePoint usando a estrutura V2:
+  // 03. Projects / [Cliente | _Sem Cliente] / [Ano de criação] / [Nome do Projeto]
+  // Inclui automaticamente a subpasta "Documentos do Setup".
   try {
-    const spResult = await ensureProjectFolder(body.nome, body.cliente || undefined);
-    secureLog('projects-api: Pasta criada no SharePoint', { 
-      projectId: data.id, 
+    const createdYear = data?.created_at
+      ? new Date(data.created_at).getUTCFullYear()
+      : new Date().getUTCFullYear();
+
+    const spResult = await ensureProjectFolder({
+      projectName: body.nome,
+      clientName: body.cliente || undefined,
+      structureVersion: 'v2',
+      year: createdYear,
+    });
+
+    secureLog('projects-api: Pasta criada no SharePoint (v2)', {
+      projectId: data.id,
       driveId: spResult.driveId,
+      clientFolderId: spResult.clientFolderId,
+      yearFolderId: spResult.yearFolderId,
       projectFolderId: spResult.projectFolderId,
       setupFolderId: spResult.setupFolderId,
     });
 
-    // Salvar referência da pasta do SharePoint no projeto
     await supabaseUser
       .from('projects')
-      .update({ 
+      .update({
         sharepoint_folder_id: spResult.projectFolderId,
         sharepoint_drive_id: spResult.driveId,
         sharepoint_setup_folder_id: spResult.setupFolderId,
+        sharepoint_client_folder_id: spResult.clientFolderId,
+        sharepoint_year_folder_id: spResult.yearFolderId,
+        sharepoint_structure_version: 'v2',
       })
       .eq('id', data.id);
 
   } catch (spError) {
-    // Não falhar a criação do projeto se o SharePoint der erro
-    secureLog('projects-api: AVISO - Erro ao criar pasta no SharePoint (não-crítico)', { 
-      error: (spError as Error).message 
+    secureLog('projects-api: AVISO - Erro ao criar pasta no SharePoint (não-crítico)', {
+      error: (spError as Error).message
     });
   }
 
