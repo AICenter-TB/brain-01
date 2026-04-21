@@ -1,20 +1,29 @@
 /**
  * SHAREPOINT HELPER - Módulo compartilhado para operações no SharePoint
- * 
- * Utiliza OAuth 2.0 com Client Credentials para acessar a Microsoft Graph API.
- * Usado por: projects-api (criar pasta), stage-requests-api (upload de doc aprovado),
- *            generate-agent-pdf (upload de PDF gerado)
- * 
- * Estrutura de pastas:
- *   20. Brain/
- *     └── [Nome do Projeto - Cliente]/
- *           ├── Documentos do Setup/
- *           ├── Ficha do Projeto.pdf
- *           ├── [Deliverable 1]/
- *           │     ├── [Task 1]/
- *           │     └── [Task 2]/
- *           └── [Deliverable 2]/
- *                 └── [Task 1]/
+ *
+ * Suporta DUAS estruturas de pastas:
+ *
+ *   LEGACY (estrutura antiga, mantida por retrocompatibilidade):
+ *     20. Brain/
+ *       └── [Nome do Projeto - Cliente]/
+ *             ├── Documentos do Setup/
+ *             └── [Deliverables]/...
+ *
+ *   V2 (nova estrutura padrão):
+ *     03. Projects/
+ *       └── [Cliente | _Sem Cliente]/
+ *             └── [Ano de criação]/
+ *                   └── [Nome do Projeto]/
+ *                         ├── Documentos do Setup/
+ *                         └── [Deliverables]/...
+ *
+ * A escolha entre legacy/v2 é controlada pelo parâmetro `structureVersion`
+ * (default = 'v2').
+ *
+ * Variáveis de ambiente:
+ *   - SHAREPOINT_TENANT_ID, SHAREPOINT_CLIENT_ID, SHAREPOINT_CLIENT_SECRET (obrigatórios)
+ *   - SHAREPOINT_SITE_URL (obrigatório)
+ *   - SHAREPOINT_LIBRARY_NAME (opcional — força uma biblioteca específica, ex: "Documents")
  */
 
 interface TokenResponse {
@@ -23,16 +32,36 @@ interface TokenResponse {
   expires_in: number;
 }
 
+const ROOT_FOLDER_LEGACY = '20. Brain';
+const ROOT_FOLDER_V2 = '03. Projects';
+const NO_CLIENT_FOLDER_NAME = '_Sem Cliente';
+
 /**
  * Sanitiza um nome para uso como nome de pasta no SharePoint.
  * Remove caracteres inválidos e limita o tamanho.
  */
 function sanitizeFolderName(name: string, maxLength = 200): string {
   return name
-    .replace(/[<>:"/\\|?*]/g, '-')  // Remover caracteres inválidos
-    .replace(/\s+/g, ' ')            // Normalizar espaços
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .replace(/\s+/g, ' ')
     .trim()
     .substring(0, maxLength);
+}
+
+/**
+ * Normaliza um nome para COMPARAÇÃO (não para criação).
+ * - lowercase
+ * - remove acentos / diacríticos
+ * - colapsa espaços
+ * Usado para encontrar pastas de cliente já existentes mesmo com variações.
+ */
+function normalizeName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -48,7 +77,6 @@ export async function getSharePointAccessToken(): Promise<string> {
   }
 
   const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
-
   const params = new URLSearchParams({
     grant_type: 'client_credentials',
     client_id: clientId,
@@ -77,9 +105,7 @@ export async function getSharePointAccessToken(): Promise<string> {
  */
 export async function getSharePointSiteId(accessToken: string): Promise<string> {
   const siteUrl = Deno.env.get('SHAREPOINT_SITE_URL');
-  if (!siteUrl) {
-    throw new Error('SHAREPOINT_SITE_URL not configured');
-  }
+  if (!siteUrl) throw new Error('SHAREPOINT_SITE_URL not configured');
 
   const url = new URL(siteUrl);
   const hostname = url.hostname;
@@ -113,71 +139,109 @@ export async function getSharePointSiteId(accessToken: string): Promise<string> 
  */
 export async function listSharePointDrives(accessToken: string, siteId: string) {
   const url = `https://graph.microsoft.com/v1.0/sites/${siteId}/drives`;
-
   const response = await fetch(url, {
     headers: { 'Authorization': `Bearer ${accessToken}` },
   });
-
-  if (!response.ok) {
-    throw new Error(`Failed to list drives: ${response.status}`);
-  }
-
+  if (!response.ok) throw new Error(`Failed to list drives: ${response.status}`);
   const data = await response.json();
   return data.value;
 }
 
 /**
- * Busca uma pasta pelo nome dentro de um drive/pasta pai
- * Retorna o item encontrado ou null se não existir
+ * Resolve qual drive (biblioteca) usar.
+ * Se SHAREPOINT_LIBRARY_NAME estiver definido, procura por nome (case-insensitive).
+ * Caso contrário, usa o primeiro drive retornado.
+ */
+function pickDrive(drives: any[]): { id: string; name: string } {
+  if (!drives || drives.length === 0) {
+    throw new Error('No document libraries found on SharePoint site');
+  }
+
+  const preferredName = Deno.env.get('SHAREPOINT_LIBRARY_NAME');
+  if (preferredName) {
+    const target = normalizeName(preferredName);
+    const found = drives.find((d: any) => normalizeName(d.name || '') === target);
+    if (found) {
+      console.log(`SharePoint: Using configured library "${found.name}" (${found.id})`);
+      return { id: found.id, name: found.name };
+    }
+    console.warn(
+      `SharePoint: SHAREPOINT_LIBRARY_NAME="${preferredName}" not found. Falling back to first drive "${drives[0].name}".`,
+    );
+  }
+
+  console.log(`SharePoint: Using drive "${drives[0].name}" (${drives[0].id})`);
+  return { id: drives[0].id, name: drives[0].name };
+}
+
+/**
+ * Lista TODOS os filhos de uma pasta (com paginação simples).
+ */
+async function listChildren(
+  accessToken: string,
+  driveId: string,
+  parentId?: string,
+): Promise<any[]> {
+  const baseUrl = parentId
+    ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${parentId}/children`
+    : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children`;
+
+  const all: any[] = [];
+  let url: string | undefined = `${baseUrl}?$top=200`;
+
+  while (url) {
+    const response: Response = await fetch(url, {
+      headers: { 'Authorization': `Bearer ${accessToken}` },
+    });
+    if (!response.ok) {
+      console.error('Failed to list children:', await response.text());
+      return all;
+    }
+    const data = await response.json();
+    if (Array.isArray(data.value)) all.push(...data.value);
+    url = data['@odata.nextLink'];
+  }
+
+  return all;
+}
+
+/**
+ * Busca uma pasta pelo nome (busca exata) dentro de um drive/pasta pai.
+ * Retorna o item encontrado ou null se não existir.
  */
 export async function findFolderByName(
   accessToken: string,
   driveId: string,
   folderName: string,
-  parentId?: string
+  parentId?: string,
 ): Promise<any | null> {
-  const baseUrl = parentId
-    ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${parentId}/children`
-    : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children`;
+  const items = await listChildren(accessToken, driveId, parentId);
+  return items.find((item: any) => item.folder && item.name === folderName) || null;
+}
 
-  // Filtrar por nome e tipo pasta
-  const url = `${baseUrl}?$filter=name eq '${folderName.replace(/'/g, "''")}'`;
-
-  const response = await fetch(url, {
-    headers: { 'Authorization': `Bearer ${accessToken}` },
-  });
-
-  if (!response.ok) {
-    // Se falhar com filtro, tentar listagem completa e filtrar manualmente
-    const fallbackUrl = parentId
-      ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${parentId}/children`
-      : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children`;
-
-    const fallbackResponse = await fetch(fallbackUrl, {
-      headers: { 'Authorization': `Bearer ${accessToken}` },
-    });
-
-    if (!fallbackResponse.ok) return null;
-
-    const fallbackData = await fallbackResponse.json();
-    const items = fallbackData.value || [];
-    return items.find((item: any) => item.name === folderName && item.folder) || null;
-  }
-
-  const data = await response.json();
-  const items = data.value || [];
-  return items.find((item: any) => item.folder) || null;
+/**
+ * Busca uma pasta de CLIENTE com tolerância a variações de nome
+ * (case-insensitive, sem acentos, espaços normalizados).
+ */
+export async function findClientFolder(
+  accessToken: string,
+  driveId: string,
+  parentId: string,
+  clientName: string,
+): Promise<any | null> {
+  const target = normalizeName(clientName);
+  const items = await listChildren(accessToken, driveId, parentId);
+  return items.find((item: any) => item.folder && normalizeName(item.name || '') === target) || null;
 }
 
 /**
  * Cria uma pasta dentro de um drive/pasta pai
- * Retorna os dados da pasta criada
  */
 export async function createSharePointFolder(
   accessToken: string,
   driveId: string,
   folderName: string,
-  parentId?: string
+  parentId?: string,
 ): Promise<any> {
   const url = parentId
     ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${parentId}/children`
@@ -213,7 +277,7 @@ export async function uploadFileToSharePoint(
   driveId: string,
   fileName: string,
   content: Uint8Array,
-  parentId: string
+  parentId: string,
 ): Promise<any> {
   const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${parentId}:/${encodeURIComponent(fileName)}:/content`;
 
@@ -236,14 +300,13 @@ export async function uploadFileToSharePoint(
 }
 
 /**
- * Encontra ou cria uma pasta dentro de outra pasta.
- * Retorna o ID da pasta encontrada/criada.
+ * Encontra ou cria uma pasta dentro de outra pasta (busca exata pelo nome sanitizado).
  */
 async function ensureSubfolder(
   accessToken: string,
   driveId: string,
   folderName: string,
-  parentId: string
+  parentId: string,
 ): Promise<string> {
   const safeName = sanitizeFolderName(folderName);
   let folder = await findFolderByName(accessToken, driveId, safeName, parentId);
@@ -255,131 +318,190 @@ async function ensureSubfolder(
 }
 
 /**
- * Encontra ou cria a pasta "20. Brain" no primeiro drive do site,
- * e depois encontra ou cria uma subpasta com o nome do projeto (incluindo cliente).
- * Também cria a subpasta "Documentos do Setup" automaticamente.
- * 
- * Retorna { driveId, brainFolderId, projectFolderId, setupFolderId }
+ * Encontra ou cria uma pasta raiz (top-level) com nome exato.
+ */
+async function ensureRootFolder(
+  accessToken: string,
+  driveId: string,
+  folderName: string,
+): Promise<string> {
+  let folder = await findFolderByName(accessToken, driveId, folderName);
+  if (!folder) {
+    console.log(`SharePoint: Creating root folder "${folderName}"...`);
+    folder = await createSharePointFolder(accessToken, driveId, folderName);
+  }
+  return folder.id;
+}
+
+export interface EnsureProjectFolderResult {
+  driveId: string;
+  /** ID da pasta raiz (20. Brain ou 03. Projects). */
+  rootFolderId: string;
+  /** Apenas legacy: ID de "20. Brain". Em v2 = rootFolderId. @deprecated use rootFolderId */
+  brainFolderId: string;
+  /** ID da pasta do cliente (apenas v2). null em legacy. */
+  clientFolderId: string | null;
+  /** ID da pasta do ano (apenas v2). null em legacy. */
+  yearFolderId: string | null;
+  /** ID da pasta do projeto. */
+  projectFolderId: string;
+  /** ID da subpasta "Documentos do Setup" dentro da pasta do projeto. */
+  setupFolderId: string;
+  /** Versão da estrutura usada. */
+  structureVersion: 'legacy' | 'v2';
+}
+
+export interface EnsureProjectFolderOptions {
+  /** Nome do projeto. */
+  projectName: string;
+  /** Nome do cliente (opcional). Em v2, vira "_Sem Cliente" se ausente. */
+  clientName?: string | null;
+  /** Versão da estrutura: 'legacy' (20. Brain) ou 'v2' (03. Projects). Default: 'v2'. */
+  structureVersion?: 'legacy' | 'v2';
+  /** Ano usado para a pasta de ano em v2. Default: ano corrente. */
+  year?: number;
+}
+
+/**
+ * Encontra ou cria a hierarquia de pastas do projeto no SharePoint.
+ *
+ * Aceita DUAS assinaturas (retrocompatível):
+ *   1) ensureProjectFolder(projectName, clientName?)  → comportamento padrão (v2)
+ *   2) ensureProjectFolder({ projectName, clientName, structureVersion, year })
  */
 export async function ensureProjectFolder(
-  projectName: string,
-  clientName?: string
-): Promise<{
-  driveId: string;
-  brainFolderId: string;
-  projectFolderId: string;
-  setupFolderId: string;
-}> {
+  optionsOrName: string | EnsureProjectFolderOptions,
+  legacyClientName?: string,
+): Promise<EnsureProjectFolderResult> {
+  // Normaliza argumentos
+  const opts: EnsureProjectFolderOptions = typeof optionsOrName === 'string'
+    ? { projectName: optionsOrName, clientName: legacyClientName }
+    : optionsOrName;
+
+  const projectName = opts.projectName;
+  const clientName = opts.clientName?.trim() || '';
+  const structureVersion = opts.structureVersion ?? 'v2';
+  const year = opts.year ?? new Date().getUTCFullYear();
+
   const accessToken = await getSharePointAccessToken();
   const siteId = await getSharePointSiteId(accessToken);
   const drives = await listSharePointDrives(accessToken, siteId);
+  const drive = pickDrive(drives);
+  const driveId = drive.id;
 
-  if (!drives || drives.length === 0) {
-    throw new Error('No document libraries found on SharePoint site');
+  if (structureVersion === 'legacy') {
+    // ===== Estrutura LEGACY: 20. Brain / [Projeto - Cliente] / Documentos do Setup =====
+    const rootFolderId = await ensureRootFolder(accessToken, driveId, ROOT_FOLDER_LEGACY);
+    console.log(`SharePoint[legacy]: Root "${ROOT_FOLDER_LEGACY}" → ${rootFolderId}`);
+
+    const projectFolderName = clientName
+      ? sanitizeFolderName(`${projectName} - ${clientName}`)
+      : sanitizeFolderName(projectName);
+
+    const projectFolderId = await ensureSubfolder(accessToken, driveId, projectFolderName, rootFolderId);
+    console.log(`SharePoint[legacy]: Project folder "${projectFolderName}" → ${projectFolderId}`);
+
+    const setupFolderId = await ensureSubfolder(accessToken, driveId, 'Documentos do Setup', projectFolderId);
+    console.log(`SharePoint[legacy]: Setup folder → ${setupFolderId}`);
+
+    return {
+      driveId,
+      rootFolderId,
+      brainFolderId: rootFolderId,
+      clientFolderId: null,
+      yearFolderId: null,
+      projectFolderId,
+      setupFolderId,
+      structureVersion: 'legacy',
+    };
   }
 
-  // Usar o primeiro drive (biblioteca de documentos principal)
-  const driveId = drives[0].id;
-  console.log(`SharePoint: Using drive "${drives[0].name}" (${driveId})`);
+  // ===== Estrutura V2: 03. Projects / [Cliente] / [Ano] / [Projeto] / Documentos do Setup =====
+  const rootFolderId = await ensureRootFolder(accessToken, driveId, ROOT_FOLDER_V2);
+  console.log(`SharePoint[v2]: Root "${ROOT_FOLDER_V2}" → ${rootFolderId}`);
 
-  // 1. Encontrar ou criar a pasta "20. Brain"
-  let brainFolder = await findFolderByName(accessToken, driveId, '20. Brain');
-  if (!brainFolder) {
-    console.log('SharePoint: Creating "20. Brain" folder...');
-    brainFolder = await createSharePointFolder(accessToken, driveId, '20. Brain');
+  // Cliente: busca tolerante; se ausente, usa "_Sem Cliente"
+  const effectiveClientName = clientName || NO_CLIENT_FOLDER_NAME;
+  let clientFolder = await findClientFolder(accessToken, driveId, rootFolderId, effectiveClientName);
+  if (!clientFolder) {
+    const safeClient = sanitizeFolderName(effectiveClientName);
+    console.log(`SharePoint[v2]: Creating client folder "${safeClient}"...`);
+    clientFolder = await createSharePointFolder(accessToken, driveId, safeClient, rootFolderId);
   }
-  console.log(`SharePoint: "20. Brain" folder ID: ${brainFolder.id}`);
+  const clientFolderId = clientFolder.id;
+  console.log(`SharePoint[v2]: Client folder → ${clientFolderId} (${clientFolder.name})`);
 
-  // 2. Encontrar ou criar a pasta do projeto dentro de "20. Brain"
-  // Nome da pasta inclui o cliente se disponível: "Nome do Projeto - Cliente"
-  const projectFolderName = clientName
-    ? sanitizeFolderName(`${projectName} - ${clientName}`)
-    : sanitizeFolderName(projectName);
+  // Ano
+  const yearFolderId = await ensureSubfolder(accessToken, driveId, String(year), clientFolderId);
+  console.log(`SharePoint[v2]: Year folder "${year}" → ${yearFolderId}`);
 
-  let projectFolder = await findFolderByName(accessToken, driveId, projectFolderName, brainFolder.id);
-  if (!projectFolder) {
-    console.log(`SharePoint: Creating project folder "${projectFolderName}"...`);
-    projectFolder = await createSharePointFolder(accessToken, driveId, projectFolderName, brainFolder.id);
-  }
-  console.log(`SharePoint: Project folder ID: ${projectFolder.id}`);
+  // Projeto (sem o sufixo " - Cliente", pois cliente já é uma pasta)
+  const projectFolderId = await ensureSubfolder(accessToken, driveId, sanitizeFolderName(projectName), yearFolderId);
+  console.log(`SharePoint[v2]: Project folder "${projectName}" → ${projectFolderId}`);
 
-  // 3. Criar a subpasta "Documentos do Setup" automaticamente
-  const setupFolderId = await ensureSubfolder(accessToken, driveId, 'Documentos do Setup', projectFolder.id);
-  console.log(`SharePoint: Setup folder ID: ${setupFolderId}`);
+  // Setup
+  const setupFolderId = await ensureSubfolder(accessToken, driveId, 'Documentos do Setup', projectFolderId);
+  console.log(`SharePoint[v2]: Setup folder → ${setupFolderId}`);
 
   return {
     driveId,
-    brainFolderId: brainFolder.id,
-    projectFolderId: projectFolder.id,
+    rootFolderId,
+    brainFolderId: rootFolderId, // alias para retrocompat
+    clientFolderId,
+    yearFolderId,
+    projectFolderId,
     setupFolderId,
+    structureVersion: 'v2',
   };
 }
 
 /**
  * Encontra ou cria a hierarquia de pastas para um deliverable e task dentro da pasta do projeto.
- * 
  * Estrutura: [Pasta do Projeto] / [Deliverable Name] / [Task Name]
- * 
- * Retorna { deliverableFolderId, taskFolderId }
  */
 export async function ensureDeliverableTaskFolder(
   driveId: string,
   projectFolderId: string,
   deliverableName: string,
-  taskName?: string
+  taskName?: string,
 ): Promise<{
   deliverableFolderId: string;
   taskFolderId: string | null;
 }> {
   const accessToken = await getSharePointAccessToken();
 
-  // 1. Encontrar ou criar a pasta do deliverable
   const deliverableFolderId = await ensureSubfolder(
     accessToken,
     driveId,
     deliverableName,
-    projectFolderId
+    projectFolderId,
   );
-  console.log(`SharePoint: Deliverable folder "${deliverableName}" ID: ${deliverableFolderId}`);
+  console.log(`SharePoint: Deliverable folder "${deliverableName}" → ${deliverableFolderId}`);
 
-  // 2. Se taskName fornecido, encontrar ou criar a pasta da task
   let taskFolderId: string | null = null;
   if (taskName) {
-    taskFolderId = await ensureSubfolder(
-      accessToken,
-      driveId,
-      taskName,
-      deliverableFolderId
-    );
-    console.log(`SharePoint: Task folder "${taskName}" ID: ${taskFolderId}`);
+    taskFolderId = await ensureSubfolder(accessToken, driveId, taskName, deliverableFolderId);
+    console.log(`SharePoint: Task folder "${taskName}" → ${taskFolderId}`);
   }
 
-  return {
-    deliverableFolderId,
-    taskFolderId,
-  };
+  return { deliverableFolderId, taskFolderId };
 }
 
 /**
  * Deleta uma pasta do SharePoint pelo ID.
- * Usado quando uma task ou deliverable é removida.
  */
 export async function deleteSharePointFolder(
   driveId: string,
-  folderId: string
+  folderId: string,
 ): Promise<void> {
   const accessToken = await getSharePointAccessToken();
-
   const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${folderId}`;
 
   const response = await fetch(url, {
     method: 'DELETE',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-    },
+    headers: { 'Authorization': `Bearer ${accessToken}` },
   });
 
-  // 204 No Content = sucesso, 404 = já foi removida (ok)
   if (!response.ok && response.status !== 404) {
     const errorText = await response.text();
     console.error('Failed to delete SharePoint folder:', errorText);
@@ -391,7 +513,6 @@ export async function deleteSharePointFolder(
 
 /**
  * Gera o conteúdo da "Ficha do Projeto" como texto formatado.
- * Retorna o conteúdo para ser salvo como PDF/TXT no SharePoint.
  */
 export function generateProjectSheetContent(project: {
   nome: string;
@@ -416,7 +537,7 @@ export function generateProjectSheetContent(project: {
   if (project.tipo_projeto) lines.push(`Tipo: ${project.tipo_projeto}`);
   if (project.status) lines.push(`Status: ${project.status}`);
   lines.push(``);
-  
+
   if (project.descricao) {
     lines.push(`Descrição:`);
     lines.push(project.descricao);
