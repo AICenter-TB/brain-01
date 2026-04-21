@@ -2293,9 +2293,12 @@ export type Database = {
           nome: string
           pm_po_id: string | null
           progress_percentage: number | null
+          sharepoint_client_folder_id: string | null
           sharepoint_drive_id: string | null
           sharepoint_folder_id: string | null
           sharepoint_setup_folder_id: string | null
+          sharepoint_structure_version: string
+          sharepoint_year_folder_id: string | null
           status: string
           tipo_projeto: string | null
           updated_at: string
@@ -2309,9 +2312,12 @@ export type Database = {
           nome: string
           pm_po_id?: string | null
           progress_percentage?: number | null
+          sharepoint_client_folder_id?: string | null
           sharepoint_drive_id?: string | null
           sharepoint_folder_id?: string | null
           sharepoint_setup_folder_id?: string | null
+          sharepoint_structure_version?: string
+          sharepoint_year_folder_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string
@@ -2325,9 +2331,12 @@ export type Database = {
           nome?: string
           pm_po_id?: string | null
           progress_percentage?: number | null
+          sharepoint_client_folder_id?: string | null
           sharepoint_drive_id?: string | null
           sharepoint_folder_id?: string | null
           sharepoint_setup_folder_id?: string | null
+          sharepoint_structure_version?: string
+          sharepoint_year_folder_id?: string | null
           status?: string
           tipo_projeto?: string | null
           updated_at?: string

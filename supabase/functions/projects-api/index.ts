@@ -70,31 +70,45 @@ async function handleCriar(context: RequestContext): Promise<Response> {
 
   secureLog('projects-api: Projeto criado', { projectId: data.id, userId });
 
-  // Criar pasta do projeto no SharePoint dentro de "20. Brain"
-  // Inclui o nome do cliente na pasta e cria subpasta "Documentos do Setup"
+  // Criar pasta do projeto no SharePoint usando a estrutura V2:
+  // 03. Projects / [Cliente | _Sem Cliente] / [Ano de criação] / [Nome do Projeto]
+  // Inclui automaticamente a subpasta "Documentos do Setup".
   try {
-    const spResult = await ensureProjectFolder(body.nome, body.cliente || undefined);
-    secureLog('projects-api: Pasta criada no SharePoint', { 
-      projectId: data.id, 
+    const createdYear = data?.created_at
+      ? new Date(data.created_at).getUTCFullYear()
+      : new Date().getUTCFullYear();
+
+    const spResult = await ensureProjectFolder({
+      projectName: body.nome,
+      clientName: body.cliente || undefined,
+      structureVersion: 'v2',
+      year: createdYear,
+    });
+
+    secureLog('projects-api: Pasta criada no SharePoint (v2)', {
+      projectId: data.id,
       driveId: spResult.driveId,
+      clientFolderId: spResult.clientFolderId,
+      yearFolderId: spResult.yearFolderId,
       projectFolderId: spResult.projectFolderId,
       setupFolderId: spResult.setupFolderId,
     });
 
-    // Salvar referência da pasta do SharePoint no projeto
     await supabaseUser
       .from('projects')
-      .update({ 
+      .update({
         sharepoint_folder_id: spResult.projectFolderId,
         sharepoint_drive_id: spResult.driveId,
         sharepoint_setup_folder_id: spResult.setupFolderId,
+        sharepoint_client_folder_id: spResult.clientFolderId,
+        sharepoint_year_folder_id: spResult.yearFolderId,
+        sharepoint_structure_version: 'v2',
       })
       .eq('id', data.id);
 
   } catch (spError) {
-    // Não falhar a criação do projeto se o SharePoint der erro
-    secureLog('projects-api: AVISO - Erro ao criar pasta no SharePoint (não-crítico)', { 
-      error: (spError as Error).message 
+    secureLog('projects-api: AVISO - Erro ao criar pasta no SharePoint (não-crítico)', {
+      error: (spError as Error).message
     });
   }
 
@@ -699,8 +713,9 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
   const { data: project, error: projectError } = await supabaseUser
     .from('projects')
     .select(`
-      id, nome, cliente, descricao, status, tipo_projeto,
+      id, nome, cliente, descricao, status, tipo_projeto, created_at,
       sharepoint_folder_id, sharepoint_drive_id, sharepoint_setup_folder_id,
+      sharepoint_client_folder_id, sharepoint_year_folder_id, sharepoint_structure_version,
       project_objectives(objetivo),
       project_priorities(prioridade),
       project_team_members(nome, email, cargo, papel),
@@ -731,27 +746,48 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
   // Se tudo já está sincronizado, retornar sem fazer nada
   if (allFoldersExist && allSubfoldersExist) {
     secureLog('projects-api: SharePoint já sincronizado (completo)', { projectId: project.id });
-    return createSuccessResponse({ 
+    return createSuccessResponse({
       message: 'SharePoint already synced',
       alreadySynced: true,
       driveId: project.sharepoint_drive_id,
       folderId: project.sharepoint_folder_id,
       setupFolderId: project.sharepoint_setup_folder_id,
+      structureVersion: (project as any).sharepoint_structure_version || 'legacy',
     });
   }
+
+  // Determina qual estrutura usar:
+  // - Projetos legacy mantêm "20. Brain/[Projeto - Cliente]"
+  // - Demais (v2 ou novos) usam "03. Projects/[Cliente]/[Ano]/[Projeto]"
+  const structureVersion: 'legacy' | 'v2' =
+    ((project as any).sharepoint_structure_version === 'legacy') ? 'legacy' : 'v2';
 
   // Criar/garantir estrutura de pastas no SharePoint
   try {
     let driveId = project.sharepoint_drive_id;
     let projectFolderId = project.sharepoint_folder_id;
     let setupFolderId = project.sharepoint_setup_folder_id;
+    let clientFolderId = (project as any).sharepoint_client_folder_id;
+    let yearFolderId = (project as any).sharepoint_year_folder_id;
 
     // 1. Criar pasta raiz do projeto + setup (se ainda não existem)
     if (!driveId || !projectFolderId || !setupFolderId) {
-      const spResult = await ensureProjectFolder(project.nome, project.cliente || undefined);
+      const createdYear = (project as any).created_at
+        ? new Date((project as any).created_at).getUTCFullYear()
+        : new Date().getUTCFullYear();
+
+      const spResult = await ensureProjectFolder({
+        projectName: project.nome,
+        clientName: project.cliente || undefined,
+        structureVersion,
+        year: createdYear,
+      });
+
       driveId = spResult.driveId;
       projectFolderId = spResult.projectFolderId;
       setupFolderId = spResult.setupFolderId;
+      clientFolderId = spResult.clientFolderId;
+      yearFolderId = spResult.yearFolderId;
 
       await supabaseAdmin
         .from('projects')
@@ -759,10 +795,16 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
           sharepoint_folder_id: projectFolderId,
           sharepoint_drive_id: driveId,
           sharepoint_setup_folder_id: setupFolderId,
+          sharepoint_client_folder_id: clientFolderId,
+          sharepoint_year_folder_id: yearFolderId,
+          sharepoint_structure_version: structureVersion,
         })
         .eq('id', project.id);
 
-      secureLog('projects-api: Pasta raiz criada no SharePoint', { projectId: project.id });
+      secureLog('projects-api: Pasta raiz criada no SharePoint', {
+        projectId: project.id,
+        structureVersion,
+      });
     }
 
     // 2. Criar pastas de deliverables e tasks
@@ -840,6 +882,9 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
       driveId,
       folderId: projectFolderId,
       setupFolderId,
+      clientFolderId,
+      yearFolderId,
+      structureVersion,
     });
   } catch (spError) {
     secureLog('projects-api: Erro ao sincronizar SharePoint', {
