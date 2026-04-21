@@ -55,8 +55,9 @@ Deno.serve(async (req) => {
     // ─── START JOB ───
     if (action === 'start_job') {
       const { project_id, prompt, conversation_id, canvas_id, number_of_slides, model_tier } = body;
-      if (!project_id || !prompt) {
-        return new Response(JSON.stringify({ error: 'project_id and prompt are required' }), {
+      // project_id is optional for standalone (free) slides
+      if (!prompt) {
+        return new Response(JSON.stringify({ error: 'prompt is required' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
@@ -67,7 +68,10 @@ Deno.serve(async (req) => {
       else payload.format = { type: 'slides' };
       if (number_of_slides) payload.number_of_slides = number_of_slides;
       if (model_tier) payload.model_tier = model_tier;
-      payload.canvas_name = body.canvas_name || `Brain Slides - ${new Date().toISOString().slice(0, 10)}`;
+      const defaultName = project_id
+        ? `Brain Slides - ${new Date().toISOString().slice(0, 10)}`
+        : `Free Slides - ${new Date().toISOString().slice(0, 10)}`;
+      payload.canvas_name = body.canvas_name || defaultName;
 
       const modaRes = await fetch(`${MODA_BASE}/jobs`, {
         method: 'POST', headers: modaHeaders, body: JSON.stringify(payload),
@@ -80,11 +84,11 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Persist
+      // Persist (project_id may be null for standalone)
       const { data: jobRow, error: insertErr } = await supabaseAdmin
         .from('moda_slide_jobs')
         .insert({
-          project_id,
+          project_id: project_id || null,
           user_id: user.id,
           moda_job_id: modaData.job_id || modaData.id,
           moda_canvas_id: modaData.canvas_id || canvas_id || null,
