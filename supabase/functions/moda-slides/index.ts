@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ─── GET JOB STATUS ───
+    // ─── GET TASK STATUS ───
     if (action === 'get_job') {
       const { moda_job_id, job_row_id } = body;
       if (!moda_job_id) {
@@ -136,30 +136,38 @@ Deno.serve(async (req) => {
         });
       }
 
-      const modaRes = await fetch(`${MODA_BASE}/jobs/${moda_job_id}`, {
+      const modaRes = await fetch(`${MODA_BASE}/tasks/${moda_job_id}`, {
         method: 'GET', headers: modaHeaders,
       });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
-        return new Response(JSON.stringify({ error: modaData?.detail || `Moda error ${modaRes.status}` }), {
+        const msg = modaData?.error?.message || modaData?.detail || `Moda error ${modaRes.status}`;
+        return new Response(JSON.stringify({ error: msg }), {
           status: modaRes.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+
+      // Normalize the canvas/conversation IDs the front polls for
+      const canvasId = modaData.result?.canvas_id || modaData.input?.canvas_id || null;
+      const convId = modaData.result?.conversation_id || modaData.input?.conversation_id || null;
+      const errMsg = modaData.error?.message || modaData.error || null;
 
       // Sync local row
       if (job_row_id) {
         await supabaseAdmin.from('moda_slide_jobs').update({
           status: modaData.status || 'unknown',
-          moda_canvas_id: modaData.canvas_id || null,
-          moda_conversation_id: modaData.conversation_id || null,
-          error: modaData.error || null,
+          moda_canvas_id: canvasId,
+          moda_conversation_id: convId,
+          error: typeof errMsg === 'string' ? errMsg : (errMsg ? JSON.stringify(errMsg) : null),
           result: modaData,
         }).eq('id', job_row_id);
       }
 
-      return new Response(JSON.stringify({ success: true, moda: modaData }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      // Expose canvas_id at top-level so existing client code keeps working
+      return new Response(JSON.stringify({
+        success: true,
+        moda: { ...modaData, canvas_id: canvasId, conversation_id: convId },
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // ─── EXPORT DESIGN ───
