@@ -713,8 +713,9 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
   const { data: project, error: projectError } = await supabaseUser
     .from('projects')
     .select(`
-      id, nome, cliente, descricao, status, tipo_projeto,
+      id, nome, cliente, descricao, status, tipo_projeto, created_at,
       sharepoint_folder_id, sharepoint_drive_id, sharepoint_setup_folder_id,
+      sharepoint_client_folder_id, sharepoint_year_folder_id, sharepoint_structure_version,
       project_objectives(objetivo),
       project_priorities(prioridade),
       project_team_members(nome, email, cargo, papel),
@@ -745,27 +746,48 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
   // Se tudo já está sincronizado, retornar sem fazer nada
   if (allFoldersExist && allSubfoldersExist) {
     secureLog('projects-api: SharePoint já sincronizado (completo)', { projectId: project.id });
-    return createSuccessResponse({ 
+    return createSuccessResponse({
       message: 'SharePoint already synced',
       alreadySynced: true,
       driveId: project.sharepoint_drive_id,
       folderId: project.sharepoint_folder_id,
       setupFolderId: project.sharepoint_setup_folder_id,
+      structureVersion: (project as any).sharepoint_structure_version || 'legacy',
     });
   }
+
+  // Determina qual estrutura usar:
+  // - Projetos legacy mantêm "20. Brain/[Projeto - Cliente]"
+  // - Demais (v2 ou novos) usam "03. Projects/[Cliente]/[Ano]/[Projeto]"
+  const structureVersion: 'legacy' | 'v2' =
+    ((project as any).sharepoint_structure_version === 'legacy') ? 'legacy' : 'v2';
 
   // Criar/garantir estrutura de pastas no SharePoint
   try {
     let driveId = project.sharepoint_drive_id;
     let projectFolderId = project.sharepoint_folder_id;
     let setupFolderId = project.sharepoint_setup_folder_id;
+    let clientFolderId = (project as any).sharepoint_client_folder_id;
+    let yearFolderId = (project as any).sharepoint_year_folder_id;
 
     // 1. Criar pasta raiz do projeto + setup (se ainda não existem)
     if (!driveId || !projectFolderId || !setupFolderId) {
-      const spResult = await ensureProjectFolder(project.nome, project.cliente || undefined);
+      const createdYear = (project as any).created_at
+        ? new Date((project as any).created_at).getUTCFullYear()
+        : new Date().getUTCFullYear();
+
+      const spResult = await ensureProjectFolder({
+        projectName: project.nome,
+        clientName: project.cliente || undefined,
+        structureVersion,
+        year: createdYear,
+      });
+
       driveId = spResult.driveId;
       projectFolderId = spResult.projectFolderId;
       setupFolderId = spResult.setupFolderId;
+      clientFolderId = spResult.clientFolderId;
+      yearFolderId = spResult.yearFolderId;
 
       await supabaseAdmin
         .from('projects')
@@ -773,10 +795,16 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
           sharepoint_folder_id: projectFolderId,
           sharepoint_drive_id: driveId,
           sharepoint_setup_folder_id: setupFolderId,
+          sharepoint_client_folder_id: clientFolderId,
+          sharepoint_year_folder_id: yearFolderId,
+          sharepoint_structure_version: structureVersion,
         })
         .eq('id', project.id);
 
-      secureLog('projects-api: Pasta raiz criada no SharePoint', { projectId: project.id });
+      secureLog('projects-api: Pasta raiz criada no SharePoint', {
+        projectId: project.id,
+        structureVersion,
+      });
     }
 
     // 2. Criar pastas de deliverables e tasks
