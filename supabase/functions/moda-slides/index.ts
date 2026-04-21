@@ -1,6 +1,8 @@
 // Edge Function: moda-slides
-// Proxy seguro para a Moda Design API (https://api.moda.app/v1)
-// Ações: start_job, get_job, export_design, list_jobs, delete_job
+// Secure proxy to Moda REST API (https://api.moda.app/v1)
+// Docs: https://docs.moda.app/api
+// Actions: start_job, get_job, export_design, list_jobs, delete_job
+// NOTE: Moda uses /tasks (not /jobs) and /canvases/{id}/export
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -11,6 +13,13 @@ const corsHeaders = {
 };
 
 const MODA_BASE = "https://api.moda.app/v1";
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -27,9 +36,7 @@ Deno.serve(async (req) => {
     // Auth: validate user via JWT
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -39,9 +46,7 @@ Deno.serve(async (req) => {
 
     const { data: { user }, error: userErr } = await supabase.auth.getUser();
     if (userErr || !user) {
-      return new Response(JSON.stringify({ error: 'Invalid auth' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Invalid auth' }, 401);
     }
 
     const body = await req.json();
@@ -52,44 +57,60 @@ Deno.serve(async (req) => {
       'Content-Type': 'application/json',
     };
 
-    // ─── START JOB ───
+    // Helper to surface Moda's structured error envelope
+    const extractError = (data: any, status: number) =>
+      data?.error?.message || data?.detail || data?.message || `Moda error ${status}`;
+
+    // ─── START TASK (create design) ───
+    // POST /v1/tasks  — body: { prompt, callback_url?, parent_canvas_id? }
     if (action === 'start_job') {
-      const { project_id, prompt, conversation_id, canvas_id, number_of_slides, model_tier } = body;
+      const {
+        project_id,
+        prompt,
+        canvas_id,            // optional — to iterate on an existing canvas
+        callback_url,         // optional webhook
+        canvas_name,
+        number_of_slides,
+        model_tier,
+      } = body;
+
       if (!project_id || !prompt) {
-        return new Response(JSON.stringify({ error: 'project_id and prompt are required' }), {
-          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: 'project_id and prompt are required' }, 400);
       }
 
-      const payload: Record<string, unknown> = { prompt };
-      if (conversation_id) payload.conversation_id = conversation_id;
-      if (canvas_id) payload.canvas_id = canvas_id;
-      else payload.format = { type: 'slides' };
-      if (number_of_slides) payload.number_of_slides = number_of_slides;
-      if (model_tier) payload.model_tier = model_tier;
-      payload.canvas_name = body.canvas_name || `Brain Slides - ${new Date().toISOString().slice(0, 10)}`;
+      // Augment prompt with hints (the API itself only accepts prompt + optional fields)
+      const hints: string[] = [];
+      if (number_of_slides) hints.push(`Create ${number_of_slides} slides.`);
+      if (canvas_name) hints.push(`Name the canvas "${canvas_name}".`);
+      if (model_tier) hints.push(`Use the ${model_tier} model tier.`);
 
-      const modaRes = await fetch(`${MODA_BASE}/jobs`, {
-        method: 'POST', headers: modaHeaders, body: JSON.stringify(payload),
+      const fullPrompt = hints.length ? `${prompt}\n\n${hints.join(' ')}` : prompt;
+
+      const payload: Record<string, unknown> = { prompt: fullPrompt };
+      if (canvas_id) payload.parent_canvas_id = canvas_id;
+      if (callback_url) payload.callback_url = callback_url;
+
+      const modaRes = await fetch(`${MODA_BASE}/tasks`, {
+        method: 'POST',
+        headers: modaHeaders,
+        body: JSON.stringify(payload),
       });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
-        console.error('Moda start_job failed:', modaRes.status, modaData);
-        return new Response(JSON.stringify({ error: modaData?.detail || modaData?.message || `Moda error ${modaRes.status}` }), {
-          status: modaRes.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        console.error('Moda start_task failed:', modaRes.status, modaData);
+        return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
       }
 
-      // Persist
+      // Persist locally
       const { data: jobRow, error: insertErr } = await supabaseAdmin
         .from('moda_slide_jobs')
         .insert({
           project_id,
           user_id: user.id,
-          moda_job_id: modaData.job_id || modaData.id,
+          moda_job_id: modaData.task_id || modaData.id,
           moda_canvas_id: modaData.canvas_id || canvas_id || null,
-          moda_conversation_id: modaData.conversation_id || conversation_id || null,
-          prompt,
+          moda_conversation_id: modaData.conversation_id || null,
+          prompt: fullPrompt,
           status: modaData.status || 'pending',
           number_of_slides: number_of_slides || null,
           model_tier: model_tier || null,
@@ -100,28 +121,24 @@ Deno.serve(async (req) => {
 
       if (insertErr) console.error('DB insert error:', insertErr);
 
-      return new Response(JSON.stringify({ success: true, job: jobRow, moda: modaData }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ success: true, job: jobRow, moda: modaData });
     }
 
-    // ─── GET JOB STATUS ───
+    // ─── GET TASK STATUS ───
+    // GET /v1/tasks/{task_id}
     if (action === 'get_job') {
       const { moda_job_id, job_row_id } = body;
       if (!moda_job_id) {
-        return new Response(JSON.stringify({ error: 'moda_job_id required' }), {
-          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: 'moda_job_id required' }, 400);
       }
 
-      const modaRes = await fetch(`${MODA_BASE}/jobs/${moda_job_id}`, {
-        method: 'GET', headers: modaHeaders,
+      const modaRes = await fetch(`${MODA_BASE}/tasks/${moda_job_id}`, {
+        method: 'GET',
+        headers: modaHeaders,
       });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
-        return new Response(JSON.stringify({ error: modaData?.detail || `Moda error ${modaRes.status}` }), {
-          status: modaRes.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
       }
 
       // Sync local row
@@ -129,48 +146,45 @@ Deno.serve(async (req) => {
         await supabaseAdmin.from('moda_slide_jobs').update({
           status: modaData.status || 'unknown',
           moda_canvas_id: modaData.canvas_id || null,
-          moda_conversation_id: modaData.conversation_id || null,
           error: modaData.error || null,
           result: modaData,
         }).eq('id', job_row_id);
       }
 
-      return new Response(JSON.stringify({ success: true, moda: modaData }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ success: true, moda: modaData });
     }
 
-    // ─── EXPORT DESIGN ───
+    // ─── EXPORT CANVAS ───
+    // POST /v1/canvases/{canvas_id}/export  — body: { format: 'png'|'jpeg'|'pdf'|'pptx' }
     if (action === 'export_design') {
       const { canvas_id, format, job_row_id } = body;
       if (!canvas_id || !format) {
-        return new Response(JSON.stringify({ error: 'canvas_id and format required' }), {
-          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: 'canvas_id and format required' }, 400);
       }
 
-      const url = new URL(`${MODA_BASE}/designs/${canvas_id}/export`);
-      url.searchParams.set('format', format);
-
-      const modaRes = await fetch(url.toString(), { method: 'POST', headers: modaHeaders });
+      const modaRes = await fetch(`${MODA_BASE}/canvases/${canvas_id}/export`, {
+        method: 'POST',
+        headers: modaHeaders,
+        body: JSON.stringify({ format }),
+      });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
-        return new Response(JSON.stringify({ error: modaData?.detail || `Moda error ${modaRes.status}` }), {
-          status: modaRes.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
       }
 
-      // Update exports map
+      const fileUrl = modaData.url || modaData.download_url || modaData.signed_url;
+
       if (job_row_id) {
         const { data: cur } = await supabaseAdmin.from('moda_slide_jobs')
           .select('exports').eq('id', job_row_id).single();
-        const exports = { ...(cur?.exports || {}), [format]: { url: modaData.url, generated_at: new Date().toISOString() } };
+        const exports = {
+          ...(cur?.exports || {}),
+          [format]: { url: fileUrl, generated_at: new Date().toISOString() },
+        };
         await supabaseAdmin.from('moda_slide_jobs').update({ exports }).eq('id', job_row_id);
       }
 
-      return new Response(JSON.stringify({ success: true, url: modaData.url, format }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ success: true, url: fileUrl, format, moda: modaData });
     }
 
     // ─── LIST JOBS for project ───
@@ -183,9 +197,7 @@ Deno.serve(async (req) => {
         .order('created_at', { ascending: false })
         .limit(20);
       if (error) throw error;
-      return new Response(JSON.stringify({ success: true, jobs: data }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ success: true, jobs: data });
     }
 
     // ─── DELETE JOB row ───
@@ -193,18 +205,12 @@ Deno.serve(async (req) => {
       const { job_row_id } = body;
       const { error } = await supabase.from('moda_slide_jobs').delete().eq('id', job_row_id);
       if (error) throw error;
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ success: true });
     }
 
-    return new Response(JSON.stringify({ error: `Unknown action: ${action}` }), {
-      status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     console.error('moda-slides error:', err);
-    return new Response(JSON.stringify({ error: err instanceof Error ? err.message : 'Unknown error' }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Unknown error' }, 500);
   }
 });
