@@ -882,6 +882,9 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
       driveId,
       folderId: projectFolderId,
       setupFolderId,
+      clientFolderId,
+      yearFolderId,
+      structureVersion,
     });
   } catch (spError) {
     secureLog('projects-api: Erro ao sincronizar SharePoint', {
