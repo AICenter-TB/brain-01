@@ -267,40 +267,21 @@ export default function StandaloneSlides() {
 
             {active && (
               <div className="space-y-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-foreground">{active.title}</h2>
-                  <p className="text-xs text-muted-foreground mt-1">{active.slides?.length || 0} slides</p>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-2xl font-bold text-foreground">{active.title}</h2>
+                    <p className="text-xs text-muted-foreground mt-1">{active.slides?.length || 0} slides</p>
+                  </div>
                 </div>
 
                 <div className="rounded-lg bg-muted/40 p-3">
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Prompt</p>
-                  <p className="text-xs text-foreground whitespace-pre-wrap">{active.prompt}</p>
+                  <p className="text-xs text-foreground whitespace-pre-wrap line-clamp-2">{active.prompt}</p>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-6">
                   {active.slides?.map((slide, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-lg border border-border bg-background p-5 space-y-2 shadow-sm"
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-base font-semibold text-foreground">{slide.title}</h3>
-                        <Badge variant="outline" className="text-[9px]">#{idx + 1}</Badge>
-                      </div>
-                      {slide.subtitle && (
-                        <p className="text-sm text-muted-foreground">{slide.subtitle}</p>
-                      )}
-                      {slide.body && (
-                        <p className="text-sm text-foreground/90 whitespace-pre-wrap">{slide.body}</p>
-                      )}
-                      {slide.bullets && slide.bullets.length > 0 && (
-                        <ul className="list-disc pl-5 space-y-1">
-                          {slide.bullets.map((b, i) => (
-                            <li key={i} className="text-sm text-foreground/90">{b}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                    <SlideCanvas key={idx} slide={slide} index={idx} total={active.slides.length} />
                   ))}
                 </div>
               </div>
