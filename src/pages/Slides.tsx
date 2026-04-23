@@ -408,8 +408,8 @@ export default function Slides() {
                     <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex items-center gap-3">
                       <Loader2 className="h-5 w-5 animate-spin text-primary" />
                       <div>
-                        <p className="text-sm font-medium">Moda is designing your deck...</p>
-                        <p className="text-[11px] text-muted-foreground">This usually takes 30s–2min.</p>
+                      <p className="text-sm font-medium">Moda is designing your deck...</p>
+                        <p className="text-[11px] text-muted-foreground">Please keep this page open while we generate your slides.</p>
                       </div>
                     </div>
                   )}

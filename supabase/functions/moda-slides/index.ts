@@ -75,9 +75,10 @@ Deno.serve(async (req) => {
         model_tier,
       } = body;
 
-      if (!project_id || !prompt) {
-        return jsonResponse({ error: 'project_id and prompt are required' }, 400);
+      if (!prompt) {
+        return jsonResponse({ error: 'prompt is required' }, 400);
       }
+      // project_id is optional — when null, the job is "standalone" (not tied to a project)
 
       // Augment prompt with hints (the API itself only accepts prompt + optional fields)
       const hints: string[] = [];
@@ -113,7 +114,7 @@ Deno.serve(async (req) => {
       const { data: jobRow, error: insertErr } = await supabaseAdmin
         .from('moda_slide_jobs')
         .insert({
-          project_id,
+          project_id: project_id || null,
           user_id: user.id,
           moda_job_id: modaData.id || modaData.task_id,
           moda_canvas_id: modaData?.result?.canvas_id || modaData.canvas_id || canvas_id || null,
@@ -197,15 +198,21 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true, url: fileUrl, format, moda: modaData });
     }
 
-    // ─── LIST JOBS for project ───
+    // ─── LIST JOBS for project (or standalone when project_id is null) ───
     if (action === 'list_jobs') {
       const { project_id } = body;
-      const { data, error } = await supabase
+      let query = supabase
         .from('moda_slide_jobs')
         .select('*')
-        .eq('project_id', project_id)
         .order('created_at', { ascending: false })
         .limit(20);
+      if (project_id) {
+        query = query.eq('project_id', project_id);
+      } else {
+        // Standalone jobs: not tied to any project, owned by current user
+        query = query.is('project_id', null).eq('user_id', user.id);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return jsonResponse({ success: true, jobs: data });
     }
