@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
     const modaHeaders = {
       'Authorization': `Bearer ${MODA_API_KEY}`,
       'Content-Type': 'application/json',
+      'Moda-Version': '2026-05-01',
     };
 
     // Helper to surface Moda's structured error envelope
@@ -86,9 +87,16 @@ Deno.serve(async (req) => {
 
       const fullPrompt = hints.length ? `${prompt}\n\n${hints.join(' ')}` : prompt;
 
-      const payload: Record<string, unknown> = { prompt: fullPrompt };
+      // Default callback_url -> our own moda-webhook so Moda notifies us
+      // on terminal state (succeeded/failed/canceled). Avoids relying on polling alone.
+      const defaultCallback = `${SUPABASE_URL}/functions/v1/moda-webhook`;
+      const finalCallback = callback_url || defaultCallback;
+
+      const payload: Record<string, unknown> = {
+        prompt: fullPrompt,
+        callback_url: finalCallback,
+      };
       if (canvas_id) payload.parent_canvas_id = canvas_id;
-      if (callback_url) payload.callback_url = callback_url;
 
       const modaRes = await fetch(`${MODA_BASE}/tasks`, {
         method: 'POST',
