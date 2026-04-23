@@ -216,7 +216,7 @@ Deno.serve(async (req) => {
         await supabaseAdmin.from('moda_slide_jobs').update({ exports }).eq('id', job_row_id);
       }
 
-      return jsonResponse({ success: true, url: fileUrl, format, moda: modaData });
+      return jsonResponse({ success: true, url: fileUrl, format: returnedFormat, moda: modaData });
     }
 
     // ─── LIST JOBS for project (or standalone when project_id is null) ───
