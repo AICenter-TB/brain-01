@@ -458,25 +458,6 @@ export default function Slides() {
                           <span className="text-[9px] text-muted-foreground">Image</span>
                         </Button>
                       </div>
-
-                      {activeJob.exports && Object.keys(activeJob.exports).length > 0 && (
-                        <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-1.5">
-                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Recent exports</p>
-                          {Object.entries(activeJob.exports).map(([fmt, info]) => (
-                            <a
-                              key={fmt} href={info.url} target="_blank" rel="noopener noreferrer"
-                              className="flex items-center justify-between text-xs text-primary hover:underline"
-                            >
-                              <span className="flex items-center gap-1.5">
-                                <Download className="h-3 w-3" /> {fmt.toUpperCase()}
-                              </span>
-                              <span className="text-[10px] text-muted-foreground">
-                                {new Date(info.generated_at).toLocaleTimeString()}
-                              </span>
-                            </a>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
