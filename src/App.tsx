@@ -52,6 +52,7 @@ const Kanban = lazyRetry(() => import("@/pages/Kanban"));
 const MindMap = lazyRetry(() => import("@/pages/MindMap"));
 const Messages = lazyRetry(() => import("@/pages/Messages"));
 const Slides = lazyRetry(() => import("@/pages/Slides"));
+const SlidesStandalone = lazyRetry(() => import("@/pages/SlidesStandalone"));
 const FillingGuide = lazyRetry(() => import("@/pages/FillingGuide"));
 const Features = lazyRetry(() => import("@/pages/Features"));
 const PMDashboard = lazyRetry(() => import("@/pages/PMDashboard"));
@@ -124,6 +125,7 @@ const App: React.FC = () => {
                   <Route path="/bakery-test" element={<ProtectedRoute><MainLayout><BakeryTest /></MainLayout></ProtectedRoute>} />
                   <Route path="/copilot-test" element={<ProtectedRoute><MainLayout><CopilotTest /></MainLayout></ProtectedRoute>} />
                   <Route path="/chat-brain" element={<ProtectedRoute><MainLayout><ChatBrain /></MainLayout></ProtectedRoute>} />
+                  <Route path="/slides" element={<ProtectedRoute><MainLayout><SlidesStandalone /></MainLayout></ProtectedRoute>} />
                   <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
