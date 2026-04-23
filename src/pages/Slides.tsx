@@ -132,7 +132,7 @@ export default function Slides() {
       }
     };
 
-    pollRef.current = window.setInterval(tick, 4000);
+    pollRef.current = window.setInterval(tick, 6000);
     return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
   }, [activeJob, refetchJobs]);
 
