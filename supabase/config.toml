@@ -230,6 +230,9 @@ verify_jwt = false
 [functions.project-files-api]
 verify_jwt = false
 
+[functions.moda-webhook]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
