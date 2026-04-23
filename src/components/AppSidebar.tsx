@@ -20,6 +20,7 @@ import {
   Sun,
   BookOpen,
   Brain,
+  Presentation,
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { Button } from "@/components/ui/button";
@@ -112,6 +113,12 @@ export function AppSidebar() {
       title: "Chat-GPT",
       icon: ChatGptIcon,
       href: "/chat-brain",
+      show: true,
+    },
+    {
+      title: "Slides",
+      icon: Presentation,
+      href: "/slides",
       show: true,
     },
     {
