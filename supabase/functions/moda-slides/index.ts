@@ -115,8 +115,8 @@ Deno.serve(async (req) => {
         .insert({
           project_id,
           user_id: user.id,
-          moda_job_id: modaData.task_id || modaData.id,
-          moda_canvas_id: modaData.canvas_id || canvas_id || null,
+          moda_job_id: modaData.id || modaData.task_id,
+          moda_canvas_id: modaData?.result?.canvas_id || modaData.canvas_id || canvas_id || null,
           moda_conversation_id: modaData.conversation_id || null,
           prompt: fullPrompt,
           status: modaData.status || 'pending',
