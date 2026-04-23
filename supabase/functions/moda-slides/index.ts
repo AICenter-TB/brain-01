@@ -149,17 +149,19 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
       }
 
-      // Sync local row
+      // Moda's task envelope nests result.canvas_id and error.message
+      const canvasId = modaData?.result?.canvas_id || modaData.canvas_id || null;
+      const errorMsg = modaData?.error?.message || (typeof modaData?.error === 'string' ? modaData.error : null);
       if (job_row_id) {
         await supabaseAdmin.from('moda_slide_jobs').update({
           status: modaData.status || 'unknown',
-          moda_canvas_id: modaData.canvas_id || null,
-          error: modaData.error || null,
+          moda_canvas_id: canvasId,
+          error: errorMsg,
           result: modaData,
         }).eq('id', job_row_id);
       }
 
-      return jsonResponse({ success: true, moda: modaData });
+      return jsonResponse({ success: true, moda: { ...modaData, canvas_id: canvasId, error: errorMsg } });
     }
 
     // ─── EXPORT CANVAS ───
