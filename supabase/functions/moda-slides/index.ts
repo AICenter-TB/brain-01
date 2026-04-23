@@ -165,32 +165,53 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true, moda: { ...modaData, canvas_id: canvasId, error: errorMsg } });
     }
 
-    // ─── EXPORT CANVAS ───
-    // POST /v1/canvases/{canvas_id}/export  — body: { format: 'png'|'jpeg'|'pdf'|'pptx' }
+    // EXPORT CANVAS
+    // POST /v1/canvases/{canvas_id}/export?format=pdf|pptx|png|jpeg&pixel_ratio=2
+    // IMPORTANT: per Moda spec `format`, `page_number`, `pixel_ratio` are QUERY params.
+    // Sending them in the body causes Moda to silently fall back to the default png.
     if (action === 'export_design') {
-      const { canvas_id, format, job_row_id } = body;
+      const { canvas_id, format, job_row_id, page_number, pixel_ratio } = body;
       if (!canvas_id || !format) {
         return jsonResponse({ error: 'canvas_id and format required' }, 400);
       }
 
-      const modaRes = await fetch(`${MODA_BASE}/canvases/${canvas_id}/export`, {
+      const allowed = ['png', 'jpeg', 'pdf', 'pptx'];
+      const fmt = String(format).toLowerCase();
+      if (!allowed.includes(fmt)) {
+        return jsonResponse({ error: `format must be one of ${allowed.join(', ')}` }, 400);
+      }
+
+      const params = new URLSearchParams({ format: fmt });
+      if (page_number) params.set('page_number', String(page_number));
+      if ((fmt === 'png' || fmt === 'jpeg') && !pixel_ratio) {
+        params.set('pixel_ratio', '2');
+      } else if (pixel_ratio) {
+        params.set('pixel_ratio', String(pixel_ratio));
+      }
+
+      const exportUrl = `${MODA_BASE}/canvases/${canvas_id}/export?${params.toString()}`;
+      console.log('Moda export request:', exportUrl);
+
+      const modaRes = await fetch(exportUrl, {
         method: 'POST',
         headers: modaHeaders,
-        body: JSON.stringify({ format }),
+        // No body — all params live in the query string per Moda spec.
       });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
+        console.error('Moda export failed:', modaRes.status, modaData);
         return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
       }
 
       const fileUrl = modaData.url || modaData.download_url || modaData.signed_url;
+      const returnedFormat = modaData.format || fmt;
 
       if (job_row_id) {
         const { data: cur } = await supabaseAdmin.from('moda_slide_jobs')
           .select('exports').eq('id', job_row_id).single();
         const exports = {
           ...(cur?.exports || {}),
-          [format]: { url: fileUrl, generated_at: new Date().toISOString() },
+          [returnedFormat]: { url: fileUrl, generated_at: new Date().toISOString() },
         };
         await supabaseAdmin.from('moda_slide_jobs').update({ exports }).eq('id', job_row_id);
       }
