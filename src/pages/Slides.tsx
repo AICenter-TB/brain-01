@@ -195,8 +195,17 @@ export default function Slides() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        window.open(data.url, '_blank');
-        toast.success(`${format.toUpperCase()} ready`);
+        // Force a real download (PDF/PPTX/PNG) instead of opening inline in a new tab
+        const filename = `slides-${job.moda_canvas_id || job.id}.${format}`;
+        const a = document.createElement('a');
+        a.href = data.url;
+        a.download = filename;
+        a.rel = 'noopener noreferrer';
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toast.success(`${format.toUpperCase()} downloaded`);
         refetchJobs();
       }
     } catch (err) {
