@@ -151,7 +151,7 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
         confidence: 0.95, 
         params: { 
           temporal: isLatest ? 'latest' : 'oldest',
-          yearFilter: yearFilter || undefined,
+          yearFilter: (yearFilter || undefined) as string,
           limit: '10' // Get top 10 to find the right one
         } 
       };
@@ -531,7 +531,7 @@ async function executeListDocumentsFallback(
   const { data, error } = await query;
   if (error) throw error;
   
-  const docs = (data || []).map(d => ({
+  const docs = (data || []).map((d: any) => ({
     ...d,
     cliente: d.cliente_guess,
     projeto: d.projeto_guess,
@@ -1314,7 +1314,7 @@ Deno.serve(async (req) => {
     console.error('[knowledge-chat] Error:', error);
     return new Response(
       JSON.stringify({ 
-        error: error.message,
+        error: (error as Error)?.message,
         response: 'Desculpe, ocorreu um erro. Tente novamente.'
       }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

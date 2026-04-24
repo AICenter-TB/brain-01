@@ -350,8 +350,8 @@ serve(async (req) => {
     console.error('SharePoint API error:', error);
     return new Response(
       JSON.stringify({ 
-        error: error.message,
-        details: error.toString()
+        error: (error as Error)?.message,
+        details: String(error)
       }),
       {
         status: 500,

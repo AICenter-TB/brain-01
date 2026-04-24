@@ -172,7 +172,8 @@ async function classifyIntent(
 async function executeAction(
   intent: ClassifiedIntent,
   activeProject: string | null,
-  bakeryClient: any
+  bakeryClient: any,
+  openAIKey: string
 ): Promise<{ success: boolean; data: any; action: string }> {
   const { intent: intentType, parameters } = intent;
   
@@ -948,7 +949,7 @@ serve(async (req) => {
     console.log('[router] Intent:', classifiedIntent.intent, 'Confidence:', classifiedIntent.confidence);
 
     // Step 2: Execute the appropriate action
-    const actionResult = await executeAction(classifiedIntent, activeProject, bakeryClient);
+    const actionResult = await executeAction(classifiedIntent, activeProject, bakeryClient, openAIKey);
     
     console.log('[router] Action result:', actionResult.action, actionResult.success);
 

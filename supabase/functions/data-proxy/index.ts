@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
     // Isso garante que o RLS seja aplicado corretamente
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
-    const createUserClient = (accessToken: string) =>
+    const createUserClient = (accessToken: string): any =>
       createClient(supabaseUrl, anonKey, {
         auth: {
           autoRefreshToken: false,
@@ -335,7 +335,7 @@ Deno.serve(async (req) => {
       }
     };
 
-    const executeOperation = async (supabaseUser: ReturnType<typeof createClient>) => {
+    const executeOperation = async (supabaseUser: any) => {
       let result;
 
       switch (body.operation) {
@@ -482,7 +482,7 @@ Deno.serve(async (req) => {
     return createSuccessResponse({ data: result.data });
 
   } catch (error) {
-    secureLog('Proxy: Unexpected error', { error: error.message });
+    secureLog('Proxy: Unexpected error', { error: (error as Error)?.message });
     return createErrorResponse('Internal server error', 500);
   }
 });

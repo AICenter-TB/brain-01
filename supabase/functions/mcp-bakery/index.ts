@@ -131,7 +131,7 @@ async function handleListTables() {
       results.push({
         table: table.name,
         description: table.description,
-        count: `Error: ${e.message}`,
+        count: `Error: ${(e as Error)?.message}`,
       });
     }
   }
@@ -338,7 +338,7 @@ async function handleMCPRequest(request: Request): Promise<Response> {
       JSON.stringify({
         jsonrpc: "2.0",
         id,
-        error: { code: -32000, message: error.message },
+        error: { code: -32000, message: (error as Error)?.message },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
     );
