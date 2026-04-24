@@ -131,7 +131,7 @@ async function handleListTables() {
       results.push({
         table: table.name,
         description: table.description,
-        count: `Error: ${e.message}`,
+        count: `Error: ${(e as Error)?.message}`,
       });
     }
   }
