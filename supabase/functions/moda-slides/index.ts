@@ -63,16 +63,19 @@ Deno.serve(async (req) => {
       data?.error?.message || data?.detail || data?.message || `Moda error ${status}`;
 
     // ─── START TASK (create design) ───
-    // POST /v1/tasks  — body: { prompt, callback_url?, parent_canvas_id? }
+    // POST /v1/tasks  — body: { prompt, callback_url?, parent_canvas_id?, format_category?, format_width?, format_height?, model_tier? }
     if (action === 'start_job') {
       const {
         project_id,
         prompt,
+        design_prompt,        // NEW: separate visual/style instructions
         canvas_id,            // optional — to iterate on an existing canvas
         callback_url,         // optional webhook
         canvas_name,
         number_of_slides,
-        model_tier,
+        format_category,      // 'slides' | 'pdf' | 'social' | 'diagram' | 'ui' | 'other'
+        format_width,         // px (e.g. 1920)
+        format_height,        // px (e.g. 1080)
       } = body;
 
       if (!prompt) {
@@ -80,24 +83,36 @@ Deno.serve(async (req) => {
       }
       // project_id is optional — when null, the job is "standalone" (not tied to a project)
 
-      // Augment prompt with hints (the API itself only accepts prompt + optional fields)
+      // Build a richer prompt: content first, then explicit DESIGN block when supplied.
+      // Hints (slide count, canvas name) are appended last so they don't dilute the design intent.
       const hints: string[] = [];
       if (number_of_slides) hints.push(`Create ${number_of_slides} slides.`);
       if (canvas_name) hints.push(`Name the canvas "${canvas_name}".`);
-      if (model_tier) hints.push(`Use the ${model_tier} model tier.`);
 
-      const fullPrompt = hints.length ? `${prompt}\n\n${hints.join(' ')}` : prompt;
+      const sections: string[] = [prompt];
+      if (design_prompt && String(design_prompt).trim()) {
+        sections.push(`DESIGN INSTRUCTIONS:\n${String(design_prompt).trim()}`);
+      }
+      if (hints.length) sections.push(hints.join(' '));
+      const fullPrompt = sections.join('\n\n');
 
       // Default callback_url -> our own moda-webhook so Moda notifies us
       // on terminal state (succeeded/failed/canceled). Avoids relying on polling alone.
       const defaultCallback = `${SUPABASE_URL}/functions/v1/moda-webhook`;
       const finalCallback = callback_url || defaultCallback;
 
+      // Always use the Pro tier — best output quality (per product decision).
       const payload: Record<string, unknown> = {
         prompt: fullPrompt,
         callback_url: finalCallback,
+        model_tier: 'pro',
       };
       if (canvas_id) payload.parent_canvas_id = canvas_id;
+      // format_category drives canvas type (slides vs pdf vs social) — critical to avoid
+      // the agent defaulting to a square social layout when the user wants 16:9 slides.
+      if (format_category) payload.format_category = format_category;
+      if (format_width) payload.format_width = Number(format_width);
+      if (format_height) payload.format_height = Number(format_height);
 
       const modaRes = await fetch(`${MODA_BASE}/tasks`, {
         method: 'POST',

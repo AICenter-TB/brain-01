@@ -44,10 +44,21 @@ function statusVariant(status: string): { color: string; icon: React.ReactNode; 
   return { color: 'text-amber-500', icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, label: status || 'Running' };
 }
 
+// Format presets — drives canvas dimensions on Moda. Avoids the agent
+// defaulting to a square social layout when the user wants real 16:9 slides.
+const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: number; height?: number; description: string }> = {
+  slides_16_9: { label: 'Slides 16:9 (Widescreen)', category: 'slides', width: 1920, height: 1080, description: 'Standard presentation' },
+  slides_4_3:  { label: 'Slides 4:3 (Classic)',     category: 'slides', width: 1024, height: 768,  description: 'Classic presentation' },
+  social_1_1:  { label: 'Square 1:1',               category: 'social', width: 1080, height: 1080, description: 'Instagram post' },
+  social_9_16: { label: 'Story / Reel 9:16',        category: 'social', width: 1080, height: 1920, description: 'Stories & vertical' },
+  pdf_doc:     { label: 'PDF Document (A4)',        category: 'pdf',    width: 1240, height: 1754, description: 'Report / document' },
+};
+
 export default function SlidesStandalone() {
   const [prompt, setPrompt] = useState("");
+  const [designPrompt, setDesignPrompt] = useState("");
   const [numberOfSlides, setNumberOfSlides] = useState<number>(8);
-  const [modelTier, setModelTier] = useState<string>("standard");
+  const [formatKey, setFormatKey] = useState<string>("slides_16_9");
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -117,13 +128,17 @@ export default function SlidesStandalone() {
     }
     setIsStarting(true);
     try {
+      const preset = FORMAT_PRESETS[formatKey];
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
           action: 'start_job',
           project_id: null,
           prompt: prompt.trim(),
+          design_prompt: designPrompt.trim() || undefined,
           number_of_slides: numberOfSlides,
-          model_tier: modelTier,
+          format_category: preset?.category,
+          format_width: preset?.width,
+          format_height: preset?.height,
         },
       });
       if (error) {
@@ -163,13 +178,14 @@ export default function SlidesStandalone() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Force a real download (PDF/PPTX/PNG) instead of opening inline in a new tab
+        // Force a real download (PDF/PPTX) instead of opening inline in a new tab.
+        // We MUST NOT set target="_blank" — Google Cloud Storage signed URLs serve
+        // the file inline when opened in a new tab, ignoring the `download` attribute.
         const filename = `slides-${job.moda_canvas_id || job.id}.${format}`;
         const a = document.createElement('a');
         a.href = data.url;
         a.download = filename;
         a.rel = 'noopener noreferrer';
-        a.target = '_blank';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -235,15 +251,32 @@ export default function SlidesStandalone() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="prompt" className="text-xs">Prompt</Label>
+                <Label htmlFor="prompt" className="text-xs">Content prompt</Label>
                 <Textarea
                   id="prompt"
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="E.g.: Create a 6-slide investor pitch with a bold dark theme, hero cover, problem, solution, market, traction, and ask."
-                  className="text-xs min-h-[140px] resize-none"
-                  rows={7}
+                  placeholder="E.g.: Investor pitch covering hero, problem, solution, market, traction, and ask."
+                  className="text-xs min-h-[120px] resize-none"
+                  rows={6}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="design-prompt" className="text-xs">
+                  Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
+                <Textarea
+                  id="design-prompt"
+                  value={designPrompt}
+                  onChange={(e) => setDesignPrompt(e.target.value)}
+                  placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
+                  className="text-xs min-h-[90px] resize-none"
+                  rows={4}
+                />
+                <p className="text-[10px] text-muted-foreground leading-tight">
+                  Describe the visual style: color palette, typography, mood, layout density, references.
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -257,14 +290,13 @@ export default function SlidesStandalone() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tier" className="text-xs">Model</Label>
-                  <Select value={modelTier} onValueChange={setModelTier}>
-                    <SelectTrigger id="tier" className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <Label htmlFor="format" className="text-xs">Format</Label>
+                  <Select value={formatKey} onValueChange={setFormatKey}>
+                    <SelectTrigger id="format" className="h-9 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="lite">Lite (fastest)</SelectItem>
-                      <SelectItem value="standard">Standard</SelectItem>
-                      <SelectItem value="pro">Pro</SelectItem>
-                      <SelectItem value="pro_max">Pro Max (best)</SelectItem>
+                      {Object.entries(FORMAT_PRESETS).map(([key, p]) => (
+                        <SelectItem key={key} value={key} className="text-xs">{p.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
