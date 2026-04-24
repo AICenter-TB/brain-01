@@ -178,13 +178,14 @@ export default function SlidesStandalone() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Force a real download (PDF/PPTX/PNG) instead of opening inline in a new tab
+        // Force a real download (PDF/PPTX) instead of opening inline in a new tab.
+        // We MUST NOT set target="_blank" — Google Cloud Storage signed URLs serve
+        // the file inline when opened in a new tab, ignoring the `download` attribute.
         const filename = `slides-${job.moda_canvas_id || job.id}.${format}`;
         const a = document.createElement('a');
         a.href = data.url;
         a.download = filename;
         a.rel = 'noopener noreferrer';
-        a.target = '_blank';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
