@@ -182,7 +182,7 @@ export default function Slides() {
     }
   };
 
-  const handleExport = async (job: ModaJob, format: 'pptx' | 'pdf' | 'png') => {
+  const handleExport = async (job: ModaJob, format: 'pptx' | 'pdf') => {
     if (!job.moda_canvas_id) {
       toast.error('Canvas not ready yet');
       return;
