@@ -47,13 +47,24 @@ function statusVariant(status: string): { color: string; icon: React.ReactNode; 
   return { color: 'text-amber-500', icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, label: status || 'Running' };
 }
 
+// Format presets — drives canvas dimensions on Moda. Avoids the agent
+// defaulting to a square social layout when the user wants real 16:9 slides.
+const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: number; height?: number; description: string }> = {
+  slides_16_9: { label: 'Slides 16:9 (Widescreen)', category: 'slides', width: 1920, height: 1080, description: 'Standard presentation' },
+  slides_4_3:  { label: 'Slides 4:3 (Classic)',     category: 'slides', width: 1024, height: 768,  description: 'Classic presentation' },
+  social_1_1:  { label: 'Square 1:1',               category: 'social', width: 1080, height: 1080, description: 'Instagram post' },
+  social_9_16: { label: 'Story / Reel 9:16',        category: 'social', width: 1080, height: 1920, description: 'Stories & vertical' },
+  pdf_doc:     { label: 'PDF Document (A4)',        category: 'pdf',    width: 1240, height: 1754, description: 'Report / document' },
+};
+
 export default function Slides() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState("");
+  const [designPrompt, setDesignPrompt] = useState("");
   const [useProjectContext, setUseProjectContext] = useState(true);
   const [numberOfSlides, setNumberOfSlides] = useState<number>(8);
-  const [modelTier, setModelTier] = useState<string>("standard");
+  const [formatKey, setFormatKey] = useState<string>("slides_16_9");
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
