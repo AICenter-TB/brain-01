@@ -151,7 +151,7 @@ function detectIntent(query: string, history: ChatMessage[] = [], clientsRegex: 
         confidence: 0.95, 
         params: { 
           temporal: isLatest ? 'latest' : 'oldest',
-          yearFilter: yearFilter || undefined,
+          yearFilter: (yearFilter || undefined) as string,
           limit: '10' // Get top 10 to find the right one
         } 
       };
