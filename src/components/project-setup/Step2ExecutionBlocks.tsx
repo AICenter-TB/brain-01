@@ -548,9 +548,7 @@ const Step2ExecutionBlocks = () => {
           </Button>
         )}
 
-        {/* Similar Projects */}
-        <Separator />
-        <SimilarProjectsSection />
+        {/* Similar Projects section hidden per request */}
       </div>
 
       {/* Right column - Preview */}
