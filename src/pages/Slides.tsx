@@ -160,13 +160,17 @@ export default function Slides() {
         if (ctx) finalPrompt = `${ctx}\n\n---\n\n${finalPrompt}`;
       }
 
+      const preset = FORMAT_PRESETS[formatKey];
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
           action: 'start_job',
           project_id: id,
           prompt: finalPrompt,
+          design_prompt: designPrompt.trim() || undefined,
           number_of_slides: numberOfSlides,
-          model_tier: modelTier,
+          format_category: preset?.category,
+          format_width: preset?.width,
+          format_height: preset?.height,
         },
       });
       if (error) {
