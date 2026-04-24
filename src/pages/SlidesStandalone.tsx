@@ -58,6 +58,7 @@ const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: 
 export default function SlidesStandalone() {
   const [prompt, setPrompt] = useState("");
   const [designPrompt, setDesignPrompt] = useState("");
+  const [showDesignPrompt, setShowDesignPrompt] = useState(false);
   const [numberOfSlides, setNumberOfSlides] = useState<number>(8);
   const [formatKey, setFormatKey] = useState<string>("slides_16_9");
   const [isStarting, setIsStarting] = useState(false);
@@ -293,22 +294,45 @@ export default function SlidesStandalone() {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="design-prompt" className="text-xs">
-                  Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
-                </Label>
-                <Textarea
-                  id="design-prompt"
-                  value={designPrompt}
-                  onChange={(e) => setDesignPrompt(e.target.value)}
-                  placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
-                  className="text-xs min-h-[90px] resize-none"
-                  rows={4}
-                />
-                <p className="text-[10px] text-muted-foreground leading-tight">
-                  Describe the visual style: color palette, typography, mood, layout density, references.
-                </p>
-              </div>
+              {!showDesignPrompt ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowDesignPrompt(true)}
+                  className="h-7 text-[11px] text-muted-foreground hover:text-foreground px-2 -ml-2"
+                >
+                  + Add design instructions (optional)
+                </Button>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="design-prompt" className="text-xs">
+                      Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
+                    </Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => { setShowDesignPrompt(false); setDesignPrompt(""); }}
+                      className="h-6 text-[10px] text-muted-foreground hover:text-foreground px-2"
+                    >
+                      Hide
+                    </Button>
+                  </div>
+                  <Textarea
+                    id="design-prompt"
+                    value={designPrompt}
+                    onChange={(e) => setDesignPrompt(e.target.value)}
+                    placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
+                    className="text-xs min-h-[90px] resize-none"
+                    rows={4}
+                  />
+                  <p className="text-[10px] text-muted-foreground leading-tight">
+                    Describe the visual style: color palette, typography, mood, layout density, references.
+                  </p>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label className="text-xs">Reference materials <span className="text-muted-foreground font-normal">(PDF, PPTX, Images)</span></Label>
