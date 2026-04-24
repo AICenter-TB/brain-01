@@ -335,7 +335,7 @@ Deno.serve(async (req) => {
       }
     };
 
-    const executeOperation = async (supabaseUser: ReturnType<typeof createClient>) => {
+    const executeOperation = async (supabaseUser: any) => {
       let result;
 
       switch (body.operation) {
