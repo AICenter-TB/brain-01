@@ -531,7 +531,7 @@ async function executeListDocumentsFallback(
   const { data, error } = await query;
   if (error) throw error;
   
-  const docs = (data || []).map(d => ({
+  const docs = (data || []).map((d: any) => ({
     ...d,
     cliente: d.cliente_guess,
     projeto: d.projeto_guess,
