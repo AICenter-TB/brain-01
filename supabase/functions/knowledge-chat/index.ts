@@ -1314,7 +1314,7 @@ Deno.serve(async (req) => {
     console.error('[knowledge-chat] Error:', error);
     return new Response(
       JSON.stringify({ 
-        error: error.message,
+        error: (error as Error)?.message,
         response: 'Desculpe, ocorreu um erro. Tente novamente.'
       }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
