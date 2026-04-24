@@ -156,6 +156,12 @@ Deno.serve(async (req) => {
         }
       }
 
+      // When iterating from an existing Moda canvas, pass it both as the editable target
+      // and as an explicit visual reference. Moda docs indicate `reference_canvas_ids`
+      // is the strongest hint for style/layout continuity, while attachments help when
+      // the user uploads external files like PPTX/PDF/image references.
+      const referenceCanvasIds = canvas_id ? [canvas_id] : [];
+
       // Always use the Pro tier — best output quality (per product decision).
       const payload: Record<string, unknown> = {
         prompt: fullPrompt,
@@ -163,6 +169,7 @@ Deno.serve(async (req) => {
         model_tier: 'pro',
       };
       if (attachments.length > 0) payload.attachments = attachments;
+      if (referenceCanvasIds.length > 0) payload.reference_canvas_ids = referenceCanvasIds;
       if (conversation_id) payload.conversation_id = conversation_id;
       if (canvas_id && !conversation_id) payload.canvas_id = canvas_id;
       if (canvas_name && !canvas_id && !conversation_id) payload.canvas_name = canvas_name;
@@ -179,7 +186,7 @@ Deno.serve(async (req) => {
       });
       const modaData = await modaRes.json();
       if (!modaRes.ok) {
-        console.error('Moda start_task failed:', modaRes.status, modaData);
+        console.error('Moda start_task failed:', modaRes.status, { payload, response: modaData });
         return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
       }
 
