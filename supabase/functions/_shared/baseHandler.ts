@@ -73,8 +73,8 @@ export type CrudAction = 'criar' | 'ler' | 'atualizar' | 'deletar' | 'listar';
 export interface RequestContext {
   userId: string;
   sessionId: string;
-  supabaseUser: SupabaseClient;
-  supabaseAdmin: SupabaseClient;
+  supabaseUser: SupabaseClient<any>;
+  supabaseAdmin: SupabaseClient<any>;
   body: any;
   action: string; // Permite ações customizadas além do CRUD padrão
 }
@@ -118,7 +118,7 @@ interface SessionData {
  */
 async function validateSession(
   req: Request,
-  supabaseAdmin: SupabaseClient
+  supabaseAdmin: SupabaseClient<any>
 ): Promise<{ success: true; context: Omit<RequestContext, 'body' | 'action'> } | { success: false; response: Response }> {
   
   // Extrair tokens dos headers

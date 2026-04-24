@@ -330,10 +330,10 @@ async function updateSession(
  * LOGIN: Autentica usuário e cria sessão opaca
  */
 async function handleLogin(
-  supabaseAdmin: ReturnType<typeof createClient>,
+  supabaseAdmin: any,
   request: LoginRequest,
   userAgent: string,
-  ipAddress: string
+  ipAddress: string | null
 ): Promise<Response> {
   // Validar campos obrigatórios
   const validation = validateRequiredFields(request, ['email', 'password'])
@@ -475,7 +475,7 @@ async function handleLogin(
  * LOGOUT: Revoga sessão opaca específica
  */
 async function handleLogout(
-  supabaseAdmin: ReturnType<typeof createClient>,
+  supabaseAdmin: any,
   request: LogoutRequest,
   userAgent: string,
   ipAddress: string | null
@@ -561,10 +561,10 @@ async function handleLogout(
  * REFRESH: Renova token opaco (rotação)
  */
 async function handleRefresh(
-  supabaseAdmin: ReturnType<typeof createClient>,
+  supabaseAdmin: any,
   request: RefreshRequest,
   userAgent: string,
-  ipAddress: string
+  ipAddress: string | null
 ): Promise<Response> {
   const validation = validateRequiredFields(request, ['opaqueToken'])
   if (!validation.valid) {
@@ -666,7 +666,7 @@ async function handleRefresh(
  * VALIDATE: Valida token opaco e retorna dados do usuário
  */
 async function handleValidate(
-  supabaseAdmin: ReturnType<typeof createClient>,
+  supabaseAdmin: any,
   request: ValidateRequest
 ): Promise<Response> {
   const validation = validateRequiredFields(request, ['opaqueToken'])
@@ -735,7 +735,7 @@ async function handleValidate(
  * LOGOUT-ALL: Revoga todas as sessões do usuário
  */
 async function handleLogoutAll(
-  supabaseAdmin: ReturnType<typeof createClient>,
+  supabaseAdmin: any,
   request: LogoutAllRequest
 ): Promise<Response> {
   const validation = validateRequiredFields(request, ['opaqueToken'])
