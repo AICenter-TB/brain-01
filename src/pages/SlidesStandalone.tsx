@@ -165,6 +165,8 @@ export default function SlidesStandalone() {
           project_id: null,
           prompt: prompt.trim(),
           design_prompt: designPrompt.trim() || undefined,
+          conversation_id: activeJob?.moda_conversation_id || undefined,
+          canvas_id: activeJob?.moda_canvas_id || undefined,
           number_of_slides: numberOfSlides,
           format_category: preset?.category,
           format_width: preset?.width,
