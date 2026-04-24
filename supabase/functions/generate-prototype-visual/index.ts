@@ -63,7 +63,7 @@ serve(async (req) => {
     console.error('Error in generate-prototype-visual function:', error);
     return new Response(
       JSON.stringify({ 
-        error: error.message || 'An error occurred generating the visual prototype' 
+        error: (error as Error)?.message || 'An error occurred generating the visual prototype' 
       }),
       {
         status: 500,
