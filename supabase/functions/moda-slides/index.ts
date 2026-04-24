@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
           prompt: fullPrompt,
           status: modaData.status || 'pending',
           number_of_slides: number_of_slides || null,
-          model_tier: model_tier || null,
+          model_tier: 'pro',
           result: modaData,
         })
         .select()
