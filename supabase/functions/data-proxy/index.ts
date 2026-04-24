@@ -482,7 +482,7 @@ Deno.serve(async (req) => {
     return createSuccessResponse({ data: result.data });
 
   } catch (error) {
-    secureLog('Proxy: Unexpected error', { error: error.message });
+    secureLog('Proxy: Unexpected error', { error: (error as Error)?.message });
     return createErrorResponse('Internal server error', 500);
   }
 });
