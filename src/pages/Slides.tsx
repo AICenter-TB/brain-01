@@ -197,6 +197,8 @@ export default function Slides() {
           project_id: id,
           prompt: finalPrompt,
           design_prompt: designPrompt.trim() || undefined,
+          conversation_id: activeJob?.moda_conversation_id || undefined,
+          canvas_id: activeJob?.moda_canvas_id || undefined,
           number_of_slides: numberOfSlides,
           format_category: preset?.category,
           format_width: preset?.width,
