@@ -166,28 +166,22 @@ Deno.serve(async (req) => {
     }
 
     // EXPORT CANVAS
-    // POST /v1/canvases/{canvas_id}/export?format=pdf|pptx|png|jpeg&pixel_ratio=2
+    // POST /v1/canvases/{canvas_id}/export?format=pdf|pptx
     // IMPORTANT: per Moda spec `format`, `page_number`, `pixel_ratio` are QUERY params.
-    // Sending them in the body causes Moda to silently fall back to the default png.
+    // Sending them in the body causes Moda to silently fall back to the default format.
     if (action === 'export_design') {
       const { canvas_id, format, job_row_id, page_number, pixel_ratio } = body;
       if (!canvas_id || !format) {
         return jsonResponse({ error: 'canvas_id and format required' }, 400);
       }
 
-      const allowed = ['png', 'jpeg', 'pdf', 'pptx'];
+      const allowed = ['pdf', 'pptx'];
       const fmt = String(format).toLowerCase();
       if (!allowed.includes(fmt)) {
         return jsonResponse({ error: `format must be one of ${allowed.join(', ')}` }, 400);
       }
 
       const params = new URLSearchParams({ format: fmt });
-      if (page_number) params.set('page_number', String(page_number));
-      if ((fmt === 'png' || fmt === 'jpeg') && !pixel_ratio) {
-        params.set('pixel_ratio', '2');
-      } else if (pixel_ratio) {
-        params.set('pixel_ratio', String(pixel_ratio));
-      }
 
       const exportUrl = `${MODA_BASE}/canvases/${canvas_id}/export?${params.toString()}`;
       console.log('Moda export request:', exportUrl);

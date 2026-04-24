@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Sparkles, Download, Loader2, Send, Presentation,
-  FileText, Image as ImageIcon, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock
+  FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock
 } from "lucide-react";
 
 interface ModaJob {
@@ -150,7 +150,7 @@ export default function SlidesStandalone() {
     }
   };
 
-  const handleExport = async (job: ModaJob, format: 'pptx' | 'pdf' | 'png') => {
+  const handleExport = async (job: ModaJob, format: 'pptx' | 'pdf') => {
     if (!job.moda_canvas_id) {
       toast.error('Canvas not ready yet');
       return;
@@ -375,7 +375,7 @@ export default function SlidesStandalone() {
                   {ready && (
                     <div className="space-y-3">
                       <h4 className="text-sm font-semibold">Download</h4>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         <Button
                           variant="outline" className="h-auto py-3 flex-col gap-1.5"
                           onClick={() => handleExport(activeJob, 'pptx')}
@@ -401,19 +401,6 @@ export default function SlidesStandalone() {
                           )}
                           <span className="text-xs font-medium">PDF</span>
                           <span className="text-[9px] text-muted-foreground">Document</span>
-                        </Button>
-                        <Button
-                          variant="outline" className="h-auto py-3 flex-col gap-1.5"
-                          onClick={() => handleExport(activeJob, 'png')}
-                          disabled={exporting === `${activeJob.id}-png`}
-                        >
-                          {exporting === `${activeJob.id}-png` ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <ImageIcon className="h-5 w-5 text-primary" />
-                          )}
-                          <span className="text-xs font-medium">PNG</span>
-                          <span className="text-[9px] text-muted-foreground">Image</span>
                         </Button>
                       </div>
                     </div>
