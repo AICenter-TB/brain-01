@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft, Sparkles, Download, Loader2, Send, Presentation,
-  FileText, Image as ImageIcon, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock
+  FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock
 } from "lucide-react";
 
 interface ModaJob {
