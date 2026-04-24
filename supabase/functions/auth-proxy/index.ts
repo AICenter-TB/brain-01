@@ -333,7 +333,7 @@ async function handleLogin(
   supabaseAdmin: any,
   request: LoginRequest,
   userAgent: string,
-  ipAddress: string
+  ipAddress: string | null
 ): Promise<Response> {
   // Validar campos obrigatórios
   const validation = validateRequiredFields(request, ['email', 'password'])
@@ -564,7 +564,7 @@ async function handleRefresh(
   supabaseAdmin: any,
   request: RefreshRequest,
   userAgent: string,
-  ipAddress: string
+  ipAddress: string | null
 ): Promise<Response> {
   const validation = validateRequiredFields(request, ['opaqueToken'])
   if (!validation.valid) {
