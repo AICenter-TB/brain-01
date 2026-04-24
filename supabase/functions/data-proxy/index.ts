@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
     // Isso garante que o RLS seja aplicado corretamente
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
-    const createUserClient = (accessToken: string) =>
+    const createUserClient = (accessToken: string): any =>
       createClient(supabaseUrl, anonKey, {
         auth: {
           autoRefreshToken: false,
