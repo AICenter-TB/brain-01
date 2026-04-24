@@ -102,8 +102,12 @@ Deno.serve(async (req) => {
       const defaultCallback = `${SUPABASE_URL}/functions/v1/moda-webhook`;
       const finalCallback = callback_url || defaultCallback;
 
-      // Handle attachments: transfer from Supabase Storage to Moda
-      const attachmentIds: string[] = [];
+      // Handle attachments: transfer from Supabase Storage to Moda.
+      // IMPORTANT: Moda expects attachments as objects with `role` so the agent
+      // knows how to use them. We default to `reference` (emulate style/layout)
+      // because users typically attach existing slides as design inspiration.
+      // Roles: 'source' (extract content), 'reference' (emulate style), 'asset' (use directly).
+      const attachments: Array<{ file_id: string; role: string; label?: string }> = [];
       if (Array.isArray(attachment_paths) && attachment_paths.length > 0) {
         console.log(`Processing ${attachment_paths.length} attachments...`);
         for (const path of attachment_paths) {
@@ -133,7 +137,14 @@ Deno.serve(async (req) => {
             }
 
             if (uploadData.id) {
-              attachmentIds.push(uploadData.id);
+              // Use file-id form with role='reference' so Moda emulates the style
+              // of the uploaded slides instead of just extracting their content.
+              const filename = (path.split('/').pop() || 'reference').slice(0, 80);
+              attachments.push({
+                file_id: uploadData.id,
+                role: 'reference',
+                label: `style reference: ${filename}`,
+              });
             }
           } catch (err) {
             console.error(`Error processing attachment ${path}:`, err);
