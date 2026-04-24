@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
         callback_url: finalCallback,
         model_tier: 'pro',
       };
-      if (attachmentIds.length > 0) payload.attachments = attachmentIds;
+      if (attachments.length > 0) payload.attachments = attachments;
       if (canvas_id) payload.parent_canvas_id = canvas_id;
       // format_category drives canvas type (slides vs pdf vs social) — critical to avoid
       // the agent defaulting to a square social layout when the user wants 16:9 slides.
