@@ -11,7 +11,8 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Sparkles, Download, Loader2, Send, Presentation,
-  FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock
+  FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock,
+  Upload, X, File
 } from "lucide-react";
 
 interface ModaJob {
@@ -62,6 +63,8 @@ export default function SlidesStandalone() {
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
   const pollRef = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
 
@@ -128,6 +131,32 @@ export default function SlidesStandalone() {
     }
     setIsStarting(true);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+
+      // 1. Upload attachments if any
+      const attachmentPaths: string[] = [];
+      if (attachments.length > 0) {
+        setIsUploading(true);
+        for (const file of attachments) {
+          const fileExt = file.name.split('.').pop();
+          const fileName = `${Math.random().toString(36).slice(2)}.${fileExt}`;
+          const filePath = `${user.id}/${fileName}`;
+          
+          const { error: uploadError } = await supabase.storage
+            .from('moda-uploads')
+            .upload(filePath, file);
+
+          if (uploadError) {
+            console.error('Upload error:', uploadError);
+            toast.error(`Failed to upload ${file.name}`);
+            continue;
+          }
+          attachmentPaths.push(filePath);
+        }
+        setIsUploading(false);
+      }
+
       const preset = FORMAT_PRESETS[formatKey];
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
@@ -139,6 +168,7 @@ export default function SlidesStandalone() {
           format_category: preset?.category,
           format_width: preset?.width,
           format_height: preset?.height,
+          attachment_paths: attachmentPaths.length > 0 ? attachmentPaths : undefined,
         },
       });
       if (error) {
@@ -155,6 +185,7 @@ export default function SlidesStandalone() {
       if (data?.error) throw new Error(data.error);
       startedAtRef.current = Date.now();
       setActiveJob(data.job as ModaJob);
+      setAttachments([]); // Clear attachments after success
       toast.success('Job submitted to Moda');
       refetchJobs();
     } catch (err) {
@@ -276,6 +307,58 @@ export default function SlidesStandalone() {
                 />
                 <p className="text-[10px] text-muted-foreground leading-tight">
                   Describe the visual style: color palette, typography, mood, layout density, references.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs">Reference materials <span className="text-muted-foreground font-normal">(PDF, PPTX, Images)</span></Label>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-[11px] gap-2 w-full"
+                      onClick={() => document.getElementById('file-upload-standalone')?.click()}
+                      disabled={isStarting || isUploading}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Add Reference Files
+                    </Button>
+                    <input
+                      id="file-upload-standalone"
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        setAttachments(prev => [...prev, ...files]);
+                        e.target.value = ''; // Reset input
+                      }}
+                    />
+                  </div>
+                  {attachments.length > 0 && (
+                    <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
+                      {attachments.map((file, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 p-1.5 bg-muted/50 rounded-md border border-border/50">
+                          <div className="flex items-center gap-2 overflow-hidden">
+                            <File className="h-3 w-3 text-muted-foreground shrink-0" />
+                            <span className="text-[10px] truncate">{file.name}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setAttachments(prev => prev.filter((_, i) => i !== idx))}
+                            className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-destructive transition-colors"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-tight">
+                  Upload slides or documents for Moda to base the design/content on.
                 </p>
               </div>
 

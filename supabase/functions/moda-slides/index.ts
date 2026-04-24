@@ -76,6 +76,7 @@ Deno.serve(async (req) => {
         format_category,      // 'slides' | 'pdf' | 'social' | 'diagram' | 'ui' | 'other'
         format_width,         // px (e.g. 1920)
         format_height,        // px (e.g. 1080)
+        attachment_paths,     // NEW: array of relative paths in 'moda-uploads' bucket
       } = body;
 
       if (!prompt) {
@@ -101,12 +102,52 @@ Deno.serve(async (req) => {
       const defaultCallback = `${SUPABASE_URL}/functions/v1/moda-webhook`;
       const finalCallback = callback_url || defaultCallback;
 
+      // Handle attachments: transfer from Supabase Storage to Moda
+      const attachmentIds: string[] = [];
+      if (Array.isArray(attachment_paths) && attachment_paths.length > 0) {
+        console.log(`Processing ${attachment_paths.length} attachments...`);
+        for (const path of attachment_paths) {
+          try {
+            // 1. Generate a temporary signed URL
+            const { data: signedData, error: signedErr } = await supabaseAdmin
+              .storage
+              .from('moda-uploads')
+              .createSignedUrl(path, 600); // 10 minutes
+
+            if (signedErr || !signedData?.signedUrl) {
+              console.error(`Failed to sign URL for ${path}:`, signedErr);
+              continue;
+            }
+
+            // 2. Register upload in Moda via URL
+            const uploadRes = await fetch(`${MODA_BASE}/uploads/from-url`, {
+              method: 'POST',
+              headers: modaHeaders,
+              body: JSON.stringify({ url: signedData.signedUrl }),
+            });
+            const uploadData = await uploadRes.json();
+            
+            if (!uploadRes.ok) {
+              console.error(`Moda upload failed for ${path}:`, uploadData);
+              continue;
+            }
+
+            if (uploadData.id) {
+              attachmentIds.push(uploadData.id);
+            }
+          } catch (err) {
+            console.error(`Error processing attachment ${path}:`, err);
+          }
+        }
+      }
+
       // Always use the Pro tier — best output quality (per product decision).
       const payload: Record<string, unknown> = {
         prompt: fullPrompt,
         callback_url: finalCallback,
         model_tier: 'pro',
       };
+      if (attachmentIds.length > 0) payload.attachments = attachmentIds;
       if (canvas_id) payload.parent_canvas_id = canvas_id;
       // format_category drives canvas type (slides vs pdf vs social) — critical to avoid
       // the agent defaulting to a square social layout when the user wants 16:9 slides.
