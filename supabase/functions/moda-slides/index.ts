@@ -63,13 +63,14 @@ Deno.serve(async (req) => {
       data?.error?.message || data?.detail || data?.message || `Moda error ${status}`;
 
     // ─── START TASK (create design) ───
-    // POST /v1/tasks  — body: { prompt, callback_url?, parent_canvas_id?, format_category?, format_width?, format_height?, model_tier? }
+    // POST /v1/tasks  — body: { prompt, callback_url?, canvas_id?, conversation_id?, format_category?, format_width?, format_height?, model_tier? }
     if (action === 'start_job') {
       const {
         project_id,
         prompt,
         design_prompt,        // NEW: separate visual/style instructions
         canvas_id,            // optional — to iterate on an existing canvas
+        conversation_id,      // optional — resume an existing Moda conversation
         callback_url,         // optional webhook
         canvas_name,
         number_of_slides,
@@ -127,7 +128,10 @@ Deno.serve(async (req) => {
             const uploadRes = await fetch(`${MODA_BASE}/uploads/from-url`, {
               method: 'POST',
               headers: modaHeaders,
-              body: JSON.stringify({ url: signedData.signedUrl }),
+              body: JSON.stringify({
+                source_url: signedData.signedUrl,
+                filename: path.split('/').pop() || undefined,
+              }),
             });
             const uploadData = await uploadRes.json();
             
@@ -159,7 +163,9 @@ Deno.serve(async (req) => {
         model_tier: 'pro',
       };
       if (attachments.length > 0) payload.attachments = attachments;
-      if (canvas_id) payload.parent_canvas_id = canvas_id;
+      if (conversation_id) payload.conversation_id = conversation_id;
+      if (canvas_id && !conversation_id) payload.canvas_id = canvas_id;
+      if (canvas_name && !canvas_id && !conversation_id) payload.canvas_name = canvas_name;
       // format_category drives canvas type (slides vs pdf vs social) — critical to avoid
       // the agent defaulting to a square social layout when the user wants 16:9 slides.
       if (format_category) payload.format_category = format_category;
