@@ -251,15 +251,32 @@ export default function SlidesStandalone() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="prompt" className="text-xs">Prompt</Label>
+                <Label htmlFor="prompt" className="text-xs">Content prompt</Label>
                 <Textarea
                   id="prompt"
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="E.g.: Create a 6-slide investor pitch with a bold dark theme, hero cover, problem, solution, market, traction, and ask."
-                  className="text-xs min-h-[140px] resize-none"
-                  rows={7}
+                  placeholder="E.g.: Investor pitch covering hero, problem, solution, market, traction, and ask."
+                  className="text-xs min-h-[120px] resize-none"
+                  rows={6}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="design-prompt" className="text-xs">
+                  Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
+                <Textarea
+                  id="design-prompt"
+                  value={designPrompt}
+                  onChange={(e) => setDesignPrompt(e.target.value)}
+                  placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
+                  className="text-xs min-h-[90px] resize-none"
+                  rows={4}
+                />
+                <p className="text-[10px] text-muted-foreground leading-tight">
+                  Describe the visual style: color palette, typography, mood, layout density, references.
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -273,14 +290,13 @@ export default function SlidesStandalone() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tier" className="text-xs">Model</Label>
-                  <Select value={modelTier} onValueChange={setModelTier}>
-                    <SelectTrigger id="tier" className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <Label htmlFor="format" className="text-xs">Format</Label>
+                  <Select value={formatKey} onValueChange={setFormatKey}>
+                    <SelectTrigger id="format" className="h-9 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="lite">Lite (fastest)</SelectItem>
-                      <SelectItem value="standard">Standard</SelectItem>
-                      <SelectItem value="pro">Pro</SelectItem>
-                      <SelectItem value="pro_max">Pro Max (best)</SelectItem>
+                      {Object.entries(FORMAT_PRESETS).map(([key, p]) => (
+                        <SelectItem key={key} value={key} className="text-xs">{p.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
