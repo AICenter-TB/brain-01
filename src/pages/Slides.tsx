@@ -55,7 +55,6 @@ const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: 
   slides_4_3:  { label: 'Slides 4:3 (Classic)',     category: 'slides', width: 1024, height: 768,  description: 'Classic presentation' },
   social_1_1:  { label: 'Square 1:1',               category: 'social', width: 1080, height: 1080, description: 'Instagram post' },
   social_9_16: { label: 'Story / Reel 9:16',        category: 'social', width: 1080, height: 1920, description: 'Stories & vertical' },
-  pdf_doc:     { label: 'PDF Document (A4)',        category: 'pdf',    width: 1240, height: 1754, description: 'Report / document' },
 };
 
 export default function Slides() {
