@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import {
   Sparkles, Download, Loader2, Send, Presentation,
   FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock,
-  Upload, X, File
+  Image as ImageIcon, X, Wand2
 } from "lucide-react";
 
 interface ModaJob {
