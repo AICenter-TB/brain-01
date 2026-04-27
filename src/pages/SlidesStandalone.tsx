@@ -360,7 +360,12 @@ export default function SlidesStandalone() {
               {/* Reference images → analyzed by vision AI to auto-fill the design brief.
                   Replaces the previous "send slides as Moda attachments" flow which
                   Moda did not consistently honor. */}
-              <div className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3">
+              <div
+                className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
+                tabIndex={0}
+                onPaste={handlePasteDesignImages}
+                aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <Label className="text-xs font-medium flex items-center gap-1.5">
                     <Wand2 className="h-3.5 w-3.5 text-primary" />
@@ -369,8 +374,9 @@ export default function SlidesStandalone() {
                   <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-tight">
-                  Add up to 3 screenshots (slides, posters, references). AI will inspect them
-                  and write a detailed design brief into the field above.
+                  Add up to 3 screenshots (slides, posters, references) — upload from your gallery
+                  or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
+                  copied images. AI will inspect them and write a detailed design brief into the field above.
                 </p>
 
                 <div className="flex items-center gap-2">
