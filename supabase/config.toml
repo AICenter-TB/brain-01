@@ -233,6 +233,9 @@ verify_jwt = false
 [functions.moda-webhook]
 verify_jwt = false
 
+[functions.analyze-design-images]
+verify_jwt = false
+
 [edge-runtime]
 policy = "per_worker"
 inspector_port = 8083
