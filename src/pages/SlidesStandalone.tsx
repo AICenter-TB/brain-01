@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import {
   Sparkles, Download, Loader2, Send, Presentation,
   FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock,
-  Upload, X, File
+  Image as ImageIcon, X, Wand2
 } from "lucide-react";
 
 interface ModaJob {
@@ -58,14 +58,14 @@ const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: 
 export default function SlidesStandalone() {
   const [prompt, setPrompt] = useState("");
   const [designPrompt, setDesignPrompt] = useState("");
-  const [showDesignPrompt, setShowDesignPrompt] = useState(false);
   const [numberOfSlides, setNumberOfSlides] = useState<number>(8);
   const [formatKey, setFormatKey] = useState<string>("slides_16_9");
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
-  const [attachments, setAttachments] = useState<File[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
+  // Up to 3 reference images analyzed by vision AI to auto-fill the design brief.
+  const [designImages, setDesignImages] = useState<{ file: File; preview: string }[]>([]);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const pollRef = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
 
@@ -135,29 +135,6 @@ export default function SlidesStandalone() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
-      // 1. Upload attachments if any
-      const attachmentPaths: string[] = [];
-      if (attachments.length > 0) {
-        setIsUploading(true);
-        for (const file of attachments) {
-          const fileExt = file.name.split('.').pop();
-          const fileName = `${Math.random().toString(36).slice(2)}.${fileExt}`;
-          const filePath = `${user.id}/${fileName}`;
-          
-          const { error: uploadError } = await supabase.storage
-            .from('moda-uploads')
-            .upload(filePath, file);
-
-          if (uploadError) {
-            console.error('Upload error:', uploadError);
-            toast.error(`Failed to upload ${file.name}`);
-            continue;
-          }
-          attachmentPaths.push(filePath);
-        }
-        setIsUploading(false);
-      }
-
       const preset = FORMAT_PRESETS[formatKey];
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
@@ -171,7 +148,6 @@ export default function SlidesStandalone() {
           format_category: preset?.category,
           format_width: preset?.width,
           format_height: preset?.height,
-          attachment_paths: attachmentPaths.length > 0 ? attachmentPaths : undefined,
         },
       });
       if (error) {
@@ -188,7 +164,6 @@ export default function SlidesStandalone() {
       if (data?.error) throw new Error(data.error);
       startedAtRef.current = Date.now();
       setActiveJob(data.job as ModaJob);
-      setAttachments([]); // Clear attachments after success
       toast.success('Job submitted to Moda');
       refetchJobs();
     } catch (err) {
@@ -196,6 +171,55 @@ export default function SlidesStandalone() {
       toast.error(err instanceof Error ? err.message : 'Failed to start job');
     } finally {
       setIsStarting(false);
+    }
+  };
+
+  // Read a File as a data URL (base64) for the vision model.
+  const fileToDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+  const handlePickDesignImages = (files: FileList | null) => {
+    if (!files) return;
+    const imgs = Array.from(files).filter(f => f.type.startsWith('image/'));
+    if (imgs.length === 0) {
+      toast.error('Please select image files (PNG, JPG, WEBP).');
+      return;
+    }
+    const remaining = 3 - designImages.length;
+    const toAdd = imgs.slice(0, remaining).map(file => ({
+      file,
+      preview: URL.createObjectURL(file),
+    }));
+    setDesignImages(prev => [...prev, ...toAdd]);
+  };
+
+  const handleAnalyzeDesign = async () => {
+    if (designImages.length === 0) {
+      toast.error('Add at least one reference image first.');
+      return;
+    }
+    setIsAnalyzing(true);
+    try {
+      const dataUrls = await Promise.all(designImages.map(d => fileToDataUrl(d.file)));
+      const { data, error } = await supabase.functions.invoke('analyze-design-images', {
+        body: { images: dataUrls },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const brief: string = data?.design_brief || '';
+      if (!brief) throw new Error('No design brief returned.');
+      setDesignPrompt(prev => prev.trim() ? `${prev.trim()}\n\n${brief}` : brief);
+      toast.success('Design brief generated from images');
+    } catch (err) {
+      console.error(err);
+      toast.error(err instanceof Error ? err.message : 'Failed to analyze images');
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -212,18 +236,11 @@ export default function SlidesStandalone() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Force a real download (PDF/PPTX) instead of opening inline in a new tab.
-        // We MUST NOT set target="_blank" — Google Cloud Storage signed URLs serve
-        // the file inline when opened in a new tab, ignoring the `download` attribute.
-        const filename = `slides-${job.moda_canvas_id || job.id}.${format}`;
-        const a = document.createElement('a');
-        a.href = data.url;
-        a.download = filename;
-        a.rel = 'noopener noreferrer';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        toast.success(`${format.toUpperCase()} downloaded`);
+        // Open the signed URL in a new tab. The user explicitly asked for the
+        // download to happen in another tab so the current Slides page is not
+        // navigated away.
+        window.open(data.url, '_blank', 'noopener,noreferrer');
+        toast.success(`${format.toUpperCase()} ready in new tab`);
         refetchJobs();
       }
     } catch (err) {
@@ -296,96 +313,97 @@ export default function SlidesStandalone() {
                 />
               </div>
 
-              {!showDesignPrompt ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowDesignPrompt(true)}
-                  className="h-7 text-[11px] text-muted-foreground hover:text-foreground px-2 -ml-2"
-                >
-                  + Add design instructions (optional)
-                </Button>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="design-prompt" className="text-xs">
-                      Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
-                    </Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => { setShowDesignPrompt(false); setDesignPrompt(""); }}
-                      className="h-6 text-[10px] text-muted-foreground hover:text-foreground px-2"
-                    >
-                      Hide
-                    </Button>
-                  </div>
-                  <Textarea
-                    id="design-prompt"
-                    value={designPrompt}
-                    onChange={(e) => setDesignPrompt(e.target.value)}
-                    placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
-                    className="text-xs min-h-[90px] resize-none"
-                    rows={4}
-                  />
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    Describe the visual style: color palette, typography, mood, layout density, references.
-                  </p>
-                </div>
-              )}
-
+              {/* Design instructions — always visible. The user explicitly requested
+                  this be exposed by default since it controls the visual style. */}
               <div className="space-y-2">
-                <Label className="text-xs">Reference materials <span className="text-muted-foreground font-normal">(PDF, PPTX, Images)</span></Label>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-[11px] gap-2 w-full"
-                      onClick={() => document.getElementById('file-upload-standalone')?.click()}
-                      disabled={isStarting || isUploading}
-                    >
-                      <Upload className="h-3.5 w-3.5" />
-                      Add Reference Files
-                    </Button>
-                    <input
-                      id="file-upload-standalone"
-                      type="file"
-                      multiple
-                      className="hidden"
-                      onChange={(e) => {
-                        const files = Array.from(e.target.files || []);
-                        setAttachments(prev => [...prev, ...files]);
-                        e.target.value = ''; // Reset input
-                      }}
-                    />
-                  </div>
-                  {attachments.length > 0 && (
-                    <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
-                      {attachments.map((file, idx) => (
-                        <div key={idx} className="flex items-center justify-between gap-2 p-1.5 bg-muted/50 rounded-md border border-border/50">
-                          <div className="flex items-center gap-2 overflow-hidden">
-                            <File className="h-3 w-3 text-muted-foreground shrink-0" />
-                            <span className="text-[10px] truncate">{file.name}</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setAttachments(prev => prev.filter((_, i) => i !== idx))}
-                            className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-destructive transition-colors"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <Label htmlFor="design-prompt" className="text-xs">
+                  Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
+                <Textarea
+                  id="design-prompt"
+                  value={designPrompt}
+                  onChange={(e) => setDesignPrompt(e.target.value)}
+                  placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
+                  className="text-xs min-h-[110px] resize-none"
+                  rows={5}
+                />
+                <p className="text-[10px] text-muted-foreground leading-tight">
+                  Describe the visual style: color palette, typography, mood, layout density, references.
+                </p>
+              </div>
+
+              {/* Reference images → analyzed by vision AI to auto-fill the design brief.
+                  Replaces the previous "send slides as Moda attachments" flow which
+                  Moda did not consistently honor. */}
+              <div className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-medium flex items-center gap-1.5">
+                    <Wand2 className="h-3.5 w-3.5 text-primary" />
+                    Analyze design from images
+                  </Label>
+                  <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-tight">
-                  Upload slides or documents for Moda to base the design/content on.
+                  Add up to 3 screenshots (slides, posters, references). AI will inspect them
+                  and write a detailed design brief into the field above.
                 </p>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-[11px] gap-2 flex-1"
+                    onClick={() => document.getElementById('design-image-upload-standalone')?.click()}
+                    disabled={isAnalyzing || designImages.length >= 3}
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    Add image
+                  </Button>
+                  <input
+                    id="design-image-upload-standalone"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      handlePickDesignImages(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 text-[11px] gap-2 flex-1"
+                    onClick={handleAnalyzeDesign}
+                    disabled={isAnalyzing || designImages.length === 0}
+                  >
+                    {isAnalyzing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    {isAnalyzing ? 'Analyzing...' : 'Analyze'}
+                  </Button>
+                </div>
+
+                {designImages.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {designImages.map((img, idx) => (
+                      <div key={idx} className="relative group rounded-md overflow-hidden border border-border/60 bg-background aspect-video">
+                        <img src={img.preview} alt={`reference ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setDesignImages(prev => prev.filter((_, i) => i !== idx))}
+                          className="absolute top-1 right-1 p-0.5 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                          aria-label="Remove image"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
