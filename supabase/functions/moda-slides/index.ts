@@ -210,6 +210,15 @@ Deno.serve(async (req) => {
       if (format_width) payload.format_width = Number(format_width);
       if (format_height) payload.format_height = Number(format_height);
 
+      // Diagnostic log: confirm format params are reaching Moda. The user reported
+      // the agent always producing square 1080x1080 even when 16:9 was selected.
+      console.log('Moda start_task payload (format only):', {
+        format_category: payload.format_category,
+        format_width: payload.format_width,
+        format_height: payload.format_height,
+        attachments_count: attachments.length,
+      });
+
       const modaRes = await fetch(`${MODA_BASE}/tasks`, {
         method: 'POST',
         headers: modaHeaders,
