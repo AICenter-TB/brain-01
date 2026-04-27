@@ -416,8 +416,9 @@ export default function Slides() {
                   <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-tight">
-                  Add up to 3 screenshots (slides, posters, references). AI will inspect them
-                  and write a detailed design brief into the field above.
+                  Add up to 3 screenshots (slides, posters, references) — upload from your gallery
+                  or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
+                  copied images. AI will inspect them and write a detailed design brief into the field above.
                 </p>
 
                 <div className="flex items-center gap-2">
