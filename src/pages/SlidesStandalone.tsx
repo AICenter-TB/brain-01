@@ -12,8 +12,10 @@ import { toast } from "sonner";
 import {
   Sparkles, Download, Loader2, Send, Presentation,
   FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock,
-  Image as ImageIcon, X, Wand2
+  Image as ImageIcon, X, Wand2, Brain
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
 
 interface ModaJob {
   id: string;
