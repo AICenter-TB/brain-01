@@ -635,9 +635,18 @@ export default function Slides() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-muted/40 p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Prompt</p>
-                    <p className="text-xs text-foreground whitespace-pre-wrap">{activeJob.prompt}</p>
+                  <div className="rounded-lg bg-muted/40 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Prompt</p>
+                      {activeJob.prompt?.startsWith(BRAIN_DESIGN_TAG) && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary px-1.5 py-0.5 rounded bg-primary/10">
+                          <Brain className="h-3 w-3" /> Brain Design
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-foreground whitespace-pre-wrap">
+                      {(activeJob.prompt || '').replace(BRAIN_DESIGN_TAG, '').trim()}
+                    </p>
                   </div>
 
                   {failed && activeJob.error && (
