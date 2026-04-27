@@ -161,29 +161,6 @@ export default function Slides() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
-      // 1. Upload attachments if any
-      const attachmentPaths: string[] = [];
-      if (attachments.length > 0) {
-        setIsUploading(true);
-        for (const file of attachments) {
-          const fileExt = file.name.split('.').pop();
-          const fileName = `${Math.random().toString(36).slice(2)}.${fileExt}`;
-          const filePath = `${user.id}/${fileName}`;
-          
-          const { error: uploadError } = await supabase.storage
-            .from('moda-uploads')
-            .upload(filePath, file);
-
-          if (uploadError) {
-            console.error('Upload error:', uploadError);
-            toast.error(`Failed to upload ${file.name}`);
-            continue;
-          }
-          attachmentPaths.push(filePath);
-        }
-        setIsUploading(false);
-      }
-
       let finalPrompt = prompt.trim();
       if (useProjectContext) {
         const ctx = await buildCompactContext();
@@ -203,7 +180,6 @@ export default function Slides() {
           format_category: preset?.category,
           format_width: preset?.width,
           format_height: preset?.height,
-          attachment_paths: attachmentPaths.length > 0 ? attachmentPaths : undefined,
         },
       });
       if (error) {
@@ -220,7 +196,6 @@ export default function Slides() {
       }
       if (data?.error) throw new Error(data.error);
       setActiveJob(data.job as ModaJob);
-      setAttachments([]); // Clear attachments after success
       toast.success('Job submitted to Moda');
       refetchJobs();
     } catch (err) {
@@ -228,6 +203,56 @@ export default function Slides() {
       toast.error(err instanceof Error ? err.message : 'Failed to start job');
     } finally {
       setIsStarting(false);
+    }
+  };
+
+  // Read a File as a data URL (base64) for the vision model.
+  const fileToDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+  const handlePickDesignImages = (files: FileList | null) => {
+    if (!files) return;
+    const imgs = Array.from(files).filter(f => f.type.startsWith('image/'));
+    if (imgs.length === 0) {
+      toast.error('Please select image files (PNG, JPG, WEBP).');
+      return;
+    }
+    const remaining = 3 - designImages.length;
+    const toAdd = imgs.slice(0, remaining).map(file => ({
+      file,
+      preview: URL.createObjectURL(file),
+    }));
+    setDesignImages(prev => [...prev, ...toAdd]);
+  };
+
+  const handleAnalyzeDesign = async () => {
+    if (designImages.length === 0) {
+      toast.error('Add at least one reference image first.');
+      return;
+    }
+    setIsAnalyzing(true);
+    try {
+      const dataUrls = await Promise.all(designImages.map(d => fileToDataUrl(d.file)));
+      const { data, error } = await supabase.functions.invoke('analyze-design-images', {
+        body: { images: dataUrls },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const brief: string = data?.design_brief || '';
+      if (!brief) throw new Error('No design brief returned.');
+      // If user already has design instructions, append; otherwise replace.
+      setDesignPrompt(prev => prev.trim() ? `${prev.trim()}\n\n${brief}` : brief);
+      toast.success('Design brief generated from images');
+    } catch (err) {
+      console.error(err);
+      toast.error(err instanceof Error ? err.message : 'Failed to analyze images');
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
