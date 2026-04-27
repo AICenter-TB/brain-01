@@ -64,6 +64,10 @@ export default function Slides() {
   const [prompt, setPrompt] = useState("");
   const [designPrompt, setDesignPrompt] = useState("");
   const [useProjectContext, setUseProjectContext] = useState(true);
+  // When ON, hides the design textarea and silently sends the full Brain (The Bakery)
+  // brand spec to Moda. The History/Active Job view shows only a short tag so the UI
+  // does not get polluted with the long brand prompt.
+  const [useBrainDesign, setUseBrainDesign] = useState(false);
   const [numberOfSlides, setNumberOfSlides] = useState<number>(8);
   const [formatKey, setFormatKey] = useState<string>("slides_16_9");
   const [isStarting, setIsStarting] = useState(false);
