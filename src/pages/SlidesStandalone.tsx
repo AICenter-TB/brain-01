@@ -527,7 +527,14 @@ export default function SlidesStandalone() {
                           {new Date(j.created_at).toLocaleDateString()}
                         </span>
                       </div>
-                      <p className="text-[11px] text-foreground line-clamp-2 mt-1">{j.prompt}</p>
+                      {j.prompt?.startsWith(BRAIN_DESIGN_TAG) && (
+                        <span className="inline-flex items-center gap-1 text-[9px] font-medium text-primary mt-1">
+                          <Brain className="h-2.5 w-2.5" /> Brain Design
+                        </span>
+                      )}
+                      <p className="text-[11px] text-foreground line-clamp-2 mt-1">
+                        {(j.prompt || '').replace(BRAIN_DESIGN_TAG, '').trim()}
+                      </p>
                     </button>
                   );
                 })}
