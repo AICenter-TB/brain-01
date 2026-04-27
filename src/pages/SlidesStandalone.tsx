@@ -12,10 +12,12 @@ import { toast } from "sonner";
 import {
   Sparkles, Download, Loader2, Send, Presentation,
   FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock,
-  Image as ImageIcon, X, Wand2, Brain
+  Image as ImageIcon, X, Wand2, Brain, Pencil, Upload, FileUp
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
+import { uploadPptxForModa } from "@/lib/utils/modaUploads";
 
 interface ModaJob {
   id: string;
@@ -71,6 +73,11 @@ export default function SlidesStandalone() {
   // Up to 3 reference images analyzed by vision AI to auto-fill the design brief.
   const [designImages, setDesignImages] = useState<{ file: File; preview: string }[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  // EDIT mode: upload existing PPTX and ask Moda to modify it.
+  const [mode, setMode] = useState<'create' | 'edit'>('create');
+  const [editPptx, setEditPptx] = useState<File | null>(null);
+  const [editPrompt, setEditPrompt] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
   const pollRef = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
 
@@ -186,6 +193,58 @@ export default function SlidesStandalone() {
       toast.error(err instanceof Error ? err.message : 'Failed to start job');
     } finally {
       setIsStarting(false);
+    }
+  };
+
+  // EDIT mode: upload PPTX → tell Moda to modify it → return edited deck.
+  const handleEdit = async () => {
+    if (!editPptx) {
+      toast.error('Upload a PPTX file first');
+      return;
+    }
+    if (!editPrompt.trim()) {
+      toast.error('Describe the edits you want');
+      return;
+    }
+    setIsEditing(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const path = await uploadPptxForModa(editPptx, user.id);
+
+      const { data, error } = await supabase.functions.invoke('moda-slides', {
+        body: {
+          action: 'start_job',
+          mode: 'edit',
+          project_id: null,
+          prompt: editPrompt.trim(),
+          attachment_paths: [path],
+        },
+      });
+      if (error) {
+        let detail = error.message;
+        try {
+          const ctx = (error as { context?: Response }).context;
+          if (ctx && typeof ctx.json === 'function') {
+            const body = await ctx.json();
+            if (body?.error) detail = body.error;
+          }
+        } catch { /* ignore */ }
+        throw new Error(detail);
+      }
+      if (data?.error) throw new Error(data.error);
+      startedAtRef.current = Date.now();
+      setActiveJob(data.job as ModaJob);
+      setEditPptx(null);
+      setEditPrompt('');
+      toast.success('Edit job submitted to Moda');
+      refetchJobs();
+    } catch (err) {
+      console.error(err);
+      toast.error(err instanceof Error ? err.message : 'Failed to start edit');
+    } finally {
+      setIsEditing(false);
     }
   };
 
@@ -331,173 +390,269 @@ export default function SlidesStandalone() {
           {/* Left: composer */}
           <div className="space-y-4">
             <div className="rounded-xl border border-border bg-card p-4 space-y-4">
-              <div>
-                <h3 className="font-semibold text-sm flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  Generate with Moda
-                </h3>
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  Describe the deck you want. Moda's AI will design it for you.
-                </p>
-              </div>
+              <Tabs value={mode} onValueChange={(v) => setMode(v as 'create' | 'edit')} className="w-full">
+                <TabsList className="grid w-full grid-cols-2 h-9">
+                  <TabsTrigger value="create" className="text-xs gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5" /> Create
+                  </TabsTrigger>
+                  <TabsTrigger value="edit" className="text-xs gap-1.5">
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </TabsTrigger>
+                </TabsList>
 
-              <div className="space-y-2">
-                <Label htmlFor="prompt" className="text-xs">Content prompt</Label>
-                <Textarea
-                  id="prompt"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="E.g.: Investor pitch covering hero, problem, solution, market, traction, and ask."
-                  className="text-xs min-h-[120px] resize-none"
-                  rows={6}
-                />
-              </div>
-
-              {/* Brain Design toggle — when ON, custom design fields disappear and
-                  the full Bakery brand spec is silently sent to Moda. */}
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
-                <div className="space-y-0.5">
-                  <Label htmlFor="brain-design" className="text-xs font-medium flex items-center gap-1.5">
-                    <Brain className="h-3.5 w-3.5 text-primary" />
-                    Brain Design
-                  </Label>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    Apply The Bakery brand identity (colors, typography, layout). Hides custom design inputs.
-                  </p>
-                </div>
-                <Switch id="brain-design" checked={useBrainDesign} onCheckedChange={setUseBrainDesign} />
-              </div>
-
-              {!useBrainDesign && (
-                <>
-                  {/* Design instructions — always visible. The user explicitly requested
-                      this be exposed by default since it controls the visual style. */}
-                  <div className="space-y-2">
-                    <Label htmlFor="design-prompt" className="text-xs">
-                      Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
-                    </Label>
-                    <Textarea
-                      id="design-prompt"
-                      value={designPrompt}
-                      onChange={(e) => setDesignPrompt(e.target.value)}
-                      placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
-                      className="text-xs min-h-[110px] resize-none"
-                      rows={5}
-                    />
-                    <p className="text-[10px] text-muted-foreground leading-tight">
-                      Describe the visual style: color palette, typography, mood, layout density, references.
+                {/* ─── CREATE TAB ─── */}
+                <TabsContent value="create" className="space-y-4 mt-4">
+                  <div>
+                    <h3 className="font-semibold text-sm flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-primary" />
+                      Generate with Moda
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Describe the deck you want. Moda's AI will design it for you.
                     </p>
                   </div>
 
-                  {/* Reference images → analyzed by vision AI to auto-fill the design brief.
-                      Replaces the previous "send slides as Moda attachments" flow which
-                      Moda did not consistently honor. */}
-                  <div
-                    className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
-                    tabIndex={0}
-                    onPaste={handlePasteDesignImages}
-                    aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Label className="text-xs font-medium flex items-center gap-1.5">
-                        <Wand2 className="h-3.5 w-3.5 text-primary" />
-                        Analyze design from images
+                  <div className="space-y-2">
+                    <Label htmlFor="prompt" className="text-xs">Content prompt</Label>
+                    <Textarea
+                      id="prompt"
+                      value={prompt}
+                      onChange={(e) => setPrompt(e.target.value)}
+                      placeholder="E.g.: Investor pitch covering hero, problem, solution, market, traction, and ask."
+                      className="text-xs min-h-[120px] resize-none"
+                      rows={6}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="brain-design" className="text-xs font-medium flex items-center gap-1.5">
+                        <Brain className="h-3.5 w-3.5 text-primary" />
+                        Brain Design
                       </Label>
-                      <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
+                      <p className="text-[10px] text-muted-foreground leading-tight">
+                        Apply The Bakery brand identity (colors, typography, layout). Hides custom design inputs.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-muted-foreground leading-tight">
-                      Add up to 3 screenshots (slides, posters, references) — upload from your gallery
-                      or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
-                      copied images. AI will inspect them and write a detailed design brief into the field above.
-                    </p>
+                    <Switch id="brain-design" checked={useBrainDesign} onCheckedChange={setUseBrainDesign} />
+                  </div>
 
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-[11px] gap-2 flex-1"
-                        onClick={() => document.getElementById('design-image-upload-standalone')?.click()}
-                        disabled={isAnalyzing || designImages.length >= 3}
-                      >
-                        <ImageIcon className="h-3.5 w-3.5" />
-                        Add image
-                      </Button>
-                      <input
-                        id="design-image-upload-standalone"
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => {
-                          handlePickDesignImages(e.target.files);
-                          e.target.value = '';
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-8 text-[11px] gap-2 flex-1"
-                        onClick={handleAnalyzeDesign}
-                        disabled={isAnalyzing || designImages.length === 0}
-                      >
-                        {isAnalyzing ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Sparkles className="h-3.5 w-3.5" />
-                        )}
-                        {isAnalyzing ? 'Analyzing...' : 'Analyze'}
-                      </Button>
-                    </div>
+                  {!useBrainDesign && (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="design-prompt" className="text-xs">
+                          Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
+                        </Label>
+                        <Textarea
+                          id="design-prompt"
+                          value={designPrompt}
+                          onChange={(e) => setDesignPrompt(e.target.value)}
+                          placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
+                          className="text-xs min-h-[110px] resize-none"
+                          rows={5}
+                        />
+                        <p className="text-[10px] text-muted-foreground leading-tight">
+                          Describe the visual style: color palette, typography, mood, layout density, references.
+                        </p>
+                      </div>
 
-                    {designImages.length > 0 && (
-                      <div className="grid grid-cols-3 gap-2 pt-1">
-                        {designImages.map((img, idx) => (
-                          <div key={idx} className="relative group rounded-md overflow-hidden border border-border/60 bg-background aspect-video">
-                            <img src={img.preview} alt={`reference ${idx + 1}`} className="w-full h-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => setDesignImages(prev => prev.filter((_, i) => i !== idx))}
-                              className="absolute top-1 right-1 p-0.5 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                              aria-label="Remove image"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
+                      <div
+                        className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
+                        tabIndex={0}
+                        onPaste={handlePasteDesignImages}
+                        aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="text-xs font-medium flex items-center gap-1.5">
+                            <Wand2 className="h-3.5 w-3.5 text-primary" />
+                            Analyze design from images
+                          </Label>
+                          <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground leading-tight">
+                          Add up to 3 screenshots (slides, posters, references) — upload from your gallery
+                          or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
+                          copied images. AI will inspect them and write a detailed design brief into the field above.
+                        </p>
+
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-[11px] gap-2 flex-1"
+                            onClick={() => document.getElementById('design-image-upload-standalone')?.click()}
+                            disabled={isAnalyzing || designImages.length >= 3}
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            Add image
+                          </Button>
+                          <input
+                            id="design-image-upload-standalone"
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => {
+                              handlePickDesignImages(e.target.files);
+                              e.target.value = '';
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-8 text-[11px] gap-2 flex-1"
+                            onClick={handleAnalyzeDesign}
+                            disabled={isAnalyzing || designImages.length === 0}
+                          >
+                            {isAnalyzing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3.5 w-3.5" />
+                            )}
+                            {isAnalyzing ? 'Analyzing...' : 'Analyze'}
+                          </Button>
+                        </div>
+
+                        {designImages.length > 0 && (
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            {designImages.map((img, idx) => (
+                              <div key={idx} className="relative group rounded-md overflow-hidden border border-border/60 bg-background aspect-video">
+                                <img src={img.preview} alt={`reference ${idx + 1}`} className="w-full h-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() => setDesignImages(prev => prev.filter((_, i) => i !== idx))}
+                                  className="absolute top-1 right-1 p-0.5 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                                  aria-label="Remove image"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="slides" className="text-xs">Slides</Label>
+                      <Input
+                        id="slides" type="number" min={1} max={20}
+                        value={numberOfSlides}
+                        onChange={(e) => setNumberOfSlides(Math.max(1, Math.min(20, parseInt(e.target.value) || 8)))}
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="format" className="text-xs">Format</Label>
+                      <Select value={formatKey} onValueChange={setFormatKey}>
+                        <SelectTrigger id="format" className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(FORMAT_PRESETS).map(([key, p]) => (
+                            <SelectItem key={key} value={key} className="text-xs">{p.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <Button className="w-full gap-2" onClick={handleStart} disabled={isStarting || !prompt.trim()}>
+                    {isStarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    {isStarting ? "Submitting..." : "Generate Slides"}
+                  </Button>
+                </TabsContent>
+
+                {/* ─── EDIT TAB ─── */}
+                <TabsContent value="edit" className="space-y-4 mt-4">
+                  <div>
+                    <h3 className="font-semibold text-sm flex items-center gap-2">
+                      <Pencil className="h-4 w-4 text-primary" />
+                      Edit existing PPTX
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Upload a .pptx file and tell Moda how to modify it. The edited deck comes back as a new job.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs">Source presentation (.pptx)</Label>
+                    {!editPptx ? (
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById('edit-pptx-upload-standalone')?.click()}
+                        className="w-full rounded-lg border border-dashed border-border bg-muted/20 p-6 flex flex-col items-center gap-2 hover:border-primary hover:bg-primary/5 transition-colors"
+                      >
+                        <FileUp className="h-6 w-6 text-muted-foreground" />
+                        <span className="text-xs font-medium">Click to upload PPTX</span>
+                        <span className="text-[10px] text-muted-foreground">PowerPoint files only</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-3">
+                        <FileType2 className="h-5 w-5 text-primary shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium truncate">{editPptx.name}</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {(editPptx.size / 1024).toFixed(0)} KB
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0"
+                          onClick={() => setEditPptx(null)}
+                          aria-label="Remove file"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
                     )}
+                    <input
+                      id="edit-pptx-upload-standalone"
+                      type="file"
+                      accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          if (f.size > 25 * 1024 * 1024) {
+                            toast.error('File too large (max 25 MB)');
+                          } else {
+                            setEditPptx(f);
+                          }
+                        }
+                        e.target.value = '';
+                      }}
+                    />
                   </div>
-                </>
-              )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="slides" className="text-xs">Slides</Label>
-                  <Input
-                    id="slides" type="number" min={1} max={20}
-                    value={numberOfSlides}
-                    onChange={(e) => setNumberOfSlides(Math.max(1, Math.min(20, parseInt(e.target.value) || 8)))}
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="format" className="text-xs">Format</Label>
-                  <Select value={formatKey} onValueChange={setFormatKey}>
-                    <SelectTrigger id="format" className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(FORMAT_PRESETS).map(([key, p]) => (
-                        <SelectItem key={key} value={key} className="text-xs">{p.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-prompt" className="text-xs">Edit instructions</Label>
+                    <Textarea
+                      id="edit-prompt"
+                      value={editPrompt}
+                      onChange={(e) => setEditPrompt(e.target.value)}
+                      placeholder="E.g.: Update the cover with a darker theme, rewrite slide 3 with bullet points, add a closing slide with our contact info."
+                      className="text-xs min-h-[140px] resize-none"
+                      rows={6}
+                    />
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      Describe the changes Moda should apply to the uploaded deck.
+                    </p>
+                  </div>
 
-              <Button className="w-full gap-2" onClick={handleStart} disabled={isStarting || !prompt.trim()}>
-                {isStarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {isStarting ? "Submitting..." : "Generate Slides"}
-              </Button>
+                  <Button
+                    className="w-full gap-2"
+                    onClick={handleEdit}
+                    disabled={isEditing || !editPptx || !editPrompt.trim()}
+                  >
+                    {isEditing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                    {isEditing ? "Submitting..." : "Send to Moda for Editing"}
+                  </Button>
+                </TabsContent>
+              </Tabs>
             </div>
 
             {/* History */}
