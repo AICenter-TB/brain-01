@@ -394,104 +394,123 @@ export default function Slides() {
                 />
               </div>
 
-              {/* Design instructions — always visible. The user explicitly requested
-                  this be exposed by default since it controls the visual style. */}
-              <div className="space-y-2">
-                <Label htmlFor="design-prompt" className="text-xs">
-                  Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
-                </Label>
-                <Textarea
-                  id="design-prompt"
-                  value={designPrompt}
-                  onChange={(e) => setDesignPrompt(e.target.value)}
-                  placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
-                  className="text-xs min-h-[110px] resize-none"
-                  rows={5}
-                />
-                <p className="text-[10px] text-muted-foreground leading-tight">
-                  Describe the visual style: color palette, typography, mood, layout density, references.
-                </p>
-              </div>
-
-              {/* Reference images → analyzed by vision AI to auto-fill the design brief.
-                  Replaces the previous "send slides as Moda attachments" flow which
-                  Moda did not consistently honor. */}
-              <div
-                className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
-                tabIndex={0}
-                onPaste={handlePasteDesignImages}
-                aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-xs font-medium flex items-center gap-1.5">
-                    <Wand2 className="h-3.5 w-3.5 text-primary" />
-                    Analyze design from images
+              {/* Brain Design toggle — when ON, the user-facing design fields disappear
+                  and we silently send the full Bakery brand spec to Moda. */}
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="brain-design" className="text-xs font-medium flex items-center gap-1.5">
+                    <Brain className="h-3.5 w-3.5 text-primary" />
+                    Brain Design
                   </Label>
-                  <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
+                  <p className="text-[10px] text-muted-foreground leading-tight">
+                    Apply The Bakery brand identity (colors, typography, layout). Hides custom design inputs.
+                  </p>
                 </div>
-                <p className="text-[10px] text-muted-foreground leading-tight">
-                  Add up to 3 screenshots (slides, posters, references) — upload from your gallery
-                  or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
-                  copied images. AI will inspect them and write a detailed design brief into the field above.
-                </p>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-[11px] gap-2 flex-1"
-                    onClick={() => document.getElementById('design-image-upload')?.click()}
-                    disabled={isAnalyzing || designImages.length >= 3}
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" />
-                    Add image
-                  </Button>
-                  <input
-                    id="design-image-upload"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      handlePickDesignImages(e.target.files);
-                      e.target.value = '';
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 text-[11px] gap-2 flex-1"
-                    onClick={handleAnalyzeDesign}
-                    disabled={isAnalyzing || designImages.length === 0}
-                  >
-                    {isAnalyzing ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5" />
-                    )}
-                    {isAnalyzing ? 'Analyzing...' : 'Analyze'}
-                  </Button>
-                </div>
-
-                {designImages.length > 0 && (
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    {designImages.map((img, idx) => (
-                      <div key={idx} className="relative group rounded-md overflow-hidden border border-border/60 bg-background aspect-video">
-                        <img src={img.preview} alt={`reference ${idx + 1}`} className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setDesignImages(prev => prev.filter((_, i) => i !== idx))}
-                          className="absolute top-1 right-1 p-0.5 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                          aria-label="Remove image"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <Switch id="brain-design" checked={useBrainDesign} onCheckedChange={setUseBrainDesign} />
               </div>
+
+              {!useBrainDesign && (
+                <>
+                  {/* Design instructions — always visible. The user explicitly requested
+                      this be exposed by default since it controls the visual style. */}
+                  <div className="space-y-2">
+                    <Label htmlFor="design-prompt" className="text-xs">
+                      Design instructions <span className="text-muted-foreground font-normal">(optional)</span>
+                    </Label>
+                    <Textarea
+                      id="design-prompt"
+                      value={designPrompt}
+                      onChange={(e) => setDesignPrompt(e.target.value)}
+                      placeholder="E.g.: Bold dark theme, neon accents, large editorial typography (serif headlines + sans body), generous whitespace, abstract geometric shapes."
+                      className="text-xs min-h-[110px] resize-none"
+                      rows={5}
+                    />
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      Describe the visual style: color palette, typography, mood, layout density, references.
+                    </p>
+                  </div>
+
+                  {/* Reference images → analyzed by vision AI to auto-fill the design brief.
+                      Replaces the previous "send slides as Moda attachments" flow which
+                      Moda did not consistently honor. */}
+                  <div
+                    className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
+                    tabIndex={0}
+                    onPaste={handlePasteDesignImages}
+                    aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs font-medium flex items-center gap-1.5">
+                        <Wand2 className="h-3.5 w-3.5 text-primary" />
+                        Analyze design from images
+                      </Label>
+                      <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      Add up to 3 screenshots (slides, posters, references) — upload from your gallery
+                      or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
+                      copied images. AI will inspect them and write a detailed design brief into the field above.
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-[11px] gap-2 flex-1"
+                        onClick={() => document.getElementById('design-image-upload')?.click()}
+                        disabled={isAnalyzing || designImages.length >= 3}
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        Add image
+                      </Button>
+                      <input
+                        id="design-image-upload"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          handlePickDesignImages(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 text-[11px] gap-2 flex-1"
+                        onClick={handleAnalyzeDesign}
+                        disabled={isAnalyzing || designImages.length === 0}
+                      >
+                        {isAnalyzing ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+                        {isAnalyzing ? 'Analyzing...' : 'Analyze'}
+                      </Button>
+                    </div>
+
+                    {designImages.length > 0 && (
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        {designImages.map((img, idx) => (
+                          <div key={idx} className="relative group rounded-md overflow-hidden border border-border/60 bg-background aspect-video">
+                            <img src={img.preview} alt={`reference ${idx + 1}`} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setDesignImages(prev => prev.filter((_, i) => i !== idx))}
+                              className="absolute top-1 right-1 p-0.5 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                              aria-label="Remove image"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
 
               <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 p-3">
                 <div className="space-y-0.5">
