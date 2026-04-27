@@ -402,7 +402,12 @@ export default function Slides() {
               {/* Reference images → analyzed by vision AI to auto-fill the design brief.
                   Replaces the previous "send slides as Moda attachments" flow which
                   Moda did not consistently honor. */}
-              <div className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3">
+              <div
+                className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
+                tabIndex={0}
+                onPaste={handlePasteDesignImages}
+                aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <Label className="text-xs font-medium flex items-center gap-1.5">
                     <Wand2 className="h-3.5 w-3.5 text-primary" />
