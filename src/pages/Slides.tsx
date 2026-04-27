@@ -172,12 +172,22 @@ export default function Slides() {
       }
 
       const preset = FORMAT_PRESETS[formatKey];
+      // When Brain Design is ON, the user-provided design textarea is ignored and
+      // we silently inject the full Bakery brand spec. We also tag the prompt so
+      // the History/Active Job preview shows a small marker instead of the spec.
+      const effectiveDesignPrompt = useBrainDesign
+        ? BRAIN_DESIGN_PROMPT
+        : (designPrompt.trim() || undefined);
+      const promptForDisplay = useBrainDesign
+        ? `${BRAIN_DESIGN_TAG} ${finalPrompt}`
+        : finalPrompt;
+
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
           action: 'start_job',
           project_id: id,
-          prompt: finalPrompt,
-          design_prompt: designPrompt.trim() || undefined,
+          prompt: promptForDisplay,
+          design_prompt: effectiveDesignPrompt,
           conversation_id: activeJob?.moda_conversation_id || undefined,
           canvas_id: activeJob?.moda_canvas_id || undefined,
           number_of_slides: numberOfSlides,
