@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { secureClient } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,9 +16,10 @@ import { toast } from "sonner";
 import {
   ArrowLeft, Sparkles, Download, Loader2, Send, Presentation,
   FileText, FileType2, Trash2, RefreshCw, CheckCircle2, XCircle, Clock,
-  Image as ImageIcon, X, Wand2, Brain
+  Image as ImageIcon, X, Wand2, Brain, Pencil, Upload, FileUp
 } from "lucide-react";
 import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
+import { uploadPptxForModa } from "@/lib/utils/modaUploads";
 
 interface ModaJob {
   id: string;
