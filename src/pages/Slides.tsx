@@ -78,6 +78,11 @@ export default function Slides() {
   // Up to 3 reference images analyzed by vision AI to auto-fill the design brief.
   const [designImages, setDesignImages] = useState<{ file: File; preview: string }[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  // EDIT mode: upload an existing PPTX and ask Moda to modify it.
+  const [mode, setMode] = useState<'create' | 'edit'>('create');
+  const [editPptx, setEditPptx] = useState<File | null>(null);
+  const [editPrompt, setEditPrompt] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
   const pollRef = useRef<number | null>(null);
 
   const { data: project } = useQuery({
