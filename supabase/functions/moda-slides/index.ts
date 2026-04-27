@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       const {
         project_id,
         prompt,
-        design_prompt,        // NEW: separate visual/style instructions
+        design_prompt,        // separate visual/style instructions (CREATE mode)
         canvas_id,            // optional — to iterate on an existing canvas
         conversation_id,      // optional — resume an existing Moda conversation
         callback_url,         // optional webhook
@@ -77,50 +77,65 @@ Deno.serve(async (req) => {
         format_category,      // 'slides' | 'pdf' | 'social' | 'diagram' | 'ui' | 'other'
         format_width,         // px (e.g. 1920)
         format_height,        // px (e.g. 1080)
-        attachment_paths,     // NEW: array of relative paths in 'moda-uploads' bucket
+        attachment_paths,     // array of relative paths in 'moda-uploads' bucket
+        // NEW: 'create' (default) builds a new deck from a brief.
+        // 'edit' takes an uploaded PPTX as the SOURCE, asks Moda to modify it
+        // and return an edited deck. We skip the strict size/count directives
+        // because the user wants to preserve the source deck's structure.
+        mode,
       } = body;
+
+      const editMode = mode === 'edit';
 
       if (!prompt) {
         return jsonResponse({ error: 'prompt is required' }, 400);
       }
-      // project_id is optional — when null, the job is "standalone" (not tied to a project)
+      if (editMode && (!Array.isArray(attachment_paths) || attachment_paths.length === 0)) {
+        return jsonResponse({ error: 'edit mode requires at least one PPTX attachment' }, 400);
+      }
 
-      // Build a richer prompt: content first, then explicit DESIGN block when supplied.
-      // Hints (slide count, canvas name) are appended last so they don't dilute the design intent.
-      // Build the strict slide-count directive FIRST so the agent can't drift.
-      // Moda historically over-produces (e.g. adds an extra cover/agenda/closing
-      // slide). We pin the count explicitly and forbid any extras.
       const sections: string[] = [];
 
-      // CANVAS SIZE — Moda's agent frequently ignores `format_width/height` on
-      // the structured payload and defaults to a square 1080x1080 social canvas.
-      // Pin the dimensions inside the prompt itself so the agent cannot drift.
-      if (format_width && format_height) {
-        const w = Number(format_width);
-        const h = Number(format_height);
-        // Compute a human aspect ratio label (16:9, 4:3, 1:1, 9:16) for clarity.
-        const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-        const g = gcd(w, h);
-        const ratio = `${w / g}:${h / g}`;
-        const orientation = w === h ? 'square' : w > h ? 'landscape (horizontal)' : 'portrait (vertical)';
+      // CREATE mode only: pin the canvas size and slide count strictly.
+      // EDIT mode preserves the structure of the uploaded PPTX, so we do NOT
+      // override its native dimensions or page count.
+      if (!editMode) {
+        if (format_width && format_height) {
+          const w = Number(format_width);
+          const h = Number(format_height);
+          const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+          const g = gcd(w, h);
+          const ratio = `${w / g}:${h / g}`;
+          const orientation = w === h ? 'square' : w > h ? 'landscape (horizontal)' : 'portrait (vertical)';
+          sections.push(
+            `STRICT REQUIREMENT — CANVAS SIZE & ASPECT RATIO:\n` +
+            `The canvas MUST be EXACTLY ${w}x${h} pixels (${ratio} ${orientation}). ` +
+            `Do NOT use a square 1080x1080 canvas unless explicitly requested. ` +
+            `Every slide/page in the deck must respect this aspect ratio — no exceptions.`
+          );
+        }
+        if (number_of_slides) {
+          sections.push(
+            `STRICT REQUIREMENT — DECK LENGTH:\n` +
+            `The final deck MUST contain EXACTLY ${number_of_slides} slides — not more, not fewer. ` +
+            `Do NOT add extra cover, agenda, divider, thank-you or closing slides on top of this number. ` +
+            `If a cover or closing is appropriate, it MUST be counted inside the ${number_of_slides} total.`
+          );
+        }
+      } else {
+        // EDIT mode: explicit instruction so Moda treats the upload as the base deck.
         sections.push(
-          `STRICT REQUIREMENT — CANVAS SIZE & ASPECT RATIO:\n` +
-          `The canvas MUST be EXACTLY ${w}x${h} pixels (${ratio} ${orientation}). ` +
-          `Do NOT use a square 1080x1080 canvas unless explicitly requested. ` +
-          `Every slide/page in the deck must respect this aspect ratio — no exceptions.`
+          `EDIT MODE — SOURCE DECK PROVIDED:\n` +
+          `An existing PPTX presentation is attached as the SOURCE. ` +
+          `Your job is to edit/improve THAT deck according to the instructions below. ` +
+          `Preserve the original slide count, structure and aspect ratio unless the instructions say otherwise. ` +
+          `Return the edited deck as the new canvas.`
         );
       }
 
-      if (number_of_slides) {
-        sections.push(
-          `STRICT REQUIREMENT — DECK LENGTH:\n` +
-          `The final deck MUST contain EXACTLY ${number_of_slides} slides — not more, not fewer. ` +
-          `Do NOT add extra cover, agenda, divider, thank-you or closing slides on top of this number. ` +
-          `If a cover or closing is appropriate, it MUST be counted inside the ${number_of_slides} total.`
-        );
-      }
-      sections.push(`CONTENT BRIEF:\n${prompt}`);
-      if (design_prompt && String(design_prompt).trim()) {
+      sections.push(`${editMode ? 'EDIT INSTRUCTIONS' : 'CONTENT BRIEF'}:\n${prompt}`);
+
+      if (!editMode && design_prompt && String(design_prompt).trim()) {
         sections.push(
           `VISUAL STYLE GUIDE (apply this look to ALL slides — ignore any topic/brand/wording mentioned here, it is style-only):\n` +
           String(design_prompt).trim()
@@ -135,27 +150,24 @@ Deno.serve(async (req) => {
       const finalCallback = callback_url || defaultCallback;
 
       // Handle attachments: transfer from Supabase Storage to Moda.
-      // IMPORTANT: Moda expects attachments as objects with `role` so the agent
-      // knows how to use them. We default to `reference` (emulate style/layout)
-      // because users typically attach existing slides as design inspiration.
-      // Roles: 'source' (extract content), 'reference' (emulate style), 'asset' (use directly).
+      // CREATE mode → role='reference' (style emulation).
+      // EDIT mode  → role='source' (extract & modify the actual content).
+      const attachmentRole = editMode ? 'source' : 'reference';
       const attachments: Array<{ file_id: string; role: string; label?: string }> = [];
       if (Array.isArray(attachment_paths) && attachment_paths.length > 0) {
-        console.log(`Processing ${attachment_paths.length} attachments...`);
+        console.log(`Processing ${attachment_paths.length} attachments (role=${attachmentRole})...`);
         for (const path of attachment_paths) {
           try {
-            // 1. Generate a temporary signed URL
             const { data: signedData, error: signedErr } = await supabaseAdmin
               .storage
               .from('moda-uploads')
-              .createSignedUrl(path, 600); // 10 minutes
+              .createSignedUrl(path, 600);
 
             if (signedErr || !signedData?.signedUrl) {
               console.error(`Failed to sign URL for ${path}:`, signedErr);
               continue;
             }
 
-            // 2. Register upload in Moda via URL
             const uploadRes = await fetch(`${MODA_BASE}/uploads/from-url`, {
               method: 'POST',
               headers: modaHeaders,
@@ -165,35 +177,34 @@ Deno.serve(async (req) => {
               }),
             });
             const uploadData = await uploadRes.json();
-            
+
             if (!uploadRes.ok) {
               console.error(`Moda upload failed for ${path}:`, uploadData);
               continue;
             }
 
             if (uploadData.id) {
-              // Use file-id form with role='reference' so Moda emulates the style
-              // of the uploaded slides instead of just extracting their content.
-              const filename = (path.split('/').pop() || 'reference').slice(0, 80);
+              const filename = (path.split('/').pop() || attachmentRole).slice(0, 80);
               attachments.push({
                 file_id: uploadData.id,
-                role: 'reference',
-                label: `style reference: ${filename}`,
+                role: attachmentRole,
+                label: editMode
+                  ? `source deck to edit: ${filename}`
+                  : `style reference: ${filename}`,
               });
             }
           } catch (err) {
             console.error(`Error processing attachment ${path}:`, err);
           }
         }
+
+        if (editMode && attachments.length === 0) {
+          return jsonResponse({ error: 'Failed to upload source PPTX to Moda' }, 502);
+        }
       }
 
-      // When iterating from an existing Moda canvas, pass it both as the editable target
-      // and as an explicit visual reference. Moda docs indicate `reference_canvas_ids`
-      // is the strongest hint for style/layout continuity, while attachments help when
-      // the user uploads external files like PPTX/PDF/image references.
       const referenceCanvasIds = canvas_id ? [canvas_id] : [];
 
-      // Always use the Pro tier — best output quality (per product decision).
       const payload: Record<string, unknown> = {
         prompt: fullPrompt,
         callback_url: finalCallback,
@@ -204,19 +215,20 @@ Deno.serve(async (req) => {
       if (conversation_id) payload.conversation_id = conversation_id;
       if (canvas_id && !conversation_id) payload.canvas_id = canvas_id;
       if (canvas_name && !canvas_id && !conversation_id) payload.canvas_name = canvas_name;
-      // format_category drives canvas type (slides vs pdf vs social) — critical to avoid
-      // the agent defaulting to a square social layout when the user wants 16:9 slides.
-      if (format_category) payload.format_category = format_category;
-      if (format_width) payload.format_width = Number(format_width);
-      if (format_height) payload.format_height = Number(format_height);
+      // In EDIT mode we let Moda inherit the format from the source PPTX.
+      if (!editMode) {
+        if (format_category) payload.format_category = format_category;
+        if (format_width) payload.format_width = Number(format_width);
+        if (format_height) payload.format_height = Number(format_height);
+      }
 
-      // Diagnostic log: confirm format params are reaching Moda. The user reported
-      // the agent always producing square 1080x1080 even when 16:9 was selected.
-      console.log('Moda start_task payload (format only):', {
+      console.log('Moda start_task payload:', {
+        mode: editMode ? 'edit' : 'create',
         format_category: payload.format_category,
         format_width: payload.format_width,
         format_height: payload.format_height,
         attachments_count: attachments.length,
+        attachment_role: attachmentRole,
       });
 
       const modaRes = await fetch(`${MODA_BASE}/tasks`, {
