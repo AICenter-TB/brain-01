@@ -141,12 +141,22 @@ export default function SlidesStandalone() {
       if (!user) throw new Error("User not authenticated");
 
       const preset = FORMAT_PRESETS[formatKey];
+      // When Brain Design is ON, override the design prompt with the full Bakery
+      // brand spec, and tag the saved prompt so the History/Active job UI shows
+      // a small marker instead of the long brand spec.
+      const effectiveDesignPrompt = useBrainDesign
+        ? BRAIN_DESIGN_PROMPT
+        : (designPrompt.trim() || undefined);
+      const promptForDisplay = useBrainDesign
+        ? `${BRAIN_DESIGN_TAG} ${prompt.trim()}`
+        : prompt.trim();
+
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
           action: 'start_job',
           project_id: null,
-          prompt: prompt.trim(),
-          design_prompt: designPrompt.trim() || undefined,
+          prompt: promptForDisplay,
+          design_prompt: effectiveDesignPrompt,
           conversation_id: activeJob?.moda_conversation_id || undefined,
           canvas_id: activeJob?.moda_canvas_id || undefined,
           number_of_slides: numberOfSlides,
