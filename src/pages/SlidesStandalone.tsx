@@ -58,14 +58,14 @@ const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: 
 export default function SlidesStandalone() {
   const [prompt, setPrompt] = useState("");
   const [designPrompt, setDesignPrompt] = useState("");
-  const [showDesignPrompt, setShowDesignPrompt] = useState(false);
   const [numberOfSlides, setNumberOfSlides] = useState<number>(8);
   const [formatKey, setFormatKey] = useState<string>("slides_16_9");
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
-  const [attachments, setAttachments] = useState<File[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
+  // Up to 3 reference images analyzed by vision AI to auto-fill the design brief.
+  const [designImages, setDesignImages] = useState<{ file: File; preview: string }[]>([]);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const pollRef = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
 
