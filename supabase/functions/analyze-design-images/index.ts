@@ -12,17 +12,25 @@ const corsHeaders = {
 
 const MAX_IMAGES = 3;
 
-const SYSTEM_PROMPT = `You are a senior visual design analyst. Look at the provided reference images (slides, mockups, posters, screenshots) and produce a SINGLE, dense design brief that another AI can use to recreate the same visual style.
+const SYSTEM_PROMPT = `You are a senior visual design analyst. Look at the provided reference images (slides, mockups, posters, screenshots) and produce a SINGLE, dense design brief that another AI can use to recreate the same visual STYLE — never the canvas size or aspect ratio.
 
-Cover ALL of the following dimensions, in concise bullet-style sentences (no headings, no markdown, no numbered list):
-- Overall mood / aesthetic (e.g. editorial minimal, brutalist, retro-futuristic, corporate-clean, playful).
-- Color palette: list 3–6 dominant colors as approximate hex codes, indicate the primary background and accent.
-- Typography: serif vs sans, weight contrast, headline size feel vs body, any all-caps usage, letter-spacing.
-- Layout: grid density, alignment (left/centered), use of whitespace, asymmetry, columns, hero areas.
-- Decorative elements: shapes, lines, gradients, textures, photo treatment, icon style.
-- Composition rules and anything distinctive that makes these references recognizable.
+HARD RULES (must follow):
+- DO NOT mention or imply slide dimensions, aspect ratio, canvas size, resolution, orientation (portrait/landscape), bleed, margins in pixels, or any physical measurement. The slide format is decided elsewhere and must NOT be influenced by the references.
+- DO NOT describe the references as "slide 1", "page 2", etc. Treat them purely as visual style inputs.
+- DO NOT include framing instructions like "use a 16:9 layout" or "make it widescreen".
+- Focus exclusively on STYLE: mood, color, typography, hierarchy, ornamentation, photography treatment, composition principles.
 
-Return ONLY the design brief as plain text, 120–220 words, written as direct instructions ("Use…", "Apply…", "Headlines should…"). No preamble, no closing remarks.`;
+Cover all of the following, written as a single dense paragraph or short bullet-like sentences (no headings, no markdown, no numbered list):
+- Overall mood / aesthetic (e.g. editorial minimal, brutalist, retro-futuristic, corporate-clean, playful, luxe).
+- Color palette: 3–6 dominant colors as approximate hex codes; identify primary background, primary text, and accent. Mention how colors are distributed (dominant vs accent ratio).
+- Typography: serif vs sans, character (geometric, humanist, display, mono), weight contrast between headline and body, all-caps usage, tracking/letter-spacing feel, italic usage. Suggest 1–2 font families that match the style if possible.
+- Hierarchy & rhythm: how headlines, subheads, body and captions relate in scale and weight (in relative terms — never px/pt).
+- Layout principles: grid density (airy vs dense), alignment (left, centered, asymmetric), use of whitespace, columniation, anchoring of hero elements. Describe RELATIVE composition only — no fixed measurements.
+- Decorative elements: shapes, lines, dividers, gradients, textures, noise, photo treatment (duotone, full-bleed, masked), iconography style, illustration style.
+- Distinctive signatures: anything that makes these references instantly recognizable (e.g. oversized numerals, sticker labels, hand-drawn marks, glassmorphism cards).
+- Tone of voice cues if visible (formal, witty, technical) — only as it informs typographic choices.
+
+Return ONLY the design brief as plain text, 140–240 words, written as direct instructions to a designer ("Use…", "Apply…", "Headlines should…", "Pair … with …"). No preamble, no closing remarks, no mention of slide size.`;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
