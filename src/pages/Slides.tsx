@@ -227,6 +227,57 @@ export default function Slides() {
     }
   };
 
+  // EDIT mode: upload PPTX → tell Moda to modify it → return edited deck.
+  const handleEdit = async () => {
+    if (!editPptx) {
+      toast.error('Upload a PPTX file first');
+      return;
+    }
+    if (!editPrompt.trim()) {
+      toast.error('Describe the edits you want');
+      return;
+    }
+    setIsEditing(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const path = await uploadPptxForModa(editPptx, user.id);
+
+      const { data, error } = await supabase.functions.invoke('moda-slides', {
+        body: {
+          action: 'start_job',
+          mode: 'edit',
+          project_id: id,
+          prompt: editPrompt.trim(),
+          attachment_paths: [path],
+        },
+      });
+      if (error) {
+        let detail = error.message;
+        try {
+          const ctx = (error as { context?: Response }).context;
+          if (ctx && typeof ctx.json === 'function') {
+            const body = await ctx.json();
+            if (body?.error) detail = body.error;
+          }
+        } catch { /* ignore */ }
+        throw new Error(detail);
+      }
+      if (data?.error) throw new Error(data.error);
+      setActiveJob(data.job as ModaJob);
+      setEditPptx(null);
+      setEditPrompt('');
+      toast.success('Edit job submitted to Moda');
+      refetchJobs();
+    } catch (err) {
+      console.error(err);
+      toast.error(err instanceof Error ? err.message : 'Failed to start edit');
+    } finally {
+      setIsEditing(false);
+    }
+  };
+
   // Read a File as a data URL (base64) for the vision model.
   const fileToDataUrl = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
