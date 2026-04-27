@@ -183,19 +183,44 @@ export default function SlidesStandalone() {
       reader.readAsDataURL(file);
     });
 
-  const handlePickDesignImages = (files: FileList | null) => {
-    if (!files) return;
-    const imgs = Array.from(files).filter(f => f.type.startsWith('image/'));
+  const addImageFiles = (files: File[]) => {
+    const imgs = files.filter(f => f.type.startsWith('image/'));
     if (imgs.length === 0) {
-      toast.error('Please select image files (PNG, JPG, WEBP).');
+      toast.error('Please add image files (PNG, JPG, WEBP).');
       return;
     }
     const remaining = 3 - designImages.length;
+    if (remaining <= 0) {
+      toast.info('Maximum of 3 reference images reached.');
+      return;
+    }
     const toAdd = imgs.slice(0, remaining).map(file => ({
       file,
       preview: URL.createObjectURL(file),
     }));
     setDesignImages(prev => [...prev, ...toAdd]);
+  };
+
+  const handlePickDesignImages = (files: FileList | null) => {
+    if (!files) return;
+    addImageFiles(Array.from(files));
+  };
+
+  // Accept images pasted from the clipboard (Ctrl/Cmd+V).
+  const handlePasteDesignImages = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items || items.length === 0) return;
+    const files: File[] = [];
+    for (const it of Array.from(items)) {
+      if (it.kind === 'file') {
+        const f = it.getAsFile();
+        if (f && f.type.startsWith('image/')) files.push(f);
+      }
+    }
+    if (files.length === 0) return;
+    e.preventDefault();
+    addImageFiles(files);
+    toast.success(`Pasted ${files.length} image${files.length > 1 ? 's' : ''}`);
   };
 
   const handleAnalyzeDesign = async () => {
