@@ -55,7 +55,6 @@ const FORMAT_PRESETS: Record<string, { label: string; category: string; width?: 
   slides_4_3:  { label: 'Slides 4:3 (Classic)',     category: 'slides', width: 1024, height: 768,  description: 'Classic presentation' },
   social_1_1:  { label: 'Square 1:1',               category: 'social', width: 1080, height: 1080, description: 'Instagram post' },
   social_9_16: { label: 'Story / Reel 9:16',        category: 'social', width: 1080, height: 1920, description: 'Stories & vertical' },
-  pdf_doc:     { label: 'PDF Document (A4)',        category: 'pdf',    width: 1240, height: 1754, description: 'Report / document' },
 };
 
 export default function Slides() {
@@ -619,34 +618,19 @@ export default function Slides() {
                   {ready && (
                     <div className="space-y-3">
                       <h4 className="text-sm font-semibold">Download</h4>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button
-                          variant="outline" className="h-auto py-3 flex-col gap-1.5"
-                          onClick={() => handleExport(activeJob, 'pptx')}
-                          disabled={exporting === `${activeJob.id}-pptx`}
-                        >
-                          {exporting === `${activeJob.id}-pptx` ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <FileType2 className="h-5 w-5 text-primary" />
-                          )}
-                          <span className="text-xs font-medium">PPTX</span>
-                          <span className="text-[9px] text-muted-foreground">PowerPoint</span>
-                        </Button>
-                        <Button
-                          variant="outline" className="h-auto py-3 flex-col gap-1.5"
-                          onClick={() => handleExport(activeJob, 'pdf')}
-                          disabled={exporting === `${activeJob.id}-pdf`}
-                        >
-                          {exporting === `${activeJob.id}-pdf` ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <FileText className="h-5 w-5 text-primary" />
-                          )}
-                          <span className="text-xs font-medium">PDF</span>
-                          <span className="text-[9px] text-muted-foreground">Document</span>
-                        </Button>
-                      </div>
+                      <Button
+                        variant="outline" className="w-full h-auto py-3 flex-col gap-1.5"
+                        onClick={() => handleExport(activeJob, 'pptx')}
+                        disabled={exporting === `${activeJob.id}-pptx`}
+                      >
+                        {exporting === `${activeJob.id}-pptx` ? (
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                        ) : (
+                          <FileType2 className="h-5 w-5 text-primary" />
+                        )}
+                        <span className="text-xs font-medium">Download PPTX</span>
+                        <span className="text-[9px] text-muted-foreground">Editable PowerPoint</span>
+                      </Button>
                     </div>
                   )}
                 </div>

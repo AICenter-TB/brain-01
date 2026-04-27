@@ -87,15 +87,26 @@ Deno.serve(async (req) => {
 
       // Build a richer prompt: content first, then explicit DESIGN block when supplied.
       // Hints (slide count, canvas name) are appended last so they don't dilute the design intent.
-      const hints: string[] = [];
-      if (number_of_slides) hints.push(`Create ${number_of_slides} slides.`);
-      if (canvas_name) hints.push(`Name the canvas "${canvas_name}".`);
-
-      const sections: string[] = [prompt];
-      if (design_prompt && String(design_prompt).trim()) {
-        sections.push(`DESIGN INSTRUCTIONS:\n${String(design_prompt).trim()}`);
+      // Build the strict slide-count directive FIRST so the agent can't drift.
+      // Moda historically over-produces (e.g. adds an extra cover/agenda/closing
+      // slide). We pin the count explicitly and forbid any extras.
+      const sections: string[] = [];
+      if (number_of_slides) {
+        sections.push(
+          `STRICT REQUIREMENT — DECK LENGTH:\n` +
+          `The final deck MUST contain EXACTLY ${number_of_slides} slides — not more, not fewer. ` +
+          `Do NOT add extra cover, agenda, divider, thank-you or closing slides on top of this number. ` +
+          `If a cover or closing is appropriate, it MUST be counted inside the ${number_of_slides} total.`
+        );
       }
-      if (hints.length) sections.push(hints.join(' '));
+      sections.push(`CONTENT BRIEF:\n${prompt}`);
+      if (design_prompt && String(design_prompt).trim()) {
+        sections.push(
+          `VISUAL STYLE GUIDE (apply this look to ALL slides — ignore any topic/brand/wording mentioned here, it is style-only):\n` +
+          String(design_prompt).trim()
+        );
+      }
+      if (canvas_name) sections.push(`Name the canvas "${canvas_name}".`);
       const fullPrompt = sections.join('\n\n');
 
       // Default callback_url -> our own moda-webhook so Moda notifies us
