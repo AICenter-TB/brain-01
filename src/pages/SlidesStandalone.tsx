@@ -183,19 +183,44 @@ export default function SlidesStandalone() {
       reader.readAsDataURL(file);
     });
 
-  const handlePickDesignImages = (files: FileList | null) => {
-    if (!files) return;
-    const imgs = Array.from(files).filter(f => f.type.startsWith('image/'));
+  const addImageFiles = (files: File[]) => {
+    const imgs = files.filter(f => f.type.startsWith('image/'));
     if (imgs.length === 0) {
-      toast.error('Please select image files (PNG, JPG, WEBP).');
+      toast.error('Please add image files (PNG, JPG, WEBP).');
       return;
     }
     const remaining = 3 - designImages.length;
+    if (remaining <= 0) {
+      toast.info('Maximum of 3 reference images reached.');
+      return;
+    }
     const toAdd = imgs.slice(0, remaining).map(file => ({
       file,
       preview: URL.createObjectURL(file),
     }));
     setDesignImages(prev => [...prev, ...toAdd]);
+  };
+
+  const handlePickDesignImages = (files: FileList | null) => {
+    if (!files) return;
+    addImageFiles(Array.from(files));
+  };
+
+  // Accept images pasted from the clipboard (Ctrl/Cmd+V).
+  const handlePasteDesignImages = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items || items.length === 0) return;
+    const files: File[] = [];
+    for (const it of Array.from(items)) {
+      if (it.kind === 'file') {
+        const f = it.getAsFile();
+        if (f && f.type.startsWith('image/')) files.push(f);
+      }
+    }
+    if (files.length === 0) return;
+    e.preventDefault();
+    addImageFiles(files);
+    toast.success(`Pasted ${files.length} image${files.length > 1 ? 's' : ''}`);
   };
 
   const handleAnalyzeDesign = async () => {
@@ -335,7 +360,12 @@ export default function SlidesStandalone() {
               {/* Reference images → analyzed by vision AI to auto-fill the design brief.
                   Replaces the previous "send slides as Moda attachments" flow which
                   Moda did not consistently honor. */}
-              <div className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3">
+              <div
+                className="space-y-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30 outline-none"
+                tabIndex={0}
+                onPaste={handlePasteDesignImages}
+                aria-label="Reference images. You can paste images here with Ctrl or Cmd + V"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <Label className="text-xs font-medium flex items-center gap-1.5">
                     <Wand2 className="h-3.5 w-3.5 text-primary" />
@@ -344,8 +374,9 @@ export default function SlidesStandalone() {
                   <span className="text-[10px] text-muted-foreground">{designImages.length}/3</span>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-tight">
-                  Add up to 3 screenshots (slides, posters, references). AI will inspect them
-                  and write a detailed design brief into the field above.
+                  Add up to 3 screenshots (slides, posters, references) — upload from your gallery
+                  or just <kbd className="px-1 py-0.5 rounded border border-border/60 bg-background text-[9px] font-mono">Ctrl/Cmd&nbsp;+&nbsp;V</kbd> to paste
+                  copied images. AI will inspect them and write a detailed design brief into the field above.
                 </p>
 
                 <div className="flex items-center gap-2">
