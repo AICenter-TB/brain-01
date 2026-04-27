@@ -91,6 +91,26 @@ Deno.serve(async (req) => {
       // Moda historically over-produces (e.g. adds an extra cover/agenda/closing
       // slide). We pin the count explicitly and forbid any extras.
       const sections: string[] = [];
+
+      // CANVAS SIZE — Moda's agent frequently ignores `format_width/height` on
+      // the structured payload and defaults to a square 1080x1080 social canvas.
+      // Pin the dimensions inside the prompt itself so the agent cannot drift.
+      if (format_width && format_height) {
+        const w = Number(format_width);
+        const h = Number(format_height);
+        // Compute a human aspect ratio label (16:9, 4:3, 1:1, 9:16) for clarity.
+        const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+        const g = gcd(w, h);
+        const ratio = `${w / g}:${h / g}`;
+        const orientation = w === h ? 'square' : w > h ? 'landscape (horizontal)' : 'portrait (vertical)';
+        sections.push(
+          `STRICT REQUIREMENT — CANVAS SIZE & ASPECT RATIO:\n` +
+          `The canvas MUST be EXACTLY ${w}x${h} pixels (${ratio} ${orientation}). ` +
+          `Do NOT use a square 1080x1080 canvas unless explicitly requested. ` +
+          `Every slide/page in the deck must respect this aspect ratio — no exceptions.`
+        );
+      }
+
       if (number_of_slides) {
         sections.push(
           `STRICT REQUIREMENT — DECK LENGTH:\n` +
@@ -189,6 +209,15 @@ Deno.serve(async (req) => {
       if (format_category) payload.format_category = format_category;
       if (format_width) payload.format_width = Number(format_width);
       if (format_height) payload.format_height = Number(format_height);
+
+      // Diagnostic log: confirm format params are reaching Moda. The user reported
+      // the agent always producing square 1080x1080 even when 16:9 was selected.
+      console.log('Moda start_task payload (format only):', {
+        format_category: payload.format_category,
+        format_width: payload.format_width,
+        format_height: payload.format_height,
+        attachments_count: attachments.length,
+      });
 
       const modaRes = await fetch(`${MODA_BASE}/tasks`, {
         method: 'POST',
