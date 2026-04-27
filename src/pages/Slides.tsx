@@ -269,18 +269,12 @@ export default function Slides() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Force a real download (PDF/PPTX) instead of opening inline in a new tab.
-        // We MUST NOT set target="_blank" — Google Cloud Storage signed URLs serve
-        // the file inline when opened in a new tab, ignoring the `download` attribute.
-        const filename = `slides-${job.moda_canvas_id || job.id}.${format}`;
-        const a = document.createElement('a');
-        a.href = data.url;
-        a.download = filename;
-        a.rel = 'noopener noreferrer';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        toast.success(`${format.toUpperCase()} downloaded`);
+        // Open the signed URL in a new tab. The user explicitly asked for the
+        // download to happen in another tab so the current Slides page is not
+        // navigated away. Browsers/GCS serve the file inline or as a download
+        // depending on the response Content-Disposition.
+        window.open(data.url, '_blank', 'noopener,noreferrer');
+        toast.success(`${format.toUpperCase()} ready in new tab`);
         refetchJobs();
       }
     } catch (err) {
