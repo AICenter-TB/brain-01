@@ -38,24 +38,31 @@ export function useUserPermissionOverrides(userId: string | null) {
 }
 
 /**
- * Fetch overrides for ALL users in bulk (admin table view)
+ * Fetch overrides for ALL users in bulk (admin table view) — via Edge Function
  */
 export function useAllPermissionOverrides() {
   return useQuery({
     queryKey: ['all-permission-overrides'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('user_permission_overrides' as any)
-        .select('user_id, permission_group, enabled');
+      const opaqueToken = localStorage.getItem('brainLink_opaque_token') || '';
+      const csrfToken = localStorage.getItem('brainLink_csrf_token') || '';
+
+      const { data, error } = await supabase.functions.invoke('manage-permission-overrides', {
+        body: { action: 'list_all' },
+        headers: {
+          'x-opaque-token': opaqueToken,
+          'x-csrf-token': csrfToken,
+        },
+      });
 
       if (error) {
         console.error('Error fetching all overrides:', error);
         return {};
       }
 
-      // Group by user_id
+      const rows = (data?.data || []) as Array<{ user_id: string; permission_group: string; enabled: boolean }>;
       const byUser: Record<string, Record<string, boolean>> = {};
-      (data || []).forEach((row: any) => {
+      rows.forEach((row) => {
         if (!byUser[row.user_id]) byUser[row.user_id] = {};
         byUser[row.user_id][row.permission_group] = row.enabled;
       });
@@ -73,12 +80,11 @@ export function getEffectiveGroups(
   overrides: Record<string, boolean> = {}
 ): Record<string, boolean> {
   const defaults = getDefaultGroupsForRole(role);
-  // Overrides take priority over defaults
   return { ...defaults, ...overrides };
 }
 
 /**
- * Mutation to toggle a single permission group for a user
+ * Mutation to toggle a single permission group for a user — via Edge Function
  */
 export function useTogglePermissionOverride() {
   const queryClient = useQueryClient();
@@ -93,35 +99,24 @@ export function useTogglePermissionOverride() {
       permissionGroup: string;
       enabled: boolean;
     }) => {
-      // Upsert the override
-      const { error } = await supabase
-        .from('user_permission_overrides' as any)
-        .upsert(
-          {
-            user_id: userId,
-            permission_group: permissionGroup,
-            enabled,
-            updated_at: new Date().toISOString(),
-          } as any,
-          { onConflict: 'user_id,permission_group' }
-        );
+      const opaqueToken = localStorage.getItem('brainLink_opaque_token') || '';
+      const csrfToken = localStorage.getItem('brainLink_csrf_token') || '';
+
+      const { error } = await supabase.functions.invoke('manage-permission-overrides', {
+        body: { action: 'toggle', userId, permissionGroup, enabled },
+        headers: {
+          'x-opaque-token': opaqueToken,
+          'x-csrf-token': csrfToken,
+        },
+      });
 
       if (error) throw error;
-
-      // Log the permission change to auth_logs
-      const { data: currentUser } = await supabase.auth.getUser();
-      const adminEmail = currentUser?.user?.email || 'unknown';
-      
-      await supabase.from('auth_logs').insert({
-        event_type: 'permission_changed',
-        email: adminEmail,
-        user_id: currentUser?.user?.id || null,
-        user_agent: `Changed "${permissionGroup}" to ${enabled ? 'ON' : 'OFF'} for user ${userId.slice(-6)}`,
-      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-permission-overrides'] });
       queryClient.invalidateQueries({ queryKey: ['permission-overrides'] });
+      queryClient.invalidateQueries({ queryKey: ['user-permission-overrides-self'] });
     },
   });
 }
+
