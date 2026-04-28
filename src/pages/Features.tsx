@@ -513,6 +513,8 @@ const FEATURE_CATALOG: FeatureCategory[] = [
         route: "/projects/:id/slides",
         status: "active",
       },
+    ],
+  },
   {
     id: "dashboards",
     title: "8. Dashboards",
