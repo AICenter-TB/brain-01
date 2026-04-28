@@ -149,6 +149,8 @@ const FEATURE_CATALOG: FeatureCategory[] = [
           "OFF overrides take absolute precedence over role defaults",
           "Managed via Admin Panel → Users → Permissions modal",
           "Security-definer function get_user_permission_overrides()",
+          "All toggles routed through manage-permission-overrides Edge Function (keyless, opaque token + CSRF)",
+          "Audit log entry written to auth_logs on every change",
         ],
         status: "active",
       },
