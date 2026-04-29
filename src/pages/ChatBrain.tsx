@@ -61,6 +61,28 @@ interface Agent {
 }
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+async function fileToBase64(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function isPlainTextFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+}
+
+function shouldExtractServerSide(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type === 'application/pdf' || name.endsWith('.pdf') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.pptx') || name.endsWith('.xlsx');
+}
 
 function generateMessagePdf(content: string) {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -117,11 +139,15 @@ export default function ChatBrain() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [uploadedFileContents, setUploadedFileContents] = useState<Record<string, string>>({});
+  const [isProcessingUpload, setIsProcessingUpload] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
+  const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
@@ -130,6 +156,8 @@ export default function ChatBrain() {
   const audioChunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesRef = useRef<Message[]>([]);
+
+  const getFileKey = useCallback((file: File) => `${file.name}:${file.size}:${file.lastModified}`, []);
 
   // Keep messagesRef in sync
   useEffect(() => { messagesRef.current = messages; }, [messages]);
@@ -235,6 +263,68 @@ export default function ChatBrain() {
     } catch {} finally { setIsGeneratingTitle(false); }
   }, [isGeneratingTitle]);
 
+  const processSelectedFiles = useCallback(async (files: File[]): Promise<Record<string, string>> => {
+    const processedContents: Record<string, string> = {};
+    if (files.length === 0) return processedContents;
+    setIsProcessingUpload(true);
+    setChatPhase('vectorizing');
+
+    for (const file of files) {
+      const fileKey = getFileKey(file);
+      setVectorizingFileName(file.name);
+
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`File "${file.name}" exceeds 10MB limit.`);
+        continue;
+      }
+
+      try {
+        let content = '';
+        if (isPlainTextFile(file)) {
+          content = await file.text();
+        } else if (shouldExtractServerSide(file)) {
+          toast.loading(`Vectorizing "${file.name}", please wait...`, { id: `vectorize-${fileKey}` });
+          const { data: extracted, error: extractError } = await entityApi.call(
+            'vectorize-uploaded-document',
+            'extrair_texto',
+            {
+              file_name: file.name,
+              file_type: file.type || 'application/octet-stream',
+              file_base64: await fileToBase64(file),
+              max_chars: 80000,
+            },
+          );
+          toast.dismiss(`vectorize-${fileKey}`);
+
+          if (extractError || !extracted?.text) {
+            toast.error(`Could not read "${file.name}". The answer may not include its content.`);
+            content = `Could not extract readable text from this document.`;
+          } else {
+            content = extracted.text;
+            const truncatedNote = extracted.truncated ? ' (truncated)' : '';
+            toast.success(`"${file.name}" indexed (${Number(extracted.char_count || extracted.text.length).toLocaleString()} chars${truncatedNote})`);
+          }
+        } else {
+          toast.warning(`File type not supported for content extraction: ${file.name}`);
+          content = `Unsupported binary file: ${file.name}`;
+        }
+
+        processedContents[fileKey] = content;
+        setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
+      } catch (err: any) {
+        toast.dismiss(`vectorize-${fileKey}`);
+        toast.error(err?.message || `Could not process "${file.name}"`);
+        processedContents[fileKey] = `Could not process this file.`;
+        setUploadedFileContents(prev => ({ ...prev, [fileKey]: `Could not process this file.` }));
+      }
+    }
+
+    setIsProcessingUpload(false);
+    setChatPhase('idle');
+    setVectorizingFileName(null);
+    return processedContents;
+  }, [getFileKey]);
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
     if (!trimmed && uploadedFiles.length === 0) return;
@@ -255,18 +345,10 @@ export default function ChatBrain() {
       setActiveSessionId(sessionId);
     }
 
-    // Build user message content
+    // Build user message content. Binary documents must be extracted server-side;
+    // reading PDFs with file.text() sends PDF internals/XObject dumps to the model.
     let userContent = trimmed;
-    if (uploadedFiles.length > 0) {
-      const fileContexts: string[] = [];
-      for (const f of uploadedFiles) {
-        try {
-          const text = await f.text();
-          fileContexts.push(`[File: ${f.name}]\n${text.slice(0, 8000)}`);
-        } catch {}
-      }
-      if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
-    }
+    const filesToProcess = [...uploadedFiles];
 
     const userMsg: Message = {
       role: "user",
@@ -288,6 +370,20 @@ export default function ChatBrain() {
     });
 
     try {
+      let effectiveFileContents = uploadedFileContents;
+      if (filesToProcess.some(file => uploadedFileContents[getFileKey(file)] === undefined)) {
+        const processedContents = await processSelectedFiles(filesToProcess.filter(file => uploadedFileContents[getFileKey(file)] === undefined));
+        effectiveFileContents = { ...uploadedFileContents, ...processedContents };
+      }
+
+      const fileContexts = filesToProcess
+        .map(file => ({ file, content: effectiveFileContents[getFileKey(file)] }))
+        .filter(item => item.content)
+        .map(({ file, content }) => `[File: ${file.name}]\n${content!.slice(0, 80000)}`);
+
+      if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
+      setChatPhase('thinking');
+
       // Build context using ref for latest messages (avoids stale closure)
       const currentMessages = messagesRef.current;
       const contextMessages = [...currentMessages.slice(-10), { role: 'user' as const, content: userContent }]
@@ -322,8 +418,10 @@ export default function ChatBrain() {
       setMessages(prev => [...prev, { role: 'assistant', content: '⚠️ Error generating response. Please try again.' }]);
     } finally {
       setIsLoading(false);
+      setChatPhase('idle');
+      setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
@@ -586,7 +684,11 @@ export default function ChatBrain() {
               <div className="bg-muted/60 border border-border/30 rounded-2xl px-4 py-3">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Thinking...</span>
+                  <span>
+                    {chatPhase === 'vectorizing'
+                      ? `Vectorizing ${vectorizingFileName || 'document'}, please wait a moment...`
+                      : 'Analyzing context and generating response...'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -595,12 +697,26 @@ export default function ChatBrain() {
 
         {/* Input area */}
         <div className="border-t border-border/30 px-4 py-3">
+          {isProcessingUpload && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Vectorizing {vectorizingFileName || 'document'}, please wait a moment...</span>
+            </div>
+          )}
           {uploadedFiles.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-2">
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}
-                  <button onClick={() => setUploadedFiles(prev => prev.filter((_, j) => j !== i))} className="ml-1 hover:text-destructive">
+                  <button onClick={() => {
+                    const fileKey = getFileKey(f);
+                    setUploadedFiles(prev => prev.filter((_, j) => j !== i));
+                    setUploadedFileContents(prev => {
+                      const next = { ...prev };
+                      delete next[fileKey];
+                      return next;
+                    });
+                  }} className="ml-1 hover:text-destructive">
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
@@ -615,13 +731,17 @@ export default function ChatBrain() {
               multiple
               className="hidden"
               onChange={(e) => {
-                if (e.target.files) setUploadedFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                if (e.target.files) {
+                  const selectedFiles = Array.from(e.target.files);
+                  setUploadedFiles(prev => [...prev, ...selectedFiles]);
+                  processSelectedFiles(selectedFiles);
+                }
                 e.target.value = '';
               }}
             />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()}>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isProcessingUpload}>
                   <Paperclip className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -671,15 +791,16 @@ export default function ChatBrain() {
               onKeyDown={handleKeyDown}
               placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything..."}
               className="min-h-[44px] max-h-[120px] resize-none flex-1 text-sm"
+              disabled={isProcessingUpload}
               rows={1}
             />
             <Button
               onClick={handleSend}
-              disabled={isLoading || (!input.trim() && uploadedFiles.length === 0)}
+              disabled={isLoading || isProcessingUpload || (!input.trim() && uploadedFiles.length === 0)}
               size="icon"
               className="h-9 w-9 shrink-0"
             >
-              <Send className="h-4 w-4" />
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </div>
         </div>
