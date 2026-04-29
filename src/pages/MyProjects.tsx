@@ -63,7 +63,7 @@ export default function MyProjects() {
       (rolesRes.data || []).forEach((r: any) => r?.project_id && projectIds.add(r.project_id));
 
       // Cruzar team members pelo email do usuário (se disponível)
-      const userEmail = (userEmailRef as string | null)?.toLowerCase?.();
+      const userEmail = (user?.email || null)?.toLowerCase?.();
       if (userEmail) {
         (teamRes.data || []).forEach((m: any) => {
           if (m?.email?.toLowerCase?.() === userEmail && m?.project_id) {
