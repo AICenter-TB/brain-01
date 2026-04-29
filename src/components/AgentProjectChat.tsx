@@ -46,6 +46,7 @@ interface AgentDocument {
     name: string;
   } | null;
   file_url?: string;
+  file_path?: string;
   file_type?: string;
   is_image?: boolean;
   original_id?: string;
@@ -153,6 +154,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
           agent_id: '',
           agents: null,
           file_url: file.file_url,
+          file_path: file.file_path,
           file_type: file.file_type,
           is_image: isImage,
           original_id: file.id,
@@ -201,17 +203,37 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     setIsLoading(true);
 
     try {
-      // Get selected documents content, including image URLs for image files
-      const selectedDocsContent = projectDocuments
-        .filter(doc => selectedDocuments.includes(doc.id))
-        .map(doc => ({
+      // Get selected documents content, including real Project File IDs for RAG ingestion.
+      const selectedDocs = projectDocuments.filter(doc => selectedDocuments.includes(doc.id));
+      const selectedDocsContent = await Promise.all(selectedDocs.map(async (doc) => {
+        const isProjectFile = doc.document_type === 'project_file';
+        let resolvedDocumentId = doc.id;
+
+        if (isProjectFile && !doc.is_image && doc.original_id) {
+          const { data: vectorizedData, error: vectorizedError } = await entityApi.call('vectorize-uploaded-document', 'vectorizar', {
+            project_file_id: doc.original_id,
+          });
+
+          if (vectorizedError) {
+            console.error('Error vectorizing selected project file:', vectorizedError);
+          } else {
+            resolvedDocumentId = (vectorizedData as any)?.linked_document_id || (vectorizedData as any)?.document_id || resolvedDocumentId;
+          }
+        }
+
+        return {
+          id: resolvedDocumentId,
+          project_file_id: isProjectFile ? doc.original_id : undefined,
           title: doc.title,
           content: doc.content,
           type: doc.document_type,
           agent_name: doc.agents?.name,
+          file_type: doc.file_type,
           ...(doc.file_url ? { file_url: doc.file_url } : {}),
+          ...(doc.file_path ? { file_path: doc.file_path } : {}),
           ...(doc.is_image ? { is_image: true, image_url: doc.file_url } : {}),
-        }));
+        };
+      }));
 
       const chatHistory = messages.map(msg => ({
         role: msg.role,
