@@ -697,12 +697,26 @@ export default function ChatBrain() {
 
         {/* Input area */}
         <div className="border-t border-border/30 px-4 py-3">
+          {isProcessingUpload && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Vectorizing {vectorizingFileName || 'document'}, please wait a moment...</span>
+            </div>
+          )}
           {uploadedFiles.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-2">
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}
-                  <button onClick={() => setUploadedFiles(prev => prev.filter((_, j) => j !== i))} className="ml-1 hover:text-destructive">
+                  <button onClick={() => {
+                    const fileKey = getFileKey(f);
+                    setUploadedFiles(prev => prev.filter((_, j) => j !== i));
+                    setUploadedFileContents(prev => {
+                      const next = { ...prev };
+                      delete next[fileKey];
+                      return next;
+                    });
+                  }} className="ml-1 hover:text-destructive">
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
@@ -717,13 +731,17 @@ export default function ChatBrain() {
               multiple
               className="hidden"
               onChange={(e) => {
-                if (e.target.files) setUploadedFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                if (e.target.files) {
+                  const selectedFiles = Array.from(e.target.files);
+                  setUploadedFiles(prev => [...prev, ...selectedFiles]);
+                  processSelectedFiles(selectedFiles);
+                }
                 e.target.value = '';
               }}
             />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()} disabled={isLoading}>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()} disabled={isLoading || isProcessingUpload}>
                   <Paperclip className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -773,11 +791,12 @@ export default function ChatBrain() {
               onKeyDown={handleKeyDown}
               placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything..."}
               className="min-h-[44px] max-h-[120px] resize-none flex-1 text-sm"
+              disabled={isProcessingUpload}
               rows={1}
             />
             <Button
               onClick={handleSend}
-              disabled={isLoading || (!input.trim() && uploadedFiles.length === 0)}
+              disabled={isLoading || isProcessingUpload || (!input.trim() && uploadedFiles.length === 0)}
               size="icon"
               className="h-9 w-9 shrink-0"
             >
