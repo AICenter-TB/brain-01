@@ -279,18 +279,10 @@ export default function ChatBrain() {
       setActiveSessionId(sessionId);
     }
 
-    // Build user message content
+    // Build user message content. Binary documents must be extracted server-side;
+    // reading PDFs with file.text() sends PDF internals/XObject dumps to the model.
     let userContent = trimmed;
-    if (uploadedFiles.length > 0) {
-      const fileContexts: string[] = [];
-      for (const f of uploadedFiles) {
-        try {
-          const text = await f.text();
-          fileContexts.push(`[File: ${f.name}]\n${text.slice(0, 8000)}`);
-        } catch {}
-      }
-      if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
-    }
+    const filesToProcess = [...uploadedFiles];
 
     const userMsg: Message = {
       role: "user",
@@ -312,6 +304,57 @@ export default function ChatBrain() {
     });
 
     try {
+      const fileContexts: string[] = [];
+      for (const file of filesToProcess) {
+        if (file.size > MAX_FILE_SIZE) {
+          toast.error(`File "${file.name}" exceeds 10MB limit.`);
+          continue;
+        }
+
+        try {
+          if (isPlainTextFile(file)) {
+            const text = await file.text();
+            fileContexts.push(`[File: ${file.name}]\n${text.slice(0, 80000)}`);
+            continue;
+          }
+
+          if (shouldExtractServerSide(file)) {
+            setChatPhase('vectorizing');
+            setVectorizingFileName(file.name);
+            toast.loading(`Vectorizing "${file.name}", please wait...`, { id: `vectorize-${file.name}` });
+
+            const { data: extracted, error: extractError } = await entityApi.call(
+              'vectorize-uploaded-document',
+              'extrair_texto',
+              {
+                file_name: file.name,
+                file_type: file.type || 'application/octet-stream',
+                file_base64: await fileToBase64(file),
+                max_chars: 80000,
+              },
+            );
+
+            toast.dismiss(`vectorize-${file.name}`);
+            if (extractError || !extracted?.text) {
+              toast.error(`Could not read "${file.name}". The answer may not include its content.`);
+              fileContexts.push(`[File: ${file.name}]\nCould not extract readable text from this document.`);
+            } else {
+              fileContexts.push(`[File: ${file.name}]\n${extracted.text}`);
+              const truncatedNote = extracted.truncated ? ' (truncated)' : '';
+              toast.success(`"${file.name}" indexed (${Number(extracted.char_count || extracted.text.length).toLocaleString()} chars${truncatedNote})`);
+            }
+            continue;
+          }
+
+          toast.warning(`File type not supported for content extraction: ${file.name}`);
+        } catch (err: any) {
+          toast.error(err?.message || `Could not process "${file.name}"`);
+        }
+      }
+
+      if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
+      setChatPhase('thinking');
+
       // Build context using ref for latest messages (avoids stale closure)
       const currentMessages = messagesRef.current;
       const contextMessages = [...currentMessages.slice(-10), { role: 'user' as const, content: userContent }]
@@ -346,6 +389,8 @@ export default function ChatBrain() {
       setMessages(prev => [...prev, { role: 'assistant', content: '⚠️ Error generating response. Please try again.' }]);
     } finally {
       setIsLoading(false);
+      setChatPhase('idle');
+      setVectorizingFileName(null);
     }
   }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled]);
 
