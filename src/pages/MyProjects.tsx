@@ -27,7 +27,7 @@ import { toast } from "sonner";
 const PAGE_SIZE = 12;
 
 export default function MyProjects() {
-  const { userId } = useSecureAuth();
+  const { userId, user } = useSecureAuth();
   const { canCreateProject, canAccessMyProjects, loading: permissionsLoading } = useSystemPermissions();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -47,6 +47,33 @@ export default function MyProjects() {
     queryKey: ['my-projects', userId],
     queryFn: async () => {
       if (!userId) return [];
+
+      // 1) Coletar IDs de projetos onde o usuário é owner, PM/PO ou membro via project_roles
+      const [ownerRes, pmRes, rolesRes, teamRes] = await Promise.all([
+        secureClient.from('projects').select('id').eq('user_id', userId).execute(),
+        secureClient.from('projects').select('id').eq('pm_po_id', userId).execute(),
+        secureClient.from('project_roles').select('project_id').eq('user_id', userId).execute(),
+        // Membros podem estar vinculados por email
+        secureClient.from('project_team_members').select('project_id, email').execute(),
+      ]);
+
+      const projectIds = new Set<string>();
+      (ownerRes.data || []).forEach((p: any) => p?.id && projectIds.add(p.id));
+      (pmRes.data || []).forEach((p: any) => p?.id && projectIds.add(p.id));
+      (rolesRes.data || []).forEach((r: any) => r?.project_id && projectIds.add(r.project_id));
+
+      // Cruzar team members pelo email do usuário (se disponível)
+      const userEmail = (user?.email || null)?.toLowerCase?.();
+      if (userEmail) {
+        (teamRes.data || []).forEach((m: any) => {
+          if (m?.email?.toLowerCase?.() === userEmail && m?.project_id) {
+            projectIds.add(m.project_id);
+          }
+        });
+      }
+
+      if (projectIds.size === 0) return [];
+
       const { data, error } = await secureClient
         .from('projects')
         .select(`
@@ -54,6 +81,7 @@ export default function MyProjects() {
           progress_percentage,
           project_team_members ( id, nome, email )
         `)
+        .in('id', Array.from(projectIds))
         .order('updated_at', { ascending: false })
         .execute();
       if (error) throw error;
