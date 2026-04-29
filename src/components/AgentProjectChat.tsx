@@ -64,6 +64,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   // Always enabled - no UI controls
