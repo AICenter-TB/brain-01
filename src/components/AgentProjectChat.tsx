@@ -259,6 +259,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         selected_documents: selectedDocuments
       });
 
+      setChatPhase('thinking');
       const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
         body: {
           agent_id: agent.id,
