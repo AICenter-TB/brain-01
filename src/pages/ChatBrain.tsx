@@ -263,6 +263,64 @@ export default function ChatBrain() {
     } catch {} finally { setIsGeneratingTitle(false); }
   }, [isGeneratingTitle]);
 
+  const processSelectedFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
+    setIsProcessingUpload(true);
+    setChatPhase('vectorizing');
+
+    for (const file of files) {
+      const fileKey = getFileKey(file);
+      setVectorizingFileName(file.name);
+
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`File "${file.name}" exceeds 10MB limit.`);
+        continue;
+      }
+
+      try {
+        let content = '';
+        if (isPlainTextFile(file)) {
+          content = await file.text();
+        } else if (shouldExtractServerSide(file)) {
+          toast.loading(`Vectorizing "${file.name}", please wait...`, { id: `vectorize-${fileKey}` });
+          const { data: extracted, error: extractError } = await entityApi.call(
+            'vectorize-uploaded-document',
+            'extrair_texto',
+            {
+              file_name: file.name,
+              file_type: file.type || 'application/octet-stream',
+              file_base64: await fileToBase64(file),
+              max_chars: 80000,
+            },
+          );
+          toast.dismiss(`vectorize-${fileKey}`);
+
+          if (extractError || !extracted?.text) {
+            toast.error(`Could not read "${file.name}". The answer may not include its content.`);
+            content = `Could not extract readable text from this document.`;
+          } else {
+            content = extracted.text;
+            const truncatedNote = extracted.truncated ? ' (truncated)' : '';
+            toast.success(`"${file.name}" indexed (${Number(extracted.char_count || extracted.text.length).toLocaleString()} chars${truncatedNote})`);
+          }
+        } else {
+          toast.warning(`File type not supported for content extraction: ${file.name}`);
+          content = `Unsupported binary file: ${file.name}`;
+        }
+
+        setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
+      } catch (err: any) {
+        toast.dismiss(`vectorize-${fileKey}`);
+        toast.error(err?.message || `Could not process "${file.name}"`);
+        setUploadedFileContents(prev => ({ ...prev, [fileKey]: `Could not process this file.` }));
+      }
+    }
+
+    setIsProcessingUpload(false);
+    setChatPhase('idle');
+    setVectorizingFileName(null);
+  }, [getFileKey]);
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
     if (!trimmed && uploadedFiles.length === 0) return;
