@@ -387,15 +387,78 @@ When asked about your capabilities, technical details, or "who you are", you sho
     if (hasDocuments) {
       console.log(`Processing with ${document_context.length} selected documents`);
       systemPrompt += '\n\nSELECTED DOCUMENTS CONTEXT:';
-      systemPrompt += '\n\nThe following documents have been selected for context:';
-      
+      systemPrompt += '\n\nThe following documents have been selected for context. Use them as the PRIMARY source of truth — never invent facts that contradict them. If a question cannot be answered from the documents, say so explicitly.';
+
+      // Hydrate document contents from DB chunks when available, so the agent
+      // receives the FULL extracted text instead of a 3000-char preview.
+      const documentIds = document_context
+        .filter((d: any) => d.id && !d.is_image)
+        .map((d: any) => d.id);
+
+      const chunksByDoc: Record<string, string> = {};
+      if (documentIds.length > 0) {
+        // 1) Try semantic retrieval: top chunks most relevant to the user question
+        try {
+          const queryEmbRes = await fetch('https://api.openai.com/v1/embeddings', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${openAIApiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: 'text-embedding-3-small',
+              input: user_message.slice(0, 4000),
+            }),
+          });
+          if (queryEmbRes.ok) {
+            const queryEmbData = await queryEmbRes.json();
+            const queryEmbedding = queryEmbData.data[0].embedding;
+            const { data: matchChunks } = await supabase.rpc('match_document_chunks', {
+              query_embedding: queryEmbedding,
+              match_count: 12,
+              project_id_filter: project_id === '00000000-0000-0000-0000-000000000000' ? null : project_id,
+              document_ids_filter: documentIds,
+            });
+            if (matchChunks && matchChunks.length > 0) {
+              for (const c of matchChunks) {
+                const prev = chunksByDoc[c.document_id] || '';
+                chunksByDoc[c.document_id] = prev + (prev ? '\n\n' : '') + c.content;
+              }
+              console.log(`Retrieved ${matchChunks.length} relevant chunks via similarity`);
+            }
+          }
+        } catch (e) {
+          console.error('Chunk retrieval failed, will fall back to full content', e);
+        }
+
+        // 2) For docs with no relevant chunks, load full content as fallback
+        const missing = documentIds.filter((id: string) => !chunksByDoc[id]);
+        if (missing.length > 0) {
+          const { data: fullDocs } = await supabase
+            .from('project_uploaded_documents')
+            .select('id, content')
+            .in('id', missing);
+          if (fullDocs) {
+            for (const d of fullDocs) {
+              if (d.content) chunksByDoc[d.id] = d.content;
+            }
+          }
+        }
+      }
+
+      // Hard cap to avoid blowing past the model context (~120k tokens for gpt-4o).
+      // 60k chars ≈ 15k tokens, leaving plenty of room for the answer.
+      const MAX_CHARS_PER_DOC = 60000;
+
       document_context.forEach((doc: any, index: number) => {
         if (doc.is_image) {
-          // Image files: mention them in text context, actual image will be sent via vision API
           systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (Image file - visual content provided separately)`;
         } else {
-          const docContent = doc.content || 'No content available';
-          systemPrompt += `\n\nDocument ${index + 1} - "${doc.title}" (${doc.type || 'unknown type'}):\n${docContent.substring(0, 3000)}`;
+          const fullContent = chunksByDoc[doc.id] || doc.content || 'No content available';
+          const trimmed = fullContent.length > MAX_CHARS_PER_DOC
+            ? fullContent.slice(0, MAX_CHARS_PER_DOC) + '\n\n[... document truncated due to length ...]'
+            : fullContent;
+          systemPrompt += `\n\n--- Document ${index + 1}: "${doc.title}" (${doc.type || 'unknown type'}) ---\n${trimmed}\n--- End of Document ${index + 1} ---`;
         }
       });
 
