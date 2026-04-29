@@ -1,75 +1,141 @@
 /**
  * VECTORIZE-UPLOADED-DOCUMENT
  *
- * Robust extraction pipeline for uploaded documents:
- * 1. Plain text / JSON / MD: read directly.
- * 2. PDF / DOCX / PPTX / images: send the binary file to OpenAI Responses API
- *    with gpt-4o so it performs native text extraction + OCR on scanned pages.
- *    This avoids depending on Deno-incompatible PDF parsers.
- * 3. The full extracted text is saved on `project_uploaded_documents.content`
- *    AND split into ~1200-char chunks stored in `project_document_chunks`,
- *    each with its own 1536-dim embedding for accurate RAG retrieval.
+ * Keyless document ingestion for RAG.
+ * - Validates the opaque session through the shared entity handler.
+ * - Supports both project_uploaded_documents and centralized project_files.
+ * - Extracts native PDF text first, then falls back to OpenAI OCR/vision.
+ * - Stores full text and chunk embeddings in project_document_chunks.
  */
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { extractText } from "https://esm.sh/unpdf@0.12.1";
+import {
+  createEntityHandler,
+  validateRequiredFields,
+  isValidUUID,
+  type RequestContext,
+} from '../_shared/baseHandler.ts';
+import {
+  createErrorResponse,
+  createSuccessResponse,
+  secureLog,
+} from '../_shared/security.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-opaque-token, x-csrf-token',
+const BUCKET_NAME = 'agent-documents';
+const DUMMY_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
+
+type UploadedDocument = {
+  id: string;
+  project_id: string;
+  user_id?: string | null;
+  title: string;
+  file_path: string;
+  file_type: string | null;
+  file_size: number | null;
+  content: string | null;
+  metadata: Record<string, unknown> | null;
 };
 
-// ---------- Helpers ----------
+type ProjectFile = {
+  id: string;
+  project_id: string;
+  file_name: string;
+  file_path: string;
+  file_type: string | null;
+  file_size: number | null;
+  description: string | null;
+};
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(
-      null,
-      Array.from(bytes.subarray(i, i + chunk))
-    );
-  }
-  return btoa(binary);
+function isPlainText(fileType: string, fileName: string): boolean {
+  const lowerName = fileName.toLowerCase();
+  return (
+    fileType.startsWith('text/') ||
+    fileType.includes('json') ||
+    fileType.includes('csv') ||
+    lowerName.endsWith('.txt') ||
+    lowerName.endsWith('.md') ||
+    lowerName.endsWith('.json') ||
+    lowerName.endsWith('.csv')
+  );
+}
+
+function isPdf(fileType: string, fileName: string): boolean {
+  return fileType.includes('pdf') || fileName.toLowerCase().endsWith('.pdf');
+}
+
+function normalizeExtractedText(text: string): string {
+  return (text || '')
+    .replace(/\r/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{4,}/g, '\n\n\n')
+    .trim();
 }
 
 function chunkText(text: string, maxLen = 1200, overlap = 150): string[] {
-  const clean = text.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  const clean = normalizeExtractedText(text);
+  if (!clean) return [];
   if (clean.length <= maxLen) return [clean];
 
   const chunks: string[] = [];
-  // Split by paragraphs first to avoid breaking sentences mid-way.
   const paragraphs = clean.split(/\n\n+/);
   let current = '';
-  for (const p of paragraphs) {
-    if ((current + '\n\n' + p).length > maxLen) {
-      if (current) chunks.push(current.trim());
-      // If a single paragraph is too large, hard-split it.
-      if (p.length > maxLen) {
-        for (let i = 0; i < p.length; i += maxLen - overlap) {
-          chunks.push(p.slice(i, i + maxLen).trim());
-        }
-        current = '';
-      } else {
-        current = p;
+
+  for (const paragraph of paragraphs) {
+    const candidate = current ? `${current}\n\n${paragraph}` : paragraph;
+    if (candidate.length <= maxLen) {
+      current = candidate;
+      continue;
+    }
+
+    if (current.trim()) chunks.push(current.trim());
+
+    if (paragraph.length > maxLen) {
+      const step = Math.max(1, maxLen - overlap);
+      for (let i = 0; i < paragraph.length; i += step) {
+        const part = paragraph.slice(i, i + maxLen).trim();
+        if (part.length > 20) chunks.push(part);
       }
+      current = '';
     } else {
-      current = current ? current + '\n\n' + p : p;
+      current = paragraph;
     }
   }
+
   if (current.trim()) chunks.push(current.trim());
-  return chunks.filter(c => c.length > 20);
+  return chunks.filter((chunk) => chunk.length > 20);
+}
+
+async function extractPdfNatively(fileBytes: Uint8Array): Promise<{ text: string; pageCount: number | null }> {
+  try {
+    const result = await extractText(fileBytes, { mergePages: false } as any) as any;
+    const pages = Array.isArray(result?.pages) ? result.pages : [];
+    const pageTexts = pages
+      .map((page: any) => typeof page === 'string' ? page : (page?.text || ''))
+      .filter(Boolean);
+
+    const text = pageTexts.length > 0
+      ? pageTexts.join('\n\n--- Page Break ---\n\n')
+      : (result?.text || '');
+
+    return {
+      text: normalizeExtractedText(text),
+      pageCount: typeof result?.totalPages === 'number'
+        ? result.totalPages
+        : (pageTexts.length > 0 ? pageTexts.length : null),
+    };
+  } catch (error) {
+    secureLog('vectorize-uploaded-document: native PDF extraction failed', { error: (error as Error).message });
+    return { text: '', pageCount: null };
+  }
 }
 
 async function extractTextWithOpenAI(
   fileBytes: Uint8Array,
   fileName: string,
   fileType: string,
-  openaiKey: string
+  openaiKey: string,
 ): Promise<string> {
-  // Use OpenAI Files API + Responses API. gpt-4o handles PDFs (text + OCR),
-  // images, and most office formats reliably.
-  console.log(`Uploading file to OpenAI for extraction: ${fileName} (${fileType})`);
+  secureLog('vectorize-uploaded-document: OpenAI extraction fallback', { fileName, fileType });
 
   const formData = new FormData();
   const blob = new Blob([fileBytes], { type: fileType || 'application/octet-stream' });
@@ -78,7 +144,7 @@ async function extractTextWithOpenAI(
 
   const uploadRes = await fetch('https://api.openai.com/v1/files', {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${openaiKey}` },
+    headers: { Authorization: `Bearer ${openaiKey}` },
     body: formData,
   });
 
@@ -89,14 +155,12 @@ async function extractTextWithOpenAI(
 
   const uploaded = await uploadRes.json();
   const fileId = uploaded.id as string;
-  console.log(`File uploaded to OpenAI: ${fileId}`);
 
   try {
-    // Ask the model to return ONLY the verbatim text content.
     const respRes = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${openaiKey}`,
+        Authorization: `Bearer ${openaiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -108,13 +172,10 @@ async function extractTextWithOpenAI(
               {
                 type: 'input_text',
                 text:
-                  'Extract the FULL textual content of the attached document, ' +
-                  'verbatim and in reading order. Preserve headings, lists and ' +
-                  'tables (as plain text or markdown tables). If the document ' +
-                  'is scanned or image-based, perform OCR on every page. ' +
-                  'Do NOT summarize, do NOT add commentary, do NOT add ' +
-                  'introductions like "Here is the text". Return ONLY the ' +
-                  'extracted content.',
+                  'Extract the FULL textual content of the attached document in reading order. ' +
+                  'Preserve headings, lists and tables as plain text or markdown tables. ' +
+                  'If the document is scanned/image-based, perform OCR on every readable page. ' +
+                  'Do not summarize and do not add commentary. Return only extracted content.',
               },
               { type: 'input_file', file_id: fileId },
             ],
@@ -130,208 +191,291 @@ async function extractTextWithOpenAI(
     }
 
     const data = await respRes.json();
-    // Responses API: prefer output_text shorthand; fall back to walking output
-    let extracted: string = data.output_text || '';
+    let extracted = data.output_text || '';
     if (!extracted && Array.isArray(data.output)) {
       for (const item of data.output) {
         if (item.type === 'message' && Array.isArray(item.content)) {
-          for (const c of item.content) {
-            if (c.type === 'output_text' && c.text) extracted += c.text + '\n';
+          for (const content of item.content) {
+            if (content.type === 'output_text' && content.text) extracted += `${content.text}\n`;
           }
         }
       }
     }
-    extracted = (extracted || '').trim();
-    console.log(`Extracted ${extracted.length} characters via OpenAI`);
-    return extracted;
+
+    return normalizeExtractedText(extracted);
   } finally {
-    // Best-effort cleanup of the uploaded file.
     fetch(`https://api.openai.com/v1/files/${fileId}`, {
       method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${openaiKey}` },
-    }).catch(() => {});
+      headers: { Authorization: `Bearer ${openaiKey}` },
+    }).catch(() => undefined);
   }
 }
 
-async function embed(text: string, openaiKey: string): Promise<number[]> {
+async function embedMany(texts: string[], openaiKey: string): Promise<number[][]> {
+  if (texts.length === 0) return [];
+
   const res = await fetch('https://api.openai.com/v1/embeddings', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${openaiKey}`,
+      Authorization: `Bearer ${openaiKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
       model: 'text-embedding-3-small',
-      input: text.slice(0, 8000),
+      input: texts.map((text) => text.slice(0, 8000)),
     }),
   });
+
   if (!res.ok) {
     const err = await res.text();
     throw new Error(`Embedding failed: ${res.status} ${err.slice(0, 150)}`);
   }
+
   const data = await res.json();
-  return data.data[0].embedding as number[];
+  return data.data.map((item: any) => item.embedding as number[]);
 }
 
-// ---------- Main handler ----------
+async function ensureUploadedDocumentForProjectFile(context: RequestContext, projectFileId: string): Promise<UploadedDocument | null> {
+  const { supabaseUser, supabaseAdmin, userId } = context;
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+  const { data: file, error: fileError } = await supabaseUser
+    .from('project_files')
+    .select('id, project_id, file_name, file_path, file_type, file_size, description')
+    .eq('id', projectFileId)
+    .single();
+
+  if (fileError || !file) return null;
+
+  const typedFile = file as ProjectFile;
+
+  const { data: existing } = await supabaseAdmin
+    .from('project_uploaded_documents')
+    .select('*')
+    .eq('project_id', typedFile.project_id)
+    .eq('metadata->>project_file_id', projectFileId)
+    .maybeSingle();
+
+  if (existing) return existing as UploadedDocument;
+
+  const { data: created, error: insertError } = await supabaseAdmin
+    .from('project_uploaded_documents')
+    .insert({
+      project_id: typedFile.project_id,
+      user_id: userId,
+      title: typedFile.file_name,
+      file_path: typedFile.file_path,
+      file_type: typedFile.file_type || 'application/octet-stream',
+      file_size: typedFile.file_size || 0,
+      content: typedFile.description || '',
+      extraction_status: 'pending',
+      metadata: {
+        source: 'project_file',
+        project_file_id: typedFile.id,
+        original_name: typedFile.file_name,
+      },
+    })
+    .select('*')
+    .single();
+
+  if (insertError || !created) {
+    secureLog('vectorize-uploaded-document: failed to mirror project file', { error: insertError?.message });
+    return null;
   }
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const openaiKey = Deno.env.get('OPENAI_API_KEY')!;
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  return created as UploadedDocument;
+}
 
-  let documentId: string | null = null;
+async function loadAccessibleUploadedDocument(context: RequestContext, documentId: string): Promise<UploadedDocument | null> {
+  const { supabaseUser } = context;
+  const { data, error } = await supabaseUser
+    .from('project_uploaded_documents')
+    .select('*')
+    .eq('id', documentId)
+    .single();
+
+  if (error || !data) return null;
+  return data as UploadedDocument;
+}
+
+async function vectorizeDocument(context: RequestContext): Promise<Response> {
+  const { supabaseAdmin, body } = context;
+  const openaiKey = Deno.env.get('OPENAI_API_KEY');
+
+  if (!openaiKey) return createErrorResponse('OPENAI_API_KEY não configurada', 500);
+
+  const projectFileId = body.project_file_id as string | undefined;
+  const documentId = body.document_id as string | undefined;
+
+  if (!projectFileId && !documentId) {
+    return createErrorResponse('document_id ou project_file_id é obrigatório', 400);
+  }
+
+  if (documentId && !isValidUUID(documentId)) return createErrorResponse('document_id inválido', 400);
+  if (projectFileId && !isValidUUID(projectFileId)) return createErrorResponse('project_file_id inválido', 400);
+
+  let doc: UploadedDocument | null = null;
+
+  if (projectFileId) {
+    doc = await ensureUploadedDocumentForProjectFile(context, projectFileId);
+  } else if (documentId) {
+    doc = await loadAccessibleUploadedDocument(context, documentId);
+  }
+
+  if (!doc) return createErrorResponse('Documento não encontrado ou sem permissão', 404);
+  if (doc.project_id === DUMMY_PROJECT_ID) return createErrorResponse('Documento standalone não pode ser vetorizado', 400);
+
+  secureLog('vectorize-uploaded-document: starting', {
+    documentId: doc.id,
+    projectId: doc.project_id,
+    fileName: doc.title,
+  });
+
+  await supabaseAdmin
+    .from('project_uploaded_documents')
+    .update({ extraction_status: 'processing', extraction_error: null })
+    .eq('id', doc.id);
 
   try {
-    const body = await req.json();
-    documentId = body.document_id as string;
-    if (!documentId) throw new Error('document_id is required');
-
-    console.log('Vectorizing document:', documentId);
-
-    const { data: doc, error: docError } = await supabase
-      .from('project_uploaded_documents')
-      .select('*')
-      .eq('id', documentId)
-      .single();
-
-    if (docError || !doc) throw new Error('Document not found');
-
-    await supabase
-      .from('project_uploaded_documents')
-      .update({ extraction_status: 'processing', extraction_error: null })
-      .eq('id', documentId);
-
-    // Download from storage
-    const { data: fileData, error: dlError } = await supabase.storage
-      .from('agent-documents')
+    const { data: fileData, error: downloadError } = await supabaseAdmin.storage
+      .from(BUCKET_NAME)
       .download(doc.file_path);
-    if (dlError || !fileData) throw new Error(`Storage download failed: ${dlError?.message}`);
 
-    const arrayBuf = await fileData.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuf);
-    const fileType = (doc.file_type || '').toLowerCase();
-    const lowerName = (doc.title || '').toLowerCase();
-
-    // Decide extraction strategy
-    let extracted = '';
-    const isPlainText =
-      fileType.includes('text/') ||
-      fileType.includes('json') ||
-      lowerName.endsWith('.txt') ||
-      lowerName.endsWith('.md') ||
-      lowerName.endsWith('.json') ||
-      lowerName.endsWith('.csv');
-
-    if (isPlainText) {
-      extracted = new TextDecoder().decode(bytes).trim();
-      console.log(`Plain text extraction: ${extracted.length} chars`);
+    if (downloadError || !fileData) {
+      throw new Error(`Storage download failed: ${downloadError?.message || 'file not found'}`);
     }
 
-    // If empty or binary doc, send to OpenAI for robust extraction (PDF/DOCX/PPTX/images, scanned PDFs included)
+    const bytes = new Uint8Array(await fileData.arrayBuffer());
+    const fileType = (doc.file_type || 'application/octet-stream').toLowerCase();
+    const fileName = doc.title || 'document';
+    let extracted = '';
+    let pageCount: number | null = null;
+    let extractionMethod = 'unknown';
+
+    if (isPlainText(fileType, fileName)) {
+      extracted = normalizeExtractedText(new TextDecoder().decode(bytes));
+      extractionMethod = 'plain_text';
+    }
+
+    if (!extracted && isPdf(fileType, fileName)) {
+      const nativeResult = await extractPdfNatively(bytes);
+      extracted = nativeResult.text;
+      pageCount = nativeResult.pageCount;
+      extractionMethod = extracted.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+    }
+
     if (!extracted || extracted.length < 50) {
-      try {
-        extracted = await extractTextWithOpenAI(bytes, doc.title || 'document', doc.file_type || 'application/octet-stream', openaiKey);
-      } catch (err) {
-        console.error('OpenAI extraction error:', (err as Error).message);
-      }
+      extracted = await extractTextWithOpenAI(bytes, fileName, fileType, openaiKey);
+      extractionMethod = 'openai_ocr';
     }
 
     if (!extracted || extracted.length < 20) {
-      await supabase
+      await supabaseAdmin
         .from('project_uploaded_documents')
         .update({
           extraction_status: 'failed',
           extraction_error: 'Could not extract readable text from this document.',
+          page_count: pageCount,
+          updated_at: new Date().toISOString(),
         })
-        .eq('id', documentId);
-      return new Response(
-        JSON.stringify({ success: false, error: 'No extractable text' }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-      );
-    }
+        .eq('id', doc.id);
 
-    // Chunk + embed
-    const chunks = chunkText(extracted, 1200, 150);
-    console.log(`Generated ${chunks.length} chunks for document ${documentId}`);
-
-    // Clear previous chunks for idempotency
-    await supabase.from('project_document_chunks').delete().eq('document_id', documentId);
-
-    // Whole-document embedding (for backwards compatibility)
-    const wholeEmbedding = await embed(extracted.slice(0, 8000), openaiKey);
-
-    // Insert chunks (sequentially to be gentle on rate limits)
-    const chunkRows: any[] = [];
-    for (let i = 0; i < chunks.length; i++) {
-      const emb = await embed(chunks[i], openaiKey);
-      chunkRows.push({
-        document_id: documentId,
-        project_id: doc.project_id,
-        chunk_index: i,
-        content: chunks[i],
-        embedding: emb,
-        token_count: Math.ceil(chunks[i].length / 4),
-        metadata: { title: doc.title, file_type: doc.file_type },
+      return createSuccessResponse({
+        document_id: doc.id,
+        linked_document_id: doc.id,
+        success: false,
+        error: 'No extractable text',
       });
     }
 
-    if (chunkRows.length > 0) {
-      // Insert in batches of 20 to avoid payload limits
-      for (let i = 0; i < chunkRows.length; i += 20) {
-        const batch = chunkRows.slice(i, i + 20);
-        const { error: insErr } = await supabase
-          .from('project_document_chunks')
-          .insert(batch);
-        if (insErr) console.error('Chunk insert error:', insErr.message);
-      }
+    const chunks = chunkText(extracted, 1200, 150);
+    const embeddings = await embedMany([extracted.slice(0, 8000), ...chunks], openaiKey);
+    const wholeEmbedding = embeddings[0];
+    const chunkEmbeddings = embeddings.slice(1);
+
+    await supabaseAdmin
+      .from('project_document_chunks')
+      .delete()
+      .eq('document_id', doc.id);
+
+    const chunkRows = chunks.map((chunk, index) => ({
+      document_id: doc.id,
+      project_id: doc!.project_id,
+      chunk_index: index,
+      content: chunk,
+      embedding: chunkEmbeddings[index],
+      token_count: Math.ceil(chunk.length / 4),
+      metadata: {
+        title: doc!.title,
+        file_type: doc!.file_type,
+        extraction_method: extractionMethod,
+        source: doc!.metadata?.source || 'uploaded_document',
+      },
+    }));
+
+    for (let i = 0; i < chunkRows.length; i += 20) {
+      const { error: insertError } = await supabaseAdmin
+        .from('project_document_chunks')
+        .insert(chunkRows.slice(i, i + 20));
+
+      if (insertError) throw new Error(`Chunk insert failed: ${insertError.message}`);
     }
 
-    await supabase
+    await supabaseAdmin
       .from('project_uploaded_documents')
       .update({
         content: extracted,
         embedding: wholeEmbedding,
         extraction_status: 'completed',
         extraction_error: null,
+        page_count: pageCount,
         updated_at: new Date().toISOString(),
         metadata: {
           ...(doc.metadata || {}),
           chunk_count: chunkRows.length,
           char_count: extracted.length,
+          extraction_method: extractionMethod,
           extracted_at: new Date().toISOString(),
         },
       })
-      .eq('id', documentId);
+      .eq('id', doc.id);
 
-    console.log(`Document ${documentId} vectorized: ${chunkRows.length} chunks, ${extracted.length} chars`);
+    secureLog('vectorize-uploaded-document: completed', {
+      documentId: doc.id,
+      chunks: chunkRows.length,
+      characters: extracted.length,
+      extractionMethod,
+    });
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        document_id: documentId,
-        chunks: chunkRows.length,
-        characters: extracted.length,
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-    );
+    return createSuccessResponse({
+      document_id: doc.id,
+      linked_document_id: doc.id,
+      chunks: chunkRows.length,
+      characters: extracted.length,
+      extraction_status: 'completed',
+    });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
-    console.error('vectorize-uploaded-document error:', msg);
-    if (documentId) {
-      await supabase
-        .from('project_uploaded_documents')
-        .update({ extraction_status: 'failed', extraction_error: msg })
-        .eq('id', documentId);
-    }
-    return new Response(
-      JSON.stringify({ success: false, error: msg }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
-    );
+    secureLog('vectorize-uploaded-document: failed', { documentId: doc.id, error: msg });
+
+    await supabaseAdmin
+      .from('project_uploaded_documents')
+      .update({
+        extraction_status: 'failed',
+        extraction_error: msg,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', doc.id);
+
+    return createErrorResponse(msg, 500);
   }
+}
+
+const handler = createEntityHandler({
+  entityName: 'vectorize-uploaded-document',
+  handlers: {
+    vectorizar: vectorizeDocument,
+    process: vectorizeDocument,
+  },
 });
+
+Deno.serve(handler);
