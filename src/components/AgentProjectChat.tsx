@@ -529,8 +529,15 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                 )}
                 {isLoading && (
                   <div className="flex justify-start">
-                    <div className="bg-muted rounded-lg p-3">
+                    <div className="bg-muted rounded-lg p-3 flex items-center gap-2">
                       <Loader2 className="h-4 w-4 animate-spin" />
+                      <span className="text-sm text-muted-foreground">
+                        {chatPhase === 'vectorizing'
+                          ? 'Vectorizing documents, please wait a moment...'
+                          : chatPhase === 'thinking'
+                          ? 'Analyzing context and generating response...'
+                          : 'Processing...'}
+                      </span>
                     </div>
                   </div>
                 )}
