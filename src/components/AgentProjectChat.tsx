@@ -206,6 +206,14 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     try {
       // Get selected documents content, including real Project File IDs for RAG ingestion.
       const selectedDocs = projectDocuments.filter(doc => selectedDocuments.includes(doc.id));
+      const needsVectorization = selectedDocs.some(
+        (doc) => doc.document_type === 'project_file' && !doc.is_image && doc.original_id
+      );
+      if (needsVectorization) {
+        setChatPhase('vectorizing');
+      } else {
+        setChatPhase('thinking');
+      }
       const selectedDocsContent = await Promise.all(selectedDocs.map(async (doc) => {
         const isProjectFile = doc.document_type === 'project_file';
         let resolvedDocumentId = doc.id;
