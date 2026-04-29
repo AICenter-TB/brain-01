@@ -36,6 +36,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
   const { userId } = useSecureAuth();
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const [isVectorizing, setIsVectorizing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<UploadedDocument | null>(null);
 
