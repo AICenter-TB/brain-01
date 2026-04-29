@@ -21,6 +21,7 @@ import {
   BookOpen,
   Brain,
   Presentation,
+  HelpCircle,
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { Button } from "@/components/ui/button";
@@ -144,6 +145,12 @@ export function AppSidebar() {
       icon: BookOpen,
       href: "/features",
       show: false,
+    },
+    {
+      title: "Help Center",
+      icon: HelpCircle,
+      href: "/faq",
+      show: true,
     },
     {
       title: "Admin Panel",
