@@ -263,8 +263,9 @@ export default function ChatBrain() {
     } catch {} finally { setIsGeneratingTitle(false); }
   }, [isGeneratingTitle]);
 
-  const processSelectedFiles = useCallback(async (files: File[]) => {
-    if (files.length === 0) return;
+  const processSelectedFiles = useCallback(async (files: File[]): Promise<Record<string, string>> => {
+    const processedContents: Record<string, string> = {};
+    if (files.length === 0) return processedContents;
     setIsProcessingUpload(true);
     setChatPhase('vectorizing');
 
@@ -308,10 +309,12 @@ export default function ChatBrain() {
           content = `Unsupported binary file: ${file.name}`;
         }
 
+        processedContents[fileKey] = content;
         setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
       } catch (err: any) {
         toast.dismiss(`vectorize-${fileKey}`);
         toast.error(err?.message || `Could not process "${file.name}"`);
+        processedContents[fileKey] = `Could not process this file.`;
         setUploadedFileContents(prev => ({ ...prev, [fileKey]: `Could not process this file.` }));
       }
     }
@@ -319,6 +322,7 @@ export default function ChatBrain() {
     setIsProcessingUpload(false);
     setChatPhase('idle');
     setVectorizingFileName(null);
+    return processedContents;
   }, [getFileKey]);
 
   const handleSend = useCallback(async () => {
@@ -366,12 +370,14 @@ export default function ChatBrain() {
     });
 
     try {
+      let effectiveFileContents = uploadedFileContents;
       if (filesToProcess.some(file => uploadedFileContents[getFileKey(file)] === undefined)) {
-        await processSelectedFiles(filesToProcess.filter(file => uploadedFileContents[getFileKey(file)] === undefined));
+        const processedContents = await processSelectedFiles(filesToProcess.filter(file => uploadedFileContents[getFileKey(file)] === undefined));
+        effectiveFileContents = { ...uploadedFileContents, ...processedContents };
       }
 
       const fileContexts = filesToProcess
-        .map(file => ({ file, content: uploadedFileContents[getFileKey(file)] }))
+        .map(file => ({ file, content: effectiveFileContents[getFileKey(file)] }))
         .filter(item => item.content)
         .map(({ file, content }) => `[File: ${file.name}]\n${content!.slice(0, 80000)}`);
 
