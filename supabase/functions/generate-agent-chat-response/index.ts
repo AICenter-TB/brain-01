@@ -113,12 +113,21 @@ serve(async (req) => {
           }
         }
 
-        // Add selected documents if available
+        // Add selected documents if available — load full content from DB
         if (document_context.length > 0) {
+          const ids = document_context.filter((d: any) => d.id).map((d: any) => d.id);
+          let docMap: Record<string, string> = {};
+          if (ids.length > 0) {
+            const { data: fullDocs } = await supabase
+              .from('project_uploaded_documents')
+              .select('id, content')
+              .in('id', ids);
+            if (fullDocs) for (const d of fullDocs) docMap[d.id] = d.content || '';
+          }
           contextToSynthesize += '\n\nSELECTED DOCUMENTS:\n';
           document_context.forEach((doc: any, index: number) => {
-            const docContent = doc.content || 'No content available';
-            contextToSynthesize += `\nDocument ${index + 1} - "${doc.title}":\n${docContent.substring(0, 1500)}`;
+            const docContent = docMap[doc.id] || doc.content || 'No content available';
+            contextToSynthesize += `\nDocument ${index + 1} - "${doc.title}":\n${docContent.substring(0, 6000)}`;
           });
         }
 
