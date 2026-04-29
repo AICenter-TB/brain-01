@@ -312,6 +312,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
       });
     } finally {
       setIsLoading(false);
+      setChatPhase('idle');
     }
   };
 
