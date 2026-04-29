@@ -1586,6 +1586,64 @@ export type Database = {
           },
         ]
       }
+      project_document_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          created_at: string
+          document_id: string
+          embedding: string | null
+          id: string
+          metadata: Json
+          project_id: string
+          token_count: number | null
+        }
+        Insert: {
+          chunk_index: number
+          content: string
+          created_at?: string
+          document_id: string
+          embedding?: string | null
+          id?: string
+          metadata?: Json
+          project_id: string
+          token_count?: number | null
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          created_at?: string
+          document_id?: string
+          embedding?: string | null
+          id?: string
+          metadata?: Json
+          project_id?: string
+          token_count?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_document_chunks_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "project_uploaded_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_document_chunks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project_complete_view"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "project_document_chunks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_files: {
         Row: {
           created_at: string
@@ -2229,11 +2287,14 @@ export type Database = {
           content: string | null
           created_at: string
           embedding: string | null
+          extraction_error: string | null
+          extraction_status: string
           file_path: string
           file_size: number
           file_type: string
           id: string
           metadata: Json | null
+          page_count: number | null
           project_id: string
           title: string
           updated_at: string
@@ -2243,11 +2304,14 @@ export type Database = {
           content?: string | null
           created_at?: string
           embedding?: string | null
+          extraction_error?: string | null
+          extraction_status?: string
           file_path: string
           file_size: number
           file_type: string
           id?: string
           metadata?: Json | null
+          page_count?: number | null
           project_id: string
           title: string
           updated_at?: string
@@ -2257,11 +2321,14 @@ export type Database = {
           content?: string | null
           created_at?: string
           embedding?: string | null
+          extraction_error?: string | null
+          extraction_status?: string
           file_path?: string
           file_size?: number
           file_type?: string
           id?: string
           metadata?: Json | null
+          page_count?: number | null
           project_id?: string
           title?: string
           updated_at?: string
@@ -3045,6 +3112,23 @@ export type Database = {
       is_project_member: {
         Args: { project_id_param: string; user_id_param: string }
         Returns: boolean
+      }
+      match_document_chunks: {
+        Args: {
+          document_ids_filter?: string[]
+          match_count?: number
+          project_id_filter?: string
+          query_embedding: string
+        }
+        Returns: {
+          chunk_index: number
+          content: string
+          document_id: string
+          id: string
+          metadata: Json
+          project_id: string
+          similarity: number
+        }[]
       }
       match_documents: {
         Args: {
