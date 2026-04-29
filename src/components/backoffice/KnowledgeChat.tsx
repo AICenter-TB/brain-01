@@ -525,32 +525,73 @@ export function KnowledgeChat() {
         continue;
       }
 
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const isPlainText =
+        file.type.includes('text') ||
+        file.name.endsWith('.txt') ||
+        file.name.endsWith('.md') ||
+        file.name.endsWith('.csv') ||
+        file.name.endsWith('.json') ||
+        file.name.endsWith('.xml');
+      const isOfficeDoc =
+        file.name.endsWith('.docx') ||
+        file.name.endsWith('.doc') ||
+        file.name.endsWith('.pptx') ||
+        file.name.endsWith('.xlsx');
+
       try {
         let content = '';
-        
-        if (file.type === 'application/pdf') {
-          // For PDF, we'll send the base64 to the AI
-          const buffer = await file.arrayBuffer();
-          const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
-          content = `[PDF Document: ${file.name}]\n[Base64 encoded, ${file.size} bytes]`;
-        } else if (
-          file.type.includes('text') ||
-          file.name.endsWith('.txt') || 
-          file.name.endsWith('.md') ||
-          file.name.endsWith('.csv') ||
-          file.name.endsWith('.json') ||
-          file.name.endsWith('.xml')
-        ) {
+
+        if (isPlainText) {
+          // Plain text: read locally, no extraction needed.
           content = await file.text();
+        } else if (isPdf || isOfficeDoc) {
+          // For binary documents we MUST extract real text on the server.
+          // Sending base64 to the chat would be useless and cause hallucinations.
+          const extractToast = toast.loading(`Vectorizing "${file.name}", please wait...`);
+
+          // Convert to base64 in chunks to avoid stack overflow on large files.
+          const buffer = await file.arrayBuffer();
+          const bytes = new Uint8Array(buffer);
+          let binary = '';
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+          }
+          const base64 = btoa(binary);
+
+          const { data: extracted, error: extractError } = await entityApi.call(
+            'vectorize-uploaded-document',
+            'extrair_texto',
+            {
+              file_name: file.name,
+              file_type: file.type || (isPdf ? 'application/pdf' : 'application/octet-stream'),
+              file_base64: base64,
+              max_chars: 80000,
+            },
+          );
+
+          toast.dismiss(extractToast);
+
+          if (extractError || !extracted?.text) {
+            console.error('Failed to extract document text:', extractError);
+            toast.error(`Could not read "${file.name}". The agent will not have access to its content.`);
+            content = `[Could not extract content from ${file.name}]`;
+          } else {
+            content = extracted.text;
+            const truncatedNote = extracted.truncated ? ' (truncated)' : '';
+            toast.success(`"${file.name}" indexed (${extracted.char_count.toLocaleString()} chars${truncatedNote})`);
+          }
         } else {
-          content = `[Binary file: ${file.name}, ${file.size} bytes]`;
+          content = `[Unsupported binary file: ${file.name}, ${file.size} bytes]`;
+          toast.warning(`File type not supported for content extraction: ${file.name}`);
         }
 
         newAttachments.push({
           name: file.name,
           type: file.type || 'application/octet-stream',
           size: file.size,
-          content: content.substring(0, 50000), // Cap at 50k chars
+          content: content.substring(0, 80000),
         });
       } catch (err) {
         console.error('Error reading file:', err);
