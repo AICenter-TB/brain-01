@@ -134,12 +134,19 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
       }
 
       // Vectorize the document through the keyless entity API so opaque-token auth is preserved.
+      setIsVectorizing(true);
+      toast({
+        title: "Vectorizing document",
+        description: "Please wait while we extract and index the content...",
+      });
       try {
         await entityApi.call('vectorize-uploaded-document', 'vectorizar', {
           document_id: data.document_id,
         });
       } catch (vectorizeError) {
         console.warn('Error vectorizing document (non-blocking):', vectorizeError);
+      } finally {
+        setIsVectorizing(false);
       }
 
       toast({
