@@ -132,10 +132,10 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
         throw new Error(data?.error || 'Erro desconhecido no upload');
       }
 
-      // Vectorize the document
+      // Vectorize the document through the keyless entity API so opaque-token auth is preserved.
       try {
-        await supabase.functions.invoke('vectorize-uploaded-document', {
-          body: { document_id: data.document_id }
+        await entityApi.call('vectorize-uploaded-document', 'vectorizar', {
+          document_id: data.document_id,
         });
       } catch (vectorizeError) {
         console.warn('Error vectorizing document (non-blocking):', vectorizeError);

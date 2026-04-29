@@ -189,7 +189,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.vectorize-uploaded-document]
-verify_jwt = true
+verify_jwt = false
 
 [functions.generate-agent-icon]
 verify_jwt = true
