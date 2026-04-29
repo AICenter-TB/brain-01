@@ -655,7 +655,11 @@ export default function ChatBrain() {
               <div className="bg-muted/60 border border-border/30 rounded-2xl px-4 py-3">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Thinking...</span>
+                  <span>
+                    {chatPhase === 'vectorizing'
+                      ? `Vectorizing ${vectorizingFileName || 'document'}, please wait a moment...`
+                      : 'Analyzing context and generating response...'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -690,7 +694,7 @@ export default function ChatBrain() {
             />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()}>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => fileInputRef.current?.click()} disabled={isLoading}>
                   <Paperclip className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -748,7 +752,7 @@ export default function ChatBrain() {
               size="icon"
               className="h-9 w-9 shrink-0"
             >
-              <Send className="h-4 w-4" />
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </div>
         </div>
