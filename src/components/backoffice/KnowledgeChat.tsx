@@ -1251,6 +1251,16 @@ export function KnowledgeChat() {
             </div>
           )}
 
+          {/* Vectorizing / extracting document indicator */}
+          {isProcessingFile && (
+            <div className="mx-auto max-w-3xl mb-3 flex items-center gap-3 px-4 py-2.5 bg-primary/10 border border-primary/20 rounded-xl animate-fade-in">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <span className="text-sm font-medium text-primary">
+                Vectorizing document, please wait a moment...
+              </span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl">
             <div className="relative flex items-end gap-2 bg-card border border-border/60 rounded-2xl p-2 shadow-sm hover:shadow-md transition-shadow duration-200 focus-within:ring-1 focus-within:ring-primary/30 focus-within:border-primary/40">
               {/* Attach button */}
