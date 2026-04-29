@@ -366,53 +366,14 @@ export default function ChatBrain() {
     });
 
     try {
-      const fileContexts: string[] = [];
-      for (const file of filesToProcess) {
-        if (file.size > MAX_FILE_SIZE) {
-          toast.error(`File "${file.name}" exceeds 10MB limit.`);
-          continue;
-        }
-
-        try {
-          if (isPlainTextFile(file)) {
-            const text = await file.text();
-            fileContexts.push(`[File: ${file.name}]\n${text.slice(0, 80000)}`);
-            continue;
-          }
-
-          if (shouldExtractServerSide(file)) {
-            setChatPhase('vectorizing');
-            setVectorizingFileName(file.name);
-            toast.loading(`Vectorizing "${file.name}", please wait...`, { id: `vectorize-${file.name}` });
-
-            const { data: extracted, error: extractError } = await entityApi.call(
-              'vectorize-uploaded-document',
-              'extrair_texto',
-              {
-                file_name: file.name,
-                file_type: file.type || 'application/octet-stream',
-                file_base64: await fileToBase64(file),
-                max_chars: 80000,
-              },
-            );
-
-            toast.dismiss(`vectorize-${file.name}`);
-            if (extractError || !extracted?.text) {
-              toast.error(`Could not read "${file.name}". The answer may not include its content.`);
-              fileContexts.push(`[File: ${file.name}]\nCould not extract readable text from this document.`);
-            } else {
-              fileContexts.push(`[File: ${file.name}]\n${extracted.text}`);
-              const truncatedNote = extracted.truncated ? ' (truncated)' : '';
-              toast.success(`"${file.name}" indexed (${Number(extracted.char_count || extracted.text.length).toLocaleString()} chars${truncatedNote})`);
-            }
-            continue;
-          }
-
-          toast.warning(`File type not supported for content extraction: ${file.name}`);
-        } catch (err: any) {
-          toast.error(err?.message || `Could not process "${file.name}"`);
-        }
+      if (filesToProcess.some(file => uploadedFileContents[getFileKey(file)] === undefined)) {
+        await processSelectedFiles(filesToProcess.filter(file => uploadedFileContents[getFileKey(file)] === undefined));
       }
+
+      const fileContexts = filesToProcess
+        .map(file => ({ file, content: uploadedFileContents[getFileKey(file)] }))
+        .filter(item => item.content)
+        .map(({ file, content }) => `[File: ${file.name}]\n${content!.slice(0, 80000)}`);
 
       if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
       setChatPhase('thinking');
@@ -454,7 +415,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
