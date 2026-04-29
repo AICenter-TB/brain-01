@@ -27,7 +27,7 @@ import { toast } from "sonner";
 const PAGE_SIZE = 12;
 
 export default function MyProjects() {
-  const { userId } = useSecureAuth();
+  const { userId, user } = useSecureAuth();
   const { canCreateProject, canAccessMyProjects, loading: permissionsLoading } = useSystemPermissions();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
