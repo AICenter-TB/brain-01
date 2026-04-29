@@ -61,6 +61,28 @@ interface Agent {
 }
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+async function fileToBase64(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function isPlainTextFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+}
+
+function shouldExtractServerSide(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type === 'application/pdf' || name.endsWith('.pdf') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.pptx') || name.endsWith('.xlsx');
+}
 
 function generateMessagePdf(content: string) {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -122,6 +144,8 @@ export default function ChatBrain() {
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
+  const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
