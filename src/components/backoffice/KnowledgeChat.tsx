@@ -25,6 +25,7 @@ import { FormattedText } from '@/components/FormattedText';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { entityApi } from '@/lib/secureClient';
 import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { cn } from '@/lib/utils';
