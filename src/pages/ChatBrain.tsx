@@ -139,6 +139,8 @@ export default function ChatBrain() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [uploadedFileContents, setUploadedFileContents] = useState<Record<string, string>>({});
+  const [isProcessingUpload, setIsProcessingUpload] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
@@ -154,6 +156,8 @@ export default function ChatBrain() {
   const audioChunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesRef = useRef<Message[]>([]);
+
+  const getFileKey = useCallback((file: File) => `${file.name}:${file.size}:${file.lastModified}`, []);
 
   // Keep messagesRef in sync
   useEffect(() => { messagesRef.current = messages; }, [messages]);
