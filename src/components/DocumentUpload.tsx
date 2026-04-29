@@ -36,6 +36,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
   const { userId } = useSecureAuth();
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const [isVectorizing, setIsVectorizing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<UploadedDocument | null>(null);
 
@@ -133,12 +134,19 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
       }
 
       // Vectorize the document through the keyless entity API so opaque-token auth is preserved.
+      setIsVectorizing(true);
+      toast({
+        title: "Vectorizing document",
+        description: "Please wait while we extract and index the content...",
+      });
       try {
         await entityApi.call('vectorize-uploaded-document', 'vectorizar', {
           document_id: data.document_id,
         });
       } catch (vectorizeError) {
         console.warn('Error vectorizing document (non-blocking):', vectorizeError);
+      } finally {
+        setIsVectorizing(false);
       }
 
       toast({
@@ -208,7 +216,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
           type="file"
           accept=".txt,.pdf,.doc,.docx"
           onChange={handleFileUpload}
-          disabled={isUploading}
+          disabled={isUploading || isVectorizing}
           className="hidden"
           id="document-upload-section"
         />
@@ -217,7 +225,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
             type="button"
             variant="outline"
             className="w-full"
-            disabled={isUploading}
+            disabled={isUploading || isVectorizing}
             asChild
           >
             <span className="cursor-pointer">
@@ -225,6 +233,11 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Uploading...
+                </>
+              ) : isVectorizing ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Vectorizing document, please wait...
                 </>
               ) : (
                 <>

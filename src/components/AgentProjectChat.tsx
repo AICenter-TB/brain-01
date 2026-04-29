@@ -64,6 +64,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [projectDocuments, setProjectDocuments] = useState<AgentDocument[]>([]);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   // Always enabled - no UI controls
@@ -205,6 +206,14 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
     try {
       // Get selected documents content, including real Project File IDs for RAG ingestion.
       const selectedDocs = projectDocuments.filter(doc => selectedDocuments.includes(doc.id));
+      const needsVectorization = selectedDocs.some(
+        (doc) => doc.document_type === 'project_file' && !doc.is_image && doc.original_id
+      );
+      if (needsVectorization) {
+        setChatPhase('vectorizing');
+      } else {
+        setChatPhase('thinking');
+      }
       const selectedDocsContent = await Promise.all(selectedDocs.map(async (doc) => {
         const isProjectFile = doc.document_type === 'project_file';
         let resolvedDocumentId = doc.id;
@@ -250,6 +259,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
         selected_documents: selectedDocuments
       });
 
+      setChatPhase('thinking');
       const { data, error } = await supabase.functions.invoke('generate-agent-chat-response', {
         body: {
           agent_id: agent.id,
@@ -302,6 +312,7 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
       });
     } finally {
       setIsLoading(false);
+      setChatPhase('idle');
     }
   };
 
@@ -518,8 +529,15 @@ export function AgentProjectChat({ agent, projectId, isOpen, onClose, onNewResul
                 )}
                 {isLoading && (
                   <div className="flex justify-start">
-                    <div className="bg-muted rounded-lg p-3">
+                    <div className="bg-muted rounded-lg p-3 flex items-center gap-2">
                       <Loader2 className="h-4 w-4 animate-spin" />
+                      <span className="text-sm text-muted-foreground">
+                        {chatPhase === 'vectorizing'
+                          ? 'Vectorizing documents, please wait a moment...'
+                          : chatPhase === 'thinking'
+                          ? 'Analyzing context and generating response...'
+                          : 'Processing...'}
+                      </span>
                     </div>
                   </div>
                 )}
