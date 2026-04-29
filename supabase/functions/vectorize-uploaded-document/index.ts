@@ -470,11 +470,90 @@ async function vectorizeDocument(context: RequestContext): Promise<Response> {
   }
 }
 
+/**
+ * Standalone text extraction (no persistence).
+ * Used by Chat Brain to ingest ad-hoc PDF/DOCX/text uploads so the model
+ * receives the REAL document content instead of a base64 placeholder.
+ *
+ * Body:
+ *   { file_name: string, file_type: string, file_base64: string, max_chars?: number }
+ * Returns:
+ *   { text: string, extraction_method: string, char_count: number, truncated: boolean }
+ */
+async function extractTextStandalone(context: RequestContext): Promise<Response> {
+  const { body } = context;
+  const openaiKey = Deno.env.get('OPENAI_API_KEY');
+  if (!openaiKey) return createErrorResponse('OPENAI_API_KEY não configurada', 500);
+
+  const fileName = (body.file_name as string) || 'document';
+  const fileType = (body.file_type as string) || 'application/octet-stream';
+  const fileBase64 = body.file_base64 as string | undefined;
+  const maxChars = Math.min(Number(body.max_chars) || 80000, 200000);
+
+  if (!fileBase64) return createErrorResponse('file_base64 é obrigatório', 400);
+
+  // Decode base64 -> Uint8Array
+  let fileBytes: Uint8Array;
+  try {
+    const clean = fileBase64.includes(',') ? fileBase64.split(',')[1] : fileBase64;
+    const binary = atob(clean);
+    fileBytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) fileBytes[i] = binary.charCodeAt(i);
+  } catch (err) {
+    return createErrorResponse('file_base64 inválido', 400);
+  }
+
+  let extractedText = '';
+  let extractionMethod = 'unknown';
+
+  try {
+    if (isPlainText(fileType, fileName)) {
+      extractedText = new TextDecoder().decode(fileBytes);
+      extractionMethod = 'plain_text';
+    } else if (isPdf(fileType, fileName)) {
+      const native = await extractPdfNatively(fileBytes);
+      extractedText = native.text;
+      extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+
+      if (extractedText.length < 50) {
+        extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
+        extractionMethod = 'openai_ocr';
+      }
+    } else {
+      extractedText = await extractTextWithOpenAI(fileBytes, fileName, fileType, openaiKey);
+      extractionMethod = 'openai_ocr';
+    }
+
+    extractedText = normalizeExtractedText(extractedText);
+    const truncated = extractedText.length > maxChars;
+    if (truncated) extractedText = extractedText.slice(0, maxChars);
+
+    secureLog('vectorize-uploaded-document: standalone extraction done', {
+      fileName,
+      method: extractionMethod,
+      chars: extractedText.length,
+    });
+
+    return createSuccessResponse({
+      text: extractedText,
+      extraction_method: extractionMethod,
+      char_count: extractedText.length,
+      truncated,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'extraction_failed';
+    secureLog('vectorize-uploaded-document: standalone extraction failed', { error: msg });
+    return createErrorResponse(`Falha ao extrair conteúdo: ${msg}`, 500);
+  }
+}
+
 const handler = createEntityHandler({
   entityName: 'vectorize-uploaded-document',
   handlers: {
     vectorizar: vectorizeDocument,
     process: vectorizeDocument,
+    extrair_texto: extractTextStandalone,
+    extract_text: extractTextStandalone,
   },
 });
 
