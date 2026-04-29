@@ -216,7 +216,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
           type="file"
           accept=".txt,.pdf,.doc,.docx"
           onChange={handleFileUpload}
-          disabled={isUploading}
+          disabled={isUploading || isVectorizing}
           className="hidden"
           id="document-upload-section"
         />
@@ -225,7 +225,7 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
             type="button"
             variant="outline"
             className="w-full"
-            disabled={isUploading}
+            disabled={isUploading || isVectorizing}
             asChild
           >
             <span className="cursor-pointer">
@@ -233,6 +233,11 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Uploading...
+                </>
+              ) : isVectorizing ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Vectorizing document, please wait...
                 </>
               ) : (
                 <>
