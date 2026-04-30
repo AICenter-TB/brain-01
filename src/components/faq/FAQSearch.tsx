@@ -9,9 +9,8 @@ interface FAQSearchProps {
 }
 
 /**
- * FAQ01 + FAQ02 — Search input and Search button.
- * Submitting on Enter or clicking the button triggers the parent's filter.
- * Empty value falls back to the full list (handled by parent).
+ * FAQ01 + FAQ02 — Wide search input with prominent primary "Search" button.
+ * Matches the help-center hero layout: full-width field on the left, CTA on the right.
  */
 export function FAQSearch({ value, onChange, onSubmit }: FAQSearchProps) {
   return (
@@ -20,25 +19,25 @@ export function FAQSearch({ value, onChange, onSubmit }: FAQSearchProps) {
         e.preventDefault();
         onSubmit();
       }}
-      className="flex w-full max-w-2xl mx-auto gap-2"
+      className="flex w-full gap-3"
       role="search"
       aria-label="Search FAQ"
     >
       <div className="relative flex-1">
-        <Search
-          className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
-          aria-hidden="true"
-        />
         <Input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Type your question"
           aria-label="Type your question"
-          className="pl-10 h-12 bg-card border-border"
+          className="h-14 rounded-xl bg-card border-border px-5 text-base shadow-sm"
         />
       </div>
-      <Button type="submit" size="lg" className="h-12 px-6">
+      <Button
+        type="submit"
+        className="h-14 rounded-xl px-8 text-base font-medium shadow-sm"
+      >
+        <Search className="h-5 w-5 mr-2" aria-hidden="true" />
         Search
       </Button>
     </form>
