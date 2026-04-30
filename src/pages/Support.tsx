@@ -14,6 +14,7 @@ import { SupportQuickCard } from '@/components/support/SupportQuickCard';
 import { SupportContactBlock } from '@/components/support/SupportContactBlock';
 import { InlineTicketForm } from '@/components/support/InlineTicketForm';
 import { TicketsTable } from '@/components/support/TicketsTable';
+import { ScheduleServiceDialog } from '@/components/support/ScheduleServiceDialog';
 import { useSupportTickets } from '@/hooks/useSupportTickets';
 import type {
   TicketType,
@@ -32,6 +33,7 @@ export default function Support() {
   const [defaultType, setDefaultType] = useState<TicketType | undefined>();
   const [defaultPriority, setDefaultPriority] = useState<TicketPriority | undefined>();
   const formRef = useRef<HTMLDivElement | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
   const { data: tickets = [], isLoading } = useSupportTickets();
 
@@ -163,12 +165,11 @@ export default function Support() {
       {/* Floating Quick Contact panel */}
       <SupportContactBlock
         onChat={() => navigate('/chat-brain')}
-        onSchedule={() =>
-          toast.info('Scheduling coming soon', {
-            description: 'Our scheduling tool will be available shortly.',
-          })
-        }
+        onSchedule={() => setScheduleOpen(true)}
       />
+
+      {/* SUPPT11 — Schedule Service modal */}
+      <ScheduleServiceDialog open={scheduleOpen} onOpenChange={setScheduleOpen} />
     </main>
   );
 }
