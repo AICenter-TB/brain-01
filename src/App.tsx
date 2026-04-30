@@ -62,6 +62,7 @@ const BakeryTest = lazyRetry(() => import("@/pages/BakeryTest"));
 const CopilotTest = lazyRetry(() => import("@/pages/CopilotTest"));
 const AuthCallback = lazyRetry(() => import("@/pages/AuthCallback"));
 const FAQ = lazyRetry(() => import("@/pages/FAQ"));
+const Support = lazyRetry(() => import("@/pages/Support"));
 
 const PageFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
