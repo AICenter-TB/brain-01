@@ -138,16 +138,20 @@ async function listarTickets(context: RequestContext): Promise<Response> {
     }, {});
   }
 
-  // Resolve responsible names
+  // Resolve responsible profiles (name + avatar)
   const responsibleIds = [...new Set((data || []).map((t: any) => t.responsible_id).filter(Boolean))];
-  let responsibleMap: Record<string, string> = {};
+  let responsibleMap: Record<string, { name: string; avatar: string | null; email: string | null }> = {};
   if (responsibleIds.length > 0) {
     const { data: profiles } = await supabaseUser
       .from('profiles')
-      .select('id, display_name, email')
+      .select('id, display_name, email, foto_perfil')
       .in('id', responsibleIds);
-    responsibleMap = (profiles || []).reduce((acc: Record<string, string>, p: any) => {
-      acc[p.id] = p.display_name || p.email || '—';
+    responsibleMap = (profiles || []).reduce((acc: Record<string, any>, p: any) => {
+      acc[p.id] = {
+        name: p.display_name || p.email || '—',
+        avatar: p.foto_perfil || null,
+        email: p.email || null,
+      };
       return acc;
     }, {});
   }
@@ -155,7 +159,9 @@ async function listarTickets(context: RequestContext): Promise<Response> {
   const enriched = (data || []).map((t: any) => ({
     ...t,
     project_name: t.project_id ? projectsMap[t.project_id] || null : null,
-    responsible_name: t.responsible_id ? responsibleMap[t.responsible_id] || null : null,
+    responsible_name: t.responsible_id ? responsibleMap[t.responsible_id]?.name || null : null,
+    responsible_avatar: t.responsible_id ? responsibleMap[t.responsible_id]?.avatar || null : null,
+    responsible_email: t.responsible_id ? responsibleMap[t.responsible_id]?.email || null : null,
   }));
 
   return createSuccessResponse({ tickets: enriched });
