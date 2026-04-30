@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { LifeBuoy, Sparkles, Rocket, PlayCircle } from 'lucide-react';
 import { Accordion } from '@/components/ui/accordion';
-import { toast } from 'sonner';
 import { FAQSearch } from '@/components/faq/FAQSearch';
 import { FAQCategoryCard } from '@/components/faq/FAQCategoryCard';
 import { FAQAccordionItem } from '@/components/faq/FAQAccordionItem';
