@@ -76,9 +76,9 @@ export function ScheduleServiceDialog({ open, onOpenChange }: ScheduleServiceDia
           `Requested date: ${formattedDate}\n` +
           `Requested time: ${slot}\n\n` +
           `Notes: ${notes.trim() || '—'}`,
-        page_module: 'Support',
+        pageModule: 'Help Center',
         priority: 'medium',
-        project_id: undefined,
+        projectId: undefined,
         attachments: [],
       });
       toast.success('Meeting requested', {
