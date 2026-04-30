@@ -15,6 +15,8 @@ import {
   type TicketType,
 } from '@/lib/validation/supportSchemas';
 import type { SupportTicket } from '@/hooks/useSupportTickets';
+import { useSecureAuth } from '@/hooks/useSecureAuth';
+import { ResponsibleCell } from './ResponsibleCell';
 
 interface TicketsTableProps {
   tickets: SupportTicket[];
@@ -32,6 +34,9 @@ const statusColor: Record<string, string> = {
 };
 
 export function TicketsTable({ tickets, isLoading }: TicketsTableProps) {
+  const { isAdmin } = useSecureAuth();
+  const canEditResponsible = isAdmin();
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -85,8 +90,8 @@ export function TicketsTable({ tickets, isLoading }: TicketsTableProps) {
               >
                 {STATUS_LABELS[t.status] ?? t.status}
               </TableCell>
-              <TableCell className="text-muted-foreground">
-                {t.responsible_name ?? 'Unassigned'}
+              <TableCell className="min-w-[200px]">
+                <ResponsibleCell ticket={t} canEdit={canEditResponsible} />
               </TableCell>
             </TableRow>
           ))}
