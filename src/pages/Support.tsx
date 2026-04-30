@@ -14,6 +14,7 @@ import { SupportQuickCard } from '@/components/support/SupportQuickCard';
 import { SupportContactBlock } from '@/components/support/SupportContactBlock';
 import { InlineTicketForm } from '@/components/support/InlineTicketForm';
 import { TicketsTable } from '@/components/support/TicketsTable';
+import { ScheduleServiceDialog } from '@/components/support/ScheduleServiceDialog';
 import { useSupportTickets } from '@/hooks/useSupportTickets';
 import type {
   TicketType,
