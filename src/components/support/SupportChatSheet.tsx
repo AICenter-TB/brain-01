@@ -194,7 +194,7 @@ export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) 
               )}
             </div>
           )}
-        </ScrollArea>
+        </div>
 
         {/* Composer */}
         <div className="border-t border-border p-4 space-y-2">
