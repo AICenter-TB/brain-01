@@ -49,16 +49,16 @@ export default function FAQ() {
   };
 
   return (
-    <main className="container mx-auto px-4 py-10 md:py-14 max-w-6xl">
+    <main className="container mx-auto px-4 py-12 md:py-16 max-w-7xl">
       {/* Hero + Search (FAQ01, FAQ02) */}
-      <section className="text-center space-y-4 mb-10">
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-          How can we help you?
+      <section className="text-center space-y-5 mb-12">
+        <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-foreground">
+          Frequently Asked Questions
         </h1>
-        <p className="text-muted-foreground max-w-xl mx-auto">
-          Search the knowledge base or browse categories to learn more about the BRAIN platform.
+        <p className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto">
+          Practical guidelines for using BRAIN safely and independently.
         </p>
-        <div className="pt-4">
+        <div className="pt-6 max-w-5xl mx-auto">
           <FAQSearch value={query} onChange={setQuery} onSubmit={handleSearchSubmit} />
         </div>
       </section>
@@ -66,44 +66,48 @@ export default function FAQ() {
       {/* Category Cards (FAQ03–FAQ06) */}
       <section
         aria-label="FAQ categories"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-12"
       >
         <FAQCategoryCard
           icon={LifeBuoy}
+          tone="danger"
           title="Support"
-          description="Talk to our team when you need a human."
+          description="Do you still have any questions? Please contact us through support."
           active={false}
           onClick={() => handleCategoryClick('support')}
         />
         <FAQCategoryCard
           icon={Sparkles}
           title="Get to know the BRAIN Platform"
-          description="Understand what BRAIN is and how it works."
+          description="Get an overview of the platform and its features."
           active={activeCategory === 'platform'}
           onClick={() => handleCategoryClick('platform')}
         />
         <FAQCategoryCard
           icon={Rocket}
           title="How to create a project"
-          description="Set up projects, methodologies, and teams."
+          description="Learn how to register a new project within BRAIN."
           active={activeCategory === 'creation'}
           onClick={() => handleCategoryClick('creation')}
         />
         <FAQCategoryCard
           icon={PlayCircle}
           title="Run your project"
-          description="Execute deliverables, slides, and approvals."
+          description="How to run agents within your project."
           active={activeCategory === 'execution'}
           onClick={() => handleCategoryClick('execution')}
         />
       </section>
 
+      {/* Divider before questions block */}
+      <div className="border-t border-border mb-10" />
+
       {/* General Questions (FAQ07–FAQ12) */}
       <section ref={questionsRef} aria-labelledby="general-questions-title">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-8">
           <h2
             id="general-questions-title"
-            className="text-2xl font-semibold tracking-tight text-foreground"
+            className="text-2xl md:text-3xl font-semibold tracking-tight text-foreground"
           >
             General Questions
           </h2>
@@ -127,7 +131,7 @@ export default function FAQ() {
         ) : (
           <Accordion
             type="multiple"
-            className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4"
           >
             {filteredItems.map((item) => (
               <FAQAccordionItem
