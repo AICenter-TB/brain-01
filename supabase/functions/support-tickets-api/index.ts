@@ -130,10 +130,10 @@ async function listarTickets(context: RequestContext): Promise<Response> {
   if (projectIds.length > 0) {
     const { data: projects } = await supabaseUser
       .from('projects')
-      .select('id, project_name')
+      .select('id, nome')
       .in('id', projectIds);
     projectsMap = (projects || []).reduce((acc: Record<string, string>, p: any) => {
-      acc[p.id] = p.project_name;
+      acc[p.id] = p.nome;
       return acc;
     }, {});
   }
