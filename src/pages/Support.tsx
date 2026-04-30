@@ -165,12 +165,11 @@ export default function Support() {
       {/* Floating Quick Contact panel */}
       <SupportContactBlock
         onChat={() => navigate('/chat-brain')}
-        onSchedule={() =>
-          toast.info('Scheduling coming soon', {
-            description: 'Our scheduling tool will be available shortly.',
-          })
-        }
+        onSchedule={() => setScheduleOpen(true)}
       />
+
+      {/* SUPPT11 — Schedule Service modal */}
+      <ScheduleServiceDialog open={scheduleOpen} onOpenChange={setScheduleOpen} />
     </main>
   );
 }
