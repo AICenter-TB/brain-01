@@ -1,109 +1,122 @@
-# Plano: Página FAQ (Help Center) — Tarefas #FAQ01 a #FAQ12
+# Plano: Support Center (`/support`) — Tarefas SUPPT01 a SUPPT30
 
-## Análise geral
+## Visão geral
 
-As 13 tarefas formam **uma única página** (`/faq`) tipo "Help Center", composta por 3 blocos:
-1. **Hero + Search** (#FAQ01, #FAQ02)
-2. **Category Cards** — 4 cards clicáveis (#FAQ03, #FAQ04, #FAQ05, #FAQ06)
-3. **General Questions** — accordion em 2 colunas (#FAQ07 a #FAQ12)
+As 30 tarefas descrevem **uma única página** com 3 zonas funcionais:
 
-Faz total sentido: hoje a plataforma BRAIN não tem central de ajuda, e o usuário precisa de autoatendimento. A estrutura proposta segue padrão consagrado (Intercom/Notion/Linear). Vou reutilizar 100% dos componentes Shadcn já existentes no projeto (`Accordion`, `Card`, `Input`, `Button`) — nada de dependência nova.
+1. **Header de busca** — input + botão Search (SUPPT01, SUPPT02)
+2. **Cards de acesso rápido** — 5 cartões que pré-configuram um ticket (SUPPT03–SUPPT07) + botão "Open new ticket" (SUPPT08) + bloco "Quick Contact with the IA Center" com 2 botões (SUPPT09–SUPPT11)
+3. **Modal "New Ticket"** — formulário completo com 11 campos (SUPPT12–SUPPT22)
+4. **Tabela "Called Status"** — histórico de tickets do usuário com 7 colunas (SUPPT23–SUPPT30)
 
----
-
-## Análise tarefa a tarefa
-
-| # | Tarefa | Faz sentido? | Como implementar |
-|---|--------|--------------|------------------|
-| FAQ01 | Campo de busca | Sim, essencial | `<Input>` controlado, placeholder "Type your question", submit no Enter via `<form onSubmit>` |
-| FAQ02 | Botão Search | Sim, complementar ao FAQ01 | `<Button type="submit">` ícone Search; campo vazio → mostra lista completa; filtro client-side por `includes()` (case-insensitive) em pergunta + resposta |
-| FAQ03 | Card Support | Sim | Card com ícone LifeBuoy, título "Support", descrição "Get in touch with our team". Ação: abre modal de contato OU `mailto:` (a confirmar) |
-| FAQ04 | Card "Get to know the BRAIN Platform" | Sim | Card categoria; clique faz scroll até a seção General Questions filtrada por categoria `platform` |
-| FAQ05 | Card "How to create a project" | Sim | Mesma mecânica: filtra accordion pela categoria `creation` |
-| FAQ06 | Card "Run your project" | Sim | Mesma mecânica: filtra por categoria `execution` |
-| FAQ07 | Seção General Questions | Sim | Container `<section>` com título "General Questions" + grid de accordions |
-| FAQ08 | Item accordion fechado | Sim | `AccordionItem` Shadcn — só título + ícone "+" |
-| FAQ09 | Item accordion aberto | Sim | Estado expandido mostra resposta + ícone "−" |
-| FAQ10 | Grid 2 colunas | Sim | `grid-cols-1 md:grid-cols-2 gap-4` (responsivo, 1 col em mobile dado viewport 574px do usuário) |
-| FAQ11 | Ícone +/− | Sim | Substituir o `ChevronDown` padrão do Shadcn `AccordionTrigger` por `Plus`/`Minus` controlados via `data-state=open` |
-| FAQ12 | Texto da resposta | Sim | `AccordionContent` com `whitespace-pre-line` para suportar multilinha; usar `<FormattedText />` se quisermos markdown (recomendado, já é padrão do projeto) |
-
-**Observação sobre o "Mockup e documentação"**: vou seguir a estrutura padrão de Help Center (hero centralizado, cards em grid 2x2 ou 4x1, accordion em 2 colunas), respeitando a estética "Modern Tech" (Bento, glassmorphism sutil, dark/light).
+Faz total sentido como conjunto: é uma central de suporte clássica (busca → atalhos → formulário → histórico). Vou seguir o padrão de Help Center que já criamos para FAQ e usar a stack do projeto (React + Tailwind + Shadcn + Edge Functions + RLS).
 
 ---
 
-## Arquivos a criar/alterar
+## Backend
 
-**Criar:**
-- `src/pages/FAQ.tsx` — página completa
-- `src/components/faq/FAQSearch.tsx` — campo + botão (FAQ01, FAQ02)
-- `src/components/faq/FAQCategoryCard.tsx` — card reutilizável (FAQ03–FAQ06)
-- `src/components/faq/FAQAccordionItem.tsx` — item com ícone +/− (FAQ08, FAQ09, FAQ11, FAQ12)
-- `src/data/faqContent.ts` — array tipado com perguntas/respostas/categorias (em inglês, conforme política)
-
-**Alterar:**
-- `src/App.tsx` — adicionar rota `/faq` protegida com `MainLayout`
-- `src/components/AppSidebar.tsx` — adicionar item "Help Center" no menu (ícone `HelpCircle`)
-
----
-
-## Detalhes técnicos
-
-**Estrutura de dados (`faqContent.ts`):**
-```ts
-type FaqCategory = 'platform' | 'creation' | 'execution' | 'support';
-type FaqItem = { id: string; category: FaqCategory; question: string; answer: string; };
-```
-Conteúdo inicial: 8–12 perguntas seed em inglês cobrindo as 3 categorias. Posso popular com perguntas reais a partir do que já existe na plataforma (criação de projetos, deliverables, Chat Brain, RBAC).
-
-**Filtro combinado (search + categoria):**
-Estado único `{ query: string, activeCategory: FaqCategory | null }`. `useMemo` filtra `faqContent` por ambos. Botões de categoria (FAQ04–FAQ06) viram toggle: clicar de novo limpa o filtro.
-
-**Ícone +/− no Accordion (FAQ11):**
-Customizar `AccordionTrigger` para esconder o `ChevronDown` default e adicionar:
-```tsx
-<Plus className="group-data-[state=open]:hidden" />
-<Minus className="hidden group-data-[state=open]:block" />
-```
-
-**Tema dark/light:** usar tokens semânticos (`bg-card`, `text-foreground`, `border-border`, `hover:bg-accent`) — zero hex hardcoded.
-
-**Idioma:** todo conteúdo em inglês (UI policy do projeto).
-
-**Card Support (FAQ03):** preciso confirmar com você qual é a ação esperada — ver pergunta abaixo.
-
----
-
-## Pergunta única antes de implementar
-
-O card **Support (#FAQ03)** deve:
-- (a) abrir um `mailto:` para um e-mail de suporte,
-- (b) abrir um modal de formulário de contato,
-- (c) redirecionar para o Chat Brain como canal de ajuda, ou
-- (d) apenas ser placeholder por enquanto?
-
-Se você não responder, sigo com **(d) placeholder + toast "Coming soon"** para não bloquear a entrega.
-
----
-
-## Layout ASCII
-
+### Tabela `support_tickets` (nova)
 ```text
-+-----------------------------------------------------+
-|              How can we help you?                   |
-|     [ Type your question...........] [ Search ]     |
-+-----------------------------------------------------+
-| [Support] [Platform] [Create Project] [Run Project] |
-+-----------------------------------------------------+
-| General Questions                                   |
-| +---------------------+   +---------------------+   |
-| | Q: ...           +  |   | Q: ...           +  |   |
-| +---------------------+   +---------------------+   |
-| +---------------------+   +---------------------+   |
-| | Q: ...           −  |   | Q: ...           +  |   |
-| |   A: answer text... |   |                     |   |
-| +---------------------+   +---------------------+   |
-+-----------------------------------------------------+
+id              uuid PK
+ticket_code     text unique (gerado: "TKT-0001")
+user_id         uuid (auth.users)
+user_name       text
+user_email      text
+type            text  -- 'critical' | 'bug' | 'question' | 'ai_agent_request' | 'other'
+project_id      uuid nullable (FK projects)
+title           text
+description     text
+page_module     text
+priority        text  -- 'low' | 'medium' | 'high'
+status          text default 'open'  -- 'open' | 'review' | 'closed'
+responsible_id  uuid nullable (auth.users)
+attachments     jsonb default '[]'   -- [{name, path, size, type}]
+created_at      timestamptz default now()
+updated_at      timestamptz default now()
 ```
 
-Ao aprovar, implemento tudo de uma vez (página + componentes + rota + sidebar + seed de conteúdo).
+### RLS
+- `SELECT/INSERT/UPDATE` próprio: `auth.uid() = user_id`
+- `ALL` para admin: `has_role(auth.uid(), 'admin')`
+- Admin atribui `responsible_id` e atualiza `status` (futuro Backoffice).
+
+### Storage
+- Bucket público `support-attachments` para anexos do upload (SUPPT20/21).
+
+### Edge Function `support-tickets-api`
+Padrão "Backend Pattern" do projeto (1 função por entidade). Ações:
+- `criar` — valida com Zod, gera `ticket_code`, persiste, retorna ticket
+- `listar` — retorna tickets do usuário (admin vê todos)
+- `buscar` — busca textual em title/description (SUPPT02)
+- `atualizar_status` — admin only
+
+Tudo via `entityApi.call('support-tickets-api', ...)` com token opaco — sem chamada direta ao Supabase no front.
+
+---
+
+## Frontend
+
+### Rota
+- `/support` em `App.tsx` dentro de `ProtectedRoute`.
+- Sidebar: novo item **"Support"** (ícone `LifeBuoy`) abaixo de "Help Center". O card "Support" do FAQ (SUPPT05 cita "See FAQ" — invertido aqui: o card `Usage Question` da Support leva ao FAQ) passa a navegar para `/support`.
+
+### Estrutura de arquivos
+```text
+src/pages/Support.tsx                     -- página principal
+src/components/support/
+  SupportSearch.tsx                       -- SUPPT01, SUPPT02
+  SupportQuickCard.tsx                    -- card reutilizável (SUPPT03–07)
+  SupportContactBlock.tsx                 -- SUPPT09–11
+  NewTicketDialog.tsx                     -- modal/form (SUPPT08, SUPPT12–22)
+  AttachmentsDropzone.tsx                 -- SUPPT20, SUPPT21
+  TicketsTable.tsx                        -- SUPPT23–30
+src/hooks/useSupportTickets.ts            -- React Query: list/create
+src/lib/validation/supportSchemas.ts      -- Zod
+```
+
+### Mapeamento das tarefas → componentes
+
+| ID | Onde | Como |
+|---|---|---|
+| SUPPT01/02 | `SupportSearch` | `<form onSubmit>` com Input + Button; Enter e clique disparam filtro local na tabela e/ou no FAQ |
+| SUPPT03 Critical | `SupportQuickCard` | Abre `NewTicketDialog` com `type='critical'`, `priority='high'` pré-selecionados |
+| SUPPT04 Bug | idem | `type='bug'` |
+| SUPPT05 Usage Question | idem | `navigate('/faq')` |
+| SUPPT06 AI Agent Request | idem | `type='ai_agent_request'` |
+| SUPPT07 Others | idem | `type='other'` |
+| SUPPT08 Open new ticket | botão `accent` no topo da seção | abre `NewTicketDialog` sem pré-seleção |
+| SUPPT09 bloco contato | `SupportContactBlock` | card com 2 botões |
+| SUPPT10 Chat with Support | botão | abre `/chat-brain` (chat já existente) |
+| SUPPT11 Schedule Service | botão | abre Calendly externo em nova aba (URL configurável; placeholder por enquanto + toast se vazio) |
+| SUPPT12 Name | Input `disabled` | preenchido com `userProfile.displayName` |
+| SUPPT13 Email | Input `disabled` | preenchido com `userProfile.email` |
+| SUPPT14 Type of request | `Select` | opções: Critical / Bug / Question / AI Agent Request / Other |
+| SUPPT15 Related project | `Select` | lista de projetos via `useProjects` (já existe) |
+| SUPPT16 Title | Input | required, max 120 |
+| SUPPT17 Description | `Textarea` | required, multiline, max 2000 |
+| SUPPT18 Page/Module | `Select` | enum fixo: Homepage, Projects, Chat-GPT, Slides, BackOffice, PM Dashboard, Help Center, Other |
+| SUPPT19 Priority | `Select` | Low / Medium / High |
+| SUPPT20/21 Upload | `AttachmentsDropzone` | drag & drop + botão; aceita pdf/img/doc; máx 10MB/arquivo, 5 arquivos; upload para bucket `support-attachments` |
+| SUPPT22 Send Ticket | botão submit | desabilitado até validação Zod passar; loading state; toast de sucesso; fecha modal; invalida React Query |
+| SUPPT23 Tabela | `TicketsTable` | usa Shadcn Table; ordenada por `created_at desc` |
+| SUPPT24–30 Colunas | colunas da tabela | ID (`ticket_code`), Title, Type (badge colorido), Project (nome), Opening Date (formatado), Status (badge), Responsible (nome ou "—") |
+
+### Estado e validação
+- Form com `react-hook-form` + Zod (já é padrão do projeto).
+- Mensagens de erro abaixo de cada campo.
+- Confirmação para descartar formulário se houver mudanças e o usuário fechar o modal.
+
+### Estilo
+- Layout Bento: hero+busca, grid 2x3 dos cards rápidos, faixa de contato, tabela.
+- Suporte light/dark via tokens semânticos (sem hex puros).
+- Mobile-first, breakpoints sm/md/lg.
+
+---
+
+## Pendências / decisões abertas
+
+1. **Schedule Service (SUPPT11)**: ainda não há link de agenda. Vou colocar um placeholder com toast "Coming soon" — pode trocar por uma URL Calendly quando você tiver.
+2. **Chat with Support (SUPPT10)**: vou apontar para `/chat-brain` (canal IA atual). Se preferir um chat humano dedicado, me avise.
+3. **Coluna Responsible (SUPPT30)**: por enquanto mostra "Unassigned" até criarmos painel admin de atribuição (fora do escopo destes 30 itens).
+
+Posso prosseguir?
