@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { ScrollArea } from '@/components/ui/scroll-area';
+
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
@@ -174,7 +174,7 @@ export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) 
         </SheetHeader>
 
         {/* Messages */}
-        <ScrollArea className="flex-1 px-5 py-4" viewportRef={scrollRef as never}>
+        <div ref={scrollRef} className="flex-1 px-5 py-4 overflow-y-auto">
           {loading ? (
             <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
