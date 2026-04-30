@@ -203,6 +203,83 @@ async function atualizarStatus(context: RequestContext): Promise<Response> {
   return createSuccessResponse({ ticket: data });
 }
 
+async function listarResponsaveis(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId } = context;
+
+  // Only admins can list assignable responsibles
+  const { data: roleRow } = await supabaseUser
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .eq('role', 'admin')
+    .maybeSingle();
+
+  if (!roleRow) {
+    return createErrorResponse('Forbidden — admin only', 403);
+  }
+
+  // List all admins as the IA Center support team
+  const { data: admins, error } = await supabaseUser
+    .from('user_roles')
+    .select('user_id, profiles:profiles!inner(id, display_name, email, foto_perfil)')
+    .eq('role', 'admin');
+
+  if (error) {
+    secureLog('support-tickets-api: failed to list admins', { error: error.message });
+    return createErrorResponse('Failed to list admins', 500);
+  }
+
+  const responsibles = (admins || []).map((row: any) => ({
+    id: row.profiles.id,
+    name: row.profiles.display_name || row.profiles.email || '—',
+    email: row.profiles.email || null,
+    avatar: row.profiles.foto_perfil || null,
+  }));
+
+  return createSuccessResponse({ responsibles });
+}
+
+async function atribuirResponsavel(context: RequestContext): Promise<Response> {
+  const { supabaseUser, userId, body } = context;
+
+  const validation = validateRequiredFields(body, ['id']);
+  if (!validation.valid) {
+    return createErrorResponse(
+      `Required fields missing: ${validation.missing.join(', ')}`,
+      400,
+    );
+  }
+
+  // Admin guard
+  const { data: roleRow } = await supabaseUser
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .eq('role', 'admin')
+    .maybeSingle();
+
+  if (!roleRow) {
+    return createErrorResponse('Forbidden — admin only', 403);
+  }
+
+  // null/undefined => unassign
+  const responsibleId = body.responsibleId ?? null;
+
+  const { data, error } = await supabaseUser
+    .from('support_tickets')
+    .update({ responsible_id: responsibleId })
+    .eq('id', body.id)
+    .select('*')
+    .single();
+
+  if (error) {
+    secureLog('support-tickets-api: failed to assign responsible', { error: error.message });
+    return createErrorResponse('Failed to assign responsible', 500);
+  }
+
+  return createSuccessResponse({ ticket: data });
+}
+
 // ============= HANDLER PRINCIPAL =============
 
 const handler = createEntityHandler({
@@ -211,6 +288,8 @@ const handler = createEntityHandler({
     criar: criarTicket,
     listar: listarTickets,
     atualizar_status: atualizarStatus,
+    listar_responsaveis: listarResponsaveis,
+    atribuir_responsavel: atribuirResponsavel,
   },
 });
 
