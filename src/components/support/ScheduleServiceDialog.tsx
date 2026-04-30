@@ -82,7 +82,9 @@ export function ScheduleServiceDialog({ open, onOpenChange }: ScheduleServiceDia
         priority: 'medium',
         projectId: undefined,
         attachments: [],
-      });
+        userName: profile?.display_name || user?.email || 'User',
+        userEmail: profile?.email || user?.email || '',
+      } as any);
       toast.success('Meeting requested', {
         description: `${niceDate} at ${slot}. The IA Center will confirm shortly.`,
       });
