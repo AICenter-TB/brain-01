@@ -97,7 +97,13 @@ export function NewTicketDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultType, defaultPriority, userProfile?.displayName, userProfile?.email]);
 
-  const attachments = watch('attachments');
+  const attachments = (watch('attachments') ?? []) as Array<{
+    name: string;
+    path: string;
+    size: number;
+    type: string;
+    url?: string;
+  }>;
 
   const onSubmit = async (values: NewTicketInput) => {
     setSubmitting(true);
