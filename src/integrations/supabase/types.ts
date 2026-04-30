@@ -2878,6 +2878,63 @@ export type Database = {
         }
         Relationships: []
       }
+      support_tickets: {
+        Row: {
+          attachments: Json
+          created_at: string
+          description: string
+          id: string
+          page_module: string
+          priority: string
+          project_id: string | null
+          responsible_id: string | null
+          status: string
+          ticket_code: string
+          title: string
+          type: string
+          updated_at: string
+          user_email: string
+          user_id: string
+          user_name: string
+        }
+        Insert: {
+          attachments?: Json
+          created_at?: string
+          description: string
+          id?: string
+          page_module: string
+          priority?: string
+          project_id?: string | null
+          responsible_id?: string | null
+          status?: string
+          ticket_code: string
+          title: string
+          type: string
+          updated_at?: string
+          user_email: string
+          user_id: string
+          user_name: string
+        }
+        Update: {
+          attachments?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          page_module?: string
+          priority?: string
+          project_id?: string | null
+          responsible_id?: string | null
+          status?: string
+          ticket_code?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          user_email?: string
+          user_id?: string
+          user_name?: string
+        }
+        Relationships: []
+      }
       system_permissions: {
         Row: {
           created_at: string | null
