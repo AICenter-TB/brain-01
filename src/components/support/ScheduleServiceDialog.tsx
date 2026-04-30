@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useCreateSupportTicket } from '@/hooks/useSupportTickets';
+import { useUserProfile } from '@/hooks/useUserProfile';
 
 interface ScheduleServiceDialogProps {
   open: boolean;
