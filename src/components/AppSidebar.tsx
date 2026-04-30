@@ -22,6 +22,7 @@ import {
   Brain,
   Presentation,
   HelpCircle,
+  LifeBuoy,
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { Button } from "@/components/ui/button";
@@ -150,6 +151,12 @@ export function AppSidebar() {
       title: "Help Center",
       icon: HelpCircle,
       href: "/faq",
+      show: true,
+    },
+    {
+      title: "Support",
+      icon: LifeBuoy,
+      href: "/support",
       show: true,
     },
     {
