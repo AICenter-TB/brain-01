@@ -33,6 +33,7 @@ export default function Support() {
   const [defaultType, setDefaultType] = useState<TicketType | undefined>();
   const [defaultPriority, setDefaultPriority] = useState<TicketPriority | undefined>();
   const formRef = useRef<HTMLDivElement | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
   const { data: tickets = [], isLoading } = useSupportTickets();
 
