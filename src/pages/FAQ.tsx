@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { LifeBuoy, Sparkles, Rocket, PlayCircle } from 'lucide-react';
 import { Accordion } from '@/components/ui/accordion';
-import { toast } from 'sonner';
 import { FAQSearch } from '@/components/faq/FAQSearch';
 import { FAQCategoryCard } from '@/components/faq/FAQCategoryCard';
 import { FAQAccordionItem } from '@/components/faq/FAQAccordionItem';
@@ -12,6 +12,7 @@ import { faqItems, type FaqCategory } from '@/data/faqContent';
  * Covers tasks #FAQ01 to #FAQ12: search, category cards, two-column accordion.
  */
 export default function FAQ() {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<FaqCategory | null>(null);
@@ -35,10 +36,8 @@ export default function FAQ() {
 
   const handleCategoryClick = (category: FaqCategory) => {
     if (category === 'support') {
-      // FAQ03 — Support card placeholder action.
-      toast.info('Support channel coming soon', {
-        description: 'For now, please reach out to your project manager.',
-      });
+      // FAQ03 — Navigate to the dedicated Support page.
+      navigate('/support');
       return;
     }
     setActiveCategory((prev) => (prev === category ? null : category));
