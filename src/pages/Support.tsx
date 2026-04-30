@@ -15,6 +15,7 @@ import { SupportContactBlock } from '@/components/support/SupportContactBlock';
 import { InlineTicketForm } from '@/components/support/InlineTicketForm';
 import { TicketsTable } from '@/components/support/TicketsTable';
 import { ScheduleServiceDialog } from '@/components/support/ScheduleServiceDialog';
+import { SupportChatSheet } from '@/components/support/SupportChatSheet';
 import { useSupportTickets } from '@/hooks/useSupportTickets';
 import type {
   TicketType,
@@ -34,6 +35,7 @@ export default function Support() {
   const [defaultPriority, setDefaultPriority] = useState<TicketPriority | undefined>();
   const formRef = useRef<HTMLDivElement | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
 
   const { data: tickets = [], isLoading } = useSupportTickets();
 
@@ -164,9 +166,12 @@ export default function Support() {
 
       {/* Floating Quick Contact panel */}
       <SupportContactBlock
-        onChat={() => navigate('/chat-brain')}
+        onChat={() => setChatOpen(true)}
         onSchedule={() => setScheduleOpen(true)}
       />
+
+      {/* SUPPT10 — Chat with Support */}
+      <SupportChatSheet open={chatOpen} onOpenChange={setChatOpen} />
 
       {/* SUPPT11 — Schedule Service modal */}
       <ScheduleServiceDialog open={scheduleOpen} onOpenChange={setScheduleOpen} />
