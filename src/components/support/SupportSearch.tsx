@@ -9,7 +9,8 @@ interface SupportSearchProps {
 }
 
 /**
- * SUPPT01 + SUPPT02 — search input with Enter key + Search button.
+ * SUPPT01 + SUPPT02 — wide search input with prominent primary "Search" button.
+ * Mirrors the help-center hero used on FAQ for consistency.
  */
 export function SupportSearch({ value, onChange, onSubmit }: SupportSearchProps) {
   return (
@@ -18,21 +19,24 @@ export function SupportSearch({ value, onChange, onSubmit }: SupportSearchProps)
         e.preventDefault();
         onSubmit();
       }}
-      className="flex w-full max-w-2xl mx-auto gap-2"
+      className="flex w-full gap-3"
       role="search"
     >
       <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Enter your question"
           aria-label="Search the support center"
-          className="pl-9 h-11"
+          className="h-14 rounded-xl bg-card border-border px-5 text-base shadow-sm"
         />
       </div>
-      <Button type="submit" className="h-11 px-6">
+      <Button
+        type="submit"
+        className="h-14 rounded-xl px-8 text-base font-medium shadow-sm"
+      >
+        <Search className="h-5 w-5 mr-2" aria-hidden="true" />
         Search
       </Button>
     </form>

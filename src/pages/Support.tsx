@@ -1,19 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Bug,
   HelpCircle,
   Sparkles,
-  MessageCircleMore,
-  Plus,
+  Lightbulb,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { SupportSearch } from '@/components/support/SupportSearch';
 import { SupportQuickCard } from '@/components/support/SupportQuickCard';
 import { SupportContactBlock } from '@/components/support/SupportContactBlock';
-import { NewTicketDialog } from '@/components/support/NewTicketDialog';
+import { InlineTicketForm } from '@/components/support/InlineTicketForm';
 import { TicketsTable } from '@/components/support/TicketsTable';
 import { useSupportTickets } from '@/hooks/useSupportTickets';
 import type {
@@ -23,18 +22,19 @@ import type {
 
 /**
  * Support Center page — covers tasks #SUPPT01 to #SUPPT30.
+ * Mockup parity: hero search, 5 quick-action cards, "Open new ticket" CTA,
+ * inline ticket form, called-status table, floating IA Center contact.
  */
 export default function Support() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [defaultType, setDefaultType] = useState<TicketType | undefined>();
   const [defaultPriority, setDefaultPriority] = useState<TicketPriority | undefined>();
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   const { data: tickets = [], isLoading } = useSupportTickets();
 
-  // SUPPT02 — local filter on table by submitted query
   const filteredTickets = useMemo(() => {
     const q = submittedQuery.trim().toLowerCase();
     if (!q) return tickets;
@@ -46,23 +46,25 @@ export default function Support() {
     );
   }, [tickets, submittedQuery]);
 
-  const openNewTicket = (type?: TicketType, priority?: TicketPriority) => {
+  const focusForm = (type?: TicketType, priority?: TicketPriority) => {
     setDefaultType(type);
     setDefaultPriority(priority);
-    setDialogOpen(true);
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   return (
-    <main className="container mx-auto px-4 py-10 md:py-14 max-w-6xl space-y-12">
-      {/* Hero + Search (SUPPT01, SUPPT02) */}
-      <section className="text-center space-y-4">
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-          How can we help you?
+    <main className="container mx-auto px-4 py-12 md:py-16 max-w-7xl space-y-14 pb-32">
+      {/* Hero + Search */}
+      <section className="text-center space-y-5">
+        <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-foreground">
+          How can we help?
         </h1>
-        <p className="text-muted-foreground max-w-xl mx-auto">
-          Search the support center, open a ticket, or talk directly to the IA Center team.
+        <p className="text-muted-foreground text-base md:text-lg max-w-3xl mx-auto">
+          Need help with BRAIN? Report bugs, errors, or questions, and the IA Center will support you.
         </p>
-        <div className="pt-4">
+        <div className="pt-6 max-w-5xl mx-auto">
           <SupportSearch
             value={query}
             onChange={setQuery}
@@ -71,76 +73,77 @@ export default function Support() {
         </div>
       </section>
 
-      {/* Quick action cards (SUPPT03–SUPPT07) + Open new ticket (SUPPT08) */}
-      <section aria-label="Quick actions" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-foreground">Quick actions</h2>
-          <Button onClick={() => openNewTicket()} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Open new ticket
-          </Button>
-        </div>
+      {/* Quick access (5 cards in a row) */}
+      <section aria-label="Quick access" className="space-y-5">
+        <h2 className="text-2xl font-semibold text-foreground">Quick access</h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
           <SupportQuickCard
             icon={AlertTriangle}
             title="Critical Problem"
-            description="Something is blocking you from using the platform right now."
+            description="Error preventing the use of the platform."
             ctaLabel="Report Urgent"
-            accent="destructive"
-            onAction={() => openNewTicket('critical', 'high')}
+            accent="critical"
+            onAction={() => focusForm('critical', 'high')}
           />
           <SupportQuickCard
             icon={Bug}
-            title="Report a Bug"
-            description="Tell us about an unexpected behavior or error."
+            title="Report BUG"
+            description="Something is not working as expected."
             ctaLabel="Open call"
-            accent="warning"
-            onAction={() => openNewTicket('bug', 'medium')}
+            onAction={() => focusForm('bug', 'medium')}
           />
           <SupportQuickCard
             icon={HelpCircle}
             title="Usage Question"
-            description="Browse the FAQ to learn how to use BRAIN."
+            description="How to use platform features."
             ctaLabel="See FAQ"
-            accent="primary"
             onAction={() => navigate('/faq')}
           />
           <SupportQuickCard
             icon={Sparkles}
-            title="AI Agent Request"
-            description="Suggest a new AI agent for the platform."
+            title="Agent AI Request"
+            description="Suggestion for a new AI agent."
             ctaLabel="Send Suggestion"
-            accent="primary"
-            onAction={() => openNewTicket('ai_agent_request', 'low')}
+            onAction={() => focusForm('ai_agent_request', 'low')}
           />
           <SupportQuickCard
-            icon={MessageCircleMore}
+            icon={Lightbulb}
             title="Others"
-            description="Anything else you'd like to share with our team."
+            description="See other options for requesting."
             ctaLabel="Send Suggestion"
-            accent="muted"
-            onAction={() => openNewTicket('other', 'low')}
+            onAction={() => focusForm('other', 'low')}
           />
+        </div>
+
+        {/* Open new ticket CTA — centered outline button under cards */}
+        <div className="flex justify-center pt-4">
+          <Button
+            variant="outline"
+            onClick={() => focusForm()}
+            className="h-14 px-10 text-base font-medium border-primary text-primary hover:bg-primary/5 rounded-xl"
+          >
+            Open new ticket
+          </Button>
         </div>
       </section>
 
-      {/* Quick contact block (SUPPT09–SUPPT11) */}
-      <section aria-label="Contact IA Center">
-        <SupportContactBlock
-          onChat={() => navigate('/chat-brain')}
-          onSchedule={() =>
-            toast.info('Scheduling coming soon', {
-              description: 'Our scheduling tool will be available shortly.',
-            })
-          }
+      {/* Divider */}
+      <div className="border-t border-border" />
+
+      {/* Inline Open a Ticket form */}
+      <section ref={formRef} aria-label="Open a Ticket" className="space-y-6">
+        <h2 className="text-2xl font-semibold text-foreground">Open a Ticket</h2>
+        <InlineTicketForm
+          defaultType={defaultType}
+          defaultPriority={defaultPriority}
         />
       </section>
 
-      {/* Tickets table (SUPPT23–SUPPT30) */}
-      <section aria-label="Called Status" className="space-y-4">
+      {/* Called Status table */}
+      <section aria-label="Called Status" className="space-y-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-foreground">Called Status</h2>
+          <h2 className="text-2xl font-semibold text-foreground">Called Status</h2>
           {submittedQuery && (
             <button
               type="button"
@@ -157,11 +160,14 @@ export default function Support() {
         <TicketsTable tickets={filteredTickets} isLoading={isLoading} />
       </section>
 
-      <NewTicketDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        defaultType={defaultType}
-        defaultPriority={defaultPriority}
+      {/* Floating Quick Contact panel */}
+      <SupportContactBlock
+        onChat={() => navigate('/chat-brain')}
+        onSchedule={() =>
+          toast.info('Scheduling coming soon', {
+            description: 'Our scheduling tool will be available shortly.',
+          })
+        }
       />
     </main>
   );
