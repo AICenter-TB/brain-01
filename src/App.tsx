@@ -62,6 +62,7 @@ const BakeryTest = lazyRetry(() => import("@/pages/BakeryTest"));
 const CopilotTest = lazyRetry(() => import("@/pages/CopilotTest"));
 const AuthCallback = lazyRetry(() => import("@/pages/AuthCallback"));
 const FAQ = lazyRetry(() => import("@/pages/FAQ"));
+const Support = lazyRetry(() => import("@/pages/Support"));
 
 const PageFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
@@ -128,6 +129,7 @@ const App: React.FC = () => {
                   <Route path="/chat-brain" element={<ProtectedRoute><MainLayout><ChatBrain /></MainLayout></ProtectedRoute>} />
                   <Route path="/slides" element={<ProtectedRoute><MainLayout><SlidesStandalone /></MainLayout></ProtectedRoute>} />
                   <Route path="/faq" element={<ProtectedRoute><MainLayout><FAQ /></MainLayout></ProtectedRoute>} />
+                  <Route path="/support" element={<ProtectedRoute><MainLayout><Support /></MainLayout></ProtectedRoute>} />
                   <Route path="/admin" element={<AdminRoute><MainLayout><Admin /></MainLayout></AdminRoute>} />
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
