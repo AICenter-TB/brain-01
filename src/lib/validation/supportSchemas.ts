@@ -45,8 +45,7 @@ export const newTicketSchema = z.object({
         url: z.string().optional(),
       }),
     )
-    .max(5)
-    .default([]),
+    .max(5),
 });
 
 export type NewTicketInput = z.infer<typeof newTicketSchema>;
