@@ -37,6 +37,7 @@ const TIME_SLOTS = [
 
 export function ScheduleServiceDialog({ open, onOpenChange }: ScheduleServiceDialogProps) {
   const { user } = useSecureAuth();
+  const { profile } = useUserProfile();
   const createTicket = useCreateSupportTicket();
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [slot, setSlot] = useState<string | undefined>(undefined);
