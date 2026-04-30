@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { useCreateSupportTicket } from '@/hooks/useSupportTickets';
+import { useUserProfile } from '@/hooks/useUserProfile';
 
 interface ScheduleServiceDialogProps {
   open: boolean;
@@ -36,6 +37,7 @@ const TIME_SLOTS = [
 
 export function ScheduleServiceDialog({ open, onOpenChange }: ScheduleServiceDialogProps) {
   const { user } = useSecureAuth();
+  const { profile } = useUserProfile();
   const createTicket = useCreateSupportTicket();
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [slot, setSlot] = useState<string | undefined>(undefined);
@@ -80,7 +82,9 @@ export function ScheduleServiceDialog({ open, onOpenChange }: ScheduleServiceDia
         priority: 'medium',
         projectId: undefined,
         attachments: [],
-      });
+        userName: profile?.display_name || user?.email || 'User',
+        userEmail: profile?.email || user?.email || '',
+      } as any);
       toast.success('Meeting requested', {
         description: `${niceDate} at ${slot}. The IA Center will confirm shortly.`,
       });
