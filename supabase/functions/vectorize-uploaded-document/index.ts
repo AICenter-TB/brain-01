@@ -66,8 +66,9 @@ function isPdf(fileType: string, fileName: string): boolean {
   return fileType.includes('pdf') || fileName.toLowerCase().endsWith('.pdf');
 }
 
-function normalizeExtractedText(text: string): string {
-  return (text || '')
+function normalizeExtractedText(text: unknown): string {
+  const str = typeof text === 'string' ? text : (text ? String(text) : '');
+  return str
     .replace(/\r/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{4,}/g, '\n\n\n')
@@ -113,15 +114,26 @@ async function extractPdfNatively(fileBytes: Uint8Array): Promise<{ text: string
     const result = await extractText(fileBytes, { mergePages: false } as any) as any;
     const pages = Array.isArray(result?.pages) ? result.pages : [];
     const pageTexts = pages
-      .map((page: any) => typeof page === 'string' ? page : (page?.text || ''))
-      .filter(Boolean);
+      .map((page: any) => {
+        if (typeof page === 'string') return page;
+        if (page?.text && typeof page.text === 'string') return page.text;
+        // Some PDF libs return arrays of strings per page
+        if (Array.isArray(page)) return page.filter((s: any) => typeof s === 'string').join(' ');
+        return '';
+      })
+      .filter((t: string) => t.length > 0);
 
-    const text = pageTexts.length > 0
-      ? pageTexts.join('\n\n--- Page Break ---\n\n')
-      : (result?.text || '');
+    let rawText: unknown = '';
+    if (pageTexts.length > 0) {
+      rawText = pageTexts.join('\n\n--- Page Break ---\n\n');
+    } else if (result?.text != null) {
+      // result.text could be string, array, or object — normalizeExtractedText handles it
+      rawText = typeof result.text === 'string' ? result.text
+        : Array.isArray(result.text) ? result.text.join('\n') : '';
+    }
 
     return {
-      text: normalizeExtractedText(text),
+      text: normalizeExtractedText(rawText),
       pageCount: typeof result?.totalPages === 'number'
         ? result.totalPages
         : (pageTexts.length > 0 ? pageTexts.length : null),
