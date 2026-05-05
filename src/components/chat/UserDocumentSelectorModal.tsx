@@ -42,6 +42,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 interface UserDocumentSelectorModalProps {
   open: boolean;
@@ -66,6 +70,26 @@ interface UserDoc {
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
+const SERVER_PDF_EXTRACTION_MAX_SIZE = 2 * 1024 * 1024;
+
+async function extractPdfTextInBrowser(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const pages: string[] = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const textContent = await page.getTextContent();
+    const text = textContent.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text) pages.push(`--- Page ${pageNumber} ---\n${text}`);
+  }
+
+  return pages.join('\n\n').trim();
+}
 
 function formatFileSize(bytes: number | null): string {
   if (!bytes) return "—";
