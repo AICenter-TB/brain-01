@@ -219,7 +219,7 @@ INSTRUCTIONS
 /**
  * Processa a conversa com o assistente IA via Lovable AI Gateway
  */
-async function processChat(messages: any[], projectData: any): Promise<Response> {
+async function processChat(messages: any[], projectData: any, documentContext?: string): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
@@ -227,15 +227,36 @@ async function processChat(messages: any[], projectData: any): Promise<Response>
 
   secureLog('Project chat request', { 
     projectName: projectData?.nome, 
-    messagesCount: messages?.length 
+    messagesCount: messages?.length,
+    hasDocContext: !!documentContext,
   });
 
   // Load custom prompt from settings
   const customPrompt = await getCustomSystemPrompt();
   const projectContext = buildProjectContext(projectData);
-  const fullSystemPrompt = customPrompt 
+  
+  let fullSystemPrompt = customPrompt 
     ? customPrompt + '\n\n' + projectContext 
     : projectContext;
+
+  // Inject RAG document context if provided
+  if (documentContext && documentContext.trim().length > 0) {
+    fullSystemPrompt += `
+
+═══════════════════════════════════
+DOCUMENT CONTEXT (from vectorized project files)
+═══════════════════════════════════
+The following text excerpts were retrieved from the project's uploaded documents
+using semantic search. Use this information to answer questions about document
+contents. Always mention which document a piece of information comes from.
+
+${documentContext}
+
+═══════════════════════════════════
+END OF DOCUMENT CONTEXT
+═══════════════════════════════════
+`;
+  }
 
   try {
     const response = await fetch(LOVABLE_AI_URL, {
