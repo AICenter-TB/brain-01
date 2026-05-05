@@ -850,9 +850,12 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
         extractionMethod = 'openai_ocr';
       }
-    } else {
+    } else if (fileBytes) {
       extractedText = await extractTextWithOpenAI(fileBytes, fileName, fileType, openaiKey);
       extractionMethod = 'openai_ocr';
+    } else {
+      extractedText = '';
+      extractionMethod = 'missing_input';
     }
 
     extractedText = normalizeExtractedText(extractedText);
