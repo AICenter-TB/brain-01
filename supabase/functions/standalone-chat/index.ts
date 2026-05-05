@@ -138,6 +138,11 @@ Be helpful, concise, and professional. Respond in the same language the user wri
     }
   }
 
+  // Inject document context from vectorized documents
+  if (documentContext && typeof documentContext === 'string' && documentContext.length > 0) {
+    systemPrompt += `\n\n--- DOCUMENT CONTEXT (from user's vectorized documents) ---\n${documentContext}\n--- END DOCUMENT CONTEXT ---\n\nUse the document context above to answer questions when relevant. Always attribute information to the source document when possible.`;
+  }
+
   try {
     const response = await fetch(LOVABLE_AI_URL, {
       method: "POST",
