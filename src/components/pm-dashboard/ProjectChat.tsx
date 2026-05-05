@@ -18,9 +18,10 @@ import {
   Send, Loader2, Bot, User, Layers, Users, Target, ListChecks,
   Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
   Copy, Check, FileDown, Volume2, Square, Save, Plus,
-  MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen
+  MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen, FileSearch
 } from "lucide-react";
 import { toast } from "sonner";
+import { DocumentContextPanel } from "./DocumentContextPanel";
 import { FormattedText } from "@/components/FormattedText";
 import { entityApi } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
@@ -441,6 +442,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [docPanelOpen, setDocPanelOpen] = useState(false);
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -706,6 +709,45 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     });
   };
 
+  // --- Semantic search for RAG context ---
+  const fetchDocumentContext = useCallback(async (query: string): Promise<string> => {
+    if (selectedDocumentIds.length === 0) return "";
+    try {
+      // 1. Create embedding for the query
+      const { data: embData, error: embError } = await supabase.functions.invoke("create-embedding", {
+        body: { text: query },
+      });
+      if (embError || !embData?.embedding) {
+        console.error("Embedding failed:", embError);
+        return "";
+      }
+
+      // 2. Search chunks using match_document_chunks RPC
+      const { data: chunks, error: chunkError } = await supabase.rpc("match_document_chunks", {
+        query_embedding: embData.embedding,
+        match_count: 8,
+        project_id_filter: projectId,
+        document_ids_filter: selectedDocumentIds,
+      });
+
+      if (chunkError || !chunks?.length) {
+        console.error("Chunk search failed:", chunkError);
+        return "";
+      }
+
+      // 3. Build context string
+      return chunks
+        .map((c: any) => {
+          const title = c.metadata?.title || "Document";
+          return `[${title}] (chunk ${c.chunk_index}, similarity: ${(c.similarity * 100).toFixed(0)}%)\n${c.content}`;
+        })
+        .join("\n\n---\n\n");
+    } catch (err) {
+      console.error("Document context fetch error:", err);
+      return "";
+    }
+  }, [selectedDocumentIds, projectId]);
+
   // --- Send message ---
   const handleSend = async (text?: string) => {
     const messageText = text || input.trim();
@@ -745,6 +787,9 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     }
 
     try {
+      // Fetch RAG document context if documents are selected
+      const documentContext = await fetchDocumentContext(messageText);
+
       // Send last 10 messages for context
       const historyMessages = [...messages, { role: "user" as const, content: fullContent }];
       const contextMessages = historyMessages.slice(-10);
@@ -752,6 +797,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const response = await entityApi.call('project-chat', 'enviar', {
         messages: contextMessages,
         projectData: enrichedProjectData,
+        documentContext: documentContext || undefined,
       });
 
       if (response.error) {
@@ -852,6 +898,22 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
+                    onClick={() => setDocPanelOpen(!docPanelOpen)}
+                    className={`p-1.5 rounded-md transition-colors ml-1 shrink-0 ${
+                      docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                    } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
+                  >
+                    <FileSearch className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {docPanelOpen ? "Hide documents" : "Select documents for context"}
+                  {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
                     onClick={() => setDeleteConfirmId(activeSessionId)}
                     className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors text-muted-foreground ml-1 shrink-0"
                   >
@@ -861,6 +923,24 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                 <TooltipContent side="bottom">Delete this chat</TooltipContent>
               </Tooltip>
             </>
+          )}
+          {!activeSessionId && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={() => setDocPanelOpen(!docPanelOpen)}
+                  className={`p-1.5 rounded-md transition-colors ml-auto shrink-0 ${
+                    docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                  } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
+                >
+                  <FileSearch className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                Select documents for context
+                {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
+              </TooltipContent>
+            </Tooltip>
           )}
         </div>
 
@@ -1083,6 +1163,17 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
           </div>
         </div>
       </div>
+
+      {/* Document Context Panel */}
+      {docPanelOpen && (
+        <div className="w-[220px] shrink-0 h-full">
+          <DocumentContextPanel
+            projectId={projectId}
+            selectedDocumentIds={selectedDocumentIds}
+            onSelectionChange={setSelectedDocumentIds}
+          />
+        </div>
+      )}
 
       {/* Delete confirmation dialog for top bar */}
       <AlertDialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
