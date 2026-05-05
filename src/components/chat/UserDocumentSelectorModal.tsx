@@ -144,7 +144,7 @@ export function UserDocumentSelectorModal({
     enabled: !!userId && open,
     refetchInterval: (query) => {
       const data = query.state.data as UserDoc[] | undefined;
-      if (data?.some((d) => d.extraction_status === "processing")) return 5000;
+      if (data?.some((d) => d.extraction_status === "processing")) return 3000;
       return false;
     },
   });
