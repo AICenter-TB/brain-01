@@ -456,7 +456,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
