@@ -74,7 +74,7 @@ const SERVER_PDF_EXTRACTION_MAX_SIZE = 2 * 1024 * 1024;
 
 async function extractPdfTextInBrowser(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
   const pages: string[] = [];
 
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
