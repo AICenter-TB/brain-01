@@ -547,6 +547,130 @@ async function extractTextStandalone(context: RequestContext): Promise<Response>
   }
 }
 
+/**
+ * User-level document vectorization for standalone chat.
+ * Accepts base64 file, stores text + chunks in user_vectorized_documents / user_document_chunks.
+ */
+async function vectorizeUserDocument(context: RequestContext): Promise<Response> {
+  const { supabaseAdmin, body, userId } = context;
+  const openaiKey = Deno.env.get('OPENAI_API_KEY');
+  if (!openaiKey) return createErrorResponse('OPENAI_API_KEY não configurada', 500);
+  if (!userId) return createErrorResponse('Usuário não autenticado', 401);
+
+  const fileName = (body.file_name as string) || 'document';
+  const fileType = (body.file_type as string) || 'application/octet-stream';
+  const fileBase64 = body.file_base64 as string | undefined;
+  const fileSize = Number(body.file_size) || 0;
+
+  if (!fileBase64) return createErrorResponse('file_base64 é obrigatório', 400);
+
+  // Decode base64
+  let fileBytes: Uint8Array;
+  try {
+    const clean = fileBase64.includes(',') ? fileBase64.split(',')[1] : fileBase64;
+    const binary = atob(clean);
+    fileBytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) fileBytes[i] = binary.charCodeAt(i);
+  } catch {
+    return createErrorResponse('file_base64 inválido', 400);
+  }
+
+  // Create the user document record
+  const { data: userDoc, error: insertErr } = await supabaseAdmin
+    .from('user_vectorized_documents')
+    .insert({
+      user_id: userId,
+      file_name: fileName,
+      file_type: fileType,
+      file_size: fileSize,
+      extraction_status: 'processing',
+    })
+    .select('id')
+    .single();
+
+  if (insertErr || !userDoc) {
+    return createErrorResponse(`Falha ao criar registro: ${insertErr?.message}`, 500);
+  }
+
+  const docId = userDoc.id;
+
+  try {
+    let extractedText = '';
+    let extractionMethod = 'unknown';
+
+    if (isPlainText(fileType, fileName)) {
+      extractedText = new TextDecoder().decode(fileBytes);
+      extractionMethod = 'plain_text';
+    } else if (isPdf(fileType, fileName)) {
+      const native = await extractPdfNatively(fileBytes);
+      extractedText = native.text;
+      extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      if (extractedText.length < 50) {
+        extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
+        extractionMethod = 'openai_ocr';
+      }
+    } else {
+      extractedText = await extractTextWithOpenAI(fileBytes, fileName, fileType, openaiKey);
+      extractionMethod = 'openai_ocr';
+    }
+
+    extractedText = normalizeExtractedText(extractedText);
+
+    if (!extractedText || extractedText.length < 20) {
+      await supabaseAdmin
+        .from('user_vectorized_documents')
+        .update({ extraction_status: 'failed', extraction_error: 'No extractable text' })
+        .eq('id', docId);
+      return createSuccessResponse({ document_id: docId, success: false, error: 'No extractable text' });
+    }
+
+    const chunks = chunkText(extractedText, 1200, 150);
+    const embeddings = await embedMany(chunks, openaiKey);
+
+    const chunkRows = chunks.map((chunk, index) => ({
+      document_id: docId,
+      user_id: userId,
+      chunk_index: index,
+      content: chunk,
+      embedding: embeddings[index],
+      metadata: { title: fileName, file_type: fileType, extraction_method: extractionMethod },
+    }));
+
+    for (let i = 0; i < chunkRows.length; i += 20) {
+      const { error: chunkErr } = await supabaseAdmin
+        .from('user_document_chunks')
+        .insert(chunkRows.slice(i, i + 20));
+      if (chunkErr) throw new Error(`Chunk insert failed: ${chunkErr.message}`);
+    }
+
+    await supabaseAdmin
+      .from('user_vectorized_documents')
+      .update({
+        extraction_status: 'completed',
+        extraction_error: null,
+        chunk_count: chunkRows.length,
+        metadata: { char_count: extractedText.length, extraction_method: extractionMethod, extracted_at: new Date().toISOString() },
+      })
+      .eq('id', docId);
+
+    secureLog('vectorize-uploaded-document: user doc completed', { docId, chunks: chunkRows.length, chars: extractedText.length });
+
+    return createSuccessResponse({
+      document_id: docId,
+      chunks: chunkRows.length,
+      characters: extractedText.length,
+      extraction_status: 'completed',
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Unknown error';
+    await supabaseAdmin
+      .from('user_vectorized_documents')
+      .update({ extraction_status: 'failed', extraction_error: msg })
+      .eq('id', docId);
+    return createErrorResponse(msg, 500);
+  }
+}
+
 const handler = createEntityHandler({
   entityName: 'vectorize-uploaded-document',
   handlers: {
@@ -554,6 +678,7 @@ const handler = createEntityHandler({
     process: vectorizeDocument,
     extrair_texto: extractTextStandalone,
     extract_text: extractTextStandalone,
+    vectorizar_usuario: vectorizeUserDocument,
   },
 });
 
