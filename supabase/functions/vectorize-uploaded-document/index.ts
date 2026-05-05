@@ -6,6 +6,8 @@
  * - Supports both project_uploaded_documents and centralized project_files.
  * - Extracts native PDF text first, then falls back to OpenAI OCR/vision.
  * - Stores full text and chunk embeddings in project_document_chunks.
+ * - Uses EdgeRuntime.waitUntil() for background embedding in batches
+ *   to prevent timeouts on large documents (200+ pages).
  */
 
 import { extractText } from "https://esm.sh/unpdf@0.12.1";
@@ -23,6 +25,7 @@ import {
 
 const BUCKET_NAME = 'agent-documents';
 const DUMMY_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
+const EMBEDDING_BATCH_SIZE = 10;
 
 type UploadedDocument = {
   id: string;
@@ -211,28 +214,47 @@ async function extractTextWithOpenAI(
   }
 }
 
-async function embedMany(texts: string[], openaiKey: string): Promise<number[][]> {
+/**
+ * Embed a batch of texts. Retries once on failure.
+ */
+async function embedBatchWithRetry(texts: string[], openaiKey: string): Promise<number[][]> {
   if (texts.length === 0) return [];
 
-  const res = await fetch('https://api.openai.com/v1/embeddings', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${openaiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'text-embedding-3-small',
-      input: texts.map((text) => text.slice(0, 8000)),
-    }),
-  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openaiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'text-embedding-3-small',
+          input: texts.map((text) => text.slice(0, 8000)),
+        }),
+      });
 
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Embedding failed: ${res.status} ${err.slice(0, 150)}`);
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Embedding failed: ${res.status} ${err.slice(0, 150)}`);
+      }
+
+      const data = await res.json();
+      return data.data.map((item: any) => item.embedding as number[]);
+    } catch (err) {
+      if (attempt === 0) {
+        secureLog('vectorize-uploaded-document: embedding batch retry', { error: (err as Error).message });
+        await new Promise(r => setTimeout(r, 2000));
+      } else {
+        throw err;
+      }
+    }
   }
+  return []; // unreachable
+}
 
-  const data = await res.json();
-  return data.data.map((item: any) => item.embedding as number[]);
+async function embedMany(texts: string[], openaiKey: string): Promise<number[][]> {
+  return embedBatchWithRetry(texts, openaiKey);
 }
 
 async function ensureUploadedDocumentForProjectFile(context: RequestContext, projectFileId: string): Promise<UploadedDocument | null> {
@@ -297,6 +319,124 @@ async function loadAccessibleUploadedDocument(context: RequestContext, documentI
   return data as UploadedDocument;
 }
 
+/**
+ * Background embedding processor for project documents.
+ * Processes chunks in batches of EMBEDDING_BATCH_SIZE, updating progress after each batch.
+ */
+async function processProjectEmbeddingsInBackground(
+  supabaseAdmin: any,
+  docId: string,
+  projectId: string,
+  docTitle: string,
+  docFileType: string | null,
+  docMetadata: Record<string, unknown> | null,
+  extracted: string,
+  extractionMethod: string,
+  pageCount: number | null,
+  chunks: string[],
+  openaiKey: string,
+): Promise<void> {
+  try {
+    // Delete old chunks first
+    await supabaseAdmin
+      .from('project_document_chunks')
+      .delete()
+      .eq('document_id', docId);
+
+    // Update total_chunks so frontend can show progress
+    await supabaseAdmin
+      .from('project_uploaded_documents')
+      .update({ total_chunks: chunks.length, processed_chunks: 0 })
+      .eq('id', docId);
+
+    let processedCount = 0;
+
+    // Process embedding batches
+    for (let i = 0; i < chunks.length; i += EMBEDDING_BATCH_SIZE) {
+      const batchChunks = chunks.slice(i, i + EMBEDDING_BATCH_SIZE);
+      const batchEmbeddings = await embedBatchWithRetry(batchChunks, openaiKey);
+
+      const chunkRows = batchChunks.map((chunk, idx) => ({
+        document_id: docId,
+        project_id: projectId,
+        chunk_index: i + idx,
+        content: chunk,
+        embedding: batchEmbeddings[idx],
+        token_count: Math.ceil(chunk.length / 4),
+        metadata: {
+          title: docTitle,
+          file_type: docFileType,
+          extraction_method: extractionMethod,
+          source: docMetadata?.source || 'uploaded_document',
+        },
+      }));
+
+      const { error: insertError } = await supabaseAdmin
+        .from('project_document_chunks')
+        .insert(chunkRows);
+
+      if (insertError) throw new Error(`Chunk insert failed at batch ${i}: ${insertError.message}`);
+
+      processedCount += batchChunks.length;
+
+      // Update progress in DB
+      await supabaseAdmin
+        .from('project_uploaded_documents')
+        .update({ processed_chunks: processedCount })
+        .eq('id', docId);
+
+      secureLog('vectorize-uploaded-document: project batch progress', {
+        docId,
+        processed: processedCount,
+        total: chunks.length,
+      });
+    }
+
+    // Create whole-document embedding for the document record
+    const wholeEmbedding = (await embedBatchWithRetry([extracted.slice(0, 8000)], openaiKey))[0];
+
+    // Mark completed
+    await supabaseAdmin
+      .from('project_uploaded_documents')
+      .update({
+        content: extracted,
+        embedding: wholeEmbedding,
+        extraction_status: 'completed',
+        extraction_error: null,
+        page_count: pageCount,
+        processed_chunks: chunks.length,
+        total_chunks: chunks.length,
+        updated_at: new Date().toISOString(),
+        metadata: {
+          ...(docMetadata || {}),
+          chunk_count: chunks.length,
+          char_count: extracted.length,
+          extraction_method: extractionMethod,
+          extracted_at: new Date().toISOString(),
+        },
+      })
+      .eq('id', docId);
+
+    secureLog('vectorize-uploaded-document: project doc completed (background)', {
+      docId,
+      chunks: chunks.length,
+      characters: extracted.length,
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Unknown background error';
+    secureLog('vectorize-uploaded-document: background processing failed', { docId, error: msg });
+
+    await supabaseAdmin
+      .from('project_uploaded_documents')
+      .update({
+        extraction_status: 'failed',
+        extraction_error: msg,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', docId);
+  }
+}
+
 async function vectorizeDocument(context: RequestContext): Promise<Response> {
   const { supabaseAdmin, body } = context;
   const openaiKey = Deno.env.get('OPENAI_API_KEY');
@@ -332,7 +472,7 @@ async function vectorizeDocument(context: RequestContext): Promise<Response> {
 
   await supabaseAdmin
     .from('project_uploaded_documents')
-    .update({ extraction_status: 'processing', extraction_error: null })
+    .update({ extraction_status: 'processing', extraction_error: null, processed_chunks: 0, total_chunks: 0 })
     .eq('id', doc.id);
 
   try {
@@ -388,70 +528,41 @@ async function vectorizeDocument(context: RequestContext): Promise<Response> {
     }
 
     const chunks = chunkText(extracted, 1200, 150);
-    const embeddings = await embedMany([extracted.slice(0, 8000), ...chunks], openaiKey);
-    const wholeEmbedding = embeddings[0];
-    const chunkEmbeddings = embeddings.slice(1);
 
-    await supabaseAdmin
-      .from('project_document_chunks')
-      .delete()
-      .eq('document_id', doc.id);
-
-    const chunkRows = chunks.map((chunk, index) => ({
-      document_id: doc.id,
-      project_id: doc!.project_id,
-      chunk_index: index,
-      content: chunk,
-      embedding: chunkEmbeddings[index],
-      token_count: Math.ceil(chunk.length / 4),
-      metadata: {
-        title: doc!.title,
-        file_type: doc!.file_type,
-        extraction_method: extractionMethod,
-        source: doc!.metadata?.source || 'uploaded_document',
-      },
-    }));
-
-    for (let i = 0; i < chunkRows.length; i += 20) {
-      const { error: insertError } = await supabaseAdmin
-        .from('project_document_chunks')
-        .insert(chunkRows.slice(i, i + 20));
-
-      if (insertError) throw new Error(`Chunk insert failed: ${insertError.message}`);
-    }
-
+    // Update total_chunks immediately so frontend starts showing progress
     await supabaseAdmin
       .from('project_uploaded_documents')
-      .update({
-        content: extracted,
-        embedding: wholeEmbedding,
-        extraction_status: 'completed',
-        extraction_error: null,
-        page_count: pageCount,
-        updated_at: new Date().toISOString(),
-        metadata: {
-          ...(doc.metadata || {}),
-          chunk_count: chunkRows.length,
-          char_count: extracted.length,
-          extraction_method: extractionMethod,
-          extracted_at: new Date().toISOString(),
-        },
-      })
+      .update({ total_chunks: chunks.length, processed_chunks: 0 })
       .eq('id', doc.id);
 
-    secureLog('vectorize-uploaded-document: completed', {
-      documentId: doc.id,
-      chunks: chunkRows.length,
-      characters: extracted.length,
-      extractionMethod,
-    });
+    // Launch background processing via EdgeRuntime.waitUntil
+    // deno-lint-ignore no-explicit-any
+    const runtime = (globalThis as any).EdgeRuntime;
+    if (runtime?.waitUntil) {
+      runtime.waitUntil(
+        processProjectEmbeddingsInBackground(
+          supabaseAdmin, doc.id, doc.project_id, doc.title,
+          doc.file_type, doc.metadata, extracted, extractionMethod,
+          pageCount, chunks, openaiKey,
+        )
+      );
+    } else {
+      // Fallback: process synchronously if EdgeRuntime not available
+      await processProjectEmbeddingsInBackground(
+        supabaseAdmin, doc.id, doc.project_id, doc.title,
+        doc.file_type, doc.metadata, extracted, extractionMethod,
+        pageCount, chunks, openaiKey,
+      );
+    }
 
+    // Return immediately with 202-like response
     return createSuccessResponse({
       document_id: doc.id,
       linked_document_id: doc.id,
-      chunks: chunkRows.length,
+      total_chunks: chunks.length,
       characters: extracted.length,
-      extraction_status: 'completed',
+      extraction_status: 'processing',
+      message: 'Extraction complete. Embedding in progress in the background.',
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
@@ -548,8 +659,97 @@ async function extractTextStandalone(context: RequestContext): Promise<Response>
 }
 
 /**
+ * Background embedding processor for user-level documents.
+ * Same batched approach as project documents.
+ */
+async function processUserEmbeddingsInBackground(
+  supabaseAdmin: any,
+  docId: string,
+  userId: string,
+  fileName: string,
+  fileType: string,
+  extractedText: string,
+  extractionMethod: string,
+  chunks: string[],
+  openaiKey: string,
+): Promise<void> {
+  try {
+    let processedCount = 0;
+
+    for (let i = 0; i < chunks.length; i += EMBEDDING_BATCH_SIZE) {
+      const batchChunks = chunks.slice(i, i + EMBEDDING_BATCH_SIZE);
+      const batchEmbeddings = await embedBatchWithRetry(batchChunks, openaiKey);
+
+      const chunkRows = batchChunks.map((chunk, idx) => ({
+        document_id: docId,
+        user_id: userId,
+        chunk_index: i + idx,
+        content: chunk,
+        embedding: batchEmbeddings[idx],
+        metadata: { title: fileName, file_type: fileType, extraction_method: extractionMethod },
+      }));
+
+      const { error: chunkErr } = await supabaseAdmin
+        .from('user_document_chunks')
+        .insert(chunkRows);
+
+      if (chunkErr) throw new Error(`Chunk insert failed at batch ${i}: ${chunkErr.message}`);
+
+      processedCount += batchChunks.length;
+
+      // Update progress
+      await supabaseAdmin
+        .from('user_vectorized_documents')
+        .update({ processed_chunks: processedCount })
+        .eq('id', docId);
+
+      secureLog('vectorize-uploaded-document: user batch progress', {
+        docId,
+        processed: processedCount,
+        total: chunks.length,
+      });
+    }
+
+    // Mark completed
+    await supabaseAdmin
+      .from('user_vectorized_documents')
+      .update({
+        extraction_status: 'completed',
+        extraction_error: null,
+        chunk_count: chunks.length,
+        processed_chunks: chunks.length,
+        total_chunks: chunks.length,
+        metadata: {
+          char_count: extractedText.length,
+          extraction_method: extractionMethod,
+          extracted_at: new Date().toISOString(),
+        },
+      })
+      .eq('id', docId);
+
+    secureLog('vectorize-uploaded-document: user doc completed (background)', {
+      docId,
+      chunks: chunks.length,
+      chars: extractedText.length,
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Unknown background error';
+    secureLog('vectorize-uploaded-document: user background processing failed', { docId, error: msg });
+
+    await supabaseAdmin
+      .from('user_vectorized_documents')
+      .update({
+        extraction_status: 'failed',
+        extraction_error: msg,
+      })
+      .eq('id', docId);
+  }
+}
+
+/**
  * User-level document vectorization for standalone chat.
- * Accepts base64 file, stores text + chunks in user_vectorized_documents / user_document_chunks.
+ * Accepts base64 file, extracts text synchronously, then processes
+ * embeddings in background batches via EdgeRuntime.waitUntil().
  */
 async function vectorizeUserDocument(context: RequestContext): Promise<Response> {
   const { supabaseAdmin, body, userId } = context;
@@ -575,7 +775,7 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
     return createErrorResponse('file_base64 inválido', 400);
   }
 
-  // Create the user document record
+  // Create the user document record with 'processing' status
   const { data: userDoc, error: insertErr } = await supabaseAdmin
     .from('user_vectorized_documents')
     .insert({
@@ -584,6 +784,8 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
       file_type: fileType,
       file_size: fileSize,
       extraction_status: 'processing',
+      total_chunks: 0,
+      processed_chunks: 0,
     })
     .select('id')
     .single();
@@ -595,6 +797,7 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
   const docId = userDoc.id;
 
   try {
+    // Phase A: Extract text synchronously (this is fast)
     let extractedText = '';
     let extractionMethod = 'unknown';
 
@@ -625,41 +828,44 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
     }
 
     const chunks = chunkText(extractedText, 1200, 150);
-    const embeddings = await embedMany(chunks, openaiKey);
 
-    const chunkRows = chunks.map((chunk, index) => ({
-      document_id: docId,
-      user_id: userId,
-      chunk_index: index,
-      content: chunk,
-      embedding: embeddings[index],
-      metadata: { title: fileName, file_type: fileType, extraction_method: extractionMethod },
-    }));
-
-    for (let i = 0; i < chunkRows.length; i += 20) {
-      const { error: chunkErr } = await supabaseAdmin
-        .from('user_document_chunks')
-        .insert(chunkRows.slice(i, i + 20));
-      if (chunkErr) throw new Error(`Chunk insert failed: ${chunkErr.message}`);
-    }
-
+    // Update total_chunks so frontend can track progress immediately
     await supabaseAdmin
       .from('user_vectorized_documents')
-      .update({
-        extraction_status: 'completed',
-        extraction_error: null,
-        chunk_count: chunkRows.length,
-        metadata: { char_count: extractedText.length, extraction_method: extractionMethod, extracted_at: new Date().toISOString() },
-      })
+      .update({ total_chunks: chunks.length, processed_chunks: 0 })
       .eq('id', docId);
 
-    secureLog('vectorize-uploaded-document: user doc completed', { docId, chunks: chunkRows.length, chars: extractedText.length });
+    // Phase B: Launch background embedding via EdgeRuntime.waitUntil
+    // deno-lint-ignore no-explicit-any
+    const runtime = (globalThis as any).EdgeRuntime;
+    if (runtime?.waitUntil) {
+      runtime.waitUntil(
+        processUserEmbeddingsInBackground(
+          supabaseAdmin, docId, userId, fileName, fileType,
+          extractedText, extractionMethod, chunks, openaiKey,
+        )
+      );
+    } else {
+      // Fallback: synchronous processing
+      await processUserEmbeddingsInBackground(
+        supabaseAdmin, docId, userId, fileName, fileType,
+        extractedText, extractionMethod, chunks, openaiKey,
+      );
+    }
 
+    secureLog('vectorize-uploaded-document: user doc extraction done, embedding in background', {
+      docId,
+      totalChunks: chunks.length,
+      chars: extractedText.length,
+    });
+
+    // Return immediately — frontend will poll progress
     return createSuccessResponse({
       document_id: docId,
-      chunks: chunkRows.length,
+      total_chunks: chunks.length,
       characters: extractedText.length,
-      extraction_status: 'completed',
+      extraction_status: 'processing',
+      message: 'Text extracted. Embedding chunks in background.',
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
