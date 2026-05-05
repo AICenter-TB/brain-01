@@ -709,6 +709,45 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     });
   };
 
+  // --- Semantic search for RAG context ---
+  const fetchDocumentContext = useCallback(async (query: string): Promise<string> => {
+    if (selectedDocumentIds.length === 0) return "";
+    try {
+      // 1. Create embedding for the query
+      const { data: embData, error: embError } = await supabase.functions.invoke("create-embedding", {
+        body: { text: query },
+      });
+      if (embError || !embData?.embedding) {
+        console.error("Embedding failed:", embError);
+        return "";
+      }
+
+      // 2. Search chunks using match_document_chunks RPC
+      const { data: chunks, error: chunkError } = await supabase.rpc("match_document_chunks", {
+        query_embedding: embData.embedding,
+        match_count: 8,
+        project_id_filter: projectId,
+        document_ids_filter: selectedDocumentIds,
+      });
+
+      if (chunkError || !chunks?.length) {
+        console.error("Chunk search failed:", chunkError);
+        return "";
+      }
+
+      // 3. Build context string
+      return chunks
+        .map((c: any) => {
+          const title = c.metadata?.title || "Document";
+          return `[${title}] (chunk ${c.chunk_index}, similarity: ${(c.similarity * 100).toFixed(0)}%)\n${c.content}`;
+        })
+        .join("\n\n---\n\n");
+    } catch (err) {
+      console.error("Document context fetch error:", err);
+      return "";
+    }
+  }, [selectedDocumentIds, projectId]);
+
   // --- Send message ---
   const handleSend = async (text?: string) => {
     const messageText = text || input.trim();
