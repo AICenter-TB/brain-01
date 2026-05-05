@@ -39,6 +39,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 interface Message {
   role: "user" | "assistant";
@@ -64,6 +68,27 @@ interface Agent {
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+async function extractPdfTextInBrowser(file: File, onProgress?: (currentPage: number, totalPages: number) => void): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const pageTexts: string[] = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const textContent = await page.getTextContent();
+    const text = textContent.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (text) pageTexts.push(`--- Page ${pageNumber} ---\n${text}`);
+    onProgress?.(pageNumber, pdf.numPages);
+  }
+
+  return pageTexts.join('\n\n').trim();
+}
 
 async function fileToBase64(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
