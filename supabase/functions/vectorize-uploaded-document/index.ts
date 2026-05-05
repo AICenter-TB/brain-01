@@ -511,10 +511,16 @@ async function vectorizeDocument(context: RequestContext): Promise<Response> {
     }
 
     if (!extracted && isPdf(fileType, fileName)) {
-      const nativeResult = await extractPdfNatively(bytes);
-      extracted = nativeResult.text;
-      pageCount = nativeResult.pageCount;
-      extractionMethod = extracted.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      // Skip CPU-heavy native extraction for large PDFs to avoid CPU Time exceeded
+      if (bytes.length <= NATIVE_PDF_MAX_BYTES) {
+        const nativeResult = await extractPdfNatively(bytes);
+        extracted = nativeResult.text;
+        pageCount = nativeResult.pageCount;
+        extractionMethod = extracted.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      } else {
+        secureLog('vectorize-uploaded-document: skipping native PDF (too large)', { size: bytes.length });
+        extractionMethod = 'skipped_native_large';
+      }
     }
 
     if (!extracted || extracted.length < 50) {
