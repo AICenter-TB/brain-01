@@ -787,7 +787,7 @@ export default function ChatBrain() {
                 <Button
                   variant={selectedUserDocIds.length > 0 ? "default" : "ghost"}
                   size="icon"
-                  className={`h-9 w-9 shrink-0 transition-all ${
+                  className={`h-9 w-9 shrink-0 transition-all relative ${
                     selectedUserDocIds.length > 0
                       ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
                       : 'text-muted-foreground hover:text-foreground'
