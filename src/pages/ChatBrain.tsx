@@ -316,8 +316,10 @@ export default function ChatBrain() {
 
       try {
         let content = '';
+        let shouldVectorizeContent = false;
         if (isPlainTextFile(file)) {
           content = await file.text();
+          shouldVectorizeContent = content.trim().length > 20;
         } else if (shouldExtractServerSide(file)) {
           toast.loading(`Reading "${file.name}" page by page...`, { id: `vectorize-${fileKey}` });
           try {
@@ -350,6 +352,7 @@ export default function ChatBrain() {
             toast.error(`Could not read "${file.name}". The answer may not include its content.`);
             content = `Could not extract readable text from this document.`;
           } else {
+            shouldVectorizeContent = true;
             toast.success(`"${file.name}" indexed (${content.length.toLocaleString()} chars)`);
           }
         } else {
@@ -361,7 +364,7 @@ export default function ChatBrain() {
         setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
 
         // Auto-vectorize to My Documents (background, don't block chat)
-        if (user?.id && content && content.length > 20) {
+        if (user?.id && shouldVectorizeContent) {
           const vectorizePayload = {
             file_name: file.name,
             file_type: file.type || "application/octet-stream",
