@@ -513,7 +513,7 @@ export default function ChatBrain() {
                 }`}
               >
                 <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate flex-1">{session.title}</span>
+                <span className="truncate flex-1">{session.title?.replace(/\*\*(.*?)\*\*/g, '$1').replace(/[#*_`>]/g, '').trim()}</span>
                 <button
                   onClick={(e) => { e.stopPropagation(); setDeleteSessionId(session.id); }}
                   className="opacity-0 group-hover:opacity-100 shrink-0 hover:text-destructive transition-opacity"
