@@ -898,6 +898,22 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
+                    onClick={() => setDocPanelOpen(!docPanelOpen)}
+                    className={`p-1.5 rounded-md transition-colors ml-1 shrink-0 ${
+                      docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                    } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
+                  >
+                    <FileSearch className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {docPanelOpen ? "Hide documents" : "Select documents for context"}
+                  {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
                     onClick={() => setDeleteConfirmId(activeSessionId)}
                     className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors text-muted-foreground ml-1 shrink-0"
                   >
@@ -907,6 +923,24 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                 <TooltipContent side="bottom">Delete this chat</TooltipContent>
               </Tooltip>
             </>
+          )}
+          {!activeSessionId && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={() => setDocPanelOpen(!docPanelOpen)}
+                  className={`p-1.5 rounded-md transition-colors ml-auto shrink-0 ${
+                    docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                  } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
+                >
+                  <FileSearch className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                Select documents for context
+                {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
+              </TooltipContent>
+            </Tooltip>
           )}
         </div>
 
