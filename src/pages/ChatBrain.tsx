@@ -328,6 +328,34 @@ export default function ChatBrain() {
     return processedContents;
   }, [getFileKey]);
 
+  const fetchUserDocContext = useCallback(async (query: string): Promise<string | null> => {
+    if (selectedUserDocIds.length === 0 || !user?.id) return null;
+    try {
+      // Create embedding for the query
+      const { data: embData, error: embError } = await supabase.functions.invoke('create-embedding', {
+        body: { text: query },
+      });
+      if (embError || !embData?.embedding) return null;
+
+      // Semantic search on user's document chunks
+      const { data: chunks, error: chunkError } = await supabase.rpc('match_user_document_chunks' as any, {
+        query_embedding: embData.embedding,
+        p_user_id: user.id,
+        document_ids_filter: selectedUserDocIds,
+        match_count: 8,
+      });
+
+      if (chunkError || !chunks?.length) return null;
+
+      return (chunks as any[])
+        .map((c: any) => `[${c.metadata?.title || 'Document'}] ${c.content}`)
+        .join('\n\n');
+    } catch (err) {
+      console.error('fetchUserDocContext error:', err);
+      return null;
+    }
+  }, [selectedUserDocIds, user?.id]);
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
     if (!trimmed && uploadedFiles.length === 0) return;
