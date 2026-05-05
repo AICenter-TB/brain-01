@@ -181,7 +181,7 @@ async function extractTextWithOpenAI(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: 'gpt-5.5',
         input: [
           {
             role: 'user',
@@ -191,14 +191,15 @@ async function extractTextWithOpenAI(
                 text:
                   'Extract the FULL textual content of the attached document in reading order. ' +
                   'Preserve headings, lists and tables as plain text or markdown tables. ' +
-                  'If the document is scanned/image-based, perform OCR on every readable page. ' +
+                  'Analyze ALL pages including scanned/image-based pages: perform OCR on every readable page. ' +
+                  'For pages with charts, diagrams, graphs or images, describe their content in detail. ' +
                   'Do not summarize and do not add commentary. Return only extracted content.',
               },
               { type: 'input_file', file_id: fileId },
             ],
           },
         ],
-        max_output_tokens: 16000,
+        max_output_tokens: 32000,
       }),
     });
 
