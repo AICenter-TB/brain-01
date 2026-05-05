@@ -782,28 +782,7 @@ export default function ChatBrain() {
               </TooltipTrigger>
               <TooltipContent>Attach file</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={selectedUserDocIds.length > 0 ? "default" : "ghost"}
-                  size="icon"
-                  className={`h-9 w-9 shrink-0 transition-all relative ${
-                    selectedUserDocIds.length > 0
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  onClick={() => setDocSelectorOpen(true)}
-                >
-                  <FolderSearch className="h-4 w-4" />
-                  {selectedUserDocIds.length > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[9px] rounded-full h-4 w-4 flex items-center justify-center font-bold border-2 border-background">
-                      {selectedUserDocIds.length}
-                    </span>
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{selectedUserDocIds.length > 0 ? `${selectedUserDocIds.length} documents selected` : 'My Documents'}</TooltipContent>
-            </Tooltip>
+            
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
