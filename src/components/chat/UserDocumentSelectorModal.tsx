@@ -7,6 +7,7 @@ import { useState, useCallback, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { entityApi } from "@/lib/secureClient";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,8 @@ interface UserDoc {
   extraction_status: string;
   extraction_error: string | null;
   chunk_count: number | null;
+  total_chunks: number | null;
+  processed_chunks: number | null;
   created_at: string;
 }
 
@@ -131,7 +134,7 @@ export function UserDocumentSelectorModal({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("user_vectorized_documents" as any)
-        .select("id, file_name, file_type, file_size, extraction_status, extraction_error, chunk_count, created_at")
+        .select("id, file_name, file_type, file_size, extraction_status, extraction_error, chunk_count, total_chunks, processed_chunks, created_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
@@ -141,7 +144,7 @@ export function UserDocumentSelectorModal({
     enabled: !!userId && open,
     refetchInterval: (query) => {
       const data = query.state.data as UserDoc[] | undefined;
-      if (data?.some((d) => d.extraction_status === "processing")) return 5000;
+      if (data?.some((d) => d.extraction_status === "processing")) return 3000;
       return false;
     },
   });
@@ -325,12 +328,23 @@ export function UserDocumentSelectorModal({
                           <span className="text-[10px] text-muted-foreground">
                             {formatFileSize(doc.file_size)}
                           </span>
-                          {doc.chunk_count && (
+                          {doc.chunk_count != null && doc.chunk_count > 0 && (
                             <span className="text-[10px] text-muted-foreground">
                               {doc.chunk_count} chunks
                             </span>
                           )}
                         </div>
+                        {doc.extraction_status === 'processing' && doc.total_chunks != null && doc.total_chunks > 0 && (
+                          <div className="mt-1.5 space-y-0.5">
+                            <Progress
+                              value={Math.round(((doc.processed_chunks || 0) / doc.total_chunks) * 100)}
+                              className="h-1.5"
+                            />
+                            <p className="text-[10px] text-muted-foreground">
+                              Embedding... {doc.processed_chunks || 0}/{doc.total_chunks} chunks ({Math.round(((doc.processed_chunks || 0) / doc.total_chunks) * 100)}%)
+                            </p>
+                          </div>
+                        )}
                         {doc.extraction_error && (
                           <p className="text-[10px] text-destructive truncate">{doc.extraction_error}</p>
                         )}

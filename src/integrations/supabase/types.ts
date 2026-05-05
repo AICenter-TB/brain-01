@@ -2295,8 +2295,10 @@ export type Database = {
           id: string
           metadata: Json | null
           page_count: number | null
+          processed_chunks: number | null
           project_id: string
           title: string
+          total_chunks: number | null
           updated_at: string
           user_id: string
         }
@@ -2312,8 +2314,10 @@ export type Database = {
           id?: string
           metadata?: Json | null
           page_count?: number | null
+          processed_chunks?: number | null
           project_id: string
           title: string
+          total_chunks?: number | null
           updated_at?: string
           user_id: string
         }
@@ -2329,8 +2333,10 @@ export type Database = {
           id?: string
           metadata?: Json | null
           page_count?: number | null
+          processed_chunks?: number | null
           project_id?: string
           title?: string
+          total_chunks?: number | null
           updated_at?: string
           user_id?: string
         }
@@ -3152,7 +3158,9 @@ export type Database = {
           file_type: string | null
           id: string
           metadata: Json | null
+          processed_chunks: number | null
           storage_path: string | null
+          total_chunks: number | null
           updated_at: string
           user_id: string
         }
@@ -3166,7 +3174,9 @@ export type Database = {
           file_type?: string | null
           id?: string
           metadata?: Json | null
+          processed_chunks?: number | null
           storage_path?: string | null
+          total_chunks?: number | null
           updated_at?: string
           user_id: string
         }
@@ -3180,7 +3190,9 @@ export type Database = {
           file_type?: string | null
           id?: string
           metadata?: Json | null
+          processed_chunks?: number | null
           storage_path?: string | null
+          total_chunks?: number | null
           updated_at?: string
           user_id?: string
         }
