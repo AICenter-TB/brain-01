@@ -25,7 +25,7 @@ import {
 
 const BUCKET_NAME = 'agent-documents';
 const DUMMY_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
-const EMBEDDING_BATCH_SIZE = 10;
+const EMBEDDING_BATCH_SIZE = 40;
 // PDFs larger than 2 MB skip native extraction (too CPU-heavy for Edge Runtime)
 const NATIVE_PDF_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -654,9 +654,12 @@ async function extractTextStandalone(context: RequestContext): Promise<Response>
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
         extractionMethod = 'openai_ocr';
       }
-    } else {
+    } else if (fileBytes) {
       extractedText = await extractTextWithOpenAI(fileBytes, fileName, fileType, openaiKey);
       extractionMethod = 'openai_ocr';
+    } else {
+      extractedText = '';
+      extractionMethod = 'missing_input';
     }
 
     extractedText = normalizeExtractedText(extractedText);
@@ -784,19 +787,22 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
   const fileName = (body.file_name as string) || 'document';
   const fileType = (body.file_type as string) || 'application/octet-stream';
   const fileBase64 = body.file_base64 as string | undefined;
+  const providedText = normalizeExtractedText(body.extracted_text);
   const fileSize = Number(body.file_size) || 0;
 
-  if (!fileBase64) return createErrorResponse('file_base64 é obrigatório', 400);
+  if (!fileBase64 && !providedText) return createErrorResponse('file_base64 ou extracted_text é obrigatório', 400);
 
   // Decode base64
-  let fileBytes: Uint8Array;
-  try {
-    const clean = fileBase64.includes(',') ? fileBase64.split(',')[1] : fileBase64;
-    const binary = atob(clean);
-    fileBytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) fileBytes[i] = binary.charCodeAt(i);
-  } catch {
-    return createErrorResponse('file_base64 inválido', 400);
+  let fileBytes: Uint8Array | null = null;
+  if (fileBase64) {
+    try {
+      const clean = fileBase64.includes(',') ? fileBase64.split(',')[1] : fileBase64;
+      const binary = atob(clean);
+      fileBytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) fileBytes[i] = binary.charCodeAt(i);
+    } catch {
+      return createErrorResponse('file_base64 inválido', 400);
+    }
   }
 
   // Create the user document record with 'processing' status
@@ -825,10 +831,13 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
     let extractedText = '';
     let extractionMethod = 'unknown';
 
-    if (isPlainText(fileType, fileName)) {
+    if (providedText) {
+      extractedText = providedText;
+      extractionMethod = 'client_pdf_text_layer';
+    } else if (fileBytes && isPlainText(fileType, fileName)) {
       extractedText = new TextDecoder().decode(fileBytes);
       extractionMethod = 'plain_text';
-    } else if (isPdf(fileType, fileName)) {
+    } else if (fileBytes && isPdf(fileType, fileName)) {
       if (fileBytes.length <= NATIVE_PDF_MAX_BYTES) {
         const native = await extractPdfNatively(fileBytes);
         extractedText = native.text;
@@ -841,9 +850,12 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
         extractionMethod = 'openai_ocr';
       }
-    } else {
+    } else if (fileBytes) {
       extractedText = await extractTextWithOpenAI(fileBytes, fileName, fileType, openaiKey);
       extractionMethod = 'openai_ocr';
+    } else {
+      extractedText = '';
+      extractionMethod = 'missing_input';
     }
 
     extractedText = normalizeExtractedText(extractedText);

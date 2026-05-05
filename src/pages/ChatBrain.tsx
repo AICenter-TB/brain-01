@@ -39,6 +39,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 interface Message {
   role: "user" | "assistant";
@@ -64,6 +68,28 @@ interface Agent {
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const SERVER_PDF_EXTRACTION_MAX_SIZE = 2 * 1024 * 1024;
+
+async function extractPdfTextInBrowser(file: File, onProgress?: (currentPage: number, totalPages: number) => void): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+  const pageTexts: string[] = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const textContent = await page.getTextContent();
+    const text = textContent.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (text) pageTexts.push(`--- Page ${pageNumber} ---\n${text}`);
+    onProgress?.(pageNumber, pdf.numPages);
+  }
+
+  return pageTexts.join('\n\n').trim();
+}
 
 async function fileToBase64(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
@@ -290,29 +316,44 @@ export default function ChatBrain() {
 
       try {
         let content = '';
+        let shouldVectorizeContent = false;
         if (isPlainTextFile(file)) {
           content = await file.text();
+          shouldVectorizeContent = content.trim().length > 20;
         } else if (shouldExtractServerSide(file)) {
-          toast.loading(`Vectorizing "${file.name}", please wait...`, { id: `vectorize-${fileKey}` });
-          const { data: extracted, error: extractError } = await entityApi.call(
-            'vectorize-uploaded-document',
-            'extrair_texto',
-            {
-              file_name: file.name,
-              file_type: file.type || 'application/octet-stream',
-              file_base64: await fileToBase64(file),
-              max_chars: 80000,
-            },
-          );
+          toast.loading(`Reading "${file.name}" page by page...`, { id: `vectorize-${fileKey}` });
+          try {
+            content = await extractPdfTextInBrowser(file, (currentPage, totalPages) => {
+              if (currentPage === 1 || currentPage === totalPages || currentPage % 5 === 0) {
+                toast.loading(`Reading "${file.name}" — page ${currentPage}/${totalPages}`, { id: `vectorize-${fileKey}` });
+              }
+            });
+          } catch (pdfError) {
+            content = '';
+          }
+
+          if ((!content || content.length < 50) && file.size <= SERVER_PDF_EXTRACTION_MAX_SIZE) {
+            const { data: extracted, error: extractError } = await entityApi.call(
+              'vectorize-uploaded-document',
+              'extrair_texto',
+              {
+                file_name: file.name,
+                file_type: file.type || 'application/octet-stream',
+                file_base64: await fileToBase64(file),
+                max_chars: 80000,
+              },
+            );
+            content = !extractError && extracted?.text ? extracted.text : '';
+          }
+
           toast.dismiss(`vectorize-${fileKey}`);
 
-          if (extractError || !extracted?.text) {
+          if (!content || content.length < 20) {
             toast.error(`Could not read "${file.name}". The answer may not include its content.`);
             content = `Could not extract readable text from this document.`;
           } else {
-            content = extracted.text;
-            const truncatedNote = extracted.truncated ? ' (truncated)' : '';
-            toast.success(`"${file.name}" indexed (${Number(extracted.char_count || extracted.text.length).toLocaleString()} chars${truncatedNote})`);
+            shouldVectorizeContent = true;
+            toast.success(`"${file.name}" indexed (${content.length.toLocaleString()} chars)`);
           }
         } else {
           toast.warning(`File type not supported for content extraction: ${file.name}`);
@@ -323,19 +364,19 @@ export default function ChatBrain() {
         setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
 
         // Auto-vectorize to My Documents (background, don't block chat)
-        if (user?.id && content && content.length > 20) {
-          fileToBase64(file).then(base64 => {
-            entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", {
-              file_name: file.name,
-              file_type: file.type || "application/octet-stream",
-              file_size: file.size,
-              file_base64: base64,
-            }).then(res => {
-              if (!res.error && res.data?.document_id) {
-                setSelectedUserDocIds(prev => [...prev, res.data.document_id]);
-                queryClient.invalidateQueries({ queryKey: ["user-vectorized-documents", user.id] });
-              }
-            }).catch(() => {});
+        if (user?.id && shouldVectorizeContent) {
+          const vectorizePayload = {
+            file_name: file.name,
+            file_type: file.type || "application/octet-stream",
+            file_size: file.size,
+            extracted_text: content,
+          };
+
+          entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", vectorizePayload).then(res => {
+            if (!res.error && res.data?.document_id) {
+              setSelectedUserDocIds(prev => [...prev, res.data.document_id]);
+              queryClient.invalidateQueries({ queryKey: ["user-vectorized-documents", user.id] });
+            }
           }).catch(() => {});
         }
       } catch (err: any) {
