@@ -59,6 +59,8 @@ interface UserDoc {
   extraction_status: string;
   extraction_error: string | null;
   chunk_count: number | null;
+  total_chunks: number | null;
+  processed_chunks: number | null;
   created_at: string;
 }
 
