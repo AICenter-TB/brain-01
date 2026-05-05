@@ -415,6 +415,9 @@ export default function ChatBrain() {
       if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
       setChatPhase('thinking');
 
+      // Fetch RAG context from user's vectorized documents
+      const documentContext = await fetchUserDocContext(trimmed);
+
       // Build context using ref for latest messages (avoids stale closure)
       const currentMessages = messagesRef.current;
       const contextMessages = [...currentMessages.slice(-10), { role: 'user' as const, content: userContent }]
@@ -424,6 +427,7 @@ export default function ChatBrain() {
         messages: contextMessages,
         agentId: selectedAgentId,
         webSearch: webSearchEnabled,
+        documentContext: documentContext || undefined,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
