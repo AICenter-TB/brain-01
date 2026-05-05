@@ -27,12 +27,12 @@ const DEFAULT_MODEL = 'openai/gpt-5.2';
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, projectData, webSearch } = body;
+  const { messages, projectData, webSearch, documentContext } = body;
   
   if (webSearch) {
     return await processWebSearch(messages, projectData);
   }
-  return await processChat(messages, projectData);
+  return await processChat(messages, projectData, documentContext);
 }
 
 /**
