@@ -1,54 +1,83 @@
 
-# Vetorização de Arquivos + Seleção de Contexto no Chat do Projeto
+# Vetorização Resiliente para Documentos Grandes
 
-## Problema Atual
+## Problema
 
-O `ProjectChat` (chat dentro do projeto) envia arquivos como texto bruto truncado (8KB max). PDFs binários retornam apenas metadata sem conteúdo real. Os arquivos do projeto (`project_files`) não são vetorizados automaticamente, então o chat não tem acesso ao conteúdo dos documentos.
+Documentos com 200+ páginas causam timeout na Edge Function porque todo o processamento (extração + embedding de todos os chunks) acontece sincronamente numa única chamada HTTP. O usuário não tem feedback de progresso.
 
 ## Solução
 
-Três frentes de trabalho:
+Dividir o processamento em **3 fases** com persistência de progresso no banco e polling no frontend.
 
-### 1. Painel de Seleção de Documentos no Chat
+---
 
-Criar um componente `DocumentContextPanel` que aparece como aba/drawer lateral no `ProjectChat`:
+### 1. Adicionar colunas de progresso na tabela `user_vectorized_documents`
 
-- Lista todos os arquivos do projeto (`project_files`)
-- Mostra status de vetorização de cada arquivo (pending, processing, completed, failed)
-- Checkbox para marcar/desmarcar quais documentos usar como contexto no chat
-- Botão para vetorizar arquivos que ainda não foram processados
-- Botão para excluir a vetorização de um arquivo (remove chunks do `project_document_chunks`)
-- Ao abrir novo chat, documentos vetorizados ficam disponíveis para seleção
+```sql
+ALTER TABLE user_vectorized_documents
+  ADD COLUMN IF NOT EXISTS total_chunks integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS processed_chunks integer DEFAULT 0;
+```
 
-### 2. Vetorização sob demanda
+Mesma alteração em `project_uploaded_documents` para o chat de projeto.
 
-A edge function `vectorize-uploaded-document` já existe e funciona. Vamos:
+### 2. Refatorar a Edge Function `vectorize-uploaded-document`
 
-- Adaptar o frontend para chamar essa function passando `project_file_id`
-- A function já cria o registro em `project_uploaded_documents` e gera chunks em `project_document_chunks`
-- Adicionar ação de "Delete vectorization" que remove chunks e o registro espelho
+**Fase A — Extração de texto (rápida):**
+- Extrair texto do documento (nativa ou OpenAI OCR)
+- Quebrar em chunks
+- Salvar `total_chunks` no banco
+- Retornar imediatamente com status `202 Accepted` + `document_id`
 
-### 3. Injeção de Contexto RAG no Chat
+**Fase B — Embedding em lotes (background via `EdgeRuntime.waitUntil`):**
+- Processar embeddings em batches de **10 chunks** por vez
+- Após cada batch, atualizar `processed_chunks` no banco
+- Se um batch falhar, retry 1x; se falhar de novo, marcar o documento como `partial` (com os chunks já processados disponíveis)
 
-Modificar o fluxo de envio de mensagem no `ProjectChat`:
+**Fase C — Finalização:**
+- Atualizar status para `completed` quando todos os batches terminarem
 
-- Antes de enviar ao `project-chat` edge function, buscar chunks relevantes via `match_document_chunks` (busca semântica)
-- Filtrar apenas pelos `document_id`s dos documentos selecionados pelo usuário
-- Injetar os chunks mais relevantes (top 8) como contexto adicional no system prompt
-- Modificar a edge function `project-chat` para aceitar um campo `documentContext` e incluí-lo no prompt
+Fluxo simplificado:
 
-## Arquivos a criar/editar
+```text
+Frontend envia arquivo
+  -> Edge Function extrai texto, cria chunks
+  -> Salva total_chunks = N, processed_chunks = 0
+  -> Retorna 202 { document_id, total_chunks }
+  -> EdgeRuntime.waitUntil() processa embeddings em batches de 10
+     -> Batch 1: embed chunks 0-9, UPDATE processed_chunks = 10
+     -> Batch 2: embed chunks 10-19, UPDATE processed_chunks = 20
+     -> ...
+     -> Batch N: UPDATE status = 'completed'
+```
 
-**Novo componente:**
-- `src/components/pm-dashboard/DocumentContextPanel.tsx` -- painel com lista de documentos, checkboxes, status de vetorização, botões de ação
+### 3. Progress bar no frontend (UserDocumentSelectorModal)
 
-**Edições:**
-- `src/components/pm-dashboard/ProjectChat.tsx` -- adicionar painel de documentos, lógica de seleção, busca semântica antes de enviar
-- `supabase/functions/project-chat/index.ts` -- aceitar `documentContext` e incluir no prompt do LLM
+- O polling de 5s que já existe (`refetchInterval`) vai capturar `processed_chunks` / `total_chunks`
+- Mostrar uma **barra de progresso** ao lado do documento enquanto `extraction_status = 'processing'`
+- Ex: "Processing... 45/120 chunks (37%)"
+- Quando `completed`, mostrar o badge verde como hoje
 
-## Detalhes Técnicos
+### 4. Mesma lógica para ChatBrain (auto-vectorize)
 
-- Busca semântica usa `match_document_chunks` RPC que já existe no banco
-- Embedding da query do usuário será feito via `create-embedding` edge function que já existe
-- Vetorização usa `vectorize-uploaded-document` existente com `project_file_id`
-- Remoção de vetorização: DELETE em `project_document_chunks` + `project_uploaded_documents` onde `metadata->>project_file_id = X`
+- A chamada de auto-vectorize no `ChatBrain.tsx` já é fire-and-forget (background)
+- Apenas ajustar para o novo retorno 202 (não esperar `completed`)
+- O modal My Documents mostrará o progresso automaticamente via polling
+
+---
+
+## Arquivos a modificar
+
+| Arquivo | Mudança |
+|---------|---------|
+| Migration SQL | Adicionar `total_chunks`, `processed_chunks` nas 2 tabelas |
+| `supabase/functions/vectorize-uploaded-document/index.ts` | Refatorar `vectorizeUserDocument` e `vectorizeDocument` para usar `EdgeRuntime.waitUntil()` com batches de 10 |
+| `src/components/chat/UserDocumentSelectorModal.tsx` | Adicionar barra de progresso para docs em `processing` |
+| `src/components/pm-dashboard/DocumentContextPanel.tsx` | Mesma barra de progresso (chat de projeto) |
+
+## Benefícios
+
+- Documentos de 200+ páginas não causam timeout
+- Usuário vê progresso em tempo real (chunk por chunk)
+- Se falhar no meio, os chunks já processados ficam disponíveis
+- Retorno imediato ao usuário (não bloqueia a UI)
