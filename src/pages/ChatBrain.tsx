@@ -11,6 +11,7 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -61,7 +62,7 @@ interface Agent {
   description: string | null;
 }
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 async function fileToBase64(file: File): Promise<string> {
@@ -77,12 +78,17 @@ async function fileToBase64(file: File): Promise<string> {
 
 function isPlainTextFile(file: File): boolean {
   const name = file.name.toLowerCase();
-  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm');
 }
 
 function shouldExtractServerSide(file: File): boolean {
   const name = file.name.toLowerCase();
-  return file.type === 'application/pdf' || name.endsWith('.pdf') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.pptx') || name.endsWith('.xlsx');
+  return file.type === 'application/pdf' || name.endsWith('.pdf');
+}
+
+function isAcceptedFileType(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm');
 }
 
 function generateMessagePdf(content: string) {
@@ -129,6 +135,7 @@ function generateMessagePdf(content: string) {
 
 export default function ChatBrain() {
   const { user } = useSecureAuth();
+  const queryClient = useQueryClient();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -314,6 +321,23 @@ export default function ChatBrain() {
 
         processedContents[fileKey] = content;
         setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
+
+        // Auto-vectorize to My Documents (background, don't block chat)
+        if (user?.id && content && content.length > 20) {
+          fileToBase64(file).then(base64 => {
+            entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", {
+              file_name: file.name,
+              file_type: file.type || "application/octet-stream",
+              file_size: file.size,
+              file_base64: base64,
+            }).then(res => {
+              if (!res.error && res.data?.document_id) {
+                setSelectedUserDocIds(prev => [...prev, res.data.document_id]);
+                queryClient.invalidateQueries({ queryKey: ["user-vectorized-documents", user.id] });
+              }
+            }).catch(() => {});
+          }).catch(() => {});
+        }
       } catch (err: any) {
         toast.dismiss(`vectorize-${fileKey}`);
         toast.error(err?.message || `Could not process "${file.name}"`);
@@ -326,7 +350,7 @@ export default function ChatBrain() {
     setChatPhase('idle');
     setVectorizingFileName(null);
     return processedContents;
-  }, [getFileKey]);
+  }, [getFileKey, user?.id, queryClient]);
 
   const fetchUserDocContext = useCallback(async (query: string): Promise<string | null> => {
     if (selectedUserDocIds.length === 0 || !user?.id) return null;
@@ -783,9 +807,16 @@ export default function ChatBrain() {
               className="hidden"
               onChange={(e) => {
                 if (e.target.files) {
-                  const selectedFiles = Array.from(e.target.files);
-                  setUploadedFiles(prev => [...prev, ...selectedFiles]);
-                  processSelectedFiles(selectedFiles);
+                  const allFiles = Array.from(e.target.files);
+                  const validFiles = allFiles.filter(f => isAcceptedFileType(f));
+                  const rejected = allFiles.length - validFiles.length;
+                  if (rejected > 0) {
+                    toast.error(`${rejected} file(s) rejected. Only PDF, TXT and HTML are accepted.`);
+                  }
+                  if (validFiles.length > 0) {
+                    setUploadedFiles(prev => [...prev, ...validFiles]);
+                    processSelectedFiles(validFiles);
+                  }
                 }
                 e.target.value = '';
               }}

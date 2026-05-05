@@ -62,7 +62,7 @@ interface UserDoc {
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml,.pptx,.xlsx";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
 
 function formatFileSize(bytes: number | null): string {
   if (!bytes) return "—";
@@ -151,6 +151,11 @@ export function UserDocumentSelectorModal({
     setUploading(true);
 
     for (const file of Array.from(files)) {
+      const name = file.name.toLowerCase();
+      if (!name.endsWith('.pdf') && !name.endsWith('.txt') && !name.endsWith('.html') && !name.endsWith('.htm')) {
+        toast.error(`"${file.name}" rejected. Only PDF, TXT and HTML are accepted.`);
+        continue;
+      }
       if (file.size > MAX_FILE_SIZE) {
         toast.error(`"${file.name}" exceeds 10MB limit`);
         continue;
