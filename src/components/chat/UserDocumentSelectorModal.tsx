@@ -202,7 +202,7 @@ export function UserDocumentSelectorModal({
           }
         }
 
-        const base64 = !extractedText && file.size <= SERVER_PDF_EXTRACTION_MAX_SIZE ? await fileToBase64(file) : undefined;
+        const base64 = !extractedText ? await fileToBase64(file) : undefined;
         const res = await entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", {
           file_name: file.name,
           file_type: file.type || "application/octet-stream",
