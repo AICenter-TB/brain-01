@@ -80,7 +80,7 @@ ${data.capabilities?.length ? `\nCapabilities: ${data.capabilities.join(', ')}` 
 /**
  * Processa a conversa com o assistente IA via Lovable AI Gateway
  */
-async function processChat(messages: any[], agentId?: string): Promise<Response> {
+async function processChat(messages: any[], agentId?: string, documentContext?: string): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
