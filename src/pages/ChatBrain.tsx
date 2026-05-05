@@ -562,6 +562,22 @@ export default function ChatBrain() {
             )}
           </div>
         </ScrollArea>
+        <div className="p-3 border-t border-border/30">
+          <Button
+            variant={selectedUserDocIds.length > 0 ? "default" : "outline"}
+            size="sm"
+            className="w-full justify-start gap-2 relative"
+            onClick={() => setDocSelectorOpen(true)}
+          >
+            <FolderSearch className="h-4 w-4" />
+            My Documents
+            {selectedUserDocIds.length > 0 && (
+              <Badge variant="secondary" className="ml-auto text-[10px] h-5 px-1.5">
+                {selectedUserDocIds.length}
+              </Badge>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Main Chat */}
