@@ -332,7 +332,7 @@ export default function ChatBrain() {
             content = '';
           }
 
-          if ((!content || content.length < 50) && file.size <= SERVER_PDF_EXTRACTION_MAX_SIZE) {
+          if (!content || content.length < 50) {
             const { data: extracted, error: extractError } = await entityApi.call(
               'vectorize-uploaded-document',
               'extrair_texto',
