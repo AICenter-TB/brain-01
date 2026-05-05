@@ -787,6 +787,9 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     }
 
     try {
+      // Fetch RAG document context if documents are selected
+      const documentContext = await fetchDocumentContext(messageText);
+
       // Send last 10 messages for context
       const historyMessages = [...messages, { role: "user" as const, content: fullContent }];
       const contextMessages = historyMessages.slice(-10);
@@ -794,6 +797,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const response = await entityApi.call('project-chat', 'enviar', {
         messages: contextMessages,
         projectData: enrichedProjectData,
+        documentContext: documentContext || undefined,
       });
 
       if (response.error) {
