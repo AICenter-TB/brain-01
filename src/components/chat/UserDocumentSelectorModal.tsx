@@ -328,12 +328,23 @@ export function UserDocumentSelectorModal({
                           <span className="text-[10px] text-muted-foreground">
                             {formatFileSize(doc.file_size)}
                           </span>
-                          {doc.chunk_count && (
+                          {doc.chunk_count != null && doc.chunk_count > 0 && (
                             <span className="text-[10px] text-muted-foreground">
                               {doc.chunk_count} chunks
                             </span>
                           )}
                         </div>
+                        {doc.extraction_status === 'processing' && doc.total_chunks != null && doc.total_chunks > 0 && (
+                          <div className="mt-1.5 space-y-0.5">
+                            <Progress
+                              value={Math.round(((doc.processed_chunks || 0) / doc.total_chunks) * 100)}
+                              className="h-1.5"
+                            />
+                            <p className="text-[10px] text-muted-foreground">
+                              Embedding... {doc.processed_chunks || 0}/{doc.total_chunks} chunks ({Math.round(((doc.processed_chunks || 0) / doc.total_chunks) * 100)}%)
+                            </p>
+                          </div>
+                        )}
                         {doc.extraction_error && (
                           <p className="text-[10px] text-destructive truncate">{doc.extraction_error}</p>
                         )}
