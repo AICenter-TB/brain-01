@@ -28,12 +28,12 @@ const DEFAULT_MODEL = 'openai/gpt-5.2';
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, agentId, webSearch } = body;
+  const { messages, agentId, webSearch, documentContext } = body;
   
   if (webSearch) {
     return await processWebSearch(messages, agentId);
   }
-  return await processChat(messages, agentId);
+  return await processChat(messages, agentId, documentContext);
 }
 
 /**
@@ -80,7 +80,7 @@ ${data.capabilities?.length ? `\nCapabilities: ${data.capabilities.join(', ')}` 
 /**
  * Processa a conversa com o assistente IA via Lovable AI Gateway
  */
-async function processChat(messages: any[], agentId?: string): Promise<Response> {
+async function processChat(messages: any[], agentId?: string, documentContext?: string): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
@@ -136,6 +136,11 @@ Be helpful, concise, and professional. Respond in the same language the user wri
 - Keep paragraphs short.
 - Respond in the same language the user writes in.`;
     }
+  }
+
+  // Inject document context from vectorized documents
+  if (documentContext && typeof documentContext === 'string' && documentContext.length > 0) {
+    systemPrompt += `\n\n--- DOCUMENT CONTEXT (from user's vectorized documents) ---\n${documentContext}\n--- END DOCUMENT CONTEXT ---\n\nUse the document context above to answer questions when relevant. Always attribute information to the source document when possible.`;
   }
 
   try {

@@ -20,7 +20,7 @@ import {
   Send, Loader2, Bot, User, Plus, Trash2,
   PanelLeftClose, PanelLeftOpen, Paperclip, Mic, MicOff, X,
   FileText, Copy, Check, FileDown, Volume2, Square,
-  MessageSquare, Brain, Sparkles, Globe
+  MessageSquare, Brain, Sparkles, Globe, FolderSearch
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
+import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
 
 interface Message {
   role: "user" | "assistant";
@@ -148,6 +149,8 @@ export default function ChatBrain() {
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
+  const [docSelectorOpen, setDocSelectorOpen] = useState(false);
+  const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
@@ -325,6 +328,34 @@ export default function ChatBrain() {
     return processedContents;
   }, [getFileKey]);
 
+  const fetchUserDocContext = useCallback(async (query: string): Promise<string | null> => {
+    if (selectedUserDocIds.length === 0 || !user?.id) return null;
+    try {
+      // Create embedding for the query
+      const { data: embData, error: embError } = await supabase.functions.invoke('create-embedding', {
+        body: { text: query },
+      });
+      if (embError || !embData?.embedding) return null;
+
+      // Semantic search on user's document chunks
+      const { data: chunks, error: chunkError } = await supabase.rpc('match_user_document_chunks' as any, {
+        query_embedding: embData.embedding,
+        p_user_id: user.id,
+        document_ids_filter: selectedUserDocIds,
+        match_count: 8,
+      });
+
+      if (chunkError || !chunks?.length) return null;
+
+      return (chunks as any[])
+        .map((c: any) => `[${c.metadata?.title || 'Document'}] ${c.content}`)
+        .join('\n\n');
+    } catch (err) {
+      console.error('fetchUserDocContext error:', err);
+      return null;
+    }
+  }, [selectedUserDocIds, user?.id]);
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
     if (!trimmed && uploadedFiles.length === 0) return;
@@ -384,6 +415,9 @@ export default function ChatBrain() {
       if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
       setChatPhase('thinking');
 
+      // Fetch RAG context from user's vectorized documents
+      const documentContext = await fetchUserDocContext(trimmed);
+
       // Build context using ref for latest messages (avoids stale closure)
       const currentMessages = messagesRef.current;
       const contextMessages = [...currentMessages.slice(-10), { role: 'user' as const, content: userContent }]
@@ -393,6 +427,7 @@ export default function ChatBrain() {
         messages: contextMessages,
         agentId: selectedAgentId,
         webSearch: webSearchEnabled,
+        documentContext: documentContext || undefined,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
@@ -421,7 +456,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
@@ -750,6 +785,28 @@ export default function ChatBrain() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
+                  variant={selectedUserDocIds.length > 0 ? "default" : "ghost"}
+                  size="icon"
+                  className={`h-9 w-9 shrink-0 transition-all relative ${
+                    selectedUserDocIds.length > 0
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => setDocSelectorOpen(true)}
+                >
+                  <FolderSearch className="h-4 w-4" />
+                  {selectedUserDocIds.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[9px] rounded-full h-4 w-4 flex items-center justify-center font-bold border-2 border-background">
+                      {selectedUserDocIds.length}
+                    </span>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{selectedUserDocIds.length > 0 ? `${selectedUserDocIds.length} documents selected` : 'My Documents'}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
                   variant="ghost"
                   size="icon"
                   className={`h-9 w-9 shrink-0 ${isRecording ? 'text-destructive animate-pulse' : ''}`}
@@ -821,6 +878,17 @@ export default function ChatBrain() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Document Selector Modal */}
+      {user?.id && (
+        <UserDocumentSelectorModal
+          open={docSelectorOpen}
+          onOpenChange={setDocSelectorOpen}
+          userId={user.id}
+          selectedDocIds={selectedUserDocIds}
+          onSelectionChange={setSelectedUserDocIds}
+        />
+      )}
     </div>
   );
 }
