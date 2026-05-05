@@ -66,8 +66,9 @@ function isPdf(fileType: string, fileName: string): boolean {
   return fileType.includes('pdf') || fileName.toLowerCase().endsWith('.pdf');
 }
 
-function normalizeExtractedText(text: string): string {
-  return (text || '')
+function normalizeExtractedText(text: unknown): string {
+  const str = typeof text === 'string' ? text : (text ? String(text) : '');
+  return str
     .replace(/\r/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{4,}/g, '\n\n\n')
