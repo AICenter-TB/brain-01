@@ -788,9 +788,16 @@ export default function ChatBrain() {
               className="hidden"
               onChange={(e) => {
                 if (e.target.files) {
-                  const selectedFiles = Array.from(e.target.files);
-                  setUploadedFiles(prev => [...prev, ...selectedFiles]);
-                  processSelectedFiles(selectedFiles);
+                  const allFiles = Array.from(e.target.files);
+                  const validFiles = allFiles.filter(f => isAcceptedFileType(f));
+                  const rejected = allFiles.length - validFiles.length;
+                  if (rejected > 0) {
+                    toast.error(`${rejected} file(s) rejected. Only PDF, TXT and HTML are accepted.`);
+                  }
+                  if (validFiles.length > 0) {
+                    setUploadedFiles(prev => [...prev, ...validFiles]);
+                    processSelectedFiles(validFiles);
+                  }
                 }
                 e.target.value = '';
               }}
