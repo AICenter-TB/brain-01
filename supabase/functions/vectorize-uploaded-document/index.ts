@@ -26,6 +26,8 @@ import {
 const BUCKET_NAME = 'agent-documents';
 const DUMMY_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
 const EMBEDDING_BATCH_SIZE = 10;
+// PDFs larger than 2 MB skip native extraction (too CPU-heavy for Edge Runtime)
+const NATIVE_PDF_MAX_BYTES = 2 * 1024 * 1024;
 
 type UploadedDocument = {
   id: string;
