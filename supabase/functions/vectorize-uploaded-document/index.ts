@@ -26,6 +26,8 @@ import {
 const BUCKET_NAME = 'agent-documents';
 const DUMMY_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
 const EMBEDDING_BATCH_SIZE = 10;
+// PDFs larger than 2 MB skip native extraction (too CPU-heavy for Edge Runtime)
+const NATIVE_PDF_MAX_BYTES = 2 * 1024 * 1024;
 
 type UploadedDocument = {
   id: string;
@@ -509,10 +511,16 @@ async function vectorizeDocument(context: RequestContext): Promise<Response> {
     }
 
     if (!extracted && isPdf(fileType, fileName)) {
-      const nativeResult = await extractPdfNatively(bytes);
-      extracted = nativeResult.text;
-      pageCount = nativeResult.pageCount;
-      extractionMethod = extracted.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      // Skip CPU-heavy native extraction for large PDFs to avoid CPU Time exceeded
+      if (bytes.length <= NATIVE_PDF_MAX_BYTES) {
+        const nativeResult = await extractPdfNatively(bytes);
+        extracted = nativeResult.text;
+        pageCount = nativeResult.pageCount;
+        extractionMethod = extracted.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      } else {
+        secureLog('vectorize-uploaded-document: skipping native PDF (too large)', { size: bytes.length });
+        extractionMethod = 'skipped_native_large';
+      }
     }
 
     if (!extracted || extracted.length < 50) {
@@ -634,9 +642,13 @@ async function extractTextStandalone(context: RequestContext): Promise<Response>
       extractedText = new TextDecoder().decode(fileBytes);
       extractionMethod = 'plain_text';
     } else if (isPdf(fileType, fileName)) {
-      const native = await extractPdfNatively(fileBytes);
-      extractedText = native.text;
-      extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      if (fileBytes.length <= NATIVE_PDF_MAX_BYTES) {
+        const native = await extractPdfNatively(fileBytes);
+        extractedText = native.text;
+        extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      } else {
+        extractionMethod = 'skipped_native_large';
+      }
 
       if (extractedText.length < 50) {
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
@@ -817,9 +829,14 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
       extractedText = new TextDecoder().decode(fileBytes);
       extractionMethod = 'plain_text';
     } else if (isPdf(fileType, fileName)) {
-      const native = await extractPdfNatively(fileBytes);
-      extractedText = native.text;
-      extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      if (fileBytes.length <= NATIVE_PDF_MAX_BYTES) {
+        const native = await extractPdfNatively(fileBytes);
+        extractedText = native.text;
+        extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      } else {
+        secureLog('vectorize-uploaded-document: user doc skipping native PDF (too large)', { size: fileBytes.length });
+        extractionMethod = 'skipped_native_large';
+      }
       if (extractedText.length < 50) {
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
         extractionMethod = 'openai_ocr';
