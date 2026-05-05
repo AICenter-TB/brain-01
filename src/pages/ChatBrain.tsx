@@ -37,6 +37,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
+import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
 
 interface Message {
   role: "user" | "assistant";
