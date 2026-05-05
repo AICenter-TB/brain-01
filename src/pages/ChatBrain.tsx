@@ -68,7 +68,7 @@ interface Agent {
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const SERVER_PDF_EXTRACTION_MAX_SIZE = 2 * 1024 * 1024;
+
 
 async function extractPdfTextInBrowser(file: File, onProgress?: (currentPage: number, totalPages: number) => void): Promise<string> {
   const buffer = await file.arrayBuffer();
