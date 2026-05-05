@@ -878,6 +878,17 @@ export default function ChatBrain() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Document Selector Modal */}
+      {user?.id && (
+        <UserDocumentSelectorModal
+          open={docSelectorOpen}
+          onOpenChange={setDocSelectorOpen}
+          userId={user.id}
+          selectedDocIds={selectedUserDocIds}
+          onSelectionChange={setSelectedUserDocIds}
+        />
+      )}
     </div>
   );
 }
