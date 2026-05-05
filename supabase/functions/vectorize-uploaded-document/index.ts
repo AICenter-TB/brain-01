@@ -825,9 +825,14 @@ async function vectorizeUserDocument(context: RequestContext): Promise<Response>
       extractedText = new TextDecoder().decode(fileBytes);
       extractionMethod = 'plain_text';
     } else if (isPdf(fileType, fileName)) {
-      const native = await extractPdfNatively(fileBytes);
-      extractedText = native.text;
-      extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      if (fileBytes.length <= NATIVE_PDF_MAX_BYTES) {
+        const native = await extractPdfNatively(fileBytes);
+        extractedText = native.text;
+        extractionMethod = extractedText.length >= 50 ? 'native_pdf' : 'native_pdf_empty';
+      } else {
+        secureLog('vectorize-uploaded-document: user doc skipping native PDF (too large)', { size: fileBytes.length });
+        extractionMethod = 'skipped_native_large';
+      }
       if (extractedText.length < 50) {
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
         extractionMethod = 'openai_ocr';
