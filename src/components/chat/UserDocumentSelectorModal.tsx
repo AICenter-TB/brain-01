@@ -134,7 +134,7 @@ export function UserDocumentSelectorModal({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("user_vectorized_documents" as any)
-        .select("id, file_name, file_type, file_size, extraction_status, extraction_error, chunk_count, created_at")
+        .select("id, file_name, file_type, file_size, extraction_status, extraction_error, chunk_count, total_chunks, processed_chunks, created_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
