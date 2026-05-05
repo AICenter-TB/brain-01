@@ -149,6 +149,8 @@ export default function ChatBrain() {
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
+  const [docSelectorOpen, setDocSelectorOpen] = useState(false);
+  const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
