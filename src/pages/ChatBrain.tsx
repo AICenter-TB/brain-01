@@ -321,6 +321,23 @@ export default function ChatBrain() {
 
         processedContents[fileKey] = content;
         setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
+
+        // Auto-vectorize to My Documents (background, don't block chat)
+        if (user?.id && content && content.length > 20) {
+          fileToBase64(file).then(base64 => {
+            entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", {
+              file_name: file.name,
+              file_type: file.type || "application/octet-stream",
+              file_size: file.size,
+              file_base64: base64,
+            }).then(res => {
+              if (!res.error && res.data?.document_id) {
+                setSelectedUserDocIds(prev => [...prev, res.data.document_id]);
+                queryClient.invalidateQueries({ queryKey: ["user-vectorized-documents", user.id] });
+              }
+            }).catch(() => {});
+          }).catch(() => {});
+        }
       } catch (err: any) {
         toast.dismiss(`vectorize-${fileKey}`);
         toast.error(err?.message || `Could not process "${file.name}"`);
@@ -333,7 +350,7 @@ export default function ChatBrain() {
     setChatPhase('idle');
     setVectorizingFileName(null);
     return processedContents;
-  }, [getFileKey]);
+  }, [getFileKey, user?.id, queryClient]);
 
   const fetchUserDocContext = useCallback(async (query: string): Promise<string | null> => {
     if (selectedUserDocIds.length === 0 || !user?.id) return null;
