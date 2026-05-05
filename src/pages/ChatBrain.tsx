@@ -61,7 +61,7 @@ interface Agent {
   description: string | null;
 }
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 async function fileToBase64(file: File): Promise<string> {
@@ -77,12 +77,17 @@ async function fileToBase64(file: File): Promise<string> {
 
 function isPlainTextFile(file: File): boolean {
   const name = file.name.toLowerCase();
-  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm');
 }
 
 function shouldExtractServerSide(file: File): boolean {
   const name = file.name.toLowerCase();
-  return file.type === 'application/pdf' || name.endsWith('.pdf') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.pptx') || name.endsWith('.xlsx');
+  return file.type === 'application/pdf' || name.endsWith('.pdf');
+}
+
+function isAcceptedFileType(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm');
 }
 
 function generateMessagePdf(content: string) {
