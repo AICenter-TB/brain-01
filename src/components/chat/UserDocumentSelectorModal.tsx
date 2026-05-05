@@ -190,12 +190,24 @@ export function UserDocumentSelectorModal({
 
       try {
         toast.loading(`Vectorizing "${file.name}"...`, { id: `vec-${file.name}` });
-        const base64 = await fileToBase64(file);
+        let extractedText = '';
+
+        if (name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm')) {
+          extractedText = await file.text();
+        } else if (name.endsWith('.pdf')) {
+          try {
+            extractedText = await extractPdfTextInBrowser(file);
+          } catch {
+            extractedText = '';
+          }
+        }
+
+        const base64 = !extractedText && file.size <= SERVER_PDF_EXTRACTION_MAX_SIZE ? await fileToBase64(file) : undefined;
         const res = await entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", {
           file_name: file.name,
           file_type: file.type || "application/octet-stream",
           file_size: file.size,
-          file_base64: base64,
+          ...(extractedText ? { extracted_text: extractedText } : { file_base64: base64 }),
         });
 
         toast.dismiss(`vec-${file.name}`);
