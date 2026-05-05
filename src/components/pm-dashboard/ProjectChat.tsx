@@ -1164,6 +1164,17 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         </div>
       </div>
 
+      {/* Document Context Panel */}
+      {docPanelOpen && (
+        <div className="w-[220px] shrink-0 h-full">
+          <DocumentContextPanel
+            projectId={projectId}
+            selectedDocumentIds={selectedDocumentIds}
+            onSelectionChange={setSelectedDocumentIds}
+          />
+        </div>
+      )}
+
       {/* Delete confirmation dialog for top bar */}
       <AlertDialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
         <AlertDialogContent>
