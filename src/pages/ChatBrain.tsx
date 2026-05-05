@@ -135,6 +135,7 @@ function generateMessagePdf(content: string) {
 
 export default function ChatBrain() {
   const { user } = useSecureAuth();
+  const queryClient = useQueryClient();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
