@@ -326,7 +326,7 @@ export default function ProjectDetails() {
 
   const allEndDates = [
     ...allTasks.map(t => t.end_date).filter(Boolean),
-    ...project.stages.map(s => s.fim_previsto).filter(Boolean)
+    ...(project.stages || []).map(s => s.fim_previsto).filter(Boolean)
   ].map(d => new Date(d!));
   const deliveryDate = allEndDates.length > 0 ? new Date(Math.max(...allEndDates.map(d => d.getTime()))) : null;
 
