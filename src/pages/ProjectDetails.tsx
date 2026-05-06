@@ -104,8 +104,8 @@ export default function ProjectDetails() {
             if (result.data && !result.data.alreadySynced) {
             }
           })
-          .catch((err) => {
-            console.error('SharePoint sync failed (non-critical):', err);
+          .catch(() => {
+            // SharePoint sync is non-critical, silently ignore failures
           })
           .finally(() => setSharepointSyncing(false));
       }
