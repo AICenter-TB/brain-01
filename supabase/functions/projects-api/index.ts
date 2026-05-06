@@ -891,7 +891,12 @@ async function handleSyncSharepoint(context: RequestContext): Promise<Response> 
       projectId: project.id,
       error: (spError as Error).message,
     });
-    return createErrorResponse(`Erro ao sincronizar SharePoint: ${(spError as Error).message}`, 500);
+    // Retornar 200 com flag de erro — SharePoint sync é não-crítico
+    return createSuccessResponse({
+      message: 'SharePoint sync failed (non-critical)',
+      syncError: true,
+      errorDetail: (spError as Error).message,
+    });
   }
 }
 
