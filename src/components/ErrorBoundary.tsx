@@ -38,15 +38,21 @@ class ErrorBoundary extends Component<Props, State> {
               <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center">
                 <AlertTriangle className="h-6 w-6 text-destructive" />
               </div>
-              <CardTitle>Algo deu errado</CardTitle>
+              <CardTitle>Something went wrong</CardTitle>
             </CardHeader>
             <CardContent className="text-center space-y-4">
               <p className="text-muted-foreground">
-                Ocorreu um erro inesperado. Tente recarregar a página.
+                An unexpected error occurred. Please try reloading the page.
               </p>
+              {this.state.error && (
+                <details className="text-left text-xs text-muted-foreground bg-muted/50 rounded p-3 max-h-32 overflow-auto">
+                  <summary className="cursor-pointer font-medium">Error details</summary>
+                  <pre className="mt-2 whitespace-pre-wrap break-all">{this.state.error.message}</pre>
+                </details>
+              )}
               <Button onClick={this.handleReload} className="w-full bg-coral hover:bg-coral/90 text-coral-foreground">
                 <RefreshCw className="h-4 w-4 mr-2" />
-                Recarregar Página
+                Reload Page
               </Button>
             </CardContent>
           </Card>
