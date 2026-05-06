@@ -360,33 +360,46 @@ export function useProjectDetails(projectId: string) {
       assignee_ids: taskAssigneesMap.get(t.id) || [],
     }));
 
-    // Fetch profile photos for team members
+    // Fetch profile photos for team members (defensive — never crash on bad data)
     const rawTeamMembers = projectData.project_team_members || [];
-    let enrichedTeamMembers = rawTeamMembers;
-    if (rawTeamMembers.length > 0) {
-      const emails = rawTeamMembers.map((m: any) => m.email).filter(Boolean);
-      if (emails.length > 0) {
-        const { data: profilesData } = await secureClient
-          .from('profiles')
-          .select('id, email, foto_perfil, display_name')
-          .in('email', emails)
-          .execute();
-        
-        const profileMap = new Map<string, any>();
-        (profilesData || []).forEach((p: any) => {
-          if (p.email) profileMap.set(p.email, p);
-        });
-        
-        enrichedTeamMembers = rawTeamMembers.map((m: any) => {
-          const profile = profileMap.get(m.email);
-          return {
-            ...m,
-            profile_id: profile?.id || null,
-            foto_perfil: profile?.foto_perfil || null,
-            nome: m.nome || profile?.display_name || m.email
-          };
-        });
+    let enrichedTeamMembers: any[] = [];
+    try {
+      if (rawTeamMembers.length > 0) {
+        const emails = rawTeamMembers.map((m: any) => m?.email).filter(Boolean);
+        if (emails.length > 0) {
+          const { data: profilesData } = await secureClient
+            .from('profiles')
+            .select('id, email, foto_perfil, display_name')
+            .in('email', emails)
+            .execute();
+          
+          const profileMap = new Map<string, any>();
+          (profilesData || []).forEach((p: any) => {
+            if (p?.email) profileMap.set(p.email.toLowerCase(), p);
+          });
+          
+          enrichedTeamMembers = rawTeamMembers
+            .filter((m: any) => m && typeof m === 'object')
+            .map((m: any) => {
+              const profile = m.email ? profileMap.get(m.email.toLowerCase()) : null;
+              return {
+                ...m,
+                profile_id: profile?.id || null,
+                foto_perfil: profile?.foto_perfil || null,
+                nome: m.nome || profile?.display_name || m.email || 'Unknown'
+              };
+            });
+        } else {
+          enrichedTeamMembers = rawTeamMembers
+            .filter((m: any) => m && typeof m === 'object')
+            .map((m: any) => ({ ...m, nome: m.nome || m.email || 'Unknown' }));
+        }
       }
+    } catch (profileError) {
+      console.error('Error enriching team members (non-critical):', profileError);
+      enrichedTeamMembers = rawTeamMembers
+        .filter((m: any) => m && typeof m === 'object')
+        .map((m: any) => ({ ...m, nome: m.nome || m.email || 'Unknown' }));
     }
 
     const transformedProject: ProjectDetails = {
