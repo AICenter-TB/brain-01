@@ -32,7 +32,6 @@ export function useProjectVectorization() {
     setIsVectorizing(true);
     
     try {
-      console.log('Iniciando vetorização do projeto:', projectId);
       
       const { data, error } = await supabase.functions.invoke('vectorize-project', {
         body: { project_id: projectId }
@@ -47,7 +46,6 @@ export function useProjectVectorization() {
         throw new Error(data.error || 'Erro desconhecido na vetorização');
       }
 
-      console.log('Projeto vetorizado com sucesso:', data);
       
       toast({
         title: "Sucesso",
@@ -78,7 +76,6 @@ export function useProjectVectorization() {
     setIsSearching(true);
     
     try {
-      console.log('Buscando projetos similares para:', query);
       
       // Usar a edge function semantic-search que já faz embedding + busca vetorial
       const { data, error } = await supabase.functions.invoke('semantic-search', {
@@ -90,7 +87,6 @@ export function useProjectVectorization() {
         throw error;
       }
 
-      console.log('Projetos similares encontrados:', data?.results?.length || 0);
       
       return data?.results || [];
     } catch (error: any) {

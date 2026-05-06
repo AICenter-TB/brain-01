@@ -39,11 +39,8 @@ export const testBriefingData: BriefingData = {
 
 // Função para testar se a formatação está funcionando
 export function testFormatter() {
-  console.log('🧪 === TESTE DO FORMATTER ===');
   try {
     const result = formatBriefingAsPrompt(testBriefingData);
-    console.log('✅ Formatter funcionou corretamente');
-    console.log('📄 Resultado (primeiros 500 chars):', result.substring(0, 500));
     return result;
   } catch (error) {
     console.error('❌ Erro no formatter:', error);

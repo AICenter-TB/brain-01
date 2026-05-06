@@ -47,7 +47,6 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   // Load projects when dialog opens
   useEffect(() => {
     if (isOpen) {
-      console.log('AgentTestChat opened, loading projects...');
       loadProjects();
       setMessages([]);
       setSelectedProjectId("");
@@ -69,7 +68,6 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
   const loadProjects = async () => {
     setLoadingProjects(true);
     try {
-      console.log('Loading projects for AI Center via entityApi...');
       
       // Use entityApi instead of direct supabase call
       const { data, error } = await entityApi.projects.list({ limit: 100 });
@@ -83,7 +81,6 @@ export function AgentTestChat({ agent, isOpen, onClose }: AgentTestChatProps) {
         });
       } else {
         const projectsList = data?.projects || data || [];
-        console.log('Projects loaded successfully:', projectsList.length, 'projects');
         setProjects(projectsList.map((p: any) => ({ id: p.id, nome: p.nome })));
         
         if (projectsList.length === 0) {

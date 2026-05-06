@@ -38,7 +38,6 @@ export function useAIQueue(options: UseAIQueueOptions = {}) {
     try {
       await supabase.functions.invoke('ai-queue-worker');
     } catch (err) {
-      console.log('Worker trigger failed, will retry:', err);
     }
   }, []);
 

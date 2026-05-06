@@ -32,9 +32,7 @@ export const clientService = {
       }
       
       // Se falhou, log mas tenta a API segura como último recurso
-      console.warn('Direct access failed, trying settings-api:', error?.message);
     } catch (directError) {
-      console.warn('Direct access exception:', directError);
     }
     
     // Fallback para settings-api (modo seguro)
@@ -81,7 +79,6 @@ export const clientService = {
           return result.data.item;
         }
       } catch (error) {
-        console.warn('settings-api create failed, falling back to direct access:', error);
       }
     }
     

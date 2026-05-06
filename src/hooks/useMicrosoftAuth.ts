@@ -66,9 +66,7 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
             });
             setMicrosoftToken(response.accessToken);
             setIsAuthenticated(true);
-            console.log('[MSAL] Silent token acquired with Graph scope');
           } catch {
-            console.warn('[MSAL] Silent token failed, user needs to sign in');
             setIsAuthenticated(false);
           }
         }
@@ -120,7 +118,6 @@ export function useMicrosoftAuth(): MicrosoftAuthState {
         const token = loginResponse.accessToken;
         setMicrosoftToken(token);
         setIsAuthenticated(true);
-        console.log('[MSAL] Got Graph-scoped token after login');
         return token;
       }
 

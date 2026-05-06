@@ -43,7 +43,6 @@ export function useProjectActionsGenerator() {
         });
       }
 
-      console.log('Stage to agent mapping:', Object.fromEntries(stageMap));
 
       // Get all available agents
       const { data: agents, error: agentsError } = await supabase
@@ -62,11 +61,9 @@ export function useProjectActionsGenerator() {
 
       // If actions already exist, don't generate new ones
       if (existingActions && existingActions.length > 0) {
-        console.log('Actions already exist for project:', projectId);
         return;
       }
 
-      console.log('Generating actions for project:', projectId, 'with agents:', agents);
 
       // Generate actions for each agent, linking to stage if exists
       const actionsToInsert = agents?.map(agent => ({

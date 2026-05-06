@@ -137,12 +137,10 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     
     // Se foi erro transiente (rede, 5xx), NÃO deslogar
     if (result.transientError) {
-      console.warn('[useSecureAuth] Transient validation error, keeping session alive');
       return isAuthenticated; // manter estado atual
     }
     
     // Se validação falhou, tentar refresh antes de deslogar
-    console.log('[useSecureAuth] Validation failed, attempting refresh...');
     const refreshed = await secureAuth.refreshSession();
     
     if (refreshed) {
@@ -152,7 +150,6 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
         setIsAuthenticated(true);
         setUserId(revalidation.userId);
         setUserFromValidation({ userId: revalidation.userId, user: revalidation.user });
-        console.log('[useSecureAuth] Session recovered after refresh');
         return true;
       }
     }
@@ -160,12 +157,10 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
     // IMPORTANTE: Verificar se ainda temos tokens antes de deslogar
     // O refresh pode ter falhado por erro de rede, mas os tokens ainda são válidos
     if (secureAuth.isAuthenticated()) {
-      console.warn('[useSecureAuth] Refresh failed but tokens still exist, keeping session');
       return isAuthenticated; // manter estado atual
     }
     
     // Sessão realmente expirou (tokens foram limpos)
-    console.log('[useSecureAuth] Session truly expired, logging out');
     setIsAuthenticated(false);
     setUserId(null);
     setUserRoles([]);
@@ -181,7 +176,6 @@ export function SecureAuthProvider({ children }: SecureAuthProviderProps) {
       // NÃO deslogar aqui! O refresh pode ter falhado por erro temporário
       // (rede, JWT expirado) mas o opaque token ainda é válido por 365 dias.
       // O validate periódico vai verificar se a sessão realmente expirou.
-      console.warn('[useSecureAuth] Refresh failed, but NOT logging out (opaque token may still be valid)');
     }
     
     return success;

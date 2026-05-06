@@ -78,7 +78,6 @@ export default function Auth() {
             refresh_token: refreshToken,
           }).then(({ error }) => {
             if (error) {
-              console.log('Recovery session error:', error.message);
               setFeedback({ type: 'destructive', message: 'Recovery link expired or invalid. Please request a new one.' });
               setView('recovery');
               setIsSettingUpRecovery(false);
