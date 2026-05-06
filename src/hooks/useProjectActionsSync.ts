@@ -9,7 +9,6 @@ export function useProjectActionsSync() {
   const syncActionsWithStages = async (projectId: string) => {
     try {
       setIsSyncing(true);
-      console.log('Syncing actions with all available stages');
 
       // 1. Get ALL stages (global) that have agents assigned
       const { data: allStagesData, error: stagesError } = await supabase
@@ -20,10 +19,8 @@ export function useProjectActionsSync() {
 
       if (stagesError) throw stagesError;
 
-      console.log('All stages with agents:', allStagesData);
 
       if (!allStagesData || allStagesData.length === 0) {
-        console.log('No stages with agents found');
         return;
       }
 
@@ -37,7 +34,6 @@ export function useProjectActionsSync() {
 
       if (agentsError) throw agentsError;
 
-      console.log('Available agents:', agentsData);
 
       // 3. For each agent, create or update project_action
       for (const agent of agentsData || []) {
@@ -55,10 +51,8 @@ export function useProjectActionsSync() {
 
         if (existingAction) {
           // Just log that action exists
-          console.log(`Action for agent ${agent.name} already exists`);
         } else {
           // Create new action (without stage_id - will be added when executed)
-          console.log(`Creating action for agent ${agent.name}`);
           await supabase
             .from('project_actions')
             .insert({
@@ -76,7 +70,6 @@ export function useProjectActionsSync() {
         }
       }
 
-      console.log('Actions synced successfully');
     } catch (error) {
       console.error('Error syncing actions with stages:', error);
       toast({

@@ -181,7 +181,6 @@ export function ProjectDocumentsModal({
     setDocuments([]);
 
     try {
-      console.log('[ProjectDocumentsModal] Fetching documents for:', projectName);
       
       const response = await fetch(BAKERY_FUNCTION_URL, {
         method: 'POST',
@@ -194,11 +193,6 @@ export function ProjectDocumentsModal({
       });
 
       const data = await response.json();
-      console.log('[ProjectDocumentsModal] Response:', { 
-        success: data.success, 
-        count: data.documents?.length,
-        total: data.total 
-      });
 
       if (data.success && data.documents && Array.isArray(data.documents)) {
         setDocuments(data.documents);

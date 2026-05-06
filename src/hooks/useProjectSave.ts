@@ -30,9 +30,7 @@ export function useProjectSave() {
         setError(result.error || "Failed to save project");
       } else if (result.projectId && payload.status === "active") {
         // Vetorizar projeto automaticamente quando salvo como ativo
-        console.log('Auto-vectorizing project:', result.projectId);
         vectorizeProject(result.projectId).catch(err => {
-          console.warn('Falha na vetorização automática:', err);
           // Não falha o salvamento se a vetorização falhar
         });
       }

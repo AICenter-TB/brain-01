@@ -144,7 +144,6 @@ export function DocumentUpload({ projectId }: DocumentUploadProps) {
           document_id: data.document_id,
         });
       } catch (vectorizeError) {
-        console.warn('Error vectorizing document (non-blocking):', vectorizeError);
       } finally {
         setIsVectorizing(false);
       }

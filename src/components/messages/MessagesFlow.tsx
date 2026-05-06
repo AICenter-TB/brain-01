@@ -376,7 +376,6 @@ const MessagesFlow = ({
         const blockId = idWithoutPrefix.substring(0, 36);
         const userId = idWithoutPrefix.substring(37);
         
-        console.log('Updating member position:', { blockId, userId, x: node.position.x, y: node.position.y });
         updateMemberPosition(blockId, userId, node.position.x, node.position.y);
       }
     },

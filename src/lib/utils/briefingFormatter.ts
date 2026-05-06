@@ -28,7 +28,6 @@ export interface BriefingData {
 }
 
 export function formatBriefingAsPrompt(briefingData: BriefingData): string {
-  console.log('🔍 Formatando briefing:', briefingData);
   
   // Validação e fallbacks para dados obrigatórios
   const periodo = briefingData.periodo || { inicio: 'Não informado', fim: 'Não informado' };
@@ -46,12 +45,6 @@ export function formatBriefingAsPrompt(briefingData: BriefingData): string {
   const restricoes = briefingData.restricoes || 'Nenhuma restrição informada';
   const observacoes = briefingData.observacoes || 'Nenhuma observação adicional';
   
-  console.log('✅ Dados validados:', {
-    objetivos: objetivos.length,
-    personas: personas.length,
-    canais: canais.length,
-    pilares: pilares.length
-  });
 
   const prompt = `
 BRIEFING COMPLETO PARA PLANNING DE MARKETING
@@ -97,6 +90,5 @@ OBSERVAÇÕES: ${observacoes}
 Por favor, analise este briefing e crie um planning estratégico completo de marketing com recomendações detalhadas.
   `.trim();
   
-  console.log('📝 Prompt gerado (primeiros 200 chars):', prompt.substring(0, 200));
   return prompt;
 }

@@ -71,7 +71,6 @@ export function DocumentEditModal({ open, onOpenChange, document, onSave }: Docu
           },
         });
       } catch (spErr) {
-        console.warn('SharePoint sync failed (non-critical):', spErr);
       }
 
       toast({

@@ -166,10 +166,8 @@ export async function saveNewProject(
         }
 
         blockIdMap[b.id] = newId;
-        console.log('[saveNewProject] Block persisted:', b.name, '→', newId);
       }
       if (blockInsertFailures > 0) {
-        console.warn(`[saveNewProject] ${blockInsertFailures}/${sortedBlocks.length} blocks failed to persist`);
       }
     }
 
@@ -236,7 +234,6 @@ export async function saveNewProject(
     if (payload.uploadedDocuments.length > 0) {
       for (const doc of payload.uploadedDocuments) {
         if (!doc.fileData) {
-          console.warn('Skipping document without file data:', doc.name);
           continue;
         }
         try {

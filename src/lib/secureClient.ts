@@ -120,7 +120,6 @@ export const secureAuth = {
         await supabase.auth.signInWithPassword({ email, password });
       } catch (nativeLoginError) {
         // Se falhar, não é crítico - as operações via proxy ainda funcionam
-        console.warn('Native Supabase login failed (non-critical):', nativeLoginError);
       }
       
       return { success: true };
@@ -199,7 +198,6 @@ export const secureAuth = {
 
       // Erro de transporte (rede/5xx) — manter tokens e permitir refresh posterior.
       if (response.error) {
-        console.warn('[secureAuth] validateSession transport error (keeping tokens):', response.error.message);
         return { valid: false, transientError: true, errorMessage: response.error.message };
       }
       
@@ -218,7 +216,6 @@ export const secureAuth = {
       // NÃO limpar tokens aqui — deixa o caller tentar refresh.
       return { valid: false, transientError: false, errorMessage: response.data?.error || 'Session validation failed' };
     } catch (e: any) {
-      console.warn('[secureAuth] validateSession exception (keeping tokens):', e?.message || e);
       return { valid: false, transientError: true, errorMessage: e?.message || 'Unknown error' };
     }
   },
@@ -231,12 +228,10 @@ export const secureAuth = {
     const tokens = TokenManager.getTokens();
     
     if (!tokens) {
-      console.log('[secureAuth] No tokens to refresh');
       return false;
     }
     
     try {
-      console.log('[secureAuth] Attempting session refresh...');
       
       const response = await supabase.functions.invoke('auth-proxy', {
         body: { 
@@ -249,11 +244,9 @@ export const secureAuth = {
       if (response.data?.success && response.data?.opaqueToken) {
         // Atualizar tokens locais com os novos
         TokenManager.setTokens(response.data.opaqueToken, response.data.csrfToken);
-        console.log('[secureAuth] Session refreshed successfully');
         
         // Se o JWT não pôde ser renovado, apenas loggar (sessão continua válida via opaque token)
         if (response.data.jwtRefreshFailed) {
-          console.warn('[secureAuth] JWT refresh failed but opaque session is still valid');
         }
         
         // Também atualizar sessão nativa do Supabase se existir
@@ -261,7 +254,6 @@ export const secureAuth = {
           await supabase.auth.refreshSession();
         } catch (e) {
           // Não crítico - operações via proxy ainda funcionam
-          console.warn('[secureAuth] Native session refresh failed (non-critical)');
         }
         
         return true;
@@ -270,11 +262,9 @@ export const secureAuth = {
       // IMPORTANTE: NÃO limpar tokens aqui!
       // O auth-proxy pode ter retornado erro temporário, mas o opaque token
       // ainda é válido por 365 dias. O validate continuará funcionando.
-      console.warn('[secureAuth] Refresh response unsuccessful, keeping tokens:', response.data?.error || 'Unknown error');
       
       // Se foi erro de transporte (rede), manter tokens
       if (response.error) {
-        console.warn('[secureAuth] Transport error on refresh, keeping tokens');
         return false;
       }
       

@@ -102,7 +102,6 @@ export default function ProjectDetails() {
         entityApi.projects.syncSharepoint(id)
           .then((result) => {
             if (result.data && !result.data.alreadySynced) {
-              console.log('SharePoint folders created for project', id);
             }
           })
           .catch((err) => {

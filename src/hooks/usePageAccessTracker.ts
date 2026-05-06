@@ -54,7 +54,6 @@ async function logPageAccess(data: PageAccessData): Promise<void> {
     }
   } catch (error) {
     // Silenciosamente falhar - não queremos interromper a navegação do usuário
-    console.debug('[PageAccessTracker] Failed to log page access:', error);
   }
 }
 

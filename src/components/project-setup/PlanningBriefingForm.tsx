@@ -310,17 +310,12 @@ export default function PlanningBriefingForm({ onSubmit, onCancel, isLoading = f
     }
 
     // Debug: verificar estrutura do briefing antes de enviar
-    console.log('🚀 === FORM SUBMIT ===');
-    console.log('📋 Briefing a ser enviado:', JSON.stringify(briefing, null, 2));
-    console.log('✅ Validação passou, todos os campos estão preenchidos');
     
     // Limpar rascunho ao enviar com sucesso
     clearDraft();
     
     // Enviar objeto briefing
-    console.log('📤 Enviando briefing para Planning.tsx...');
     onSubmit(briefing);
-    console.log('✅ onSubmit executado com sucesso');
   };
 
   return (

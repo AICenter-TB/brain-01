@@ -179,7 +179,6 @@ export default function Admin() {
   const { data: dashboardData, isLoading: loadingDashboard, error: dashboardError } = useQuery({
     queryKey: ['admin-dashboard-stats'],
     queryFn: async () => {
-      console.log('[Admin] Fetching dashboard stats...');
       const { data, error } = await entityApi.settings.getDashboardStats();
       
       if (error) {
@@ -187,7 +186,6 @@ export default function Admin() {
         throw new Error(error.message);
       }
       
-      console.log('[Admin] Dashboard stats received:', data);
       
       return {
         stats: data?.stats || { totalUsers: 0, activeAgents: 0, totalProjects: 0, pendingRequests: 0 },
@@ -216,7 +214,6 @@ export default function Admin() {
   } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
-      console.log('[Admin] Fetching all users with pagination...');
       const allUsers: any[] = [];
       let page = 1;
       const limit = 100;
@@ -240,7 +237,6 @@ export default function Admin() {
         }
       }
 
-      console.log(`[Admin] Total users fetched: ${allUsers.length}`);
       return allUsers.map(user => ({
         ...user,
         user_role: user.user_role || 'especialista'

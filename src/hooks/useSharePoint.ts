@@ -147,7 +147,6 @@ export function useSharePoint() {
   const uploadFile = useCallback(async (file: File, driveIdOverride?: string) => {
     const driveToUse = driveIdOverride || currentDriveId;
     
-    console.log('Upload attempt - driveId:', driveToUse, 'isConnected:', isConnected, 'file:', file.name);
     
     if (!driveToUse) {
       toast.error('No document library selected. Please select a library first.');
@@ -174,7 +173,6 @@ export function useSharePoint() {
         new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
 
-      console.log('Uploading file:', file.name, 'to drive:', driveToUse, 'folder:', currentFolderId);
 
       const result = await callSharePointApi('upload-file', { 
         driveId: driveToUse, 
