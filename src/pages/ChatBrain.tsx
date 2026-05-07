@@ -21,7 +21,7 @@ import {
   Send, Loader2, Bot, User, Plus, Trash2,
   PanelLeftClose, PanelLeftOpen, Paperclip, Mic, MicOff, X,
   FileText, Copy, Check, FileDown, Volume2, Square,
-  MessageSquare, Brain, Sparkles, Globe, FolderSearch
+  MessageSquare, Brain, Sparkles, FolderSearch
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { toast } from "sonner";
