@@ -1042,7 +1042,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         projectData: enrichedProjectData,
         documentContext: combinedDocContext || undefined,
         agentId: selectedAgentId,
-        webSearch: webSearchEnabled,
+        
       });
 
       if (response.error) {
