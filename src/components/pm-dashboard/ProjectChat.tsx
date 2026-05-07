@@ -1089,7 +1089,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, attachedFiles, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, webSearchEnabled, persistMessage]);
+  }, [input, attachedFiles, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, persistMessage]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
