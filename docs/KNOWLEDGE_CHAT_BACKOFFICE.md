@@ -102,7 +102,7 @@ Frontend                     knowledge-sharepoint-chat
    ├── action: 'chat' ────────────► │
    │   { messages[], folderContext } │
    │                                │ streamAIResponse() →
-   │                                │   model: 'openai/gpt-5' (via Lovable AI Gateway)
+   │                                │   model: 'openai/gpt-5' (via AI Gateway)
    │                                │   system prompt com folderContext
    │                                │   stream: true (SSE)
    │◄─── SSE stream ──────────────┤
@@ -311,7 +311,7 @@ A autenticação é feita inteiramente no backend (Edge Functions). O frontend n
         │ POST knowledge-sharepoint-chat│
         │ action: 'chat'               │
         │ Streaming SSE via             │
-        │ Lovable AI Gateway (GPT-5)   │
+        │ AI Gateway (GPT-5)           │
         └───────────┬───────────────────┘
                     │
                     ▼
@@ -336,7 +336,7 @@ A autenticação é feita inteiramente no backend (Edge Functions). O frontend n
 | `BAKERY_SUPABASE_URL` | `knowledge-chat`, `bakery-catalog` |
 | `BAKERY_SUPABASE_SERVICE_KEY` | Idem |
 | `OPENAI_API_KEY` | `knowledge-chat` (embeddings + GPT-4o) |
-| `LOVABLE_API_KEY` | `knowledge-sharepoint-chat` (Lovable AI Gateway / GPT-5) |
+| `AI_GATEWAY_API_KEY` | `knowledge-sharepoint-chat` (AI Gateway / GPT-5) |
 
 ---
 
@@ -344,7 +344,7 @@ A autenticação é feita inteiramente no backend (Edge Functions). O frontend n
 
 | Contexto | Modelo | Provider |
 |----------|--------|----------|
-| Chat SharePoint | `openai/gpt-5` | Lovable AI Gateway |
+| Chat SharePoint | `openai/gpt-5` | AI Gateway |
 | Chat Bakery (RAG) | `gpt-4o` | OpenAI direta |
 | Embeddings | `text-embedding-3-small` (1536 dim) | OpenAI direta |
 | Transcrição de áudio | Whisper | via `transcribe-audio` |
