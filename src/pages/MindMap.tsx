@@ -21,7 +21,7 @@ interface MindMapData {
 export default function MindMap() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isReadOnly } = useProjectOwnership(id);
+  const { isReadOnly, loading: ownershipLoading } = useProjectOwnership(id);
   const { toast } = useToast();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -248,7 +248,7 @@ export default function MindMap() {
           ]}
         />
 
-        {isReadOnly && (
+        {!ownershipLoading && isReadOnly && (
           <Alert className="mb-6 border-amber-200 bg-amber-50">
             <AlertCircle className="h-4 w-4 text-amber-600" />
             <AlertDescription className="text-amber-800">
@@ -268,11 +268,11 @@ export default function MindMap() {
               size="icon" 
               onClick={() => setShowCustomPrompt(!showCustomPrompt)} 
               className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}
-              disabled={isReadOnly}
+              disabled={!ownershipLoading && isReadOnly}
             >
               <MessageSquare className="h-4 w-4" />
             </Button>
-            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating || isReadOnly}>
+            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating || (!ownershipLoading && isReadOnly)}>
               {isGenerating ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -285,7 +285,7 @@ export default function MindMap() {
                 </>
               )}
             </Button>
-            <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0 || isReadOnly} variant="outline">
+            <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0 || (!ownershipLoading && isReadOnly)} variant="outline">
               {isSaving ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
