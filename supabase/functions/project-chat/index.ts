@@ -2,7 +2,7 @@
  * PROJECT-CHAT - Edge Function para chat com assistente de projetos
  * 
  * Usa Lovable AI Gateway (openai/gpt-5.2) por padrão.
- * Auto-detecta quando busca web é necessária e usa Perplexity.
+ * Auto-detecta quando busca web é necessária e usa OpenAI gpt-5-search-api.
  * Aceita chamadas via baseHandler (action: 'enviar')
  */
 
@@ -30,6 +30,9 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
   if (!lastUserMsg) return false;
   const text = String(lastUserMsg.content || '').toLowerCase();
 
+  const hasOpenAI = !!Deno.env.get("OPENAI_API_KEY");
+  if (!hasOpenAI) return false;
+
   // Quick keyword-based detection
   const webKeywords = [
     'hoje', 'agora', 'atual', 'cotação', 'dólar', 'euro', 'câmbio',
@@ -48,9 +51,6 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
   // AI-based classification for ambiguous queries
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) return false;
-
-  const hasPerplexity = !!Deno.env.get("PERPLEXITY_API_KEY");
-  if (!hasPerplexity) return false;
 
   try {
     const response = await fetch(LOVABLE_AI_URL, {
@@ -97,7 +97,7 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
   const shouldSearch = await needsWebSearch(messages);
   
   if (shouldSearch) {
-    secureLog('Auto-routing to web search');
+    secureLog('Auto-routing to web search (OpenAI)');
     return await processWebSearch(messages, projectData);
   }
   return await processChat(messages, projectData, documentContext);
@@ -376,13 +376,12 @@ END OF DOCUMENT CONTEXT
 }
 
 /**
- * Processa a conversa com pesquisa web via Perplexity API (sonar model)
+ * Processa a conversa com pesquisa web via OpenAI gpt-5-search-api
  */
 async function processWebSearch(messages: any[], projectData: any): Promise<Response> {
-  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
-  if (!PERPLEXITY_API_KEY) {
-    // Fallback to normal chat
-    secureLog('No PERPLEXITY_API_KEY, falling back to normal chat');
+  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+  if (!OPENAI_API_KEY) {
+    secureLog('No OPENAI_API_KEY, falling back to normal chat');
     return await processChat(messages, projectData);
   }
 
@@ -395,7 +394,7 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
     return createErrorResponse("No valid messages provided", 400);
   }
 
-  secureLog('Project web search request (Perplexity)', { 
+  secureLog('Project web search request (OpenAI gpt-5-search-api)', { 
     projectName: projectData?.nome, 
     messagesCount: sanitizedMessages.length 
   });
@@ -405,14 +404,15 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
   const systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL). Answer directly with real data.`;
 
   try {
-    const response = await fetch("https://api.perplexity.ai/chat/completions", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "sonar",
+        model: "gpt-5-search-api",
+        web_search_options: {},
         messages: [
           { role: "system", content: systemPrompt },
           ...sanitizedMessages,
@@ -422,26 +422,38 @@ async function processWebSearch(messages: any[], projectData: any): Promise<Resp
 
     if (!response.ok) {
       const errorBody = await response.text();
-      secureLog("Perplexity API error", { status: response.status, body: errorBody.substring(0, 200) });
+      secureLog("OpenAI Web Search error", { status: response.status, body: errorBody.substring(0, 300) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
-      // Fallback to normal chat
-      secureLog('Perplexity failed, falling back to normal chat');
+      // Fallback to normal chat on error
+      secureLog('OpenAI search failed, falling back to normal chat');
       return await processChat(messages, projectData);
     }
 
     const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
-    const citations = data.citations || [];
+    const choice = data.choices?.[0]?.message;
+    const content = choice?.content || 'Unable to generate response.';
     
+    // Extract url_citation annotations from OpenAI response
+    const annotations = choice?.annotations || [];
     let finalContent = content;
     
-    if (citations.length > 0) {
-      finalContent += '\n\n---\n**Sources:**\n';
-      citations.forEach((url: string, i: number) => {
-        finalContent += `${i + 1}. [${url}](${url})\n`;
-      });
+    if (annotations.length > 0) {
+      const uniqueSources = new Map<string, string>();
+      for (const ann of annotations) {
+        if (ann.type === 'url_citation' && ann.url) {
+          uniqueSources.set(ann.url, ann.title || ann.url);
+        }
+      }
+      if (uniqueSources.size > 0) {
+        finalContent += '\n\n---\n**Sources:**\n';
+        let i = 1;
+        for (const [url, title] of uniqueSources) {
+          finalContent += `${i}. [${title}](${url})\n`;
+          i++;
+        }
+      }
     }
     
     return createSuccessResponse({ content: finalContent, response: finalContent });
