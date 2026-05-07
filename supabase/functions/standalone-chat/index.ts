@@ -38,12 +38,33 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
 
   // Quick keyword-based detection (no API call needed)
   const webKeywords = [
-    'hoje', 'agora', 'atual', 'cotação', 'dólar', 'euro', 'câmbio',
-    'notícia', 'notícias', 'preço', 'tempo agora', 'clima hoje',
-    'today', 'current', 'latest', 'news', 'price', 'weather',
-    'stock', 'market', 'score', 'result', 'pesquisar', 'buscar na internet',
-    'search', 'look up', 'find online', 'quanto está', 'quanto custa',
-    'quem ganhou', 'who won', 'what happened', 'o que aconteceu',
+    // Temporal / real-time
+    'hoje', 'agora', 'atual', 'atualmente', 'neste momento', 'recente', 'recentemente',
+    'última hora', 'ultimamente', 'nesta semana', 'este mês', 'este ano',
+    'today', 'current', 'currently', 'latest', 'right now', 'recently', 'this week',
+    // Finance
+    'cotação', 'dólar', 'euro', 'câmbio', 'bitcoin', 'cripto', 'ação', 'ações',
+    'bolsa', 'ibovespa', 'nasdaq', 'price', 'stock', 'market',
+    // News / events
+    'notícia', 'notícias', 'aconteceu', 'acontecendo', 'confirmado', 'confirmada',
+    'marcado', 'marcada', 'reunião', 'encontro', 'evento', 'eleição', 'eleições',
+    'news', 'what happened', 'o que aconteceu', 'score', 'result',
+    // Explicit search intent (PT)
+    'pesquise', 'pesquisar', 'pesquisa', 'busque', 'buscar', 'busca',
+    'procure', 'procurar', 'ache', 'achar', 'encontre', 'encontrar',
+    'verifique', 'verificar', 'cheque', 'checar', 'confira', 'conferir',
+    'consulte', 'consultar', 'descubra', 'descobrir', 'investigue', 'investigar',
+    'na internet', 'na web', 'no google', 'online',
+    'veja na internet', 'buscar na internet', 'rode a internet',
+    'me traga', 'me mostre', 'me diga', 'me informe',
+    // Explicit search intent (EN)
+    'search', 'look up', 'find online', 'google it', 'browse',
+    'check online', 'search the web', 'search the internet',
+    // Questions about real-world facts
+    'quanto está', 'quanto custa', 'qual o valor', 'qual o preço',
+    'quem ganhou', 'quem venceu', 'who won', 'how much',
+    // Weather / climate
+    'preço', 'tempo agora', 'clima hoje', 'previsão', 'weather', 'forecast',
   ];
   
   if (webKeywords.some(kw => text.includes(kw))) {
