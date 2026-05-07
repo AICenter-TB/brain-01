@@ -1174,20 +1174,6 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             </SelectContent>
           </Select>
 
-          {/* Web search toggle */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-                className={`p-1.5 rounded-md transition-colors shrink-0 ${
-                  webSearchEnabled ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{webSearchEnabled ? "Web search ON" : "Enable web search"}</TooltipContent>
-          </Tooltip>
 
           {/* Document context toggle */}
           <Tooltip>
