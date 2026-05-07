@@ -540,7 +540,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  // Web search is now auto-detected by the backend
   const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
   const [docSelectorOpen, setDocSelectorOpen] = useState(false);
