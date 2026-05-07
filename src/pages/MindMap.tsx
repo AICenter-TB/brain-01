@@ -285,7 +285,7 @@ export default function MindMap() {
                 </>
               )}
             </Button>
-            <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0 || isReadOnly} variant="outline">
+            <Button onClick={saveMindMap} disabled={isSaving || nodes.length === 0 || (!ownershipLoading && isReadOnly)} variant="outline">
               {isSaving ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
