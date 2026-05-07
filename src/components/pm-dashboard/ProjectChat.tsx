@@ -1476,7 +1476,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       <UserDocumentSelectorModal
         open={docSelectorOpen}
         onOpenChange={setDocSelectorOpen}
-        selectedDocumentIds={selectedUserDocIds}
+        userId={user?.id || ''}
+        selectedDocIds={selectedUserDocIds}
         onSelectionChange={setSelectedUserDocIds}
       />
 
