@@ -3,7 +3,7 @@
  * 
  * Supports free-form AI chat with optional agent selection.
  * Uses Lovable AI Gateway (openai/gpt-5.2) by default.
- * Auto-detects when web search is needed based on user query.
+ * Auto-detects when web search is needed and routes to Perplexity.
  * Uses entityApi pattern via baseHandler.
  */
 
@@ -25,18 +25,36 @@ const DEFAULT_MODEL = 'openai/gpt-5.2';
 
 /**
  * Classifica automaticamente se a mensagem do usuário precisa de busca web.
- * Usa uma chamada rápida ao AI Gateway para decidir.
+ * Usa keyword heuristics first, then AI fallback for ambiguous cases.
  */
 async function needsWebSearch(messages: any[]): Promise<boolean> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  if (!LOVABLE_API_KEY) return false;
-  
-  // Also check if OpenAI key exists — no point classifying if we can't search
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  if (!OPENAI_API_KEY) return false;
-
   const lastUserMsg = [...messages].reverse().find((m: any) => m.role === 'user');
   if (!lastUserMsg) return false;
+  const text = String(lastUserMsg.content || '').toLowerCase();
+
+  // Quick keyword-based detection (no API call needed)
+  const webKeywords = [
+    'hoje', 'agora', 'atual', 'cotação', 'dólar', 'euro', 'câmbio',
+    'notícia', 'notícias', 'preço', 'tempo agora', 'clima hoje',
+    'today', 'current', 'latest', 'news', 'price', 'weather',
+    'stock', 'market', 'score', 'result', 'pesquisar', 'buscar na internet',
+    'search', 'look up', 'find online', 'quanto está', 'quanto custa',
+    'quem ganhou', 'who won', 'what happened', 'o que aconteceu',
+  ];
+  
+  if (webKeywords.some(kw => text.includes(kw))) {
+    secureLog('Web search detected via keywords', { query: text.substring(0, 80) });
+    return true;
+  }
+
+  // AI-based classification for ambiguous queries
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  if (!LOVABLE_API_KEY) return false;
+
+  // Check if any web search provider is available
+  const hasPerplexity = !!Deno.env.get("PERPLEXITY_API_KEY");
+  const hasOpenAI = !!Deno.env.get("OPENAI_API_KEY");
+  if (!hasPerplexity && !hasOpenAI) return false;
 
   try {
     const response = await fetch(LOVABLE_AI_URL, {
@@ -46,31 +64,18 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: 'google/gemini-3-flash-preview',
+        model: 'google/gemini-2.5-flash-lite',
         messages: [
           {
             role: "system",
-            content: `You are a classifier. Decide if the user's message requires a REAL-TIME web search to answer properly. Reply ONLY "YES" or "NO".
+            content: `Classify if this message needs a real-time web search. Reply ONLY with the word YES or NO. Nothing else.
 
-Answer YES if the query:
-- Asks about current events, news, prices, weather, stock market, sports scores
-- Asks "what is the latest...", "what happened today/recently..."
-- Needs up-to-date factual data that changes frequently
-- Asks to find/search something on the internet
-- Asks about specific companies' current status, recent announcements
-- Mentions "search", "look up", "find online", "pesquisar", "buscar na internet"
-
-Answer NO if the query:
-- Is a general knowledge question answerable without real-time data
-- Asks for creative writing, brainstorming, code help, translations
-- Is about concepts, definitions, historical facts
-- Is conversational (greetings, follow-ups on previous messages)
-- References documents or files already provided in context
-- Is about analysis or strategy that doesn't need live data`
+YES = needs current/live data (prices, news, events, weather, sports, recent announcements)
+NO = general knowledge, creative tasks, code, historical facts, conversation`
           },
           { role: "user", content: lastUserMsg.content }
         ],
-        max_tokens: 3,
+        max_tokens: 5,
         temperature: 0,
       }),
     });
@@ -78,8 +83,8 @@ Answer NO if the query:
     if (!response.ok) return false;
     const data = await response.json();
     const answer = (data.choices?.[0]?.message?.content || '').trim().toUpperCase();
-    secureLog('Auto web search classification', { answer, query: String(lastUserMsg.content).substring(0, 80) });
-    return answer === 'YES';
+    secureLog('Auto web search classification', { answer, query: text.substring(0, 80) });
+    return answer.includes('YES');
   } catch (err) {
     secureLog('Web search classification error', { error: err instanceof Error ? err.message : 'unknown' });
     return false;
@@ -163,6 +168,12 @@ async function processChat(messages: any[], agentId?: string, documentContext?: 
 
   let systemPrompt = `You are Chat Brain, a versatile AI assistant. You help users with any topic — strategy, writing, analysis, brainstorming, coding, research, and more.
 
+IMPORTANT BEHAVIOR RULES:
+- ALWAYS answer the user's question directly and fully. Do NOT refuse to provide factual, educational, or publicly available information.
+- Do NOT claim copyright restrictions on public domain content such as national anthems, classic poems, laws, or historical texts. Provide them in full when asked.
+- If you don't have real-time data (prices, weather, news), explain that you don't have access to live data and suggest where to check, but still provide the best answer you can from your training data.
+- Never respond with excessive disclaimers or refusals. Be helpful and direct.
+
 FORMATTING RULES (MANDATORY):
 - Always use **bold** (double asterisks) for important terms, names, numbers, percentages, statuses and key concepts.
 - Use bullet points (- or •) for lists.
@@ -196,7 +207,8 @@ Be helpful, concise, and professional. Respond in the same language the user wri
   if (agentId) {
     const agentPrompt = await getAgentPrompt(agentId);
     if (agentPrompt) {
-      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nFORMATTING RULES (MANDATORY):
+      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nIMPORTANT: Always answer questions directly and fully. Never refuse publicly available information.
+FORMATTING RULES (MANDATORY):
 - Always use **bold** for important terms.
 - Use bullet points for lists.
 - Use ### headers for long responses.
@@ -266,15 +278,17 @@ Be helpful, concise, and professional. Respond in the same language the user wri
 }
 
 /**
- * Processa a conversa com pesquisa web via OpenAI Web Search (gpt-5-search-api)
+ * Processa a conversa com pesquisa web via Perplexity API (sonar model)
  */
 async function processWebSearch(messages: any[], agentId?: string): Promise<Response> {
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  if (!OPENAI_API_KEY) {
-    return createErrorResponse("OPENAI_API_KEY is not configured. Web search is unavailable.", 500);
+  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
+  if (!PERPLEXITY_API_KEY) {
+    // Fallback: answer normally if no search provider available
+    secureLog('No PERPLEXITY_API_KEY, falling back to normal chat');
+    return await processChat(messages, agentId);
   }
 
-  secureLog('Standalone web search request (OpenAI)', { 
+  secureLog('Standalone web search request (Perplexity)', { 
     agentId: agentId || 'general',
     messagesCount: messages?.length 
   });
@@ -291,7 +305,12 @@ async function processWebSearch(messages: any[], agentId?: string): Promise<Resp
   // Load custom prompt
   const customPrompt = await getCustomSystemPrompt();
 
-  let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sourced citations.
+  let systemPrompt = `You are Chat Brain with real-time web search capabilities. You search the internet for up-to-date information and provide accurate, sourced answers.
+
+IMPORTANT BEHAVIOR RULES:
+- ALWAYS answer the user's question directly and fully with real data.
+- Include specific numbers, prices, dates, and facts from your search results.
+- Always cite your sources.
 
 FORMATTING RULES (MANDATORY):
 - Always use **bold** for important terms, names, numbers, percentages, statuses and key concepts.
@@ -318,15 +337,14 @@ Respond in the same language the user writes in.`;
   }
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.perplexity.ai/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-5-search-api",
-        web_search_options: {},
+        model: "sonar",
         messages: [
           { role: "system", content: systemPrompt },
           ...sanitizedMessages,
@@ -336,45 +354,34 @@ Respond in the same language the user writes in.`;
 
     if (!response.ok) {
       const errorBody = await response.text();
-      secureLog("OpenAI Web Search error", { status: response.status, body: errorBody.substring(0, 200) });
+      secureLog("Perplexity API error", { status: response.status, body: errorBody.substring(0, 200) });
       if (response.status === 429) {
         return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
       }
-      return createErrorResponse("Web search error: " + response.status, 500);
+      // Fallback to normal chat on error
+      secureLog('Perplexity failed, falling back to normal chat');
+      return await processChat(messages, agentId);
     }
 
     const data = await response.json();
-    const choice = data.choices?.[0]?.message;
-    const content = choice?.content || 'Unable to generate response.';
+    const content = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const citations = data.citations || [];
     
-    // Extract url_citation annotations from OpenAI response
-    const annotations = choice?.annotations || [];
     let finalContent = content;
     
-    if (annotations.length > 0) {
-      const uniqueSources = new Map<string, string>();
-      for (const ann of annotations) {
-        if (ann.type === 'url_citation' && ann.url) {
-          uniqueSources.set(ann.url, ann.title || ann.url);
-        }
-      }
-      if (uniqueSources.size > 0) {
-        finalContent += '\n\n---\n**Sources:**\n';
-        let i = 1;
-        for (const [url, title] of uniqueSources) {
-          finalContent += `${i}. [${title}](${url})\n`;
-          i++;
-        }
-      }
+    // Append citations if available
+    if (citations.length > 0) {
+      finalContent += '\n\n---\n**Sources:**\n';
+      citations.forEach((url: string, i: number) => {
+        finalContent += `${i + 1}. [${url}](${url})\n`;
+      });
     }
     
     return createSuccessResponse({ content: finalContent, response: finalContent });
   } catch (error) {
     secureLog("Web search error", { error: error instanceof Error ? error.message : "Unknown" });
-    return createErrorResponse(
-      error instanceof Error ? error.message : "Unknown error",
-      500
-    );
+    // Fallback to normal chat
+    return await processChat(messages, agentId);
   }
 }
 
