@@ -3,9 +3,10 @@
  * 
  * SEGURANÇA: Migrado para arquitetura Keyless usando entityApi.
  * 
- * Features: text chat, file upload, audio transcription,
- * per-message actions (PDF, copy, TTS), streaming, auto-scroll,
- * saved sessions sidebar, history context (max 10 messages)
+ * Features: text chat, file upload (with browser PDF extraction + vectorization),
+ * audio transcription, per-message actions (PDF, copy, TTS), streaming, auto-scroll,
+ * saved sessions sidebar, history context (max 10 messages), agent selection,
+ * web search toggle, user document selector, document context panel
  */
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
@@ -14,23 +15,34 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
 import {
   Send, Loader2, Bot, User, Layers, Users, Target, ListChecks,
   Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
   Copy, Check, FileDown, Volume2, Square, Save, Plus,
-  MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen, FileSearch
+  MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen, FileSearch,
+  Sparkles, Globe, FolderSearch
 } from "lucide-react";
 import { toast } from "sonner";
 import { DocumentContextPanel } from "./DocumentContextPanel";
 import { FormattedText } from "@/components/FormattedText";
 import { entityApi } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
+import { useSecureAuth } from "@/hooks/useSecureAuth";
 import jsPDF from "jspdf";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel,
   AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle
 } from "@/components/ui/alert-dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select";
+import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 interface Message {
   role: "user" | "assistant";
@@ -45,6 +57,14 @@ interface ChatSession {
   updated_at: string;
 }
 
+interface Agent {
+  id: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  description: string | null;
+}
+
 interface ProjectChatProps {
   projectData: any;
 }
@@ -56,7 +76,58 @@ const SUGGESTIONS = [
   { label: "Ask about tasks", icon: ListChecks, query: "What is the status of all tasks across deliverables?" },
 ];
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.md,.doc,.docx,.csv,.json,.xml";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml";
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+// ──────────────────────────────────────
+// File processing utilities
+// ──────────────────────────────────────
+async function extractPdfTextInBrowser(file: File, onProgress?: (currentPage: number, totalPages: number) => void): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+  const pageTexts: string[] = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const textContent = await page.getTextContent();
+    const text = textContent.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (text) pageTexts.push(`--- Page ${pageNumber} ---\n${text}`);
+    onProgress?.(pageNumber, pdf.numPages);
+  }
+
+  return pageTexts.join('\n\n').trim();
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function isPlainTextFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+}
+
+function shouldExtractPdf(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type === 'application/pdf' || name.endsWith('.pdf');
+}
+
+function isAcceptedFileType(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.md') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+}
 
 // ──────────────────────────────────────
 // PDF Generation utility
@@ -205,7 +276,6 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       const firstLine = content.split('\n').find(l => l.trim())?.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim() || 'AI Response';
       const docTitle = firstLine.length > 80 ? firstLine.slice(0, 80) + '...' : firstLine;
 
-      // Try to find or use a generic agent for chat_brain docs
       const { data: existingAgent } = await supabase
         .from('agents')
         .select('id')
@@ -215,7 +285,6 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       let agentId = existingAgent?.id;
 
       if (!agentId) {
-        // Use the first available agent as fallback
         const { data: anyAgent } = await supabase
           .from('agents')
           .select('id')
@@ -241,7 +310,6 @@ function MessageActions({ content, projectName, projectId }: { content: string; 
       });
 
       if (error) throw error;
-      // Invalidate the documents cache so the list updates immediately
       queryClient.invalidateQueries({ queryKey: ['chat-brain-documents', projectId] });
       toast.success("Document saved successfully!");
       setShowSaveDialog(false);
@@ -349,6 +417,8 @@ function SessionsSidebar({
   onNewSession,
   onDeleteSession,
   isLoading,
+  selectedUserDocIds,
+  onOpenDocSelector,
 }: {
   sessions: ChatSession[];
   activeSessionId: string | null;
@@ -356,6 +426,8 @@ function SessionsSidebar({
   onNewSession: () => void;
   onDeleteSession: (id: string) => void;
   isLoading: boolean;
+  selectedUserDocIds: string[];
+  onOpenDocSelector: () => void;
 }) {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
@@ -389,7 +461,9 @@ function SessionsSidebar({
                   onClick={() => onSelectSession(s.id)}
                 >
                   <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate flex-1 min-w-0">{s.title}</span>
+                  <span className="truncate flex-1 min-w-0">
+                    {s.title?.replace(/\*\*(.*?)\*\*/g, '$1').replace(/[#*_`>]/g, '').trim()}
+                  </span>
                   <button
                     onClick={(e) => { e.stopPropagation(); setDeleteTarget(s.id); }}
                     className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all"
@@ -401,6 +475,22 @@ function SessionsSidebar({
             )}
           </div>
         </ScrollArea>
+        <div className="p-3 border-t border-border/30">
+          <Button
+            variant={selectedUserDocIds.length > 0 ? "default" : "outline"}
+            size="sm"
+            className="w-full justify-start gap-2 relative"
+            onClick={onOpenDocSelector}
+          >
+            <FolderSearch className="h-4 w-4" />
+            My Documents
+            {selectedUserDocIds.length > 0 && (
+              <Badge variant="secondary" className="ml-auto text-[10px] h-5 px-1.5">
+                {selectedUserDocIds.length}
+              </Badge>
+            )}
+          </Button>
+        </div>
       </div>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
@@ -430,11 +520,15 @@ function SessionsSidebar({
 // Main Chat Component
 // ──────────────────────────────────────
 export function ProjectChat({ projectData }: ProjectChatProps) {
+  const { user } = useSecureAuth();
+  const queryClient = useQueryClient();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [uploadedFileContents, setUploadedFileContents] = useState<Record<string, string>>({});
+  const [isProcessingUpload, setIsProcessingUpload] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -444,29 +538,56 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [docPanelOpen, setDocPanelOpen] = useState(false);
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
+  const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
+  const [docSelectorOpen, setDocSelectorOpen] = useState(false);
+  const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
+
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<Message[]>([]);
+  const skipNextLoadRef = useRef(false);
 
   const projectId = projectData?.id;
   const projectName = projectData?.nome || 'Project';
+
+  const getFileKey = useCallback((file: File) => `${file.name}:${file.size}:${file.lastModified}`, []);
+
+  // Keep messagesRef in sync
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+
+  // Load agents
+  useEffect(() => {
+    supabase
+      .from('agents')
+      .select('id, name, icon, color, description')
+      .eq('status', 'available')
+      .order('name')
+      .then(({ data }) => {
+        if (data) setAgents(data);
+      });
+  }, []);
 
   // ── Load sessions ──
   const loadSessions = useCallback(async () => {
     if (!projectId) return;
     setSessionsLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return;
 
       const { data, error } = await supabase
         .from('project_chat_sessions')
         .select('*')
         .eq('project_id', projectId)
-        .eq('user_id', user.id)
+        .eq('user_id', authUser.id)
         .order('updated_at', { ascending: false });
 
       if (error) throw error;
@@ -503,6 +624,10 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
   // ── Select session ──
   const handleSelectSession = useCallback((id: string) => {
+    if (skipNextLoadRef.current) {
+      skipNextLoadRef.current = false;
+      return;
+    }
     setActiveSessionId(id);
     loadSessionMessages(id);
   }, [loadSessionMessages]);
@@ -551,15 +676,13 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     if (activeSessionId) return activeSessionId;
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user || !projectId) return null;
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser || !projectId) return null;
 
-      // Generate a short title from the message
       let title = firstMessageContent.length > 30
         ? firstMessageContent.slice(0, 30) + '...'
         : firstMessageContent;
 
-      // Try to generate a smarter title via AI (fire-and-forget update)
       const generateSmartTitle = async (sessionId: string, content: string) => {
         try {
           const res = await entityApi.call('project-chat', 'enviar', {
@@ -576,22 +699,22 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
       const { data, error } = await supabase
         .from('project_chat_sessions')
-        .insert({ project_id: projectId, user_id: user.id, title })
+        .insert({ project_id: projectId, user_id: authUser.id, title })
         .select()
         .single();
 
       if (error) throw error;
       const newSession = data as ChatSession;
+      skipNextLoadRef.current = true;
       setActiveSessionId(newSession.id);
       setSessions(prev => [newSession, ...prev]);
-      // Fire-and-forget: generate smart AI title
       generateSmartTitle(newSession.id, firstMessageContent);
       return newSession.id;
     } catch (err) {
       console.error('Error creating session:', err);
       return null;
     }
-  }, [activeSessionId, projectId]);
+  }, [activeSessionId, projectId, projectName]);
 
   // Auto-scroll
   const scrollToBottom = useCallback(() => {
@@ -617,38 +740,184 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     };
   }, [projectData]);
 
+  // ──────────────────────────────────────
+  // File processing (with browser PDF extraction + vectorization)
+  // ──────────────────────────────────────
+  const processSelectedFiles = useCallback(async (files: File[]): Promise<Record<string, string>> => {
+    const processedContents: Record<string, string> = {};
+    if (files.length === 0) return processedContents;
+    setIsProcessingUpload(true);
+    setChatPhase('vectorizing');
+
+    for (const file of files) {
+      const fileKey = getFileKey(file);
+      setVectorizingFileName(file.name);
+
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`File "${file.name}" exceeds 10MB limit.`);
+        continue;
+      }
+
+      try {
+        let content = '';
+        let shouldVectorizeContent = false;
+
+        if (isPlainTextFile(file)) {
+          content = await file.text();
+          shouldVectorizeContent = content.trim().length > 20;
+        } else if (shouldExtractPdf(file)) {
+          toast.loading(`Reading "${file.name}" page by page...`, { id: `vectorize-${fileKey}` });
+          try {
+            content = await extractPdfTextInBrowser(file, (currentPage, totalPages) => {
+              if (currentPage === 1 || currentPage === totalPages || currentPage % 5 === 0) {
+                toast.loading(`Reading "${file.name}" — page ${currentPage}/${totalPages}`, { id: `vectorize-${fileKey}` });
+              }
+            });
+          } catch (pdfError) {
+            content = '';
+          }
+
+          if (!content || content.length < 50) {
+            const { data: extracted, error: extractError } = await entityApi.call(
+              'vectorize-uploaded-document',
+              'extrair_texto',
+              {
+                file_name: file.name,
+                file_type: file.type || 'application/octet-stream',
+                file_base64: await fileToBase64(file),
+                max_chars: 80000,
+              },
+            );
+            content = !extractError && extracted?.text ? extracted.text : '';
+          }
+
+          toast.dismiss(`vectorize-${fileKey}`);
+
+          if (!content || content.length < 20) {
+            toast.error(`Could not read "${file.name}". The answer may not include its content.`);
+            content = `Could not extract readable text from this document.`;
+          } else {
+            shouldVectorizeContent = true;
+            toast.success(`"${file.name}" indexed (${content.length.toLocaleString()} chars)`);
+          }
+        } else {
+          content = `[Binary file: ${file.name}, ${(file.size / 1024).toFixed(1)}KB]`;
+        }
+
+        processedContents[fileKey] = content;
+        setUploadedFileContents(prev => ({ ...prev, [fileKey]: content }));
+
+        // Auto-vectorize to My Documents (background)
+        if (user?.id && shouldVectorizeContent) {
+          entityApi.call("vectorize-uploaded-document", "vectorizar_usuario", {
+            file_name: file.name,
+            file_type: file.type || "application/octet-stream",
+            file_size: file.size,
+            extracted_text: content,
+          }).then(res => {
+            if (!res.error && res.data?.document_id) {
+              setSelectedUserDocIds(prev => [...prev, res.data.document_id]);
+              queryClient.invalidateQueries({ queryKey: ["user-vectorized-documents", user.id] });
+            }
+          }).catch(() => {});
+        }
+      } catch (err: any) {
+        toast.dismiss(`vectorize-${fileKey}`);
+        toast.error(err?.message || `Could not process "${file.name}"`);
+        processedContents[fileKey] = `Could not process this file.`;
+        setUploadedFileContents(prev => ({ ...prev, [fileKey]: `Could not process this file.` }));
+      }
+    }
+
+    setIsProcessingUpload(false);
+    setChatPhase('idle');
+    setVectorizingFileName(null);
+    return processedContents;
+  }, [getFileKey, user?.id, queryClient]);
+
+  // ── Fetch user document context via semantic search ──
+  const fetchUserDocContext = useCallback(async (query: string): Promise<string | null> => {
+    if (selectedUserDocIds.length === 0 || !user?.id) return null;
+    try {
+      const { data: embData, error: embError } = await supabase.functions.invoke('create-embedding', {
+        body: { text: query },
+      });
+      if (embError || !embData?.embedding) return null;
+
+      const { data: chunks, error: chunkError } = await supabase.rpc('match_user_document_chunks' as any, {
+        query_embedding: embData.embedding,
+        p_user_id: user.id,
+        document_ids_filter: selectedUserDocIds,
+        match_count: 8,
+      });
+
+      if (chunkError || !chunks?.length) return null;
+
+      return (chunks as any[])
+        .map((c: any) => `[${c.metadata?.title || 'Document'}] ${c.content}`)
+        .join('\n\n');
+    } catch (err) {
+      console.error('fetchUserDocContext error:', err);
+      return null;
+    }
+  }, [selectedUserDocIds, user?.id]);
+
+  // ── Fetch project document context via semantic search ──
+  const fetchDocumentContext = useCallback(async (query: string): Promise<string> => {
+    if (selectedDocumentIds.length === 0) return "";
+    try {
+      const { data: embData, error: embError } = await supabase.functions.invoke("create-embedding", {
+        body: { text: query },
+      });
+      if (embError || !embData?.embedding) return "";
+
+      const { data: chunks, error: chunkError } = await supabase.rpc("match_document_chunks", {
+        query_embedding: embData.embedding,
+        match_count: 8,
+        project_id_filter: projectId,
+        document_ids_filter: selectedDocumentIds,
+      });
+
+      if (chunkError || !chunks?.length) return "";
+
+      return chunks
+        .map((c: any) => {
+          const title = c.metadata?.title || "Document";
+          return `[${title}] (chunk ${c.chunk_index}, similarity: ${(c.similarity * 100).toFixed(0)}%)\n${c.content}`;
+        })
+        .join("\n\n---\n\n");
+    } catch (err) {
+      console.error("Document context fetch error:", err);
+      return "";
+    }
+  }, [selectedDocumentIds, projectId]);
+
   // --- File handling ---
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    const validFiles = files.filter(f => f.size <= 10 * 1024 * 1024);
-    if (validFiles.length < files.length) {
-      toast.warning("Some files exceeded 10MB and were excluded.");
+    const allFiles = Array.from(e.target.files || []);
+    const validFiles = allFiles.filter(f => isAcceptedFileType(f) && f.size <= MAX_FILE_SIZE);
+    const rejected = allFiles.length - validFiles.length;
+    if (rejected > 0) {
+      toast.warning(`${rejected} file(s) excluded (unsupported type or >10MB).`);
     }
     setAttachedFiles(prev => [...prev, ...validFiles]);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, []);
 
   const removeFile = useCallback((idx: number) => {
-    setAttachedFiles(prev => prev.filter((_, i) => i !== idx));
-  }, []);
-
-  const readFileContent = (file: File): Promise<string> => {
-    return new Promise((resolve) => {
-      // For binary files like PDF, just include metadata
-      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
-        resolve(`[PDF file: ${file.name}, ${(file.size / 1024).toFixed(1)}KB - content extraction not supported in browser]`);
-        return;
+    setAttachedFiles(prev => {
+      const file = prev[idx];
+      if (file) {
+        const fileKey = getFileKey(file);
+        setUploadedFileContents(prevContents => {
+          const next = { ...prevContents };
+          delete next[fileKey];
+          return next;
+        });
       }
-      if (file.type.startsWith('application/') && !file.type.includes('json') && !file.type.includes('xml')) {
-        resolve(`[Binary file: ${file.name}, ${(file.size / 1024).toFixed(1)}KB]`);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => resolve(`[Could not read file: ${file.name}]`);
-      reader.readAsText(file);
+      return prev.filter((_, i) => i !== idx);
     });
-  };
+  }, [getFileKey]);
 
   // --- Audio recording ---
   const startRecording = useCallback(async () => {
@@ -709,72 +978,22 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     });
   };
 
-  // --- Semantic search for RAG context ---
-  const fetchDocumentContext = useCallback(async (query: string): Promise<string> => {
-    if (selectedDocumentIds.length === 0) return "";
-    try {
-      // 1. Create embedding for the query
-      const { data: embData, error: embError } = await supabase.functions.invoke("create-embedding", {
-        body: { text: query },
-      });
-      if (embError || !embData?.embedding) {
-        console.error("Embedding failed:", embError);
-        return "";
-      }
-
-      // 2. Search chunks using match_document_chunks RPC
-      const { data: chunks, error: chunkError } = await supabase.rpc("match_document_chunks", {
-        query_embedding: embData.embedding,
-        match_count: 8,
-        project_id_filter: projectId,
-        document_ids_filter: selectedDocumentIds,
-      });
-
-      if (chunkError || !chunks?.length) {
-        console.error("Chunk search failed:", chunkError);
-        return "";
-      }
-
-      // 3. Build context string
-      return chunks
-        .map((c: any) => {
-          const title = c.metadata?.title || "Document";
-          return `[${title}] (chunk ${c.chunk_index}, similarity: ${(c.similarity * 100).toFixed(0)}%)\n${c.content}`;
-        })
-        .join("\n\n---\n\n");
-    } catch (err) {
-      console.error("Document context fetch error:", err);
-      return "";
-    }
-  }, [selectedDocumentIds, projectId]);
-
   // --- Send message ---
-  const handleSend = async (text?: string) => {
+  const handleSend = useCallback(async (text?: string) => {
     const messageText = text || input.trim();
     if ((!messageText && attachedFiles.length === 0) || isLoading) return;
+    if (!user?.id) return;
 
-    let fileContext = "";
-    const attachmentsMeta: { name: string; type: string }[] = [];
-    if (attachedFiles.length > 0) {
-      for (const file of attachedFiles) {
-        attachmentsMeta.push({ name: file.name, type: file.type || 'unknown' });
-        const content = await readFileContent(file);
-        const truncated = content.slice(0, 8000);
-        fileContext += `\n\n--- File: ${file.name} ---\n${truncated}${content.length > 8000 ? '\n[...truncated]' : ''}`;
-      }
-    }
-
-    const fullContent = fileContext
-      ? `${messageText}\n\n[Attached files context]:${fileContext}`
-      : messageText;
+    const filesToProcess = [...attachedFiles];
+    const attachmentsMeta = filesToProcess.map(f => ({ name: f.name, type: f.type || 'unknown' }));
 
     const userMessage: Message = {
       role: "user",
-      content: fullContent,
+      content: messageText,
       attachments: attachmentsMeta.length > 0 ? attachmentsMeta : undefined,
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages(prev => [...prev, userMessage]);
     setInput("");
     setAttachedFiles([]);
     setIsLoading(true);
@@ -782,33 +1001,59 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
     // Ensure session exists and persist user message
     const sessionId = await ensureSession(messageText);
-    if (sessionId) {
-      persistMessage(sessionId, 'user', fullContent, attachmentsMeta);
-    }
 
     try {
-      // Fetch RAG document context if documents are selected
-      const documentContext = await fetchDocumentContext(messageText);
+      // Process files (extract text with vectorization phase)
+      let effectiveFileContents = uploadedFileContents;
+      if (filesToProcess.some(file => uploadedFileContents[getFileKey(file)] === undefined)) {
+        const processedContents = await processSelectedFiles(filesToProcess.filter(file => uploadedFileContents[getFileKey(file)] === undefined));
+        effectiveFileContents = { ...uploadedFileContents, ...processedContents };
+      }
+
+      // Build file context
+      let userContent = messageText;
+      const fileContexts = filesToProcess
+        .map(file => ({ file, content: effectiveFileContents[getFileKey(file)] }))
+        .filter(item => item.content)
+        .map(({ file, content }) => `[File: ${file.name}]\n${content!.slice(0, 80000)}`);
+
+      if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
+      setChatPhase('thinking');
+
+      // Fetch RAG document contexts
+      const [documentContext, userDocContext] = await Promise.all([
+        fetchDocumentContext(messageText),
+        fetchUserDocContext(messageText),
+      ]);
+
+      const combinedDocContext = [documentContext, userDocContext].filter(Boolean).join('\n\n---\n\n');
+
+      if (sessionId) {
+        persistMessage(sessionId, 'user', messageText, attachmentsMeta);
+      }
 
       // Send last 10 messages for context
-      const historyMessages = [...messages, { role: "user" as const, content: fullContent }];
-      const contextMessages = historyMessages.slice(-10);
+      const currentMessages = messagesRef.current;
+      const contextMessages = [...currentMessages.slice(-10), { role: 'user' as const, content: userContent }]
+        .map(m => ({ role: m.role, content: m.content }));
 
       const response = await entityApi.call('project-chat', 'enviar', {
         messages: contextMessages,
         projectData: enrichedProjectData,
-        documentContext: documentContext || undefined,
+        documentContext: combinedDocContext || undefined,
+        agentId: selectedAgentId,
+        webSearch: webSearchEnabled,
       });
 
       if (response.error) {
         if (response.error.includes('429') || response.error.includes('rate limit')) {
           toast.error("Rate limit exceeded. Please try again later.");
-          setMessages((prev) => prev.slice(0, -1));
+          setMessages(prev => prev.slice(0, -1));
           return;
         }
         if (response.error.includes('402') || response.error.includes('credits')) {
           toast.error("AI credits depleted. Please contact support.");
-          setMessages((prev) => prev.slice(0, -1));
+          setMessages(prev => prev.slice(0, -1));
           return;
         }
         throw new Error(response.error);
@@ -827,23 +1072,24 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       }
 
       setStreamingContent("");
-      setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
+      setMessages(prev => [...prev, { role: "assistant", content: assistantContent }]);
 
       // Persist assistant message
       if (sessionId) {
         persistMessage(sessionId, 'assistant', assistantContent);
-        // Update session timestamp
         await supabase.from('project_chat_sessions').update({ updated_at: new Date().toISOString() }).eq('id', sessionId);
       }
     } catch (error) {
       console.error("Chat error:", error);
       toast.error("Failed to send message");
-      setMessages((prev) => prev.slice(0, -1));
+      setMessages(prev => prev.slice(0, -1));
     } finally {
       setIsLoading(false);
       setStreamingContent("");
+      setChatPhase('idle');
+      setVectorizingFileName(null);
     }
-  };
+  }, [input, attachedFiles, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, webSearchEnabled, persistMessage]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -859,6 +1105,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     return msg.content;
   };
 
+  const selectedAgent = agents.find(a => a.id === selectedAgentId);
+
   return (
     <div className="flex h-full min-h-0">
       {/* Sessions sidebar */}
@@ -871,14 +1119,16 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             onNewSession={handleNewSession}
             onDeleteSession={handleDeleteSession}
             isLoading={sessionsLoading}
+            selectedUserDocIds={selectedUserDocIds}
+            onOpenDocSelector={() => setDocSelectorOpen(true)}
           />
         </div>
       )}
 
       {/* Chat area */}
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
-        {/* Toggle sidebar button */}
-        <div className="flex items-center px-2 py-1.5 border-b border-border/50">
+        {/* Header bar */}
+        <div className="flex items-center px-2 py-1.5 border-b border-border/50 gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -890,56 +1140,84 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             </TooltipTrigger>
             <TooltipContent side="right">{sidebarOpen ? "Hide chats" : "Show chats"}</TooltipContent>
           </Tooltip>
+
           {activeSessionId && (
-            <>
-              <span className="text-xs text-muted-foreground ml-2 truncate flex-1 min-w-0">
-                {sessions.find(s => s.id === activeSessionId)?.title || 'Chat'}
-              </span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={() => setDocPanelOpen(!docPanelOpen)}
-                    className={`p-1.5 rounded-md transition-colors ml-1 shrink-0 ${
-                      docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                    } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
-                  >
-                    <FileSearch className="h-3.5 w-3.5" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  {docPanelOpen ? "Hide documents" : "Select documents for context"}
-                  {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={() => setDeleteConfirmId(activeSessionId)}
-                    className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors text-muted-foreground ml-1 shrink-0"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Delete this chat</TooltipContent>
-              </Tooltip>
-            </>
+            <span className="text-xs text-muted-foreground ml-1 truncate flex-1 min-w-0">
+              {sessions.find(s => s.id === activeSessionId)?.title?.replace(/\*\*(.*?)\*\*/g, '$1').replace(/[#*_`>]/g, '').trim() || 'Chat'}
+            </span>
           )}
-          {!activeSessionId && (
+          {!activeSessionId && <div className="flex-1" />}
+
+          {/* Agent selector */}
+          <Select
+            value={selectedAgentId || "general"}
+            onValueChange={(v) => setSelectedAgentId(v === "general" ? null : v)}
+          >
+            <SelectTrigger className="w-36 h-7 text-[11px] shrink-0">
+              <SelectValue placeholder="General" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="general">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3 w-3" />
+                  <span>General</span>
+                </div>
+              </SelectItem>
+              {agents.map(agent => (
+                <SelectItem key={agent.id} value={agent.id}>
+                  <div className="flex items-center gap-2">
+                    <div className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: agent.color || '#6366f1' }} />
+                    <span className="truncate">{agent.name}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Web search toggle */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+                className={`p-1.5 rounded-md transition-colors shrink-0 ${
+                  webSearchEnabled ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{webSearchEnabled ? "Web search ON" : "Enable web search"}</TooltipContent>
+          </Tooltip>
+
+          {/* Document context toggle */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => setDocPanelOpen(!docPanelOpen)}
+                className={`p-1.5 rounded-md transition-colors shrink-0 ${
+                  docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
+              >
+                <FileSearch className="h-3.5 w-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {docPanelOpen ? "Hide documents" : "Select documents for context"}
+              {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
+            </TooltipContent>
+          </Tooltip>
+
+          {activeSessionId && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
-                  onClick={() => setDocPanelOpen(!docPanelOpen)}
-                  className={`p-1.5 rounded-md transition-colors ml-auto shrink-0 ${
-                    docPanelOpen ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                  } ${selectedDocumentIds.length > 0 ? "text-primary" : ""}`}
+                  onClick={() => setDeleteConfirmId(activeSessionId)}
+                  className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive transition-colors text-muted-foreground shrink-0"
                 >
-                  <FileSearch className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">
-                Select documents for context
-                {selectedDocumentIds.length > 0 && ` (${selectedDocumentIds.length} selected)`}
-              </TooltipContent>
+              <TooltipContent side="bottom">Delete this chat</TooltipContent>
             </Tooltip>
           )}
         </div>
@@ -962,7 +1240,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                     <Bot className="h-6 w-6 text-primary" />
                   </div>
                   <p className="text-sm font-semibold text-foreground mb-1">Project Assistant</p>
-                  <p className="text-xs">Ask questions, upload files, or use voice input</p>
+                  <p className="text-xs">
+                    {selectedAgent
+                      ? `Talking with ${selectedAgent.name}. ${selectedAgent.description || ''}`
+                      : 'Ask questions, upload files, or use voice input'}
+                  </p>
                 </div>
                 <div className="grid grid-cols-2 gap-2 max-w-md mx-auto">
                   {SUGGESTIONS.map((s) => (
@@ -1013,7 +1295,9 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                     {message.role === "user" ? (
                       <p className="text-sm whitespace-pre-wrap">{displayContent(message)}</p>
                     ) : (
-                      <FormattedText text={message.content} className="text-sm" />
+                      <div className="prose prose-sm dark:prose-invert max-w-none">
+                        <FormattedText text={message.content} className="text-sm" />
+                      </div>
                     )}
                   </div>
                   {message.role === "assistant" && (
@@ -1039,13 +1323,15 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   </div>
                 </div>
                 <div className="rounded-xl px-4 py-2.5 bg-muted/80 border border-border/50 max-w-[85%]">
-                  <FormattedText text={streamingContent} className="text-sm" />
+                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                    <FormattedText text={streamingContent} className="text-sm" />
+                  </div>
                   <span className="inline-block w-1.5 h-4 bg-primary/60 animate-pulse ml-0.5 rounded-sm" />
                 </div>
               </div>
             )}
 
-            {/* Loading dots */}
+            {/* Loading indicator with phase */}
             {isLoading && !streamingContent && messages[messages.length - 1]?.role === "user" && (
               <div className="flex gap-3 justify-start">
                 <div className="flex-shrink-0 mt-1">
@@ -1054,10 +1340,13 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   </div>
                 </div>
                 <div className="rounded-xl px-4 py-3 bg-muted/80 border border-border/50">
-                  <div className="flex gap-1.5">
-                    <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                    <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                    <span className="h-2 w-2 bg-primary/60 rounded-full animate-bounce" />
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>
+                      {chatPhase === 'vectorizing'
+                        ? `Vectorizing ${vectorizingFileName || 'document'}, please wait a moment...`
+                        : 'Analyzing context and generating response...'}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1066,6 +1355,14 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             <div ref={bottomRef} />
           </div>
         </div>
+
+        {/* Vectorization progress bar */}
+        {isProcessingUpload && (
+          <div className="flex items-center gap-2 mx-3 mb-2 rounded-xl border border-primary/20 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Vectorizing {vectorizingFileName || 'document'}, please wait a moment...</span>
+          </div>
+        )}
 
         {/* Attached files preview */}
         {attachedFiles.length > 0 && (
@@ -1175,7 +1472,15 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         </div>
       )}
 
-      {/* Delete confirmation dialog for top bar */}
+      {/* User Document Selector Modal */}
+      <UserDocumentSelectorModal
+        open={docSelectorOpen}
+        onOpenChange={setDocSelectorOpen}
+        selectedDocumentIds={selectedUserDocIds}
+        onSelectionChange={setSelectedUserDocIds}
+      />
+
+      {/* Delete confirmation dialog */}
       <AlertDialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
