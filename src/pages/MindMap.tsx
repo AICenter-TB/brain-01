@@ -272,7 +272,7 @@ export default function MindMap() {
             >
               <MessageSquare className="h-4 w-4" />
             </Button>
-            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating || isReadOnly}>
+            <Button onClick={() => generateMindMap(showCustomPrompt)} disabled={isGenerating || (!ownershipLoading && isReadOnly)}>
               {isGenerating ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
