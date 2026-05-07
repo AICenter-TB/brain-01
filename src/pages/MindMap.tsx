@@ -248,7 +248,7 @@ export default function MindMap() {
           ]}
         />
 
-        {isReadOnly && (
+        {!ownershipLoading && isReadOnly && (
           <Alert className="mb-6 border-amber-200 bg-amber-50">
             <AlertCircle className="h-4 w-4 text-amber-600" />
             <AlertDescription className="text-amber-800">
