@@ -491,7 +491,6 @@ export default function ChatBrain() {
       const res = await entityApi.call('standalone-chat', 'enviar', {
         messages: contextMessages,
         agentId: selectedAgentId,
-        webSearch: webSearchEnabled,
         documentContext: documentContext || undefined,
       });
 
