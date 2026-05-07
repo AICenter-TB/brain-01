@@ -38,17 +38,26 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
 
   // Quick keyword-based detection (no API call needed)
   const webKeywords = [
-    // Temporal / real-time
+    // Temporal / real-time (PT)
     'hoje', 'agora', 'atual', 'atualmente', 'neste momento', 'recente', 'recentemente',
     'última hora', 'ultimamente', 'nesta semana', 'este mês', 'este ano',
+    // Temporal / real-time (EN)
     'today', 'current', 'currently', 'latest', 'right now', 'recently', 'this week',
-    // Finance
+    'this month', 'this year', 'breaking', 'just now', 'live', 'up to date', 'up-to-date',
+    // Finance (PT)
     'cotação', 'dólar', 'euro', 'câmbio', 'bitcoin', 'cripto', 'ação', 'ações',
-    'bolsa', 'ibovespa', 'nasdaq', 'price', 'stock', 'market',
-    // News / events
+    'bolsa', 'ibovespa',
+    // Finance (EN)
+    'nasdaq', 'price', 'stock', 'market', 'exchange rate', 'crypto', 'cryptocurrency',
+    'dow jones', 's&p 500', 'trading', 'forex', 'commodity', 'commodities',
+    // News / events (PT)
     'notícia', 'notícias', 'aconteceu', 'acontecendo', 'confirmado', 'confirmada',
     'marcado', 'marcada', 'reunião', 'encontro', 'evento', 'eleição', 'eleições',
-    'news', 'what happened', 'o que aconteceu', 'score', 'result',
+    'o que aconteceu',
+    // News / events (EN)
+    'news', 'what happened', 'score', 'result', 'election', 'elections', 'meeting',
+    'event', 'conference', 'summit', 'announcement', 'announced', 'confirmed',
+    'scheduled', 'headlines', 'trending', 'viral',
     // Explicit search intent (PT)
     'pesquise', 'pesquisar', 'pesquisa', 'busque', 'buscar', 'busca',
     'procure', 'procurar', 'ache', 'achar', 'encontre', 'encontrar',
@@ -58,13 +67,25 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
     'veja na internet', 'buscar na internet', 'rode a internet',
     'me traga', 'me mostre', 'me diga', 'me informe',
     // Explicit search intent (EN)
-    'search', 'look up', 'find online', 'google it', 'browse',
-    'check online', 'search the web', 'search the internet',
-    // Questions about real-world facts
+    'search', 'search for', 'look up', 'look it up', 'find online', 'find out',
+    'google it', 'google this', 'browse', 'browse the web', 'browse the internet',
+    'check online', 'search the web', 'search the internet', 'search online',
+    'run a search', 'do a search', 'look online', 'look on the internet',
+    'look on the web', 'fetch', 'fetch me', 'pull up', 'bring me', 'show me',
+    'tell me', 'give me', 'get me', 'can you find', 'can you search',
+    'can you look up', 'check the internet', 'check the web', 'go online',
+    'investigate', 'research', 'dig up', 'look into',
+    // Questions about real-world facts (PT)
     'quanto está', 'quanto custa', 'qual o valor', 'qual o preço',
-    'quem ganhou', 'quem venceu', 'who won', 'how much',
-    // Weather / climate
-    'preço', 'tempo agora', 'clima hoje', 'previsão', 'weather', 'forecast',
+    'quem ganhou', 'quem venceu',
+    // Questions about real-world facts (EN)
+    'who won', 'how much', 'how much is', 'how much does', 'what is the price',
+    'what is the value', 'what is the cost', 'how many', 'when is', 'when was',
+    'where is', 'who is', 'what time', 'is it true', 'did it happen',
+    // Weather / climate (PT)
+    'preço', 'tempo agora', 'clima hoje', 'previsão',
+    // Weather / climate (EN)
+    'weather', 'forecast', 'temperature', 'rain', 'storm', 'hurricane', 'climate',
   ];
   
   if (webKeywords.some(kw => text.includes(kw))) {
