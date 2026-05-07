@@ -179,7 +179,7 @@ export default function ChatBrain() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  // Web search is now auto-detected by the backend — no manual toggle needed
   const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
   const [docSelectorOpen, setDocSelectorOpen] = useState(false);
