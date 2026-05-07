@@ -21,7 +21,7 @@ interface MindMapData {
 export default function MindMap() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isReadOnly } = useProjectOwnership(id);
+  const { isReadOnly, loading: ownershipLoading } = useProjectOwnership(id);
   const { toast } = useToast();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
