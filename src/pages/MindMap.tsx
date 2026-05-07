@@ -268,7 +268,7 @@ export default function MindMap() {
               size="icon" 
               onClick={() => setShowCustomPrompt(!showCustomPrompt)} 
               className={showCustomPrompt ? 'bg-primary text-primary-foreground' : ''}
-              disabled={isReadOnly}
+              disabled={!ownershipLoading && isReadOnly}
             >
               <MessageSquare className="h-4 w-4" />
             </Button>
