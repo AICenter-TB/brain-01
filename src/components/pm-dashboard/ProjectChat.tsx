@@ -21,7 +21,7 @@ import {
   Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
   Copy, Check, FileDown, Volume2, Square, Save, Plus,
   MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen, FileSearch,
-  Sparkles, Globe, FolderSearch
+  Sparkles, FolderSearch
 } from "lucide-react";
 import { toast } from "sonner";
 import { DocumentContextPanel } from "./DocumentContextPanel";
@@ -540,7 +540,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  // Web search is now auto-detected by the backend
   const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
   const [docSelectorOpen, setDocSelectorOpen] = useState(false);
@@ -1042,7 +1042,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         projectData: enrichedProjectData,
         documentContext: combinedDocContext || undefined,
         agentId: selectedAgentId,
-        webSearch: webSearchEnabled,
+        
       });
 
       if (response.error) {
@@ -1089,7 +1089,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, attachedFiles, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, webSearchEnabled, persistMessage]);
+  }, [input, attachedFiles, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, persistMessage]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -1174,20 +1174,6 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             </SelectContent>
           </Select>
 
-          {/* Web search toggle */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-                className={`p-1.5 rounded-md transition-colors shrink-0 ${
-                  webSearchEnabled ? "bg-primary/10 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{webSearchEnabled ? "Web search ON" : "Enable web search"}</TooltipContent>
-          </Tooltip>
 
           {/* Document context toggle */}
           <Tooltip>

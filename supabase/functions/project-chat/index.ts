@@ -2,7 +2,7 @@
  * PROJECT-CHAT - Edge Function para chat com assistente de projetos
  * 
  * Usa Lovable AI Gateway (openai/gpt-5.2) por padrão.
- * Suporta web search via Perplexity API.
+ * Auto-detecta quando busca web é necessária.
  * Aceita chamadas via baseHandler (action: 'enviar')
  */
 
@@ -23,13 +23,76 @@ const LOVABLE_AI_URL = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 const DEFAULT_MODEL = 'openai/gpt-5.2';
 
 /**
+ * Classifica automaticamente se a mensagem do usuário precisa de busca web.
+ */
+async function needsWebSearch(messages: any[]): Promise<boolean> {
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  if (!LOVABLE_API_KEY) return false;
+  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+  if (!OPENAI_API_KEY) return false;
+
+  const lastUserMsg = [...messages].reverse().find((m: any) => m.role === 'user');
+  if (!lastUserMsg) return false;
+
+  try {
+    const response = await fetch(LOVABLE_AI_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: 'google/gemini-3-flash-preview',
+        messages: [
+          {
+            role: "system",
+            content: `You are a classifier. Decide if the user's message requires a REAL-TIME web search to answer properly. Reply ONLY "YES" or "NO".
+
+Answer YES if the query:
+- Asks about current events, news, prices, weather, stock market, sports scores
+- Asks "what is the latest...", "what happened today/recently..."
+- Needs up-to-date factual data that changes frequently
+- Asks to find/search something on the internet
+- Asks about specific companies' current status, recent announcements
+- Mentions "search", "look up", "find online", "pesquisar", "buscar na internet"
+
+Answer NO if the query:
+- Is a general knowledge question answerable without real-time data
+- Asks for creative writing, brainstorming, code help, translations
+- Is about concepts, definitions, historical facts
+- Is conversational (greetings, follow-ups on previous messages)
+- References documents or files already provided in context
+- Is about analysis or strategy that doesn't need live data`
+          },
+          { role: "user", content: lastUserMsg.content }
+        ],
+        max_tokens: 3,
+        temperature: 0,
+      }),
+    });
+
+    if (!response.ok) return false;
+    const data = await response.json();
+    const answer = (data.choices?.[0]?.message?.content || '').trim().toUpperCase();
+    secureLog('Auto web search classification', { answer, query: String(lastUserMsg.content).substring(0, 80) });
+    return answer === 'YES';
+  } catch (err) {
+    secureLog('Web search classification error', { error: err instanceof Error ? err.message : 'unknown' });
+    return false;
+  }
+}
+
+/**
  * Handler para envio de mensagem no chat
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, projectData, webSearch, documentContext } = body;
+  const { messages, projectData, documentContext } = body;
   
-  if (webSearch) {
+  const shouldSearch = await needsWebSearch(messages);
+  
+  if (shouldSearch) {
+    secureLog('Auto-routing to web search');
     return await processWebSearch(messages, projectData);
   }
   return await processChat(messages, projectData, documentContext);

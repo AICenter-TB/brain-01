@@ -21,7 +21,7 @@ import {
   Send, Loader2, Bot, User, Plus, Trash2,
   PanelLeftClose, PanelLeftOpen, Paperclip, Mic, MicOff, X,
   FileText, Copy, Check, FileDown, Volume2, Square,
-  MessageSquare, Brain, Sparkles, Globe, FolderSearch
+  MessageSquare, Brain, Sparkles, FolderSearch
 } from "lucide-react";
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { toast } from "sonner";
@@ -179,7 +179,7 @@ export default function ChatBrain() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  // Web search is now auto-detected by the backend — no manual toggle needed
   const [chatPhase, setChatPhase] = useState<'idle' | 'vectorizing' | 'thinking'>('idle');
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
   const [docSelectorOpen, setDocSelectorOpen] = useState(false);
@@ -491,7 +491,6 @@ export default function ChatBrain() {
       const res = await entityApi.call('standalone-chat', 'enviar', {
         messages: contextMessages,
         agentId: selectedAgentId,
-        webSearch: webSearchEnabled,
         documentContext: documentContext || undefined,
       });
 
@@ -521,7 +520,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, webSearchEnabled, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
+  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
@@ -890,23 +889,6 @@ export default function ChatBrain() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{isTranscribing ? 'Transcribing...' : isRecording ? 'Stop recording' : 'Voice input'}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={webSearchEnabled ? "default" : "ghost"}
-                  size="icon"
-                  className={`h-9 w-9 shrink-0 transition-all ${
-                    webSearchEnabled
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-                >
-                  <Globe className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{webSearchEnabled ? 'Web search ON — click to disable' : 'Enable web search'}</TooltipContent>
             </Tooltip>
             <Textarea
               ref={textareaRef}
