@@ -21,7 +21,7 @@ import {
   Paperclip, Mic, MicOff, X, FileText, File as FileIcon,
   Copy, Check, FileDown, Volume2, Square, Save, Plus,
   MessageSquare, Trash2, PanelLeftClose, PanelLeftOpen, FileSearch,
-  Sparkles, Globe, FolderSearch
+  Sparkles, FolderSearch
 } from "lucide-react";
 import { toast } from "sonner";
 import { DocumentContextPanel } from "./DocumentContextPanel";
