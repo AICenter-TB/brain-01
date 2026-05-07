@@ -80,7 +80,7 @@ export function usePermissions(projectId?: string) {
       case 'manager':
         return ['view_project', 'edit_project', 'manage_team', 'invite_members', 'manage_stages', 'view_stages', 'comment_project', 'interact_agents', 'manage_documents', 'edit_scope', 'request_stages', 'request_agents', 'approve_changes', 'create_project'].includes(permission);
       case 'member':
-        return ['view_project', 'view_stages', 'interact_agents', 'comment_project'].includes(permission);
+        return ['view_project', 'edit_project', 'view_stages', 'manage_stages', 'interact_agents', 'comment_project', 'manage_documents', 'edit_scope', 'request_stages', 'request_agents'].includes(permission);
       case 'viewer':
         return ['view_project', 'view_stages'].includes(permission);
       case 'guest':
