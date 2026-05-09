@@ -161,8 +161,9 @@ async function extractFileContent(token: string, driveId: string, item: any): Pr
 // ──────────────────────────────────────────────
 
 async function streamAIResponse(
-  messages: Array<{ role: string; content: string }>,
-  documentContext: string
+  messages: Array<{ role: string; content: any }>,
+  documentContext: string,
+  images?: string[],
 ): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
@@ -191,6 +192,23 @@ Regras obrigatórias:
 ## Contexto Documental:
 ${documentContext || 'Nenhum documento carregado ainda.'}`;
 
+  // If images are attached, convert the LAST user message into multimodal content
+  let finalMessages = messages as any[];
+  if (Array.isArray(images) && images.length > 0) {
+    const cloned = messages.map((m) => ({ ...m }));
+    for (let i = cloned.length - 1; i >= 0; i--) {
+      if (cloned[i].role === 'user') {
+        const textContent = typeof cloned[i].content === 'string' ? cloned[i].content : '';
+        cloned[i].content = [
+          { type: 'text', text: textContent || 'Analyze the attached image(s).' },
+          ...images.slice(0, 4).map((url) => ({ type: 'image_url', image_url: { url } })),
+        ];
+        break;
+      }
+    }
+    finalMessages = cloned;
+  }
+
   const resp = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -201,7 +219,7 @@ ${documentContext || 'Nenhum documento carregado ainda.'}`;
       model: 'openai/gpt-5',
       messages: [
         { role: 'system', content: systemPrompt },
-        ...messages,
+        ...finalMessages,
       ],
       stream: true,
     }),
@@ -243,7 +261,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, driveId, folderId, messages, folderContext, breadcrumb } = await req.json();
+    const { action, driveId, folderId, messages, folderContext, breadcrumb, images } = await req.json();
 
     console.log(`[knowledge-sharepoint-chat] action=${action}`);
 
@@ -481,7 +499,7 @@ serve(async (req) => {
       const messagesLen = JSON.stringify(messages).length;
       console.log(`[knowledge-sharepoint-chat] chat context: ${contextLen} chars, messages: ${messagesLen} chars, total: ${contextLen + messagesLen} chars (~${Math.round((contextLen + messagesLen) / 4)} tokens)`);
 
-      return await streamAIResponse(messages, folderContext || '');
+      return await streamAIResponse(messages, folderContext || '', images);
     }
 
     throw new Error(`Unknown action: ${action}`);

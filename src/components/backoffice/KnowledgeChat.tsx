@@ -50,6 +50,7 @@ interface FileAttachment {
   type: string;
   size: number;
   content?: string;
+  imageDataUrl?: string; // populated only for images, used for vision
 }
 
 interface ProjectFolder {
@@ -60,7 +61,9 @@ interface ProjectFolder {
 // ─── Constants ──────────────────────────────────────────────────
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ACCEPTED_FILE_TYPES = '.pdf,.txt,.md,.docx,.doc,.json,.csv,.xml';
+const MAX_IMAGES_PER_MESSAGE = 4;
+const ACCEPTED_FILE_TYPES =
+  '.pdf,.txt,.md,.docx,.doc,.xlsx,.xls,.pptx,.json,.csv,.xml,.png,.jpg,.jpeg,.webp,.gif';
 
 function getChatSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -152,15 +155,24 @@ function MessageBubble({
           {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-1">
-              {message.attachments.map((file, idx) => (
-                <div key={idx} className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/80 rounded-lg border border-border/60">
-                  <FileText className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-xs font-medium truncate max-w-[150px]">{file.name}</span>
-                  <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">
-                    {file.type.split('/').pop()?.toUpperCase() || 'FILE'}
-                  </Badge>
-                </div>
-              ))}
+              {message.attachments.map((file, idx) =>
+                file.imageDataUrl ? (
+                  <img
+                    key={idx}
+                    src={file.imageDataUrl}
+                    alt={file.name}
+                    className="h-24 w-24 object-cover rounded-lg border border-border/60"
+                  />
+                ) : (
+                  <div key={idx} className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/80 rounded-lg border border-border/60">
+                    <FileText className="h-3.5 w-3.5 text-primary" />
+                    <span className="text-xs font-medium truncate max-w-[150px]">{file.name}</span>
+                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">
+                      {file.type.split('/').pop()?.toUpperCase() || 'FILE'}
+                    </Badge>
+                  </div>
+                )
+              )}
             </div>
           )}
 
@@ -342,7 +354,9 @@ export function KnowledgeChat() {
   // File upload state
   const [attachedFiles, setAttachedFiles] = useState<FileAttachment[]>([]);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragCounterRef = useRef(0);
 
   // SharePoint navigation state
   const [driveId, setDriveId] = useState<string | null>(null);
@@ -512,45 +526,63 @@ export function KnowledgeChat() {
   }, [driveId, projectsFolderId, projectFolders, selectedProjectName]);
 
   // ─── File upload handling ──────────────────────────────────────
-  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const processFiles = useCallback(async (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
 
     setIsProcessingFile(true);
     const newAttachments: FileAttachment[] = [];
 
-    for (const file of Array.from(files)) {
+    for (const file of fileArray) {
       if (file.size > MAX_FILE_SIZE) {
         toast.error(`File "${file.name}" exceeds 10MB limit.`);
         continue;
       }
 
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const lower = file.name.toLowerCase();
+      const isImage =
+        file.type.startsWith('image/') ||
+        /\.(png|jpe?g|webp|gif)$/i.test(lower);
+      const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
       const isPlainText =
         file.type.includes('text') ||
-        file.name.endsWith('.txt') ||
-        file.name.endsWith('.md') ||
-        file.name.endsWith('.csv') ||
-        file.name.endsWith('.json') ||
-        file.name.endsWith('.xml');
+        lower.endsWith('.txt') ||
+        lower.endsWith('.md') ||
+        lower.endsWith('.csv') ||
+        lower.endsWith('.json') ||
+        lower.endsWith('.xml');
       const isOfficeDoc =
-        file.name.endsWith('.docx') ||
-        file.name.endsWith('.doc') ||
-        file.name.endsWith('.pptx') ||
-        file.name.endsWith('.xlsx');
+        lower.endsWith('.docx') ||
+        lower.endsWith('.doc') ||
+        lower.endsWith('.pptx') ||
+        lower.endsWith('.xlsx') ||
+        lower.endsWith('.xls');
 
       try {
+        if (isImage) {
+          // Read as data URL — sent directly as multimodal input to the model.
+          const dataUrl: string = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(new Error('image read failed'));
+            reader.readAsDataURL(file);
+          });
+          newAttachments.push({
+            name: file.name,
+            type: file.type || 'image/*',
+            size: file.size,
+            imageDataUrl: dataUrl,
+          });
+          continue;
+        }
+
         let content = '';
 
         if (isPlainText) {
-          // Plain text: read locally, no extraction needed.
           content = await file.text();
         } else if (isPdf || isOfficeDoc) {
-          // For binary documents we MUST extract real text on the server.
-          // Sending base64 to the chat would be useless and cause hallucinations.
           const extractToast = toast.loading(`Vectorizing "${file.name}", please wait...`);
 
-          // Convert to base64 in chunks to avoid stack overflow on large files.
           const buffer = await file.arrayBuffer();
           const bytes = new Uint8Array(buffer);
           let binary = '';
@@ -599,11 +631,78 @@ export function KnowledgeChat() {
       }
     }
 
-    setAttachedFiles(prev => [...prev, ...newAttachments]);
+    setAttachedFiles(prev => {
+      // Cap total images to MAX_IMAGES_PER_MESSAGE
+      const merged = [...prev, ...newAttachments];
+      const images = merged.filter(a => a.imageDataUrl);
+      if (images.length > MAX_IMAGES_PER_MESSAGE) {
+        toast.warning(`Only ${MAX_IMAGES_PER_MESSAGE} images allowed per message. Extra images discarded.`);
+        const nonImages = merged.filter(a => !a.imageDataUrl);
+        return [...nonImages, ...images.slice(0, MAX_IMAGES_PER_MESSAGE)];
+      }
+      return merged;
+    });
     setIsProcessingFile(false);
-    e.target.value = '';
     inputRef.current?.focus();
   }, []);
+
+  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) await processFiles(files);
+    e.target.value = '';
+  }, [processFiles]);
+
+  // Paste handler — capture images pasted from clipboard
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imageFiles: File[] = [];
+    for (const item of Array.from(items)) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) imageFiles.push(file);
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      processFiles(imageFiles);
+    }
+  }, [processFiles]);
+
+  // Drag and drop handlers
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer?.types?.includes('Files')) {
+      dragCounterRef.current += 1;
+      setIsDraggingFile(true);
+    }
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current -= 1;
+    if (dragCounterRef.current <= 0) {
+      dragCounterRef.current = 0;
+      setIsDraggingFile(false);
+    }
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = 0;
+    setIsDraggingFile(false);
+    if (isLoading || isProcessingFile) return;
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) processFiles(files);
+  }, [isLoading, isProcessingFile, processFiles]);
 
   const removeAttachment = useCallback((index: number) => {
     setAttachedFiles(prev => prev.filter((_, i) => i !== index));
@@ -881,16 +980,24 @@ export function KnowledgeChat() {
     const trimmedInput = input.trim();
     if ((!trimmedInput && attachedFiles.length === 0) || isLoading || !userId) return;
 
-    // Build message content with file context
+    // Separate images (sent as multimodal) from text-bearing attachments.
+    const imageAttachments = attachedFiles.filter(f => f.imageDataUrl);
+    const textAttachments = attachedFiles.filter(f => !f.imageDataUrl);
+    const imageDataUrls = imageAttachments.map(f => f.imageDataUrl!).slice(0, MAX_IMAGES_PER_MESSAGE);
+
+    // Build message content with text-file context only (images go separately)
     let messageContent = trimmedInput;
-    if (attachedFiles.length > 0) {
-      const fileContextParts = attachedFiles.map(f => {
+    if (textAttachments.length > 0) {
+      const fileContextParts = textAttachments.map(f => {
         if (f.content && f.content.length > 0 && !f.content.startsWith('[Binary')) {
           return `[File: "${f.name}" (${f.type})]\n${f.content}`;
         }
         return `[Attached file: "${f.name}" (${f.type}, ${f.size} bytes)]`;
       });
       messageContent = fileContextParts.join('\n\n') + (trimmedInput ? `\n\n${trimmedInput}` : '\n\nAnalyze the attached document(s).');
+    }
+    if (!messageContent && imageAttachments.length > 0) {
+      messageContent = 'Analyze the attached image(s).';
     }
 
     const displayContent = trimmedInput || 'Analyze the attached document(s)';
@@ -988,7 +1095,7 @@ export function KnowledgeChat() {
           'apikey': supabaseAnonKey,
           'Authorization': `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext }),
+        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls }),
         signal: controller.signal,
       });
 
@@ -1207,16 +1314,35 @@ export function KnowledgeChat() {
         </div>
 
         {/* Input Area */}
-        <div className="p-3 md:p-4 border-t border-border/40 bg-background/80 backdrop-blur-md">
+        <div
+          className="relative p-3 md:p-4 border-t border-border/40 bg-background/80 backdrop-blur-md"
+          onDragEnter={handleDragEnter}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          {isDraggingFile && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 backdrop-blur-sm pointer-events-none animate-fade-in">
+              <div className="flex flex-col items-center gap-2 text-primary">
+                <Paperclip className="h-8 w-8" />
+                <p className="text-sm font-semibold">Drop files to attach</p>
+                <p className="text-xs text-muted-foreground">Images, PDFs, Office docs and text files</p>
+              </div>
+            </div>
+          )}
           {/* Attached files preview */}
           {attachedFiles.length > 0 && (
             <div className="mx-auto max-w-3xl mb-3 flex flex-wrap gap-2 animate-fade-in">
               {attachedFiles.map((file, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
+                  className="relative flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
                 >
-                  <File className="h-4 w-4 text-primary flex-shrink-0" />
+                  {file.imageDataUrl ? (
+                    <img src={file.imageDataUrl} alt={file.name} className="h-10 w-10 object-cover rounded-md" />
+                  ) : (
+                    <File className="h-4 w-4 text-primary flex-shrink-0" />
+                  )}
                   <span className="text-xs font-medium truncate max-w-[150px]">{file.name}</span>
                   <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4">
                     {(file.size / 1024).toFixed(0)}KB
@@ -1278,7 +1404,7 @@ export function KnowledgeChat() {
                       {isProcessingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="top"><p>Attach file (PDF, TXT, DOCX)</p></TooltipContent>
+                  <TooltipContent side="top"><p>Attach file (PDF, Office, images, txt, csv...)</p></TooltipContent>
                 </Tooltip>
               </TooltipProvider>
 
@@ -1288,10 +1414,11 @@ export function KnowledgeChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={isInitializing ? 'Connecting...' : 'Ask anything about your projects...'}
-                className="flex-1 min-h-[44px] max-h-[200px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
+                onPaste={handlePaste}
+                placeholder={isInitializing ? 'Connecting...' : 'Ask anything, paste an image, or drop files here...'}
+                className="flex-1 min-h-[88px] max-h-[320px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
                 disabled={isTranscribing || isInitializing}
-                rows={1}
+                rows={3}
               />
 
               {/* Mic button */}
