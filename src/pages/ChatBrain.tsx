@@ -1070,14 +1070,15 @@ export default function ChatBrain() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything..."}
-              className="min-h-[44px] max-h-[120px] resize-none flex-1 text-sm"
+              onPaste={handlePaste}
+              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything... (paste or drop images here)"}
+              className="min-h-[112px] max-h-[320px] resize-none flex-1 text-sm"
               disabled={isProcessingUpload}
-              rows={1}
+              rows={4}
             />
             <Button
               onClick={handleSend}
-              disabled={isLoading || isProcessingUpload || (!input.trim() && uploadedFiles.length === 0)}
+              disabled={isLoading || isProcessingUpload || (!input.trim() && uploadedFiles.length === 0 && imageAttachments.length === 0)}
               size="icon"
               className="h-9 w-9 shrink-0"
             >
