@@ -834,7 +834,12 @@ export default function Slides() {
 
                   {ready && (
                     <div className="space-y-3">
-                      <h4 className="text-sm font-semibold">Download</h4>
+                      <h4 className="text-sm font-semibold">Preview & Download</h4>
+                      <Button variant="default" className="w-full gap-2"
+                        onClick={() => setPreviewOpen(true)}>
+                        <Presentation className="h-4 w-4" />
+                        Preview slides & edit via chat
+                      </Button>
                       <div className="grid grid-cols-2 gap-2">
                         <Button
                           variant="outline" className="h-auto py-3 flex-col gap-1.5"
@@ -847,7 +852,9 @@ export default function Slides() {
                             <FileType2 className="h-5 w-5 text-primary" />
                           )}
                           <span className="text-xs font-medium">PPTX</span>
-                          <span className="text-[9px] text-muted-foreground">PowerPoint</span>
+                          <span className="text-[9px] text-muted-foreground">
+                            {activeJob.exports?.pptx?.url ? 'Cached' : 'PowerPoint'}
+                          </span>
                         </Button>
                         <Button
                           variant="outline" className="h-auto py-3 flex-col gap-1.5"
@@ -860,7 +867,9 @@ export default function Slides() {
                             <FileText className="h-5 w-5 text-primary" />
                           )}
                           <span className="text-xs font-medium">PDF</span>
-                          <span className="text-[9px] text-muted-foreground">Document</span>
+                          <span className="text-[9px] text-muted-foreground">
+                            {activeJob.exports?.pdf?.url ? 'Cached' : 'Document'}
+                          </span>
                         </Button>
                       </div>
                     </div>
@@ -870,6 +879,14 @@ export default function Slides() {
             })()}
           </div>
         </div>
+
+        <SlidePreviewDialog
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          job={activeJob}
+          filenameHint={project?.nome}
+          onJobUpdated={refetchJobs}
+        />
       </main>
     </div>
   );
