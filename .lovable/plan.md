@@ -1,118 +1,115 @@
+# Plano — Evoluções do Criador de Slides (Moda v2)
 
-# Melhorias no Knowledge Chat (BackOffice)
-
-Plano para os 5 itens pedidos. Tudo concentrado em `src/components/backoffice/KnowledgeChat.tsx`, `supabase/functions/vectorize-uploaded-document/index.ts` e `supabase/functions/knowledge-sharepoint-chat/index.ts`.
+Atinge 5 itens, válidos tanto na página global (`SlidesStandalone.tsx`) quanto dentro do projeto (`Slides.tsx`) e na edge function `moda-slides`.
 
 ---
 
-## 1. Chat lê imagens coladas (paste) e anexadas
+## 1. BUG — Download em 2 cliques
 
-Hoje o anexar/colar de imagem não funciona — o `accept` não inclui imagens e não há handler de paste.
+**Causa raiz:** em `handleExport`, o `window.open(data.url, '_blank')` roda **depois** de um `await` na Edge Function. Navegadores (Chrome/Safari) bloqueiam popups que não acontecem na mesma "user gesture" do clique → o 1º clique é bloqueado silenciosamente; só no 2º (já com `exports[format].url` em cache) o link abre.
 
-- Adicionar handler `onPaste` no `<Textarea>` que detecta `event.clipboardData.items` do tipo `image/*`, converte para File e roteia pelo mesmo fluxo de anexo.
-- No `handleFileSelect`: novo branch `isImage` (png, jpg, jpeg, webp, gif) que:
-  - Lê a imagem como **base64 data URL** (sem chamar o vectorizer).
-  - Salva no `FileAttachment` num campo novo `imageDataUrl`.
-- Atualizar `accept` do `<input type="file">` para incluir `image/png,image/jpeg,image/webp,image/gif` além dos atuais.
-- No preview de anexos, mostrar **thumbnail** quando for imagem (em vez do ícone genérico).
-- No `handleSubmit`, quando houver imagens anexadas, mandar para a Edge Function um array `images: string[]` (data URLs) junto com `messages` e `folderContext`.
-
-Backend `knowledge-sharepoint-chat` (action `chat`):
-- Aceitar campo opcional `images: string[]`.
-- Quando presente, transformar a última mensagem do usuário em formato multimodal do AI Gateway:
+**Correção:**
+- Reaproveitar `job.exports[format].url` se já existir → download imediato sem await.
+- Para o 1º export, trocar `window.open` por **download via `<a download>`**:
+  ```ts
+  const a = document.createElement('a');
+  a.href = data.url; a.download = `${canvasName}.${format}`;
+  a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   ```
-  { role: 'user', content: [
-      { type: 'text', text: <texto> },
-      ...images.map(url => ({ type: 'image_url', image_url: { url } }))
-  ]}
-  ```
-- Modelo já usa `openai/gpt-5` (suporta visão). Manter.
+- Mostrar spinner no botão durante geração e estado "Baixar PDF/PPTX" (verde) quando já houver URL em cache.
+
+Aplicar em `Slides.tsx` (~linha 357) e `SlidesStandalone.tsx` (mesma função).
 
 ---
 
-## 2. Leitura de imagens dentro de PDF
+## 2. Preview dos Slides antes do download
 
-Hoje `vectorize-uploaded-document` extrai texto nativo via `unpdf` e **só** faz fallback de visão se o texto vier vazio (< 50 chars). Resultado: PDFs com texto + imagens (gráficos, prints, slides escaneados) entregam só o texto e ignoram as imagens.
+Hoje o usuário só vê o thumbnail do canvas Moda (limitado) e precisa baixar pra conferir.
 
-Mudanças em `extractTextWithOpenAI` e no fluxo principal:
-
-- Adicionar nova função `extractImagesFromPdfWithOpenAI` que **sempre** roda para PDFs (em paralelo com a extração nativa), pedindo ao modelo para descrever **apenas imagens, gráficos, diagramas e tabelas visuais** página a página, ignorando texto já lido.
-- Concatenar o resultado: `texto_nativo + "\n\n## Conteúdo visual extraído\n" + descricao_imagens`.
-- Para PDFs grandes (> limite), pular essa segunda passada e cair no fluxo OCR full atual.
-- Atualizar `extractionMethod` para `native_pdf+vision` quando ambos rodarem, para rastreamento.
-- Garantir que o prompt da extração de visão diga explicitamente: descrever números, eixos, legendas e textos dentro das imagens.
-
-Isso resolve o caso reportado em que imagens dentro do PDF não estavam sendo lidas.
+**Implementação:**
+- Novo action na edge `moda-slides`: `get_canvas_thumbnails` que chama `GET /v1/canvases/{id}` da Moda e retorna `slides[].thumbnail_url` (Moda já expõe miniaturas por slide).
+- Componente `<SlidePreviewDialog>` (compartilhado pelas 2 páginas) com:
+  - Grid de miniaturas (1 por slide) + modo "1 slide grande + navegação ←/→".
+  - Botões "Baixar PDF" / "Baixar PPTX" / "Editar via chat" (item 3) / "Abrir no Moda".
+- No card do job, botão **Preview** abre o dialog. Botões de download só após preview (mantendo atalho rápido para usuário avançado).
 
 ---
 
-## 3. Aumentar campo de digitação
+## 3. Edição via Chat com preview ao vivo
 
-No `<Textarea>` do chat input:
-- `min-h-[44px]` → `min-h-[88px]` (3 linhas iniciais).
-- `max-h-[200px]` → `max-h-[320px]`.
-- `rows={1}` → `rows={3}`.
-- Manter o auto-resize já existente em `useEffect([input])`.
-- Ajustar alinhamento dos botões laterais (Anexar / Mic / Enviar) para ficarem alinhados em **bottom** com `items-end` (já está) e padding consistente.
+**Fluxo:**
+- Dentro do `<SlidePreviewDialog>`, painel lateral de **Chat** (estilo Chat Brain).
+- Mensagem do usuário ("troque o título do slide 3", "deixe a paleta mais escura") → chama `moda-slides` com `action: 'start_job'` reusando o `canvas_id` + `conversation_id` do job atual (a edge já suporta ambos os campos no payload).
+- Polling do job com `get_job` + atualização das thumbnails (`get_canvas_thumbnails`) ao final.
+- Histórico do chat persistido em nova tabela `moda_chat_messages` (job_id, role, content, created_at) — RLS por `user_id` do job.
 
----
-
-## 4. Ler outros tipos de arquivo (.xls, .doc, .pdf, .png, .jpeg)
-
-Hoje o `accept` é `.pdf,.txt,.md,.docx,.doc,.json,.csv,.xml`. Faltam imagens e `.xls/.xlsx` no front (o backend já trata `.xlsx`).
-
-- `ACCEPTED_FILE_TYPES` passa a ser:
-  `.pdf,.txt,.md,.docx,.doc,.xlsx,.xls,.pptx,.json,.csv,.xml,.png,.jpg,.jpeg,.webp,.gif`
-- `isOfficeDoc` passa a incluir `.xls` (legado). No vectorizer, `.xls` cai naturalmente no fallback OpenAI (mesma rota do `.xlsx`).
-- Imagens não vão para o vectorizer — vão direto como anexo multimodal (item 1).
-- Atualizar tooltip "Attach file (PDF, TXT, DOCX)" → "Attach files (PDF, Office, images, txt, csv...)".
+Funciona para criação inicial também: se não houver `canvas_id`, primeiro turno do chat dispara `start_job` em modo `create`.
 
 ---
 
-## 5. Arrastar arquivos para o chat (drag-and-drop)
+## 4. Biblioteca de Designs por Cliente (Brand Kits)
 
-- Envolver o container do input (`<form>` + área de mensagens, ou só a região inferior) com handlers `onDragEnter / onDragOver / onDragLeave / onDrop`.
-- Estado `isDraggingFile`. Quando true, mostrar **overlay** sobre a área do chat com borda tracejada e mensagem "Drop files to attach".
-- No `onDrop`, pegar `e.dataTransfer.files` e reaproveitar a mesma função `handleFileSelect` (refatorada para aceitar `FileList` direto, não só evento).
-- Bloquear drop quando `isLoading` ou `isProcessingFile`.
+**Modelo de dados (migração):**
+- Tabela `client_brand_kits`:
+  - `id`, `client_id` (FK `clients`), `name`, `description`,
+  - `primary_color`, `secondary_color`, `accent_color`, `font_heading`, `font_body`,
+  - `logo_url` (Storage), `reference_files` (jsonb com paths em `moda-uploads`),
+  - `design_prompt` (texto livre — vira `design_prompt` no `start_job`),
+  - `created_by`, timestamps.
+- RLS: SELECT para qualquer usuário autenticado com acesso ao cliente; INSERT/UPDATE/DELETE para admins + IA Center + dono.
+- Bucket existente `agent-documents` (público) para logo; refs PPTX vão em `moda-uploads` (privado, já existe).
 
----
+**UI:**
+- Nova aba no AI Center: "Brand Kits" (CRUD completo, com upload de logo + cores em color-picker + upload de PPTX/PDF de referência).
+- Nas 2 páginas de slides, novo `<Select>` "Cliente / Brand Kit" no topo do formulário. Ao selecionar:
+  - Auto-preenche `design_prompt` com a marca (cores, fontes, tom).
+  - Anexa automaticamente os `reference_files` do kit como `attachment_paths` (role=reference).
+  - Mostra preview do logo + paleta para confirmar.
 
-## Detalhes técnicos
-
-**Tipos atualizados (`FileAttachment`):**
-```ts
-interface FileAttachment {
-  name: string;
-  type: string;
-  size: number;
-  content?: string;        // texto extraído (PDF/Office/txt)
-  imageDataUrl?: string;   // novo: data URL para imagens
-}
-```
-
-**Fluxo de envio:**
-- Texto extraído continua sendo concatenado em `messageContent` (já existe).
-- `imageDataUrl`s são separados em `images: string[]` e enviados num campo paralelo no body.
-
-**Edge Function `knowledge-sharepoint-chat`:**
-- Validar `images` (máx 4, cada uma ≤ ~5 MB em data URL — limite do gateway).
-- Quando tiver imagens, montar último `messages[-1]` multimodal como descrito.
-- Resto do streaming SSE permanece igual (sem mudança no front de leitura).
-
-**Edge Function `vectorize-uploaded-document`:**
-- Nova função `extractImagesFromPdfWithOpenAI` usando `/v1/responses` com mesmo `file_id` já enviado, prompt focado só em conteúdo visual.
-- Para evitar duplo upload, reaproveitar o `fileId` quando a passada de visão acontece junto da OCR. Quando o nativo deu certo e queremos só visão, fazer o upload do PDF uma vez para a passada de visão.
-- Limite: pular a passada de visão se PDF > 4 MB (custo/tempo).
-
-**Sem mudanças de banco**, sem novos secrets — `OPENAI_API_KEY` e `LOVABLE_API_KEY` já existem.
+Sem necessidade de "programar" nova marca — qualquer admin/IA Center cria via UI.
 
 ---
 
-## Arquivos afetados
+## 5. Importar PDF/DOC para virar apresentação
 
-- `src/components/backoffice/KnowledgeChat.tsx` — paste, drag-drop, input maior, accept ampliado, thumbnails de imagem, envio de `images`.
-- `supabase/functions/knowledge-sharepoint-chat/index.ts` — aceitar `images`, montar mensagem multimodal.
-- `supabase/functions/vectorize-uploaded-document/index.ts` — segunda passada de visão para PDFs com imagens.
+- Reusar pipeline existente `vectorize-uploaded-document` (já lida com PDF/DOCX + OCR via gpt-4o vision).
+- Novo Dropzone "Importar documento" no formulário de criação:
+  1. Upload do PDF/DOC para `moda-uploads`.
+  2. Edge `moda-slides` action `extract_brief_from_doc` chama `vectorize-uploaded-document` para extrair texto + outline.
+  3. Texto extraído é injetado no `prompt` (CONTENT BRIEF) com seções por capítulo/heading.
+  4. Usuário revisa o brief gerado antes de clicar "Generate Slides".
+- Limite: 50 páginas (mesmo limite do parser). Aviso visual se ultrapassar.
 
-Posso seguir e implementar?
+---
+
+## Detalhes Técnicos / Arquivos
+
+**Frontend:**
+- `src/pages/Slides.tsx`, `src/pages/SlidesStandalone.tsx` — fix download + integração preview/chat/brand kit/import.
+- `src/components/slides/SlidePreviewDialog.tsx` *(novo)* — preview + chat embutido.
+- `src/components/slides/BrandKitSelector.tsx` *(novo)*.
+- `src/components/ai-center/BrandKitsManagement.tsx` *(novo)* — CRUD no AI Center.
+- `src/hooks/useBrandKits.ts` *(novo)*.
+
+**Backend (Edge Functions):**
+- `supabase/functions/moda-slides/index.ts` — adicionar actions:
+  - `get_canvas_thumbnails` (GET `/v1/canvases/{id}`)
+  - `extract_brief_from_doc` (proxy p/ `vectorize-uploaded-document`)
+  - Reutilizar `start_job` com `canvas_id`+`conversation_id` para chat de edição.
+
+**Banco (migrações):**
+- `client_brand_kits` (+ RLS + trigger `updated_at`).
+- `moda_chat_messages` (+ RLS por dono do job).
+
+**QA:**
+- Testar download em Chrome/Safari (popup blocker).
+- Validar preview com job real em status `succeeded`.
+- Validar fluxo de edição via chat preserva `canvas_id`.
+
+---
+
+## Fora de escopo (confirmar antes)
+- Edição WYSIWYG inline dos slides (Moda só permite via API/conversa).
+- Versionamento visual (manter histórico de canvas_ids antigos) — pode entrar numa v3.
+
+Posso seguir para implementação?
