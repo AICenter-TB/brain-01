@@ -354,7 +354,9 @@ export function KnowledgeChat() {
   // File upload state
   const [attachedFiles, setAttachedFiles] = useState<FileAttachment[]>([]);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragCounterRef = useRef(0);
 
   // SharePoint navigation state
   const [driveId, setDriveId] = useState<string | null>(null);
