@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { entityApi } from '@/lib/secureClient';
 import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { cn } from '@/lib/utils';
 
@@ -373,6 +374,8 @@ export function KnowledgeChat() {
   const [catalogContext, setCatalogContext] = useState<string>('');
   const [selectedProjectName, setSelectedProjectName] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [selectedModel, setSelectedModel] = useState<string>(() => localStorage.getItem('knowledge-chat.model') || 'openai/gpt-5');
+  useEffect(() => { localStorage.setItem('knowledge-chat.model', selectedModel); }, [selectedModel]);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -1141,7 +1144,7 @@ export function KnowledgeChat() {
           'apikey': supabaseAnonKey,
           'Authorization': `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls }),
+        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls, model: selectedModel }),
         signal: controller.signal,
       });
 
@@ -1291,11 +1294,25 @@ export function KnowledgeChat() {
               </p>
             </div>
           </div>
-          {selectedProjectName && (
-            <Badge variant="secondary" className="text-xs shrink-0">
-              {selectedProjectName}
-            </Badge>
-          )}
+          <div className="flex items-center gap-2">
+            <Select value={selectedModel} onValueChange={setSelectedModel}>
+              <SelectTrigger className="w-40 h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="openai/gpt-5.2">GPT-5.2 · Fast</SelectItem>
+                <SelectItem value="openai/gpt-5">GPT-5 · Thinking</SelectItem>
+                <SelectItem value="openai/gpt-5-mini">GPT-5 Mini</SelectItem>
+                <SelectItem value="google/gemini-2.5-pro">Gemini 2.5 Pro</SelectItem>
+                <SelectItem value="google/gemini-2.5-flash">Gemini 2.5 Flash</SelectItem>
+              </SelectContent>
+            </Select>
+            {selectedProjectName && (
+              <Badge variant="secondary" className="text-xs shrink-0">
+                {selectedProjectName}
+              </Badge>
+            )}
+          </div>
         </div>
 
         {/* Messages Area */}

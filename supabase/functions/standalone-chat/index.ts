@@ -135,9 +135,18 @@ NO = general knowledge, creative tasks, code, historical facts, conversation`
 /**
  * Handler para envio de mensagem no chat standalone
  */
+const ALLOWED_MODELS = new Set([
+  'openai/gpt-5',
+  'openai/gpt-5.2',
+  'openai/gpt-5-mini',
+  'google/gemini-2.5-pro',
+  'google/gemini-2.5-flash',
+]);
+
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, agentId, documentContext, images } = body;
+  const { messages, agentId, documentContext, images, model: requestedModel } = body;
+  const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
 
   const hasImages = Array.isArray(images) && images.length > 0;
 
@@ -169,7 +178,7 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
     secureLog('Auto-routing to web search (OpenAI)');
     return await processWebSearch(messages, agentId);
   }
-  return await processChat(finalMessages, agentId, documentContext);
+  return await processChat(finalMessages, agentId, documentContext, model);
 }
 
 /**
@@ -216,7 +225,7 @@ ${data.capabilities?.length ? `\nCapabilities: ${data.capabilities.join(', ')}` 
 /**
  * Processa a conversa com o assistente IA via Lovable AI Gateway
  */
-async function processChat(messages: any[], agentId?: string, documentContext?: string): Promise<Response> {
+async function processChat(messages: any[], agentId?: string, documentContext?: string, model?: string): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     return createErrorResponse("LOVABLE_API_KEY is not configured", 500);
@@ -294,7 +303,7 @@ FORMATTING RULES (MANDATORY):
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: DEFAULT_MODEL,
+        model: model || DEFAULT_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages,

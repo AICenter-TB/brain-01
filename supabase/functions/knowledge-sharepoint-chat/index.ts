@@ -160,13 +160,23 @@ async function extractFileContent(token: string, driveId: string, item: any): Pr
 // AI Chat via Lovable AI Gateway
 // ──────────────────────────────────────────────
 
+const ALLOWED_MODELS = new Set([
+  'openai/gpt-5',
+  'openai/gpt-5.2',
+  'openai/gpt-5-mini',
+  'google/gemini-2.5-pro',
+  'google/gemini-2.5-flash',
+]);
+
 async function streamAIResponse(
   messages: Array<{ role: string; content: any }>,
   documentContext: string,
   images?: string[],
+  model?: string,
 ): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
+  const finalModel = model && ALLOWED_MODELS.has(model) ? model : 'openai/gpt-5';
 
   const systemPrompt = `Você é um agente de consulta de projetos de consultoria. Seu objetivo é localizar e apresentar informações sobre projetos, clientes ou temas de forma clara e estruturada para gestores e lideranças.
 
@@ -216,7 +226,7 @@ ${documentContext || 'Nenhum documento carregado ainda.'}`;
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'openai/gpt-5',
+      model: finalModel,
       messages: [
         { role: 'system', content: systemPrompt },
         ...finalMessages,
@@ -261,7 +271,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, driveId, folderId, messages, folderContext, breadcrumb, images } = await req.json();
+    const { action, driveId, folderId, messages, folderContext, breadcrumb, images, model } = await req.json();
 
     console.log(`[knowledge-sharepoint-chat] action=${action}`);
 
@@ -499,7 +509,7 @@ serve(async (req) => {
       const messagesLen = JSON.stringify(messages).length;
       console.log(`[knowledge-sharepoint-chat] chat context: ${contextLen} chars, messages: ${messagesLen} chars, total: ${contextLen + messagesLen} chars (~${Math.round((contextLen + messagesLen) / 4)} tokens)`);
 
-      return await streamAIResponse(messages, folderContext || '', images);
+      return await streamAIResponse(messages, folderContext || '', images, model);
     }
 
     throw new Error(`Unknown action: ${action}`);
