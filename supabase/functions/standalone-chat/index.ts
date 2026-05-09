@@ -178,7 +178,7 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
     secureLog('Auto-routing to web search (OpenAI)');
     return await processWebSearch(messages, agentId);
   }
-  return await processChat(finalMessages, agentId, documentContext);
+  return await processChat(finalMessages, agentId, documentContext, model);
 }
 
 /**
