@@ -664,18 +664,27 @@ export function KnowledgeChat() {
 
   // Paste handler — capture images pasted from clipboard
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
+    const clipboard = e.clipboardData;
+    if (!clipboard) return;
     const imageFiles: File[] = [];
-    for (const item of Array.from(items)) {
+
+    for (const file of Array.from(clipboard.files || [])) {
+      if (file.type.startsWith('image/')) imageFiles.push(file);
+    }
+
+    for (const item of Array.from(clipboard.items || [])) {
       if (item.kind === 'file' && item.type.startsWith('image/')) {
         const file = item.getAsFile();
         if (file) imageFiles.push(file);
       }
     }
+
     if (imageFiles.length > 0) {
       e.preventDefault();
-      processFiles(imageFiles);
+      const uniqueFiles = imageFiles.filter((file, index, list) =>
+        list.findIndex(other => other.name === file.name && other.size === file.size && other.type === file.type) === index
+      );
+      processFiles(uniqueFiles);
     }
   }, [processFiles]);
 
