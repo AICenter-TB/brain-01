@@ -588,8 +588,12 @@ export default function ChatBrain() {
       if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
       setChatPhase('thinking');
 
-      // Fetch RAG context from user's vectorized documents
-      const documentContext = await fetchUserDocContext(trimmed);
+      // Fetch RAG context from user's vectorized documents + selected project
+      const [userDocCtx, projectCtx] = await Promise.all([
+        fetchUserDocContext(trimmed),
+        fetchProjectContext(trimmed),
+      ]);
+      const combinedContext = [userDocCtx, projectCtx].filter(Boolean).join('\n\n---\n\n') || undefined;
 
       // Build context using ref for latest messages (avoids stale closure)
       const currentMessages = messagesRef.current;
@@ -599,7 +603,7 @@ export default function ChatBrain() {
       const res = await entityApi.call('standalone-chat', 'enviar', {
         messages: contextMessages,
         agentId: selectedAgentId,
-        documentContext: documentContext || undefined,
+        documentContext: combinedContext,
         images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
         model: selectedModel,
       });
