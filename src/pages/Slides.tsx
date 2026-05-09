@@ -656,6 +656,30 @@ export default function Slides() {
                     </div>
                   </div>
 
+                  <BrandKitSelector value={brandKit?.id || null} onChange={setBrandKit} />
+
+                  <div className="flex items-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3">
+                    <FileUp className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium">Import from PDF / DOC</p>
+                      <p className="text-[10px] text-muted-foreground leading-tight">
+                        Extracts the document text into the content prompt above. Up to 50 pages.
+                      </p>
+                    </div>
+                    <Button
+                      type="button" variant="outline" size="sm" disabled={importingDoc}
+                      onClick={() => document.getElementById('slide-doc-import')?.click()}
+                      className="h-8 text-[11px] gap-1.5"
+                    >
+                      {importingDoc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      {importingDoc ? 'Importing…' : 'Import'}
+                    </Button>
+                    <input
+                      id="slide-doc-import" type="file" accept=".pdf,.doc,.docx" hidden
+                      onChange={e => { const f = e.target.files?.[0]; if (f) handleImportDoc(f); e.target.value = ''; }}
+                    />
+                  </div>
+
                   <Button className="w-full gap-2" onClick={handleStart} disabled={isStarting || !prompt.trim()}>
                     {isStarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     {isStarting ? "Submitting..." : "Generate Slides"}
