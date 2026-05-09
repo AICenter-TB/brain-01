@@ -63,17 +63,18 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
   // Usuário só pode atualizar o próprio perfil (a menos que seja admin)
   const targetId = body.id || userId;
 
-  if (targetId !== userId) {
-    // Verificar se é admin para atualizar outros perfis
-    const { data: profile } = await supabaseAdmin
-      .from('profiles')
-      .select('user_role')
-      .eq('id', userId)
-      .single();
+  // Verifica se o requisitante é admin (em qualquer uma das duas fontes de verdade do projeto)
+  let requesterIsAdmin = false;
+  {
+    const [{ data: profile }, { data: roleRow }] = await Promise.all([
+      supabaseAdmin.from('profiles').select('user_role').eq('id', userId).maybeSingle(),
+      supabaseAdmin.from('user_roles').select('role').eq('user_id', userId).eq('role', 'admin').maybeSingle(),
+    ]);
+    requesterIsAdmin = profile?.user_role === 'admin' || !!roleRow;
+  }
 
-    if (!profile || profile.user_role !== 'admin') {
-      return createErrorResponse('Sem permissão para atualizar este perfil', 403);
-    }
+  if (targetId !== userId && !requesterIsAdmin) {
+    return createErrorResponse('Sem permissão para atualizar este perfil', 403);
   }
 
   // Preparar dados para atualização (apenas campos permitidos)
