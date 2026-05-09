@@ -509,7 +509,7 @@ serve(async (req) => {
       const messagesLen = JSON.stringify(messages).length;
       console.log(`[knowledge-sharepoint-chat] chat context: ${contextLen} chars, messages: ${messagesLen} chars, total: ${contextLen + messagesLen} chars (~${Math.round((contextLen + messagesLen) / 4)} tokens)`);
 
-      return await streamAIResponse(messages, folderContext || '', images);
+      return await streamAIResponse(messages, folderContext || '', images, model);
     }
 
     throw new Error(`Unknown action: ${action}`);
