@@ -359,6 +359,16 @@ export default function Slides() {
       toast.error('Canvas not ready yet');
       return;
     }
+    // BUGFIX (2-click download): if we already generated this format previously,
+    // trigger the download SYNCHRONOUSLY inside the click handler. Browsers block
+    // window.open / download links that fire AFTER an `await`, which forced users
+    // to click twice. Reusing the cached URL avoids the await entirely.
+    const cached = job.exports?.[format]?.url;
+    if (cached) {
+      triggerDirectDownload(cached, `${project?.nome || 'presentation'}.${format}`);
+      toast.success(`${format.toUpperCase()} downloaded`);
+      return;
+    }
     setExporting(`${job.id}-${format}`);
     try {
       const { data, error } = await supabase.functions.invoke('moda-slides', {
@@ -367,12 +377,12 @@ export default function Slides() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Open the signed URL in a new tab. The user explicitly asked for the
-        // download to happen in another tab so the current Slides page is not
-        // navigated away. Browsers/GCS serve the file inline or as a download
-        // depending on the response Content-Disposition.
-        window.open(data.url, '_blank', 'noopener,noreferrer');
-        toast.success(`${format.toUpperCase()} ready in new tab`);
+        // Use a programmatic <a download> instead of window.open. Most modern
+        // browsers (Chrome, Safari, Firefox) DO permit a single anchor click
+        // after an await as long as it's wrapped in a user-initiated handler,
+        // whereas window.open is more aggressively blocked.
+        triggerDirectDownload(data.url, `${project?.nome || 'presentation'}.${format}`);
+        toast.success(`${format.toUpperCase()} downloaded`);
         refetchJobs();
       }
     } catch (err) {
