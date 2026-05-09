@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
 import { uploadPptxForModa } from "@/lib/utils/modaUploads";
+import { triggerDirectDownload } from "@/lib/utils/downloadHelper";
 
 interface ModaJob {
   id: string;
