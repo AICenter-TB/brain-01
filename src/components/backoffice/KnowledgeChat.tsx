@@ -50,6 +50,7 @@ interface FileAttachment {
   type: string;
   size: number;
   content?: string;
+  imageDataUrl?: string; // populated only for images, used for vision
 }
 
 interface ProjectFolder {
@@ -60,7 +61,9 @@ interface ProjectFolder {
 // ─── Constants ──────────────────────────────────────────────────
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ACCEPTED_FILE_TYPES = '.pdf,.txt,.md,.docx,.doc,.json,.csv,.xml';
+const MAX_IMAGES_PER_MESSAGE = 4;
+const ACCEPTED_FILE_TYPES =
+  '.pdf,.txt,.md,.docx,.doc,.xlsx,.xls,.pptx,.json,.csv,.xml,.png,.jpg,.jpeg,.webp,.gif';
 
 function getChatSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
