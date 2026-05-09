@@ -526,45 +526,63 @@ export function KnowledgeChat() {
   }, [driveId, projectsFolderId, projectFolders, selectedProjectName]);
 
   // ─── File upload handling ──────────────────────────────────────
-  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const processFiles = useCallback(async (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
 
     setIsProcessingFile(true);
     const newAttachments: FileAttachment[] = [];
 
-    for (const file of Array.from(files)) {
+    for (const file of fileArray) {
       if (file.size > MAX_FILE_SIZE) {
         toast.error(`File "${file.name}" exceeds 10MB limit.`);
         continue;
       }
 
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const lower = file.name.toLowerCase();
+      const isImage =
+        file.type.startsWith('image/') ||
+        /\.(png|jpe?g|webp|gif)$/i.test(lower);
+      const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
       const isPlainText =
         file.type.includes('text') ||
-        file.name.endsWith('.txt') ||
-        file.name.endsWith('.md') ||
-        file.name.endsWith('.csv') ||
-        file.name.endsWith('.json') ||
-        file.name.endsWith('.xml');
+        lower.endsWith('.txt') ||
+        lower.endsWith('.md') ||
+        lower.endsWith('.csv') ||
+        lower.endsWith('.json') ||
+        lower.endsWith('.xml');
       const isOfficeDoc =
-        file.name.endsWith('.docx') ||
-        file.name.endsWith('.doc') ||
-        file.name.endsWith('.pptx') ||
-        file.name.endsWith('.xlsx');
+        lower.endsWith('.docx') ||
+        lower.endsWith('.doc') ||
+        lower.endsWith('.pptx') ||
+        lower.endsWith('.xlsx') ||
+        lower.endsWith('.xls');
 
       try {
+        if (isImage) {
+          // Read as data URL — sent directly as multimodal input to the model.
+          const dataUrl: string = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(new Error('image read failed'));
+            reader.readAsDataURL(file);
+          });
+          newAttachments.push({
+            name: file.name,
+            type: file.type || 'image/*',
+            size: file.size,
+            imageDataUrl: dataUrl,
+          });
+          continue;
+        }
+
         let content = '';
 
         if (isPlainText) {
-          // Plain text: read locally, no extraction needed.
           content = await file.text();
         } else if (isPdf || isOfficeDoc) {
-          // For binary documents we MUST extract real text on the server.
-          // Sending base64 to the chat would be useless and cause hallucinations.
           const extractToast = toast.loading(`Vectorizing "${file.name}", please wait...`);
 
-          // Convert to base64 in chunks to avoid stack overflow on large files.
           const buffer = await file.arrayBuffer();
           const bytes = new Uint8Array(buffer);
           let binary = '';
@@ -613,11 +631,78 @@ export function KnowledgeChat() {
       }
     }
 
-    setAttachedFiles(prev => [...prev, ...newAttachments]);
+    setAttachedFiles(prev => {
+      // Cap total images to MAX_IMAGES_PER_MESSAGE
+      const merged = [...prev, ...newAttachments];
+      const images = merged.filter(a => a.imageDataUrl);
+      if (images.length > MAX_IMAGES_PER_MESSAGE) {
+        toast.warning(`Only ${MAX_IMAGES_PER_MESSAGE} images allowed per message. Extra images discarded.`);
+        const nonImages = merged.filter(a => !a.imageDataUrl);
+        return [...nonImages, ...images.slice(0, MAX_IMAGES_PER_MESSAGE)];
+      }
+      return merged;
+    });
     setIsProcessingFile(false);
-    e.target.value = '';
     inputRef.current?.focus();
   }, []);
+
+  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) await processFiles(files);
+    e.target.value = '';
+  }, [processFiles]);
+
+  // Paste handler — capture images pasted from clipboard
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imageFiles: File[] = [];
+    for (const item of Array.from(items)) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) imageFiles.push(file);
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      processFiles(imageFiles);
+    }
+  }, [processFiles]);
+
+  // Drag and drop handlers
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer?.types?.includes('Files')) {
+      dragCounterRef.current += 1;
+      setIsDraggingFile(true);
+    }
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current -= 1;
+    if (dragCounterRef.current <= 0) {
+      dragCounterRef.current = 0;
+      setIsDraggingFile(false);
+    }
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = 0;
+    setIsDraggingFile(false);
+    if (isLoading || isProcessingFile) return;
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) processFiles(files);
+  }, [isLoading, isProcessingFile, processFiles]);
 
   const removeAttachment = useCallback((index: number) => {
     setAttachedFiles(prev => prev.filter((_, i) => i !== index));
