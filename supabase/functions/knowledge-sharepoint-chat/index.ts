@@ -161,8 +161,9 @@ async function extractFileContent(token: string, driveId: string, item: any): Pr
 // ──────────────────────────────────────────────
 
 async function streamAIResponse(
-  messages: Array<{ role: string; content: string }>,
-  documentContext: string
+  messages: Array<{ role: string; content: any }>,
+  documentContext: string,
+  images?: string[],
 ): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
