@@ -570,6 +570,7 @@ export function AddTaskDialog({
             </Button>
           </div>
         </div>
+        </>)}
       </DialogContent>
     </Dialog>
   );
