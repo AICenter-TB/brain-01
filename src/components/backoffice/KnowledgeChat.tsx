@@ -662,10 +662,8 @@ export function KnowledgeChat() {
     e.target.value = '';
   }, [processFiles]);
 
-  // Paste handler — capture images pasted from clipboard
-  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const clipboard = e.clipboardData;
-    if (!clipboard) return;
+  const attachImagesFromClipboard = useCallback((clipboard: DataTransfer | null) => {
+    if (!clipboard || isLoading || isProcessingFile) return false;
     const imageFiles: File[] = [];
 
     for (const file of Array.from(clipboard.files || [])) {
@@ -679,14 +677,27 @@ export function KnowledgeChat() {
       }
     }
 
-    if (imageFiles.length > 0) {
-      e.preventDefault();
-      const uniqueFiles = imageFiles.filter((file, index, list) =>
-        list.findIndex(other => other.name === file.name && other.size === file.size && other.type === file.type) === index
-      );
-      processFiles(uniqueFiles);
-    }
-  }, [processFiles]);
+    if (imageFiles.length === 0) return false;
+    const uniqueFiles = imageFiles.filter((file, index, list) =>
+      list.findIndex(other => other.name === file.name && other.size === file.size && other.type === file.type) === index
+    );
+    processFiles(uniqueFiles);
+    return true;
+  }, [isLoading, isProcessingFile, processFiles]);
+
+  // Paste handler — capture images pasted from clipboard
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (attachImagesFromClipboard(e.clipboardData)) e.preventDefault();
+  }, [attachImagesFromClipboard]);
+
+  useEffect(() => {
+    const handleWindowPaste = (e: ClipboardEvent) => {
+      if (document.activeElement === inputRef.current) return;
+      if (attachImagesFromClipboard(e.clipboardData)) e.preventDefault();
+    };
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  }, [attachImagesFromClipboard]);
 
   // Drag and drop handlers
   const handleDragEnter = useCallback((e: React.DragEvent) => {
