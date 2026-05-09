@@ -1404,7 +1404,7 @@ export function KnowledgeChat() {
                       {isProcessingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="top"><p>Attach file (PDF, TXT, DOCX)</p></TooltipContent>
+                  <TooltipContent side="top"><p>Attach file (PDF, Office, images, txt, csv...)</p></TooltipContent>
                 </Tooltip>
               </TooltipProvider>
 
@@ -1414,10 +1414,11 @@ export function KnowledgeChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={isInitializing ? 'Connecting...' : 'Ask anything about your projects...'}
-                className="flex-1 min-h-[44px] max-h-[200px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
+                onPaste={handlePaste}
+                placeholder={isInitializing ? 'Connecting...' : 'Ask anything, paste an image, or drop files here...'}
+                className="flex-1 min-h-[88px] max-h-[320px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
                 disabled={isTranscribing || isInitializing}
-                rows={1}
+                rows={3}
               />
 
               {/* Mic button */}
