@@ -11,7 +11,7 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -26,7 +26,7 @@ import {
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
-import { entityApi } from "@/lib/secureClient";
+import { entityApi, secureClient } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
 import jsPDF from "jspdf";
@@ -210,6 +210,26 @@ export default function ChatBrain() {
     return localStorage.getItem('chatbrain.model') || 'openai/gpt-5.2';
   });
   useEffect(() => { localStorage.setItem('chatbrain.model', selectedModel); }, [selectedModel]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => localStorage.getItem('chatbrain.projectId'));
+  useEffect(() => {
+    if (selectedProjectId) localStorage.setItem('chatbrain.projectId', selectedProjectId);
+    else localStorage.removeItem('chatbrain.projectId');
+  }, [selectedProjectId]);
+  const { data: userProjects = [] } = useQuery({
+    queryKey: ['chatbrain-user-projects', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data } = await secureClient
+        .from('projects')
+        .select('id, name')
+        .order('updated_at', { ascending: false })
+        .limit(50)
+        .execute();
+      return (data as any[]) || [];
+    },
+    enabled: !!user?.id,
+    staleTime: 5 * 60 * 1000,
+  });
   const dragCounterRef = useRef(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -448,6 +468,26 @@ export default function ChatBrain() {
     }
   }, [selectedUserDocIds, user?.id]);
 
+  const fetchProjectContext = useCallback(async (query: string): Promise<string | null> => {
+    if (!selectedProjectId) return null;
+    try {
+      const { data: embData } = await supabase.functions.invoke('create-embedding', { body: { text: query } });
+      if (!embData?.embedding) return null;
+      const { data: chunks } = await supabase.rpc('match_document_chunks' as any, {
+        query_embedding: embData.embedding,
+        project_id_filter: selectedProjectId,
+        match_count: 8,
+      });
+      if (!chunks?.length) return null;
+      return (chunks as any[])
+        .map((c: any) => `[Project doc] ${c.content}`)
+        .join('\n\n');
+    } catch (err) {
+      console.error('fetchProjectContext error:', err);
+      return null;
+    }
+  }, [selectedProjectId]);
+
   const handleAttachFiles = useCallback(async (files: File[]) => {
     const accepted = files.filter(isAcceptedFileType);
     const rejected = files.length - accepted.length;
@@ -548,8 +588,12 @@ export default function ChatBrain() {
       if (fileContexts.length) userContent += '\n\n' + fileContexts.join('\n\n');
       setChatPhase('thinking');
 
-      // Fetch RAG context from user's vectorized documents
-      const documentContext = await fetchUserDocContext(trimmed);
+      // Fetch RAG context from user's vectorized documents + selected project
+      const [userDocCtx, projectCtx] = await Promise.all([
+        fetchUserDocContext(trimmed),
+        fetchProjectContext(trimmed),
+      ]);
+      const combinedContext = [userDocCtx, projectCtx].filter(Boolean).join('\n\n---\n\n') || undefined;
 
       // Build context using ref for latest messages (avoids stale closure)
       const currentMessages = messagesRef.current;
@@ -559,7 +603,7 @@ export default function ChatBrain() {
       const res = await entityApi.call('standalone-chat', 'enviar', {
         messages: contextMessages,
         agentId: selectedAgentId,
-        documentContext: documentContext || undefined,
+        documentContext: combinedContext,
         images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
         model: selectedModel,
       });
@@ -590,7 +634,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
+  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext, fetchProjectContext, selectedModel]);
 
   // Paste handler — captures images from clipboard
   const handlePaste = useCallback(async (e: ClipboardEvent | React.ClipboardEvent) => {
@@ -856,6 +900,22 @@ export default function ChatBrain() {
               <SelectItem value="openai/gpt-5-mini">GPT-5 Mini</SelectItem>
               <SelectItem value="google/gemini-2.5-pro">Gemini 2.5 Pro</SelectItem>
               <SelectItem value="google/gemini-2.5-flash">Gemini 2.5 Flash</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Project context selector */}
+          <Select
+            value={selectedProjectId || "none"}
+            onValueChange={(v) => setSelectedProjectId(v === "none" ? null : v)}
+          >
+            <SelectTrigger className="w-44 h-8 text-xs">
+              <SelectValue placeholder="No project context" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No project context</SelectItem>
+              {(userProjects as any[]).map((p: any) => (
+                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
 

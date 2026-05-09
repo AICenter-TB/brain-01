@@ -7,7 +7,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Search, Brain, Check, Filter, X } from "lucide-react";
+import { Loader2, Search, Brain, Check, Filter, X, Plus, Sparkles } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,9 @@ export function AddTaskDialog({
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [selected, setSelected] = useState<AgentWithCategory[]>([]);
   const [saving, setSaving] = useState(false);
+  const [customMode, setCustomMode] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customDescription, setCustomDescription] = useState("");
 
   // Fetch agents with their deliverable (stage_category) info
   const { data: agentsData = [], isLoading } = useQuery({
@@ -149,7 +153,82 @@ export function AddTaskDialog({
     setSelected([]);
     setSearch("");
     setActiveFilter("all");
+    setCustomMode(false);
+    setCustomName("");
+    setCustomDescription("");
     onOpenChange(false);
+  };
+
+  const handleSaveCustom = async () => {
+    if (!customName.trim() || saving) return;
+    setSaving(true);
+    try {
+      const { data: existing } = await secureClient
+        .from('project_tasks')
+        .select('order')
+        .eq('deliverable_id', deliverableId)
+        .order('order', { ascending: false })
+        .limit(1)
+        .execute();
+      const startOrder = (existing && existing.length > 0) ? (existing[0] as any).order + 1 : 0;
+
+      const payload = {
+        project_id: projectId,
+        deliverable_id: deliverableId,
+        name: customName.trim(),
+        description: customDescription.trim() || null,
+        template_agent_id: null,
+        is_plus: false,
+        color: '#6366f1',
+        icon: null,
+        order: startOrder,
+        status: 'not_started' as const,
+      };
+
+      const { data, error } = await secureClient.from('project_tasks').insert(payload);
+      if (error) throw error;
+      const inserted = Array.isArray(data) ? data[0] : data;
+      const insertedRow = inserted || { ...payload, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+
+      queryClient.setQueriesData(
+        { queryKey: ['project-details', projectId] },
+        (old: any) => {
+          if (!old?.deliverables) return old;
+          return {
+            ...old,
+            deliverables: old.deliverables.map((d: any) => {
+              if (d.id !== deliverableId) return d;
+              return {
+                ...d,
+                project_tasks: [...(d.project_tasks || []), { ...insertedRow, assignee_ids: [] }]
+              };
+            })
+          };
+        }
+      );
+
+      toast.success(`Custom task "${customName.trim()}" added`);
+
+      entityApi.projects.manageTaskFolder({
+        project_id: projectId,
+        task_id: (insertedRow as any).id,
+        deliverable_id: deliverableId,
+        action: 'create',
+        deliverable_name: deliverableName,
+        task_name: (insertedRow as any).name,
+      }).catch(err => console.error('SharePoint folder creation failed (non-blocking):', err));
+      entityApi.projects.regenerateProjectSheet(projectId)
+        .catch(err => console.error('Project sheet regen failed (non-blocking):', err));
+
+      queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
+      onAdded();
+      handleClose();
+    } catch (err: any) {
+      console.error('Error adding custom task:', err);
+      toast.error(err.message || 'Failed to add custom task');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSave = async () => {
@@ -250,10 +329,66 @@ export function AddTaskDialog({
       <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            Add Tasks
+            {customMode ? "Create Custom Task" : "Add Tasks"}
             <Badge variant="secondary" className="text-[10px] font-normal">{deliverableName}</Badge>
           </DialogTitle>
         </DialogHeader>
+
+        {/* Mode toggle */}
+        <div className="flex items-center gap-1.5 p-1 rounded-lg bg-muted/40 border border-border">
+          <button
+            type="button"
+            onClick={() => setCustomMode(false)}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+              !customMode ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            From Catalog
+          </button>
+          <button
+            type="button"
+            onClick={() => setCustomMode(true)}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+              customMode ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Custom Task
+          </button>
+        </div>
+
+        {customMode ? (
+          <div className="flex-1 flex flex-col gap-3 min-h-0">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">Task Name *</label>
+              <Input
+                placeholder="e.g. Review competitor pricing"
+                value={customName}
+                onChange={e => setCustomName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className="space-y-1.5 flex-1 flex flex-col">
+              <label className="text-xs font-medium text-foreground">Description (optional)</label>
+              <Textarea
+                placeholder="Describe what needs to be done..."
+                value={customDescription}
+                onChange={e => setCustomDescription(e.target.value)}
+                className="flex-1 min-h-[120px] resize-none"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <Button size="sm" variant="ghost" onClick={handleClose} disabled={saving}>Cancel</Button>
+              <Button size="sm" onClick={handleSaveCustom} disabled={!customName.trim() || saving} className="gap-1.5">
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                Create Task
+              </Button>
+            </div>
+          </div>
+        ) : (<>
 
         {/* Selected chips */}
         {selected.length > 0 && (
@@ -435,6 +570,7 @@ export function AddTaskDialog({
             </Button>
           </div>
         </div>
+        </>)}
       </DialogContent>
     </Dialog>
   );
