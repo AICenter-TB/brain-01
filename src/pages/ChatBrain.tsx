@@ -26,7 +26,7 @@ import {
 import { ChatGptIcon } from "@/components/icons/ChatGptIcon";
 import { toast } from "sonner";
 import { FormattedText } from "@/components/FormattedText";
-import { entityApi } from "@/lib/secureClient";
+import { entityApi, secureClient } from "@/lib/secureClient";
 import { supabase } from "@/integrations/supabase/client";
 import { useSecureAuth } from "@/hooks/useSecureAuth";
 import jsPDF from "jspdf";
