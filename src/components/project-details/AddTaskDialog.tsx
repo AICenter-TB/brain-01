@@ -7,7 +7,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Search, Brain, Check, Filter, X } from "lucide-react";
+import { Loader2, Search, Brain, Check, Filter, X, Plus, Sparkles } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
