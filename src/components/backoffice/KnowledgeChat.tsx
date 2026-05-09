@@ -373,6 +373,8 @@ export function KnowledgeChat() {
   const [catalogContext, setCatalogContext] = useState<string>('');
   const [selectedProjectName, setSelectedProjectName] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [selectedModel, setSelectedModel] = useState<string>(() => localStorage.getItem('knowledge-chat.model') || 'openai/gpt-5');
+  useEffect(() => { localStorage.setItem('knowledge-chat.model', selectedModel); }, [selectedModel]);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
