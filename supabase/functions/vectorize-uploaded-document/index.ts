@@ -747,6 +747,14 @@ async function extractTextStandalone(context: RequestContext): Promise<Response>
       if (extractedText.length < 50) {
         extractedText = await extractTextWithOpenAI(fileBytes, fileName, 'application/pdf', openaiKey);
         extractionMethod = 'openai_ocr';
+      } else {
+        // Native text already captured. Augment with a vision pass to read
+        // images, charts, diagrams and screenshots embedded in the PDF.
+        const visualText = await extractPdfImagesWithOpenAI(fileBytes, fileName, openaiKey);
+        if (visualText && visualText.length > 30) {
+          extractedText = `${extractedText}\n\n## Conteúdo visual extraído (imagens, gráficos, diagramas)\n${visualText}`;
+          extractionMethod = `${extractionMethod}+vision`;
+        }
       }
     } else if (fileBytes) {
       extractedText = await extractTextWithOpenAI(fileBytes, fileName, fileType, openaiKey);
