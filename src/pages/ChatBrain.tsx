@@ -561,6 +561,7 @@ export default function ChatBrain() {
         agentId: selectedAgentId,
         documentContext: documentContext || undefined,
         images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
+        model: selectedModel,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
