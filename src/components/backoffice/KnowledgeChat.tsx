@@ -980,16 +980,24 @@ export function KnowledgeChat() {
     const trimmedInput = input.trim();
     if ((!trimmedInput && attachedFiles.length === 0) || isLoading || !userId) return;
 
-    // Build message content with file context
+    // Separate images (sent as multimodal) from text-bearing attachments.
+    const imageAttachments = attachedFiles.filter(f => f.imageDataUrl);
+    const textAttachments = attachedFiles.filter(f => !f.imageDataUrl);
+    const imageDataUrls = imageAttachments.map(f => f.imageDataUrl!).slice(0, MAX_IMAGES_PER_MESSAGE);
+
+    // Build message content with text-file context only (images go separately)
     let messageContent = trimmedInput;
-    if (attachedFiles.length > 0) {
-      const fileContextParts = attachedFiles.map(f => {
+    if (textAttachments.length > 0) {
+      const fileContextParts = textAttachments.map(f => {
         if (f.content && f.content.length > 0 && !f.content.startsWith('[Binary')) {
           return `[File: "${f.name}" (${f.type})]\n${f.content}`;
         }
         return `[Attached file: "${f.name}" (${f.type}, ${f.size} bytes)]`;
       });
       messageContent = fileContextParts.join('\n\n') + (trimmedInput ? `\n\n${trimmedInput}` : '\n\nAnalyze the attached document(s).');
+    }
+    if (!messageContent && imageAttachments.length > 0) {
+      messageContent = 'Analyze the attached image(s).';
     }
 
     const displayContent = trimmedInput || 'Analyze the attached document(s)';
