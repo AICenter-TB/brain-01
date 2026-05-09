@@ -900,9 +900,18 @@ export default function ChatBrain() {
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {msg.attachments.map((a, i) => (
-                        <Badge key={i} variant="secondary" className="text-[10px] gap-1">
-                          <FileText className="h-3 w-3" />{a.name}
-                        </Badge>
+                        a.imageDataUrl ? (
+                          <img
+                            key={i}
+                            src={a.imageDataUrl}
+                            alt={a.name}
+                            className="max-h-40 rounded-lg border border-border/30 object-cover"
+                          />
+                        ) : (
+                          <Badge key={i} variant="secondary" className="text-[10px] gap-1">
+                            <FileText className="h-3 w-3" />{a.name}
+                          </Badge>
+                        )
                       ))}
                     </div>
                   )}
