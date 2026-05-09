@@ -68,8 +68,24 @@ interface Agent {
   description: string | null;
 }
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.doc,.docx,.xls,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const name = file.name.toLowerCase();
+  return IMAGE_EXTS.some(ext => name.endsWith(ext));
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 
 async function extractPdfTextInBrowser(file: File, onProgress?: (currentPage: number, totalPages: number) => void): Promise<string> {
