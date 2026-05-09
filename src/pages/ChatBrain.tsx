@@ -204,6 +204,9 @@ export default function ChatBrain() {
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
   const [docSelectorOpen, setDocSelectorOpen] = useState(false);
   const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
+  const [imageAttachments, setImageAttachments] = useState<{ name: string; dataUrl: string }[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounterRef = useRef(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
