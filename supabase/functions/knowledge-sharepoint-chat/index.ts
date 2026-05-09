@@ -160,13 +160,23 @@ async function extractFileContent(token: string, driveId: string, item: any): Pr
 // AI Chat via Lovable AI Gateway
 // ──────────────────────────────────────────────
 
+const ALLOWED_MODELS = new Set([
+  'openai/gpt-5',
+  'openai/gpt-5.2',
+  'openai/gpt-5-mini',
+  'google/gemini-2.5-pro',
+  'google/gemini-2.5-flash',
+]);
+
 async function streamAIResponse(
   messages: Array<{ role: string; content: any }>,
   documentContext: string,
   images?: string[],
+  model?: string,
 ): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
+  const finalModel = model && ALLOWED_MODELS.has(model) ? model : 'openai/gpt-5';
 
   const systemPrompt = `Você é um agente de consulta de projetos de consultoria. Seu objetivo é localizar e apresentar informações sobre projetos, clientes ou temas de forma clara e estruturada para gestores e lideranças.
 
