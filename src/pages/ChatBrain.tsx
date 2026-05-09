@@ -132,7 +132,9 @@ function shouldExtractServerSide(file: File): boolean {
 
 function isAcceptedFileType(file: File): boolean {
   const name = file.name.toLowerCase();
-  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm');
+  if (isImageFile(file)) return true;
+  return ['.pdf', '.txt', '.html', '.htm', '.doc', '.docx', '.xls', '.xlsx', '.pptx']
+    .some(ext => name.endsWith(ext));
 }
 
 function generateMessagePdf(content: string) {
