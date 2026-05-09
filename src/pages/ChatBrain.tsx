@@ -734,7 +734,22 @@ export default function ChatBrain() {
   const selectedAgent = agents.find(a => a.id === selectedAgentId);
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden">
+    <div
+      className="flex h-[calc(100vh-3.5rem)] overflow-hidden relative"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {isDragging && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm border-2 border-dashed border-primary rounded-lg pointer-events-none">
+          <div className="text-center">
+            <Paperclip className="h-10 w-10 mx-auto mb-2 text-primary" />
+            <p className="text-base font-semibold text-primary">Drop files to attach</p>
+            <p className="text-xs text-muted-foreground mt-1">Images, PDFs, DOCX, XLSX, PPTX, TXT</p>
+          </div>
+        </div>
+      )}
       {/* Sessions Sidebar */}
       <div className={`${sidebarOpen ? 'w-56' : 'w-0'} transition-all duration-300 overflow-hidden border-r border-border/30 bg-muted/30 flex flex-col`}>
         <div className="p-3 border-b border-border/30 flex items-center justify-between">
