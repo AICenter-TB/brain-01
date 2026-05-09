@@ -62,6 +62,8 @@ interface ProjectFolder {
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_IMAGES_PER_MESSAGE = 4;
+const CHAT_INPUT_MIN_HEIGHT = 112;
+const CHAT_INPUT_MAX_HEIGHT = 320;
 const ACCEPTED_FILE_TYPES =
   '.pdf,.txt,.md,.docx,.doc,.xlsx,.xls,.pptx,.json,.csv,.xml,.png,.jpg,.jpeg,.webp,.gif';
 
@@ -379,7 +381,10 @@ export function KnowledgeChat() {
   useEffect(() => {
     if (inputRef.current) {
       inputRef.current.style.height = 'auto';
-      inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px';
+      inputRef.current.style.height = `${Math.min(
+        Math.max(inputRef.current.scrollHeight, CHAT_INPUT_MIN_HEIGHT),
+        CHAT_INPUT_MAX_HEIGHT,
+      )}px`;
     }
   }, [input]);
 
