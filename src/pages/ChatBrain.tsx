@@ -468,6 +468,26 @@ export default function ChatBrain() {
     }
   }, [selectedUserDocIds, user?.id]);
 
+  const fetchProjectContext = useCallback(async (query: string): Promise<string | null> => {
+    if (!selectedProjectId) return null;
+    try {
+      const { data: embData } = await supabase.functions.invoke('create-embedding', { body: { text: query } });
+      if (!embData?.embedding) return null;
+      const { data: chunks } = await supabase.rpc('match_document_chunks' as any, {
+        query_embedding: embData.embedding,
+        project_id_filter: selectedProjectId,
+        match_count: 8,
+      });
+      if (!chunks?.length) return null;
+      return (chunks as any[])
+        .map((c: any) => `[Project doc] ${c.content}`)
+        .join('\n\n');
+    } catch (err) {
+      console.error('fetchProjectContext error:', err);
+      return null;
+    }
+  }, [selectedProjectId]);
+
   const handleAttachFiles = useCallback(async (files: File[]) => {
     const accepted = files.filter(isAcceptedFileType);
     const rejected = files.length - accepted.length;
