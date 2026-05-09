@@ -67,6 +67,11 @@ const CHAT_INPUT_MAX_HEIGHT = 320;
 const ACCEPTED_FILE_TYPES =
   '.pdf,.txt,.md,.docx,.doc,.xlsx,.xls,.pptx,.json,.csv,.xml,.png,.jpg,.jpeg,.webp,.gif';
 
+function hasFilesInDragEvent(dataTransfer: DataTransfer | null) {
+  if (!dataTransfer) return false;
+  return Array.from(dataTransfer.types || []).some(type => type === 'Files' || type === 'application/x-moz-file');
+}
+
 function getChatSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
   if (!sessionId) {
@@ -673,11 +678,6 @@ export function KnowledgeChat() {
       processFiles(imageFiles);
     }
   }, [processFiles]);
-
-  const hasFilesInDragEvent = (dataTransfer: DataTransfer | null) => {
-    if (!dataTransfer) return false;
-    return Array.from(dataTransfer.types || []).some(type => type === 'Files' || type === 'application/x-moz-file');
-  };
 
   // Drag and drop handlers
   const handleDragEnter = useCallback((e: React.DragEvent) => {
