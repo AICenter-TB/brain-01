@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { entityApi } from '@/lib/secureClient';
 import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { cn } from '@/lib/utils';
 
