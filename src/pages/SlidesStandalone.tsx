@@ -82,6 +82,9 @@ export default function SlidesStandalone() {
   const [editPptx, setEditPptx] = useState<File | null>(null);
   const [editPrompt, setEditPrompt] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  // Brand Kit applied on top of user's design prompt + attachments.
+  const [brandKit, setBrandKit] = useState<BrandKit | null>(null);
+  const [importingDoc, setImportingDoc] = useState(false);
   const pollRef = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
 
@@ -162,12 +165,19 @@ export default function SlidesStandalone() {
         ? `${BRAIN_DESIGN_TAG} ${prompt.trim()}`
         : prompt.trim();
 
+      const kitCfg = brandKit ? brandKitToModaConfig(brandKit) : null;
+      const mergedDesignPrompt = [effectiveDesignPrompt, kitCfg?.design_prompt]
+        .filter(Boolean).join('\n\n') || undefined;
+      const mergedAttachments = kitCfg?.attachment_paths?.length ? kitCfg.attachment_paths : undefined;
+
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
           action: 'start_job',
           project_id: null,
           prompt: promptForDisplay,
-          design_prompt: effectiveDesignPrompt,
+          design_prompt: mergedDesignPrompt,
+          attachment_paths: mergedAttachments,
+          attachment_role: mergedAttachments ? 'reference' : undefined,
           conversation_id: activeJob?.moda_conversation_id || undefined,
           canvas_id: activeJob?.moda_canvas_id || undefined,
           number_of_slides: numberOfSlides,
