@@ -1336,9 +1336,13 @@ export function KnowledgeChat() {
               {attachedFiles.map((file, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
+                  className="relative flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
                 >
-                  <File className="h-4 w-4 text-primary flex-shrink-0" />
+                  {file.imageDataUrl ? (
+                    <img src={file.imageDataUrl} alt={file.name} className="h-10 w-10 object-cover rounded-md" />
+                  ) : (
+                    <File className="h-4 w-4 text-primary flex-shrink-0" />
+                  )}
                   <span className="text-xs font-medium truncate max-w-[150px]">{file.name}</span>
                   <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4">
                     {(file.size / 1024).toFixed(0)}KB
