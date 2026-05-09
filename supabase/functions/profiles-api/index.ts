@@ -85,12 +85,15 @@ async function handleAtualizar(context: RequestContext): Promise<Response> {
   if (body.bio !== undefined) updateData.bio = body.bio;
   if (body.fotoPerfil !== undefined) updateData.foto_perfil = body.fotoPerfil;
 
-  // Campos restritos a admins
-  if (body.userRole !== undefined && userId === targetId) {
-    // Não permite auto-promoção
-    secureLog('profiles-api: Tentativa de auto-alteração de role bloqueada', { userId });
-  } else if (body.userRole !== undefined) {
-    updateData.user_role = body.userRole;
+  // Apenas admins podem alterar user_role; bloqueia auto-promoção
+  if (body.userRole !== undefined) {
+    if (!requesterIsAdmin) {
+      secureLog('profiles-api: Tentativa de alterar role sem permissão', { userId });
+    } else if (userId === targetId) {
+      secureLog('profiles-api: Auto-alteração de role bloqueada', { userId });
+    } else {
+      updateData.user_role = body.userRole;
+    }
   }
 
   if (Object.keys(updateData).length === 0) {
