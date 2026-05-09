@@ -1221,7 +1221,13 @@ export function KnowledgeChat() {
   const showWelcome = !isLoadingHistory && !isInitializing && messages.length === 0;
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/40 bg-background shadow-lg">
+    <div
+      className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/40 bg-background shadow-lg"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -1451,9 +1457,9 @@ export function KnowledgeChat() {
                 onKeyDown={handleKeyDown}
                 onPaste={handlePaste}
                 placeholder={isInitializing ? 'Connecting...' : 'Ask anything, paste an image, or drop files here...'}
-                className="flex-1 min-h-[88px] max-h-[320px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
+                className="flex-1 min-h-[112px] max-h-[320px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
                 disabled={isTranscribing || isInitializing}
-                rows={3}
+                rows={4}
               />
 
               {/* Mic button */}
