@@ -19,9 +19,11 @@ import {
   Image as ImageIcon, X, Wand2, Brain, Pencil, Upload, FileUp
 } from "lucide-react";
 import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
-import { uploadPptxForModa } from "@/lib/utils/modaUploads";
+import { uploadPptxForModa, uploadFileForModa } from "@/lib/utils/modaUploads";
 import { triggerDirectDownload } from "@/lib/utils/downloadHelper";
 import { SlidePreviewDialog } from "@/components/slides/SlidePreviewDialog";
+import { BrandKitSelector } from "@/components/slides/BrandKitSelector";
+import { brandKitToModaConfig, type BrandKit } from "@/hooks/useBrandKits";
 
 interface ModaJob {
   id: string;
@@ -86,6 +88,10 @@ export default function Slides() {
   const [editPptx, setEditPptx] = useState<File | null>(null);
   const [editPrompt, setEditPrompt] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  // Brand Kit applied on top of the user's design prompt + attachments.
+  const [brandKit, setBrandKit] = useState<BrandKit | null>(null);
+  // Importing a PDF/DOC turns into a brief that pre-fills the content prompt.
+  const [importingDoc, setImportingDoc] = useState(false);
   const pollRef = useRef<number | null>(null);
 
   const { data: project } = useQuery({
@@ -192,12 +198,20 @@ export default function Slides() {
         ? `${BRAIN_DESIGN_TAG} ${finalPrompt}`
         : finalPrompt;
 
+      // Merge Brand Kit (if selected) into the final design prompt + attachments.
+      const kitCfg = brandKit ? brandKitToModaConfig(brandKit) : null;
+      const mergedDesignPrompt = [effectiveDesignPrompt, kitCfg?.design_prompt]
+        .filter(Boolean).join('\n\n') || undefined;
+      const mergedAttachments = kitCfg?.attachment_paths?.length ? kitCfg.attachment_paths : undefined;
+
       const { data, error } = await supabase.functions.invoke('moda-slides', {
         body: {
           action: 'start_job',
           project_id: id,
           prompt: promptForDisplay,
-          design_prompt: effectiveDesignPrompt,
+          design_prompt: mergedDesignPrompt,
+          attachment_paths: mergedAttachments,
+          attachment_role: mergedAttachments ? 'reference' : undefined,
           conversation_id: activeJob?.moda_conversation_id || undefined,
           canvas_id: activeJob?.moda_canvas_id || undefined,
           number_of_slides: numberOfSlides,
@@ -278,6 +292,27 @@ export default function Slides() {
       toast.error(err instanceof Error ? err.message : 'Failed to start edit');
     } finally {
       setIsEditing(false);
+    }
+  };
+
+  // Import a PDF/DOC and turn it into a content brief that pre-fills the prompt.
+  const handleImportDoc = async (file: File) => {
+    setImportingDoc(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+      const path = await uploadFileForModa(file, user.id, 'briefs');
+      const { data, error } = await supabase.functions.invoke('moda-slides', {
+        body: { action: 'extract_brief_from_doc', storage_path: path, file_name: file.name, file_type: file.type },
+      });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+      setPrompt(p => (p ? `${p}\n\n${data.brief}` : data.brief));
+      toast.success(`Brief extracted (${data.char_count} chars)`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Import failed');
+    } finally {
+      setImportingDoc(false);
     }
   };
 
@@ -619,6 +654,30 @@ export default function Slides() {
                         </SelectContent>
                       </Select>
                     </div>
+                  </div>
+
+                  <BrandKitSelector value={brandKit?.id || null} onChange={setBrandKit} />
+
+                  <div className="flex items-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/20 p-3">
+                    <FileUp className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium">Import from PDF / DOC</p>
+                      <p className="text-[10px] text-muted-foreground leading-tight">
+                        Extracts the document text into the content prompt above. Up to 50 pages.
+                      </p>
+                    </div>
+                    <Button
+                      type="button" variant="outline" size="sm" disabled={importingDoc}
+                      onClick={() => document.getElementById('slide-doc-import')?.click()}
+                      className="h-8 text-[11px] gap-1.5"
+                    >
+                      {importingDoc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      {importingDoc ? 'Importing…' : 'Import'}
+                    </Button>
+                    <input
+                      id="slide-doc-import" type="file" accept=".pdf,.doc,.docx" hidden
+                      onChange={e => { const f = e.target.files?.[0]; if (f) handleImportDoc(f); e.target.value = ''; }}
+                    />
                   </div>
 
                   <Button className="w-full gap-2" onClick={handleStart} disabled={isStarting || !prompt.trim()}>
