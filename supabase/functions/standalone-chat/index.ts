@@ -342,124 +342,108 @@ FORMATTING RULES (MANDATORY):
 }
 
 /**
- * Processa a conversa com pesquisa web via OpenAI gpt-5-search-api
- * Docs: https://developers.openai.com/docs/guides/tools-web-search
+ * Processa a conversa com pesquisa web via Perplexity Sonar.
+ * Mais confiável que gpt-5-search-api (que vinha falhando e caindo no fallback).
  */
 async function processWebSearch(messages: any[], agentId?: string): Promise<Response> {
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  if (!OPENAI_API_KEY) {
-    secureLog('No OPENAI_API_KEY, falling back to normal chat');
+  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
+  if (!PERPLEXITY_API_KEY) {
+    secureLog('No PERPLEXITY_API_KEY, falling back to normal chat');
     return await processChat(messages, agentId);
   }
 
-  secureLog('Standalone web search request (OpenAI gpt-5-search-api)', { 
+  secureLog('Standalone web search request (Perplexity sonar)', {
     agentId: agentId || 'general',
-    messagesCount: messages?.length 
+    messagesCount: messages?.length,
   });
 
   const sanitizedMessages = (messages || []).map((m: any) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
-    content: String(m.content || ''),
+    content: typeof m.content === 'string' ? m.content : String(m.content || ''),
   })).filter((m: any) => m.content.trim().length > 0);
 
   if (sanitizedMessages.length === 0) {
     return createErrorResponse("No valid messages provided", 400);
   }
 
-  // Load custom prompt
   const customPrompt = await getCustomSystemPrompt();
 
-  let systemPrompt = `You are Chat Brain with web search capabilities. You search the internet for the most up-to-date information and provide answers with sourced citations.
+  let systemPrompt = `You are Chat Brain with live web search capabilities. You have direct access to real-time information from the internet right now.
 
 IMPORTANT BEHAVIOR RULES:
-- ALWAYS answer the user's question directly and fully with real data from your web search.
-- Include specific numbers, prices, dates, and facts.
-- Always cite your sources with URLs.
+- ALWAYS answer the user's question directly and fully with real data fetched from the web.
+- NEVER say "I don't have real-time data" or "I can't browse" — you DO have web access in this call.
+- Include specific numbers, prices, dates, names and facts from the live search.
+- Always cite sources with URLs.
 
 FORMATTING RULES (MANDATORY):
-- Always use **bold** for important terms, names, numbers, percentages, statuses and key concepts.
-- Use bullet points (- or •) for lists.
-- Use numbered lists (1. 2. 3.) for sequential steps.
-- Use ### headers for sections when the response is long.
+- Use **bold** for important terms, names, numbers, percentages, statuses and key concepts.
+- Use bullet points for lists, numbered lists for steps, ### headers for long sections.
 - Keep paragraphs short (2-3 sentences max).
-- Always include source URLs when referencing web information.
-- Format sources as: [Source Title](URL)
+- Format sources as: [Source Title](URL).
 
-Be helpful, concise, and professional. Respond in the same language the user writes in.`;
+Respond in the same language the user writes in.`;
 
-  if (customPrompt) {
-    systemPrompt = customPrompt + '\n\n' + systemPrompt;
-  }
+  if (customPrompt) systemPrompt = customPrompt + '\n\n' + systemPrompt;
 
   if (agentId) {
     const agentPrompt = await getAgentPrompt(agentId);
     if (agentPrompt) {
-      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt + `\n\nYou have web search capabilities. Include source URLs in your answers.
-FORMATTING RULES: Use **bold**, bullet points, ### headers, and short paragraphs.
-Respond in the same language the user writes in.`;
+      systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + agentPrompt +
+        `\n\nYou have live web search via Perplexity. Always include source URLs. Use **bold**, bullets, ### headers, short paragraphs. Match the user's language.`;
     }
   }
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.perplexity.ai/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-5-search-api",
-        web_search_options: {},
+        model: "sonar-pro",
         messages: [
           { role: "system", content: systemPrompt },
           ...sanitizedMessages,
         ],
+        temperature: 0.2,
+        return_related_questions: false,
       }),
     });
 
     if (!response.ok) {
       const errorBody = await response.text();
-      secureLog("OpenAI Web Search error", { status: response.status, body: errorBody.substring(0, 300) });
-      if (response.status === 429) {
-        return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
+      secureLog("Perplexity Web Search error", { status: response.status, body: errorBody.substring(0, 300) });
+      if (response.status === 429) return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
+      if (response.status === 402 || response.status === 403) {
+        secureLog('Perplexity credits/auth issue, falling back to normal chat');
+        return await processChat(messages, agentId);
       }
-      if (response.status === 402) {
-        return createErrorResponse("OpenAI credits exhausted.", 402);
-      }
-      // Fallback to normal chat on error
-      secureLog('OpenAI search failed, falling back to normal chat');
+      // Fallback to normal chat on any other error
       return await processChat(messages, agentId);
     }
 
     const data = await response.json();
-    const choice = data.choices?.[0]?.message;
-    const content = choice?.content || 'Unable to generate response.';
-    
-    // Extract url_citation annotations from OpenAI response
-    const annotations = choice?.annotations || [];
+    const content: string = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const citations: string[] = Array.isArray(data.citations) ? data.citations : [];
+
     let finalContent = content;
-    
-    if (annotations.length > 0) {
-      const uniqueSources = new Map<string, string>();
-      for (const ann of annotations) {
-        if (ann.type === 'url_citation' && ann.url) {
-          uniqueSources.set(ann.url, ann.title || ann.url);
+    if (citations.length > 0) {
+      finalContent += '\n\n---\n**Sources:**\n';
+      citations.forEach((url, i) => {
+        try {
+          const host = new URL(url).hostname.replace(/^www\./, '');
+          finalContent += `${i + 1}. [${host}](${url})\n`;
+        } catch {
+          finalContent += `${i + 1}. ${url}\n`;
         }
-      }
-      if (uniqueSources.size > 0) {
-        finalContent += '\n\n---\n**Sources:**\n';
-        let i = 1;
-        for (const [url, title] of uniqueSources) {
-          finalContent += `${i}. [${title}](${url})\n`;
-          i++;
-        }
-      }
+      });
     }
-    
+
     return createSuccessResponse({ content: finalContent, response: finalContent });
   } catch (error) {
     secureLog("Web search error", { error: error instanceof Error ? error.message : "Unknown" });
-    // Fallback to normal chat
     return await processChat(messages, agentId);
   }
 }
