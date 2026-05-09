@@ -328,6 +328,14 @@ export default function SlidesStandalone() {
       toast.error('Canvas not ready yet');
       return;
     }
+    // BUGFIX (2-click download): see Slides.tsx for full explanation. Reuse
+    // any cached export URL synchronously to avoid popup-blocker rejection.
+    const cached = job.exports?.[format]?.url;
+    if (cached) {
+      triggerDirectDownload(cached, `presentation.${format}`);
+      toast.success(`${format.toUpperCase()} downloaded`);
+      return;
+    }
     setExporting(`${job.id}-${format}`);
     try {
       const { data, error } = await supabase.functions.invoke('moda-slides', {
@@ -336,11 +344,8 @@ export default function SlidesStandalone() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Open the signed URL in a new tab. The user explicitly asked for the
-        // download to happen in another tab so the current Slides page is not
-        // navigated away.
-        window.open(data.url, '_blank', 'noopener,noreferrer');
-        toast.success(`${format.toUpperCase()} ready in new tab`);
+        triggerDirectDownload(data.url, `presentation.${format}`);
+        toast.success(`${format.toUpperCase()} downloaded`);
         refetchJobs();
       }
     } catch (err) {
