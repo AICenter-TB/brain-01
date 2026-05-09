@@ -153,7 +153,82 @@ export function AddTaskDialog({
     setSelected([]);
     setSearch("");
     setActiveFilter("all");
+    setCustomMode(false);
+    setCustomName("");
+    setCustomDescription("");
     onOpenChange(false);
+  };
+
+  const handleSaveCustom = async () => {
+    if (!customName.trim() || saving) return;
+    setSaving(true);
+    try {
+      const { data: existing } = await secureClient
+        .from('project_tasks')
+        .select('order')
+        .eq('deliverable_id', deliverableId)
+        .order('order', { ascending: false })
+        .limit(1)
+        .execute();
+      const startOrder = (existing && existing.length > 0) ? (existing[0] as any).order + 1 : 0;
+
+      const payload = {
+        project_id: projectId,
+        deliverable_id: deliverableId,
+        name: customName.trim(),
+        description: customDescription.trim() || null,
+        template_agent_id: null,
+        is_plus: false,
+        color: '#6366f1',
+        icon: null,
+        order: startOrder,
+        status: 'not_started' as const,
+      };
+
+      const { data, error } = await secureClient.from('project_tasks').insert(payload);
+      if (error) throw error;
+      const inserted = Array.isArray(data) ? data[0] : data;
+      const insertedRow = inserted || { ...payload, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+
+      queryClient.setQueriesData(
+        { queryKey: ['project-details', projectId] },
+        (old: any) => {
+          if (!old?.deliverables) return old;
+          return {
+            ...old,
+            deliverables: old.deliverables.map((d: any) => {
+              if (d.id !== deliverableId) return d;
+              return {
+                ...d,
+                project_tasks: [...(d.project_tasks || []), { ...insertedRow, assignee_ids: [] }]
+              };
+            })
+          };
+        }
+      );
+
+      toast.success(`Custom task "${customName.trim()}" added`);
+
+      entityApi.projects.manageTaskFolder({
+        project_id: projectId,
+        task_id: (insertedRow as any).id,
+        deliverable_id: deliverableId,
+        action: 'create',
+        deliverable_name: deliverableName,
+        task_name: (insertedRow as any).name,
+      }).catch(err => console.error('SharePoint folder creation failed (non-blocking):', err));
+      entityApi.projects.regenerateProjectSheet(projectId)
+        .catch(err => console.error('Project sheet regen failed (non-blocking):', err));
+
+      queryClient.invalidateQueries({ queryKey: ['project-details', projectId] });
+      onAdded();
+      handleClose();
+    } catch (err: any) {
+      console.error('Error adding custom task:', err);
+      toast.error(err.message || 'Failed to add custom task');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSave = async () => {
