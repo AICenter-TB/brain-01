@@ -226,7 +226,7 @@ ${documentContext || 'Nenhum documento carregado ainda.'}`;
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'openai/gpt-5',
+      model: finalModel,
       messages: [
         { role: 'system', content: systemPrompt },
         ...finalMessages,
