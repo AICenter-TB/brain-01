@@ -903,6 +903,22 @@ export default function ChatBrain() {
             </SelectContent>
           </Select>
 
+          {/* Project context selector */}
+          <Select
+            value={selectedProjectId || "none"}
+            onValueChange={(v) => setSelectedProjectId(v === "none" ? null : v)}
+          >
+            <SelectTrigger className="w-44 h-8 text-xs">
+              <SelectValue placeholder="No project context" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No project context</SelectItem>
+              {(userProjects as any[]).map((p: any) => (
+                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
           {activeSessionId && (
             <Tooltip>
               <TooltipTrigger asChild>
