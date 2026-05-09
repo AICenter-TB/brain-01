@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
 import { uploadPptxForModa } from "@/lib/utils/modaUploads";
+import { triggerDirectDownload } from "@/lib/utils/downloadHelper";
+import { SlidePreviewDialog } from "@/components/slides/SlidePreviewDialog";
 
 interface ModaJob {
   id: string;
@@ -75,6 +77,7 @@ export default function Slides() {
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   // Up to 3 reference images analyzed by vision AI to auto-fill the design brief.
   const [designImages, setDesignImages] = useState<{ file: File; preview: string }[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -359,6 +362,16 @@ export default function Slides() {
       toast.error('Canvas not ready yet');
       return;
     }
+    // BUGFIX (2-click download): if we already generated this format previously,
+    // trigger the download SYNCHRONOUSLY inside the click handler. Browsers block
+    // window.open / download links that fire AFTER an `await`, which forced users
+    // to click twice. Reusing the cached URL avoids the await entirely.
+    const cached = job.exports?.[format]?.url;
+    if (cached) {
+      triggerDirectDownload(cached, `${project?.nome || 'presentation'}.${format}`);
+      toast.success(`${format.toUpperCase()} downloaded`);
+      return;
+    }
     setExporting(`${job.id}-${format}`);
     try {
       const { data, error } = await supabase.functions.invoke('moda-slides', {
@@ -367,12 +380,12 @@ export default function Slides() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) {
-        // Open the signed URL in a new tab. The user explicitly asked for the
-        // download to happen in another tab so the current Slides page is not
-        // navigated away. Browsers/GCS serve the file inline or as a download
-        // depending on the response Content-Disposition.
-        window.open(data.url, '_blank', 'noopener,noreferrer');
-        toast.success(`${format.toUpperCase()} ready in new tab`);
+        // Use a programmatic <a download> instead of window.open. Most modern
+        // browsers (Chrome, Safari, Firefox) DO permit a single anchor click
+        // after an await as long as it's wrapped in a user-initiated handler,
+        // whereas window.open is more aggressively blocked.
+        triggerDirectDownload(data.url, `${project?.nome || 'presentation'}.${format}`);
+        toast.success(`${format.toUpperCase()} downloaded`);
         refetchJobs();
       }
     } catch (err) {
@@ -821,7 +834,12 @@ export default function Slides() {
 
                   {ready && (
                     <div className="space-y-3">
-                      <h4 className="text-sm font-semibold">Download</h4>
+                      <h4 className="text-sm font-semibold">Preview & Download</h4>
+                      <Button variant="default" className="w-full gap-2"
+                        onClick={() => setPreviewOpen(true)}>
+                        <Presentation className="h-4 w-4" />
+                        Preview slides & edit via chat
+                      </Button>
                       <div className="grid grid-cols-2 gap-2">
                         <Button
                           variant="outline" className="h-auto py-3 flex-col gap-1.5"
@@ -834,7 +852,9 @@ export default function Slides() {
                             <FileType2 className="h-5 w-5 text-primary" />
                           )}
                           <span className="text-xs font-medium">PPTX</span>
-                          <span className="text-[9px] text-muted-foreground">PowerPoint</span>
+                          <span className="text-[9px] text-muted-foreground">
+                            {activeJob.exports?.pptx?.url ? 'Cached' : 'PowerPoint'}
+                          </span>
                         </Button>
                         <Button
                           variant="outline" className="h-auto py-3 flex-col gap-1.5"
@@ -847,7 +867,9 @@ export default function Slides() {
                             <FileText className="h-5 w-5 text-primary" />
                           )}
                           <span className="text-xs font-medium">PDF</span>
-                          <span className="text-[9px] text-muted-foreground">Document</span>
+                          <span className="text-[9px] text-muted-foreground">
+                            {activeJob.exports?.pdf?.url ? 'Cached' : 'Document'}
+                          </span>
                         </Button>
                       </div>
                     </div>
@@ -857,6 +879,14 @@ export default function Slides() {
             })()}
           </div>
         </div>
+
+        <SlidePreviewDialog
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          job={activeJob}
+          filenameHint={project?.nome}
+          onJobUpdated={refetchJobs}
+        />
       </main>
     </div>
   );

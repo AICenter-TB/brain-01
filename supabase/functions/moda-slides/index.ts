@@ -345,6 +345,87 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true, url: fileUrl, format: returnedFormat, moda: modaData });
     }
 
+    // ─── GET CANVAS THUMBNAILS ───
+    // Used by the SlidePreviewDialog so the user can review every slide
+    // BEFORE downloading the deck. Moda's GET /v1/canvases/{id} returns the
+    // canvas with a `slides` array containing per-slide thumbnail URLs.
+    if (action === 'get_canvas_thumbnails') {
+      const { canvas_id } = body;
+      if (!canvas_id) {
+        return jsonResponse({ error: 'canvas_id required' }, 400);
+      }
+      const modaRes = await fetch(`${MODA_BASE}/canvases/${canvas_id}`, {
+        method: 'GET',
+        headers: modaHeaders,
+      });
+      const modaData = await modaRes.json();
+      if (!modaRes.ok) {
+        return jsonResponse({ error: extractError(modaData, modaRes.status) }, modaRes.status);
+      }
+      // Normalize: extract a flat list of { index, thumbnail_url, title? }
+      const rawSlides = modaData?.slides || modaData?.pages || [];
+      const slides = (Array.isArray(rawSlides) ? rawSlides : []).map((s: Record<string, unknown>, idx: number) => ({
+        index: idx + 1,
+        thumbnail_url:
+          (s.thumbnail_url as string) ||
+          (s.preview_url as string) ||
+          ((s.thumbnail as Record<string, unknown>)?.url as string) ||
+          ((s.preview as Record<string, unknown>)?.url as string) ||
+          null,
+        title: (s.title as string) || (s.name as string) || `Slide ${idx + 1}`,
+      }));
+      return jsonResponse({ success: true, slides, canvas: modaData });
+    }
+
+    // ─── EXTRACT BRIEF FROM DOCUMENT (PDF/DOCX/etc.) ───
+    // Reuses the project's existing `vectorize-uploaded-document` pipeline
+    // (gpt-4o vision + OCR for complex PDFs) to turn an uploaded document
+    // into a content brief that the user can review before generating slides.
+    if (action === 'extract_brief_from_doc') {
+      const { storage_path, file_name, file_type } = body;
+      if (!storage_path || !file_name) {
+        return jsonResponse({ error: 'storage_path and file_name required' }, 400);
+      }
+      try {
+        // Sign the file so vectorize-uploaded-document can fetch it
+        const { data: signed, error: signErr } = await supabaseAdmin
+          .storage.from('moda-uploads').createSignedUrl(storage_path, 600);
+        if (signErr || !signed?.signedUrl) {
+          return jsonResponse({ error: 'Failed to sign upload' }, 500);
+        }
+
+        const { data: vecData, error: vecErr } = await supabaseAdmin.functions.invoke(
+          'vectorize-uploaded-document',
+          {
+            body: {
+              file_url: signed.signedUrl,
+              file_name,
+              file_type: file_type || 'application/pdf',
+              extract_only: true, // signal: don't persist embeddings, just return text
+            },
+          }
+        );
+
+        let extracted = '';
+        if (!vecErr && vecData) {
+          extracted = vecData.text || vecData.content || vecData.extracted_text || '';
+        }
+
+        // Fallback: if the vectorizer doesn't honor extract_only, we still
+        // build a brief from whatever text/title metadata was returned.
+        const titleLine = `# Brief extracted from ${file_name}`;
+        const briefBody = extracted.trim()
+          ? extracted.trim().slice(0, 12000)
+          : `(No text extracted — describe the deck manually.)`;
+
+        const brief = `${titleLine}\n\n${briefBody}`;
+        return jsonResponse({ success: true, brief, char_count: briefBody.length });
+      } catch (err) {
+        console.error('extract_brief_from_doc failed:', err);
+        return jsonResponse({ error: err instanceof Error ? err.message : 'Extract failed' }, 500);
+      }
+    }
+
     // ─── LIST JOBS for project (or standalone when project_id is null) ───
     if (action === 'list_jobs') {
       const { project_id } = body;
