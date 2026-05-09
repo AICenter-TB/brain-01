@@ -986,8 +986,24 @@ export default function ChatBrain() {
               <span>Vectorizing {vectorizingFileName || 'document'}, please wait a moment...</span>
             </div>
           )}
-          {uploadedFiles.length > 0 && (
+          {(uploadedFiles.length > 0 || imageAttachments.length > 0) && (
             <div className="flex flex-wrap gap-1.5 mb-2">
+              {imageAttachments.map((img, i) => (
+                <div key={`img-${i}`} className="relative group">
+                  <img
+                    src={img.dataUrl}
+                    alt={img.name}
+                    className="h-16 w-16 object-cover rounded-lg border border-border/30"
+                  />
+                  <button
+                    onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== i))}
+                    className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                    aria-label="Remove image"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}
@@ -1014,17 +1030,8 @@ export default function ChatBrain() {
               multiple
               className="hidden"
               onChange={(e) => {
-                if (e.target.files) {
-                  const allFiles = Array.from(e.target.files);
-                  const validFiles = allFiles.filter(f => isAcceptedFileType(f));
-                  const rejected = allFiles.length - validFiles.length;
-                  if (rejected > 0) {
-                    toast.error(`${rejected} file(s) rejected. Only PDF, TXT and HTML are accepted.`);
-                  }
-                  if (validFiles.length > 0) {
-                    setUploadedFiles(prev => [...prev, ...validFiles]);
-                    processSelectedFiles(validFiles);
-                  }
+                if (e.target.files && e.target.files.length > 0) {
+                  handleAttachFiles(Array.from(e.target.files));
                 }
                 e.target.value = '';
               }}
