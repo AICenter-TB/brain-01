@@ -1314,7 +1314,22 @@ export function KnowledgeChat() {
         </div>
 
         {/* Input Area */}
-        <div className="p-3 md:p-4 border-t border-border/40 bg-background/80 backdrop-blur-md">
+        <div
+          className="relative p-3 md:p-4 border-t border-border/40 bg-background/80 backdrop-blur-md"
+          onDragEnter={handleDragEnter}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          {isDraggingFile && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 backdrop-blur-sm pointer-events-none animate-fade-in">
+              <div className="flex flex-col items-center gap-2 text-primary">
+                <Paperclip className="h-8 w-8" />
+                <p className="text-sm font-semibold">Drop files to attach</p>
+                <p className="text-xs text-muted-foreground">Images, PDFs, Office docs and text files</p>
+              </div>
+            </div>
+          )}
           {/* Attached files preview */}
           {attachedFiles.length > 0 && (
             <div className="mx-auto max-w-3xl mb-3 flex flex-wrap gap-2 animate-fade-in">
