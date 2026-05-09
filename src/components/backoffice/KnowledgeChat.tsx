@@ -155,15 +155,24 @@ function MessageBubble({
           {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-1">
-              {message.attachments.map((file, idx) => (
-                <div key={idx} className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/80 rounded-lg border border-border/60">
-                  <FileText className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-xs font-medium truncate max-w-[150px]">{file.name}</span>
-                  <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">
-                    {file.type.split('/').pop()?.toUpperCase() || 'FILE'}
-                  </Badge>
-                </div>
-              ))}
+              {message.attachments.map((file, idx) =>
+                file.imageDataUrl ? (
+                  <img
+                    key={idx}
+                    src={file.imageDataUrl}
+                    alt={file.name}
+                    className="h-24 w-24 object-cover rounded-lg border border-border/60"
+                  />
+                ) : (
+                  <div key={idx} className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/80 rounded-lg border border-border/60">
+                    <FileText className="h-3.5 w-3.5 text-primary" />
+                    <span className="text-xs font-medium truncate max-w-[150px]">{file.name}</span>
+                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">
+                      {file.type.split('/').pop()?.toUpperCase() || 'FILE'}
+                    </Badge>
+                  </div>
+                )
+              )}
             </div>
           )}
 
