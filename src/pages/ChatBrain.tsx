@@ -585,7 +585,86 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
+  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
+
+  // Paste handler — captures images from clipboard
+  const handlePaste = useCallback(async (e: ClipboardEvent | React.ClipboardEvent) => {
+    const items = (e as any).clipboardData?.items as DataTransferItemList | undefined;
+    if (!items) return;
+    const imageFiles: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) {
+          // Give pasted images a friendly name
+          const ext = f.type.split('/')[1] || 'png';
+          const named = new File([f], f.name && f.name !== 'image.png' ? f.name : `pasted-${Date.now()}.${ext}`, { type: f.type });
+          imageFiles.push(named);
+        }
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      handleAttachFiles(imageFiles);
+    }
+  }, [handleAttachFiles]);
+
+  // Global window-level guards: prevent browser from opening dropped images,
+  // and allow paste-anywhere when on this page.
+  useEffect(() => {
+    const preventDefault = (e: DragEvent) => {
+      // Only intercept file drags
+      if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+    };
+    const onPasteWindow = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && items[i].type.startsWith('image/')) {
+          handlePaste(e);
+          return;
+        }
+      }
+    };
+    window.addEventListener('dragover', preventDefault);
+    window.addEventListener('drop', preventDefault);
+    window.addEventListener('paste', onPasteWindow);
+    return () => {
+      window.removeEventListener('dragover', preventDefault);
+      window.removeEventListener('drop', preventDefault);
+      window.removeEventListener('paste', onPasteWindow);
+    };
+  }, [handlePaste]);
+
+  const hasFilesInDragEvent = (e: React.DragEvent) =>
+    Array.from(e.dataTransfer?.types || []).includes('Files');
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+    dragCounterRef.current += 1;
+    setIsDragging(true);
+  }, []);
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+  }, []);
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) setIsDragging(false);
+  }, []);
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+    dragCounterRef.current = 0;
+    setIsDragging(false);
+    if (isLoading || isProcessingUpload) return;
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length > 0) handleAttachFiles(files);
+  }, [handleAttachFiles, isLoading, isProcessingUpload]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
