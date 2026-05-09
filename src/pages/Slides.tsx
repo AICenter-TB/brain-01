@@ -295,6 +295,27 @@ export default function Slides() {
     }
   };
 
+  // Import a PDF/DOC and turn it into a content brief that pre-fills the prompt.
+  const handleImportDoc = async (file: File) => {
+    setImportingDoc(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+      const path = await uploadFileForModa(file, user.id, 'briefs');
+      const { data, error } = await supabase.functions.invoke('moda-slides', {
+        body: { action: 'extract_brief_from_doc', storage_path: path, file_name: file.name, file_type: file.type },
+      });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+      setPrompt(p => (p ? `${p}\n\n${data.brief}` : data.brief));
+      toast.success(`Brief extracted (${data.char_count} chars)`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Import failed');
+    } finally {
+      setImportingDoc(false);
+    }
+  };
+
   // Read a File as a data URL (base64) for the vision model.
   const fileToDataUrl = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
