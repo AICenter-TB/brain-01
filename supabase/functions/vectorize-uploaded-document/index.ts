@@ -229,6 +229,99 @@ async function extractTextWithOpenAI(
   }
 }
 
+// Vision-only pass for PDFs that already have native text extracted.
+// Asks the model to describe ONLY visual content (charts, diagrams, screenshots,
+// images, infographics) page by page, ignoring already-readable body text.
+// Returns empty string on failure (best-effort augmentation).
+const VISION_PDF_MAX_BYTES = 4 * 1024 * 1024; // skip vision pass for PDFs > 4MB
+async function extractPdfImagesWithOpenAI(
+  fileBytes: Uint8Array,
+  fileName: string,
+  openaiKey: string,
+): Promise<string> {
+  if (fileBytes.length > VISION_PDF_MAX_BYTES) {
+    secureLog('vectorize-uploaded-document: skipping vision pass (pdf too large)', { size: fileBytes.length });
+    return '';
+  }
+
+  try {
+    const formData = new FormData();
+    const blob = new Blob([fileBytes], { type: 'application/pdf' });
+    formData.append('file', blob, fileName);
+    formData.append('purpose', 'user_data');
+
+    const uploadRes = await fetch('https://api.openai.com/v1/files', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${openaiKey}` },
+      body: formData,
+    });
+
+    if (!uploadRes.ok) {
+      secureLog('vectorize-uploaded-document: vision upload failed', { status: uploadRes.status });
+      return '';
+    }
+    const uploaded = await uploadRes.json();
+    const fileId = uploaded.id as string;
+
+    try {
+      const respRes = await fetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openaiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'gpt-5.5',
+          input: [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'input_text',
+                  text:
+                    'This PDF already had its body text extracted. Now focus EXCLUSIVELY on the VISUAL content of every page: ' +
+                    'images, screenshots, charts, graphs, diagrams, infographics, tables shown as images, and any text rendered as part of an image (perform OCR on it). ' +
+                    'For each page that contains visuals, output:\n' +
+                    'Page N — <type of visual>: <detailed description including all numbers, axes, legends, labels, captions, and any text visible in the image>.\n' +
+                    'If a page has no meaningful visuals, skip it. Do NOT repeat the body text. Do NOT summarize. Return only the visual descriptions.',
+                },
+                { type: 'input_file', file_id: fileId },
+              ],
+            },
+          ],
+          max_output_tokens: 16000,
+        }),
+      });
+
+      if (!respRes.ok) {
+        secureLog('vectorize-uploaded-document: vision pass failed', { status: respRes.status });
+        return '';
+      }
+
+      const data = await respRes.json();
+      let extracted = data.output_text || '';
+      if (!extracted && Array.isArray(data.output)) {
+        for (const item of data.output) {
+          if (item.type === 'message' && Array.isArray(item.content)) {
+            for (const c of item.content) {
+              if (c.type === 'output_text' && c.text) extracted += `${c.text}\n`;
+            }
+          }
+        }
+      }
+      return normalizeExtractedText(extracted);
+    } finally {
+      fetch(`https://api.openai.com/v1/files/${fileId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${openaiKey}` },
+      }).catch(() => undefined);
+    }
+  } catch (err) {
+    secureLog('vectorize-uploaded-document: vision pass error', { error: (err as Error).message });
+    return '';
+  }
+}
+
 /**
  * Embed a batch of texts. Retries once on failure.
  */
