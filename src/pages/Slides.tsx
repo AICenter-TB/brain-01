@@ -77,6 +77,7 @@ export default function Slides() {
   const [isStarting, setIsStarting] = useState(false);
   const [activeJob, setActiveJob] = useState<ModaJob | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   // Up to 3 reference images analyzed by vision AI to auto-fill the design brief.
   const [designImages, setDesignImages] = useState<{ file: File; preview: string }[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
