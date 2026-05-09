@@ -674,32 +674,39 @@ export function KnowledgeChat() {
     }
   }, [processFiles]);
 
+  const hasFilesInDragEvent = (dataTransfer: DataTransfer | null) => {
+    if (!dataTransfer) return false;
+    return Array.from(dataTransfer.types || []).some(type => type === 'Files' || type === 'application/x-moz-file');
+  };
+
   // Drag and drop handlers
   const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.dataTransfer?.types?.includes('Files')) {
-      dragCounterRef.current += 1;
-      setIsDraggingFile(true);
-    }
-  }, []);
+    e.dataTransfer.dropEffect = isLoading || isProcessingFile ? 'none' : 'copy';
+    dragCounterRef.current += 1;
+    setIsDraggingFile(true);
+  }, [isLoading, isProcessingFile]);
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    dragCounterRef.current -= 1;
-    if (dragCounterRef.current <= 0) {
-      dragCounterRef.current = 0;
-      setIsDraggingFile(false);
-    }
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) setIsDraggingFile(false);
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-  }, []);
+    e.dataTransfer.dropEffect = isLoading || isProcessingFile ? 'none' : 'copy';
+    setIsDraggingFile(true);
+  }, [isLoading, isProcessingFile]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
     dragCounterRef.current = 0;
@@ -708,6 +715,20 @@ export function KnowledgeChat() {
     const files = e.dataTransfer?.files;
     if (files && files.length > 0) processFiles(files);
   }, [isLoading, isProcessingFile, processFiles]);
+
+  const preventWindowFileDrop = useCallback((e: DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
+    e.preventDefault();
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('dragover', preventWindowFileDrop);
+    window.addEventListener('drop', preventWindowFileDrop);
+    return () => {
+      window.removeEventListener('dragover', preventWindowFileDrop);
+      window.removeEventListener('drop', preventWindowFileDrop);
+    };
+  }, [preventWindowFileDrop]);
 
   const removeAttachment = useCallback((index: number) => {
     setAttachedFiles(prev => prev.filter((_, i) => i !== index));
