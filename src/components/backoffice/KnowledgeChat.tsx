@@ -62,8 +62,15 @@ interface ProjectFolder {
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_IMAGES_PER_MESSAGE = 4;
+const CHAT_INPUT_MIN_HEIGHT = 112;
+const CHAT_INPUT_MAX_HEIGHT = 320;
 const ACCEPTED_FILE_TYPES =
   '.pdf,.txt,.md,.docx,.doc,.xlsx,.xls,.pptx,.json,.csv,.xml,.png,.jpg,.jpeg,.webp,.gif';
+
+function hasFilesInDragEvent(dataTransfer: DataTransfer | null) {
+  if (!dataTransfer) return false;
+  return Array.from(dataTransfer.types || []).some(type => type === 'Files' || type === 'application/x-moz-file');
+}
 
 function getChatSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -379,7 +386,10 @@ export function KnowledgeChat() {
   useEffect(() => {
     if (inputRef.current) {
       inputRef.current.style.height = 'auto';
-      inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px';
+      inputRef.current.style.height = `${Math.min(
+        Math.max(inputRef.current.scrollHeight, CHAT_INPUT_MIN_HEIGHT),
+        CHAT_INPUT_MAX_HEIGHT,
+      )}px`;
     }
   }, [input]);
 
@@ -652,49 +662,71 @@ export function KnowledgeChat() {
     e.target.value = '';
   }, [processFiles]);
 
-  // Paste handler — capture images pasted from clipboard
-  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
+  const attachImagesFromClipboard = useCallback((clipboard: DataTransfer | null) => {
+    if (!clipboard || isLoading || isProcessingFile) return false;
     const imageFiles: File[] = [];
-    for (const item of Array.from(items)) {
+
+    for (const file of Array.from(clipboard.files || [])) {
+      if (file.type.startsWith('image/')) imageFiles.push(file);
+    }
+
+    for (const item of Array.from(clipboard.items || [])) {
       if (item.kind === 'file' && item.type.startsWith('image/')) {
         const file = item.getAsFile();
         if (file) imageFiles.push(file);
       }
     }
-    if (imageFiles.length > 0) {
-      e.preventDefault();
-      processFiles(imageFiles);
-    }
-  }, [processFiles]);
+
+    if (imageFiles.length === 0) return false;
+    const uniqueFiles = imageFiles.filter((file, index, list) =>
+      list.findIndex(other => other.name === file.name && other.size === file.size && other.type === file.type) === index
+    );
+    processFiles(uniqueFiles);
+    return true;
+  }, [isLoading, isProcessingFile, processFiles]);
+
+  // Paste handler — capture images pasted from clipboard
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (attachImagesFromClipboard(e.clipboardData)) e.preventDefault();
+  }, [attachImagesFromClipboard]);
+
+  useEffect(() => {
+    const handleWindowPaste = (e: ClipboardEvent) => {
+      if (document.activeElement === inputRef.current) return;
+      if (attachImagesFromClipboard(e.clipboardData)) e.preventDefault();
+    };
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  }, [attachImagesFromClipboard]);
 
   // Drag and drop handlers
   const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.dataTransfer?.types?.includes('Files')) {
-      dragCounterRef.current += 1;
-      setIsDraggingFile(true);
-    }
-  }, []);
+    e.dataTransfer.dropEffect = isLoading || isProcessingFile ? 'none' : 'copy';
+    dragCounterRef.current += 1;
+    setIsDraggingFile(true);
+  }, [isLoading, isProcessingFile]);
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    dragCounterRef.current -= 1;
-    if (dragCounterRef.current <= 0) {
-      dragCounterRef.current = 0;
-      setIsDraggingFile(false);
-    }
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) setIsDraggingFile(false);
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-  }, []);
+    e.dataTransfer.dropEffect = isLoading || isProcessingFile ? 'none' : 'copy';
+    setIsDraggingFile(true);
+  }, [isLoading, isProcessingFile]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
     dragCounterRef.current = 0;
@@ -703,6 +735,20 @@ export function KnowledgeChat() {
     const files = e.dataTransfer?.files;
     if (files && files.length > 0) processFiles(files);
   }, [isLoading, isProcessingFile, processFiles]);
+
+  const preventWindowFileDrop = useCallback((e: DragEvent) => {
+    if (!hasFilesInDragEvent(e.dataTransfer)) return;
+    e.preventDefault();
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('dragover', preventWindowFileDrop);
+    window.addEventListener('drop', preventWindowFileDrop);
+    return () => {
+      window.removeEventListener('dragover', preventWindowFileDrop);
+      window.removeEventListener('drop', preventWindowFileDrop);
+    };
+  }, [preventWindowFileDrop]);
 
   const removeAttachment = useCallback((index: number) => {
     setAttachedFiles(prev => prev.filter((_, i) => i !== index));
@@ -1186,7 +1232,13 @@ export function KnowledgeChat() {
   const showWelcome = !isLoadingHistory && !isInitializing && messages.length === 0;
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/40 bg-background shadow-lg">
+    <div
+      className="flex h-[calc(100vh-12rem)] gap-0 overflow-hidden rounded-xl border border-border/40 bg-background shadow-lg"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -1416,9 +1468,9 @@ export function KnowledgeChat() {
                 onKeyDown={handleKeyDown}
                 onPaste={handlePaste}
                 placeholder={isInitializing ? 'Connecting...' : 'Ask anything, paste an image, or drop files here...'}
-                className="flex-1 min-h-[88px] max-h-[320px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
+                className="flex-1 min-h-[112px] max-h-[320px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-2.5 text-sm placeholder:text-muted-foreground/60"
                 disabled={isTranscribing || isInitializing}
-                rows={3}
+                rows={4}
               />
 
               {/* Mic button */}
