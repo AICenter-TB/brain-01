@@ -329,10 +329,66 @@ export function AddTaskDialog({
       <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            Add Tasks
+            {customMode ? "Create Custom Task" : "Add Tasks"}
             <Badge variant="secondary" className="text-[10px] font-normal">{deliverableName}</Badge>
           </DialogTitle>
         </DialogHeader>
+
+        {/* Mode toggle */}
+        <div className="flex items-center gap-1.5 p-1 rounded-lg bg-muted/40 border border-border">
+          <button
+            type="button"
+            onClick={() => setCustomMode(false)}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+              !customMode ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            From Catalog
+          </button>
+          <button
+            type="button"
+            onClick={() => setCustomMode(true)}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+              customMode ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Custom Task
+          </button>
+        </div>
+
+        {customMode ? (
+          <div className="flex-1 flex flex-col gap-3 min-h-0">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">Task Name *</label>
+              <Input
+                placeholder="e.g. Review competitor pricing"
+                value={customName}
+                onChange={e => setCustomName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className="space-y-1.5 flex-1 flex flex-col">
+              <label className="text-xs font-medium text-foreground">Description (optional)</label>
+              <Textarea
+                placeholder="Describe what needs to be done..."
+                value={customDescription}
+                onChange={e => setCustomDescription(e.target.value)}
+                className="flex-1 min-h-[120px] resize-none"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <Button size="sm" variant="ghost" onClick={handleClose} disabled={saving}>Cancel</Button>
+              <Button size="sm" onClick={handleSaveCustom} disabled={!customName.trim() || saving} className="gap-1.5">
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                Create Task
+              </Button>
+            </div>
+          </div>
+        ) : (<></>
 
         {/* Selected chips */}
         {selected.length > 0 && (
