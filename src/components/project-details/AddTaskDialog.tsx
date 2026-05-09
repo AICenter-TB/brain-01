@@ -388,7 +388,7 @@ export function AddTaskDialog({
               </Button>
             </div>
           </div>
-        ) : (<></>
+        ) : (<>
 
         {/* Selected chips */}
         {selected.length > 0 && (
