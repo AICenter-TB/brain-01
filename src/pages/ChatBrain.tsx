@@ -444,9 +444,45 @@ export default function ChatBrain() {
     }
   }, [selectedUserDocIds, user?.id]);
 
+  const handleAttachFiles = useCallback(async (files: File[]) => {
+    const accepted = files.filter(isAcceptedFileType);
+    const rejected = files.length - accepted.length;
+    if (rejected > 0) {
+      toast.error(`${rejected} file(s) rejected. Supported: PDF, DOC, DOCX, XLS, XLSX, PPTX, TXT, HTML, PNG, JPG, JPEG, WEBP, GIF.`);
+    }
+    if (accepted.length === 0) return;
+
+    const images: File[] = [];
+    const docs: File[] = [];
+    for (const f of accepted) {
+      if (f.size > MAX_FILE_SIZE) {
+        toast.error(`"${f.name}" exceeds 10MB limit.`);
+        continue;
+      }
+      (isImageFile(f) ? images : docs).push(f);
+    }
+
+    if (images.length > 0) {
+      const remainingSlots = Math.max(0, MAX_IMAGES_PER_MESSAGE - imageAttachments.length);
+      const toAdd = images.slice(0, remainingSlots);
+      if (images.length > remainingSlots) {
+        toast.warning(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
+      }
+      const newImages = await Promise.all(
+        toAdd.map(async (f) => ({ name: f.name, dataUrl: await fileToDataUrl(f) }))
+      );
+      setImageAttachments(prev => [...prev, ...newImages]);
+    }
+
+    if (docs.length > 0) {
+      setUploadedFiles(prev => [...prev, ...docs]);
+      processSelectedFiles(docs);
+    }
+  }, [imageAttachments.length, processSelectedFiles]);
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
-    if (!trimmed && uploadedFiles.length === 0) return;
+    if (!trimmed && uploadedFiles.length === 0 && imageAttachments.length === 0) return;
     if (!user?.id) return;
 
     // Auto-create session if needed
@@ -464,20 +500,25 @@ export default function ChatBrain() {
       setActiveSessionId(sessionId);
     }
 
-    // Build user message content. Binary documents must be extracted server-side;
-    // reading PDFs with file.text() sends PDF internals/XObject dumps to the model.
     let userContent = trimmed;
     const filesToProcess = [...uploadedFiles];
+    const imagesToSend = [...imageAttachments];
+
+    const attachmentsList = [
+      ...uploadedFiles.map(f => ({ name: f.name, type: f.type })),
+      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+    ];
 
     const userMsg: Message = {
       role: "user",
       content: trimmed,
-      attachments: uploadedFiles.map(f => ({ name: f.name, type: f.type })),
+      attachments: attachmentsList,
     };
 
     setMessages(prev => [...prev, userMsg]);
     setInput("");
     setUploadedFiles([]);
+    setImageAttachments([]);
     setIsLoading(true);
 
     // Save user message to DB
@@ -485,7 +526,7 @@ export default function ChatBrain() {
       session_id: sessionId,
       role: 'user',
       content: trimmed,
-      attachments: uploadedFiles.length > 0 ? uploadedFiles.map(f => ({ name: f.name, type: f.type })) : null,
+      attachments: attachmentsList.length > 0 ? attachmentsList : null,
     });
 
     try {
@@ -515,6 +556,7 @@ export default function ChatBrain() {
         messages: contextMessages,
         agentId: selectedAgentId,
         documentContext: documentContext || undefined,
+        images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
