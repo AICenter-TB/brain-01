@@ -47,8 +47,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 interface Message {
   role: "user" | "assistant";
   content: string;
-  attachments?: { name: string; type: string }[];
+  attachments?: { name: string; type: string; imageDataUrl?: string }[];
 }
+
+const MAX_IMAGES_PER_MESSAGE = 4;
 
 interface ChatSession {
   id: string;
@@ -66,8 +68,24 @@ interface Agent {
   description: string | null;
 }
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.doc,.docx,.xls,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.gif";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const name = file.name.toLowerCase();
+  return IMAGE_EXTS.some(ext => name.endsWith(ext));
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 
 async function extractPdfTextInBrowser(file: File, onProgress?: (currentPage: number, totalPages: number) => void): Promise<string> {
@@ -114,7 +132,9 @@ function shouldExtractServerSide(file: File): boolean {
 
 function isAcceptedFileType(file: File): boolean {
   const name = file.name.toLowerCase();
-  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm');
+  if (isImageFile(file)) return true;
+  return ['.pdf', '.txt', '.html', '.htm', '.doc', '.docx', '.xls', '.xlsx', '.pptx']
+    .some(ext => name.endsWith(ext));
 }
 
 function generateMessagePdf(content: string) {
@@ -184,6 +204,9 @@ export default function ChatBrain() {
   const [vectorizingFileName, setVectorizingFileName] = useState<string | null>(null);
   const [docSelectorOpen, setDocSelectorOpen] = useState(false);
   const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
+  const [imageAttachments, setImageAttachments] = useState<{ name: string; dataUrl: string }[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounterRef = useRef(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipNextLoadRef = useRef(false);
@@ -421,9 +444,45 @@ export default function ChatBrain() {
     }
   }, [selectedUserDocIds, user?.id]);
 
+  const handleAttachFiles = useCallback(async (files: File[]) => {
+    const accepted = files.filter(isAcceptedFileType);
+    const rejected = files.length - accepted.length;
+    if (rejected > 0) {
+      toast.error(`${rejected} file(s) rejected. Supported: PDF, DOC, DOCX, XLS, XLSX, PPTX, TXT, HTML, PNG, JPG, JPEG, WEBP, GIF.`);
+    }
+    if (accepted.length === 0) return;
+
+    const images: File[] = [];
+    const docs: File[] = [];
+    for (const f of accepted) {
+      if (f.size > MAX_FILE_SIZE) {
+        toast.error(`"${f.name}" exceeds 10MB limit.`);
+        continue;
+      }
+      (isImageFile(f) ? images : docs).push(f);
+    }
+
+    if (images.length > 0) {
+      const remainingSlots = Math.max(0, MAX_IMAGES_PER_MESSAGE - imageAttachments.length);
+      const toAdd = images.slice(0, remainingSlots);
+      if (images.length > remainingSlots) {
+        toast.warning(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
+      }
+      const newImages = await Promise.all(
+        toAdd.map(async (f) => ({ name: f.name, dataUrl: await fileToDataUrl(f) }))
+      );
+      setImageAttachments(prev => [...prev, ...newImages]);
+    }
+
+    if (docs.length > 0) {
+      setUploadedFiles(prev => [...prev, ...docs]);
+      processSelectedFiles(docs);
+    }
+  }, [imageAttachments.length, processSelectedFiles]);
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
-    if (!trimmed && uploadedFiles.length === 0) return;
+    if (!trimmed && uploadedFiles.length === 0 && imageAttachments.length === 0) return;
     if (!user?.id) return;
 
     // Auto-create session if needed
@@ -441,20 +500,25 @@ export default function ChatBrain() {
       setActiveSessionId(sessionId);
     }
 
-    // Build user message content. Binary documents must be extracted server-side;
-    // reading PDFs with file.text() sends PDF internals/XObject dumps to the model.
     let userContent = trimmed;
     const filesToProcess = [...uploadedFiles];
+    const imagesToSend = [...imageAttachments];
+
+    const attachmentsList = [
+      ...uploadedFiles.map(f => ({ name: f.name, type: f.type })),
+      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+    ];
 
     const userMsg: Message = {
       role: "user",
       content: trimmed,
-      attachments: uploadedFiles.map(f => ({ name: f.name, type: f.type })),
+      attachments: attachmentsList,
     };
 
     setMessages(prev => [...prev, userMsg]);
     setInput("");
     setUploadedFiles([]);
+    setImageAttachments([]);
     setIsLoading(true);
 
     // Save user message to DB
@@ -462,7 +526,7 @@ export default function ChatBrain() {
       session_id: sessionId,
       role: 'user',
       content: trimmed,
-      attachments: uploadedFiles.length > 0 ? uploadedFiles.map(f => ({ name: f.name, type: f.type })) : null,
+      attachments: attachmentsList.length > 0 ? attachmentsList : null,
     });
 
     try {
@@ -492,6 +556,7 @@ export default function ChatBrain() {
         messages: contextMessages,
         agentId: selectedAgentId,
         documentContext: documentContext || undefined,
+        images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
@@ -520,7 +585,86 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
+  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext]);
+
+  // Paste handler — captures images from clipboard
+  const handlePaste = useCallback(async (e: ClipboardEvent | React.ClipboardEvent) => {
+    const items = (e as any).clipboardData?.items as DataTransferItemList | undefined;
+    if (!items) return;
+    const imageFiles: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) {
+          // Give pasted images a friendly name
+          const ext = f.type.split('/')[1] || 'png';
+          const named = new File([f], f.name && f.name !== 'image.png' ? f.name : `pasted-${Date.now()}.${ext}`, { type: f.type });
+          imageFiles.push(named);
+        }
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      handleAttachFiles(imageFiles);
+    }
+  }, [handleAttachFiles]);
+
+  // Global window-level guards: prevent browser from opening dropped images,
+  // and allow paste-anywhere when on this page.
+  useEffect(() => {
+    const preventDefault = (e: DragEvent) => {
+      // Only intercept file drags
+      if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+    };
+    const onPasteWindow = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && items[i].type.startsWith('image/')) {
+          handlePaste(e);
+          return;
+        }
+      }
+    };
+    window.addEventListener('dragover', preventDefault);
+    window.addEventListener('drop', preventDefault);
+    window.addEventListener('paste', onPasteWindow);
+    return () => {
+      window.removeEventListener('dragover', preventDefault);
+      window.removeEventListener('drop', preventDefault);
+      window.removeEventListener('paste', onPasteWindow);
+    };
+  }, [handlePaste]);
+
+  const hasFilesInDragEvent = (e: React.DragEvent) =>
+    Array.from(e.dataTransfer?.types || []).includes('Files');
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+    dragCounterRef.current += 1;
+    setIsDragging(true);
+  }, []);
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+  }, []);
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) setIsDragging(false);
+  }, []);
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    if (!hasFilesInDragEvent(e)) return;
+    e.preventDefault();
+    dragCounterRef.current = 0;
+    setIsDragging(false);
+    if (isLoading || isProcessingUpload) return;
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length > 0) handleAttachFiles(files);
+  }, [handleAttachFiles, isLoading, isProcessingUpload]);
 
   // Audio recording
   const toggleRecording = useCallback(async () => {
@@ -590,7 +734,22 @@ export default function ChatBrain() {
   const selectedAgent = agents.find(a => a.id === selectedAgentId);
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden">
+    <div
+      className="flex h-[calc(100vh-3.5rem)] overflow-hidden relative"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {isDragging && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm border-2 border-dashed border-primary rounded-lg pointer-events-none">
+          <div className="text-center">
+            <Paperclip className="h-10 w-10 mx-auto mb-2 text-primary" />
+            <p className="text-base font-semibold text-primary">Drop files to attach</p>
+            <p className="text-xs text-muted-foreground mt-1">Images, PDFs, DOCX, XLSX, PPTX, TXT</p>
+          </div>
+        </div>
+      )}
       {/* Sessions Sidebar */}
       <div className={`${sidebarOpen ? 'w-56' : 'w-0'} transition-all duration-300 overflow-hidden border-r border-border/30 bg-muted/30 flex flex-col`}>
         <div className="p-3 border-b border-border/30 flex items-center justify-between">
@@ -741,9 +900,18 @@ export default function ChatBrain() {
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {msg.attachments.map((a, i) => (
-                        <Badge key={i} variant="secondary" className="text-[10px] gap-1">
-                          <FileText className="h-3 w-3" />{a.name}
-                        </Badge>
+                        a.imageDataUrl ? (
+                          <img
+                            key={i}
+                            src={a.imageDataUrl}
+                            alt={a.name}
+                            className="max-h-40 rounded-lg border border-border/30 object-cover"
+                          />
+                        ) : (
+                          <Badge key={i} variant="secondary" className="text-[10px] gap-1">
+                            <FileText className="h-3 w-3" />{a.name}
+                          </Badge>
+                        )
                       ))}
                     </div>
                   )}
@@ -818,8 +986,24 @@ export default function ChatBrain() {
               <span>Vectorizing {vectorizingFileName || 'document'}, please wait a moment...</span>
             </div>
           )}
-          {uploadedFiles.length > 0 && (
+          {(uploadedFiles.length > 0 || imageAttachments.length > 0) && (
             <div className="flex flex-wrap gap-1.5 mb-2">
+              {imageAttachments.map((img, i) => (
+                <div key={`img-${i}`} className="relative group">
+                  <img
+                    src={img.dataUrl}
+                    alt={img.name}
+                    className="h-16 w-16 object-cover rounded-lg border border-border/30"
+                  />
+                  <button
+                    onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== i))}
+                    className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                    aria-label="Remove image"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}
@@ -846,17 +1030,8 @@ export default function ChatBrain() {
               multiple
               className="hidden"
               onChange={(e) => {
-                if (e.target.files) {
-                  const allFiles = Array.from(e.target.files);
-                  const validFiles = allFiles.filter(f => isAcceptedFileType(f));
-                  const rejected = allFiles.length - validFiles.length;
-                  if (rejected > 0) {
-                    toast.error(`${rejected} file(s) rejected. Only PDF, TXT and HTML are accepted.`);
-                  }
-                  if (validFiles.length > 0) {
-                    setUploadedFiles(prev => [...prev, ...validFiles]);
-                    processSelectedFiles(validFiles);
-                  }
+                if (e.target.files && e.target.files.length > 0) {
+                  handleAttachFiles(Array.from(e.target.files));
                 }
                 e.target.value = '';
               }}
@@ -895,14 +1070,15 @@ export default function ChatBrain() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything..."}
-              className="min-h-[44px] max-h-[120px] resize-none flex-1 text-sm"
+              onPaste={handlePaste}
+              placeholder={selectedAgent ? `Ask ${selectedAgent.name}...` : "Ask Chat-GPT anything... (paste or drop images here)"}
+              className="min-h-[112px] max-h-[320px] resize-none flex-1 text-sm"
               disabled={isProcessingUpload}
-              rows={1}
+              rows={4}
             />
             <Button
               onClick={handleSend}
-              disabled={isLoading || isProcessingUpload || (!input.trim() && uploadedFiles.length === 0)}
+              disabled={isLoading || isProcessingUpload || (!input.trim() && uploadedFiles.length === 0 && imageAttachments.length === 0)}
               size="icon"
               className="h-9 w-9 shrink-0"
             >

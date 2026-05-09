@@ -137,16 +137,39 @@ NO = general knowledge, creative tasks, code, historical facts, conversation`
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, agentId, documentContext } = body;
-  
-  // Auto-detect if web search is needed
-  const shouldSearch = await needsWebSearch(messages);
-  
+  const { messages, agentId, documentContext, images } = body;
+
+  const hasImages = Array.isArray(images) && images.length > 0;
+
+  // If images are attached, transform last user message into multimodal format
+  let finalMessages = messages;
+  if (hasImages) {
+    const msgs = [...(messages || [])];
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i]?.role === 'user') {
+        const textContent = String(msgs[i].content || '');
+        const parts: any[] = [];
+        if (textContent.trim()) parts.push({ type: 'text', text: textContent });
+        for (const url of images) {
+          if (typeof url === 'string' && url.startsWith('data:image/')) {
+            parts.push({ type: 'image_url', image_url: { url } });
+          }
+        }
+        msgs[i] = { role: 'user', content: parts };
+        break;
+      }
+    }
+    finalMessages = msgs;
+  }
+
+  // Skip web search when images attached (multimodal not compatible)
+  const shouldSearch = hasImages ? false : await needsWebSearch(messages);
+
   if (shouldSearch) {
     secureLog('Auto-routing to web search (OpenAI)');
     return await processWebSearch(messages, agentId);
   }
-  return await processChat(messages, agentId, documentContext);
+  return await processChat(finalMessages, agentId, documentContext);
 }
 
 /**
