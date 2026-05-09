@@ -44,6 +44,9 @@ export function AddTaskDialog({
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [selected, setSelected] = useState<AgentWithCategory[]>([]);
   const [saving, setSaving] = useState(false);
+  const [customMode, setCustomMode] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customDescription, setCustomDescription] = useState("");
 
   // Fetch agents with their deliverable (stage_category) info
   const { data: agentsData = [], isLoading } = useQuery({
