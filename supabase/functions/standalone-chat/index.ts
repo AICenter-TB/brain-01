@@ -303,7 +303,7 @@ FORMATTING RULES (MANDATORY):
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: DEFAULT_MODEL,
+        model: model || DEFAULT_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages,
