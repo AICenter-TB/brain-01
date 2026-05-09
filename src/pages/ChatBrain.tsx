@@ -210,6 +210,26 @@ export default function ChatBrain() {
     return localStorage.getItem('chatbrain.model') || 'openai/gpt-5.2';
   });
   useEffect(() => { localStorage.setItem('chatbrain.model', selectedModel); }, [selectedModel]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => localStorage.getItem('chatbrain.projectId'));
+  useEffect(() => {
+    if (selectedProjectId) localStorage.setItem('chatbrain.projectId', selectedProjectId);
+    else localStorage.removeItem('chatbrain.projectId');
+  }, [selectedProjectId]);
+  const { data: userProjects = [] } = useQuery({
+    queryKey: ['chatbrain-user-projects', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data } = await secureClient
+        .from('projects')
+        .select('id, name')
+        .order('updated_at', { ascending: false })
+        .limit(50)
+        .execute();
+      return (data as any[]) || [];
+    },
+    enabled: !!user?.id,
+    staleTime: 5 * 60 * 1000,
+  });
   const dragCounterRef = useRef(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
