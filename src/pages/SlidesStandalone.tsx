@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BRAIN_DESIGN_PROMPT, BRAIN_DESIGN_TAG } from "@/lib/constants/brainDesignPrompt";
 import { uploadPptxForModa } from "@/lib/utils/modaUploads";
 import { triggerDirectDownload } from "@/lib/utils/downloadHelper";
+import { SlidePreviewDialog } from "@/components/slides/SlidePreviewDialog";
 
 interface ModaJob {
   id: string;
