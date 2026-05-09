@@ -261,7 +261,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, driveId, folderId, messages, folderContext, breadcrumb } = await req.json();
+    const { action, driveId, folderId, messages, folderContext, breadcrumb, images } = await req.json();
 
     console.log(`[knowledge-sharepoint-chat] action=${action}`);
 
