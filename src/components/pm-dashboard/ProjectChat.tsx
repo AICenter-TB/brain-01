@@ -560,6 +560,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [imageAttachments, setImageAttachments] = useState<{ name: string; dataUrl: string }[]>([]);
   const [uploadedFileContents, setUploadedFileContents] = useState<Record<string, string>>({});
   const [isProcessingUpload, setIsProcessingUpload] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
