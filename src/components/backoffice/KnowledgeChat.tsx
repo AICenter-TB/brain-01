@@ -651,7 +651,7 @@ export function KnowledgeChat() {
         // while the model still receives representative rendered pages.
         if (isPdf) {
           try {
-            const pages = await renderPdfPagesToImages(file, { maxPages: 6 });
+            const pages = await renderPdfPagesToImages(file, { maxPages: 4 });
             if (pages.length > 0 && pages[0].totalPages > pages.length) {
               toast.info(`"${file.name}" has ${pages[0].totalPages} pages. Using ${pages.length} visual samples plus extracted text.`);
             }
