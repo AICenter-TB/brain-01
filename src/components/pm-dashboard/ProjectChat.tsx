@@ -963,7 +963,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       if (pdfs.length > 0) {
         (async () => {
           for (const pdf of pdfs) {
-            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+            const pages = await renderPdfPagesToImages(pdf, { maxPages: 4 });
             if (pages.length === 0) continue;
             const totalPages = pages[0]?.totalPages || pages.length;
             if (totalPages > pages.length) {
