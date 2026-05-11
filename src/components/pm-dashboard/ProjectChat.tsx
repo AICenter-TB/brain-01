@@ -151,6 +151,7 @@ function shouldExtractServerSide(file: File): boolean {
 }
 
 function isAcceptedFileType(file: File): boolean {
+  if (isImageFile(file)) return true;
   const name = file.name.toLowerCase();
   return (
     name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') ||
