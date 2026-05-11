@@ -653,7 +653,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext, fetchProjectContext, selectedModel]);
+  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext, fetchProjectContext]);
 
   // Paste handler — captures images from clipboard
   const handlePaste = useCallback(async (e: ClipboardEvent | React.ClipboardEvent) => {
