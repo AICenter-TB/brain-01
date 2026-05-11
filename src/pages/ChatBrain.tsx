@@ -1014,7 +1014,7 @@ export default function ChatBrain() {
                 }`}>
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
-                      {msg.attachments.map((a, i) => (
+                      {msg.attachments.filter(a => !a.hiddenPreview).map((a, i) => (
                         a.imageDataUrl ? (
                           <img
                             key={i}
@@ -1028,6 +1028,11 @@ export default function ChatBrain() {
                           </Badge>
                         )
                       ))}
+                      {msg.attachments.filter(a => a.hiddenPreview).length > 0 && (
+                        <Badge variant="secondary" className="text-[10px] gap-1">
+                          +{msg.attachments.filter(a => a.hiddenPreview).length} visual samples sent
+                        </Badge>
+                      )}
                     </div>
                   )}
                   {msg.role === 'assistant' ? (
@@ -1103,7 +1108,7 @@ export default function ChatBrain() {
           )}
           {(uploadedFiles.length > 0 || imageAttachments.length > 0) && (
             <div className="flex flex-wrap gap-1.5 mb-2">
-              {imageAttachments.map((img, i) => (
+              {imageAttachments.slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES).map((img, i) => (
                 <div key={`img-${i}`} className="relative group">
                   <img
                     src={img.dataUrl}
@@ -1119,6 +1124,11 @@ export default function ChatBrain() {
                   </button>
                 </div>
               ))}
+              {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
+                <Badge variant="secondary" className="h-16 px-3 text-xs">
+                  +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
+                </Badge>
+              )}
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}
