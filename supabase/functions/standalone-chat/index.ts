@@ -154,7 +154,7 @@ async function handleEnviar(context: RequestContext): Promise<Response> {
         const textContent = String(msgs[i].content || '');
         const parts: any[] = [];
         if (textContent.trim()) parts.push({ type: 'text', text: textContent });
-        for (const url of images) {
+        for (const url of images.slice(0, 4)) {
           if (typeof url === 'string' && url.startsWith('data:image/')) {
             parts.push({ type: 'image_url', image_url: { url } });
           }
