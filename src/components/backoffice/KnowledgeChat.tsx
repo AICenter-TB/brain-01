@@ -637,6 +637,24 @@ export function KnowledgeChat() {
           size: file.size,
           content: content.substring(0, 80000),
         });
+
+        // For PDFs, also render pages as images so the model can SEE figures,
+        // diagrams and scanned content. Pure text extraction misses visuals.
+        if (isPdf) {
+          try {
+            const pages = await renderPdfPagesToImages(file, { maxPages: 6 });
+            for (const page of pages) {
+              newAttachments.push({
+                name: page.name,
+                type: 'image/jpeg',
+                size: 0,
+                imageDataUrl: page.dataUrl,
+              });
+            }
+          } catch (err) {
+            console.warn('PDF page rendering failed:', err);
+          }
+        }
       } catch (err) {
         console.error('Error reading file:', err);
         toast.error(`Failed to read "${file.name}"`);
