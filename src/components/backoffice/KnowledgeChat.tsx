@@ -641,11 +641,14 @@ export function KnowledgeChat() {
           content: content.substring(0, 80000),
         });
 
-        // For PDFs, also render pages as images so the model can SEE figures,
-        // diagrams and scanned content. Pure text extraction misses visuals.
+        // Attach only a compact visual sample. Large PDFs stay usable in the UI
+        // while the model still receives representative rendered pages.
         if (isPdf) {
           try {
             const pages = await renderPdfPagesToImages(file, { maxPages: 6 });
+            if (pages.length > 0 && pages[0].totalPages > pages.length) {
+              toast.info(`"${file.name}" has ${pages[0].totalPages} pages. Using ${pages.length} visual samples plus extracted text.`);
+            }
             for (const page of pages) {
               newAttachments.push({
                 name: page.name,
@@ -671,9 +674,21 @@ export function KnowledgeChat() {
       if (images.length > MAX_IMAGES_PER_MESSAGE) {
         toast.warning(`Only ${MAX_IMAGES_PER_MESSAGE} images allowed per message. Extra images discarded.`);
         const nonImages = merged.filter(a => !a.imageDataUrl);
-        return [...nonImages, ...images.slice(0, MAX_IMAGES_PER_MESSAGE)];
+        return [
+          ...nonImages,
+          ...images.slice(0, MAX_IMAGES_PER_MESSAGE).map((image, index) => ({
+            ...image,
+            hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+          })),
+        ];
       }
-      return merged;
+      let visibleImageIndex = 0;
+      return merged.map(attachment => {
+        if (!attachment.imageDataUrl) return attachment;
+        const hiddenPreview = visibleImageIndex >= MAX_VISIBLE_ATTACHMENT_IMAGES;
+        visibleImageIndex += 1;
+        return { ...attachment, hiddenPreview };
+      });
     });
     setIsProcessingFile(false);
     inputRef.current?.focus();
