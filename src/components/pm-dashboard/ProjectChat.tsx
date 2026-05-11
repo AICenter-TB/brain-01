@@ -1492,7 +1492,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   <Paperclip className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Attach file (PDF, TXT, DOCX...)</TooltipContent>
+              <TooltipContent>Attach file (PDF, DOCX, XLSX, PPTX, image...)</TooltipContent>
             </Tooltip>
 
             <Tooltip>
