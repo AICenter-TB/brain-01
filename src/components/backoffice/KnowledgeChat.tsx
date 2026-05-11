@@ -686,7 +686,7 @@ export function KnowledgeChat() {
           ...nonImages,
           ...images.slice(0, MAX_IMAGES_PER_MESSAGE).map((image, index) => ({
             ...image,
-            hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+            hiddenPreview: image.hiddenPreview || index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
           })),
         ];
       }
