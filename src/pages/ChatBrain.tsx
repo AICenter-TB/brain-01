@@ -51,7 +51,7 @@ interface Message {
   attachments?: { name: string; type: string; imageDataUrl?: string }[];
 }
 
-const MAX_IMAGES_PER_MESSAGE = 4;
+const MAX_IMAGES_PER_MESSAGE = 12;
 
 interface ChatSession {
   id: string;
