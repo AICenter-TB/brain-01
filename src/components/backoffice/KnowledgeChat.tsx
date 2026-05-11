@@ -30,6 +30,7 @@ import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { cn } from '@/lib/utils';
+import { renderPdfPagesToImages } from '@/lib/utils/pdfToImages';
 
 // ─── Types ──────────────────────────────────────────────────────
 interface ChatMessage {
