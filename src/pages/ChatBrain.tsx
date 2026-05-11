@@ -595,7 +595,8 @@ export default function ChatBrain() {
         name: img.name,
         type: 'image',
         imageDataUrl: img.dataUrl,
-        hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+        // Hide all PDF-derived visual samples; only manually attached images stay visible.
+        hiddenPreview: /visual sample page/i.test(img.name) || index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
       })),
     ];
 
@@ -1106,17 +1107,21 @@ export default function ChatBrain() {
               <span>Vectorizing {vectorizingFileName || 'document'}, please wait a moment...</span>
             </div>
           )}
-          {(uploadedFiles.length > 0 || imageAttachments.length > 0) && (
+          {(uploadedFiles.length > 0 || imageAttachments.some(img => !/visual sample page/i.test(img.name))) && (
             <div className="flex flex-wrap gap-1.5 mb-2">
-              {imageAttachments.slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES).map((img, i) => (
-                <div key={`img-${i}`} className="relative group">
+              {imageAttachments
+                .map((img, originalIdx) => ({ img, originalIdx }))
+                .filter(({ img }) => !/visual sample page/i.test(img.name))
+                .slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES)
+                .map(({ img, originalIdx }) => (
+                <div key={`img-${originalIdx}`} className="relative group">
                   <img
                     src={img.dataUrl}
                     alt={img.name}
                     className="h-16 w-16 object-cover rounded-lg border border-border/30"
                   />
                   <button
-                    onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== i))}
+                    onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== originalIdx))}
                     className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
                     aria-label="Remove image"
                   >
@@ -1124,11 +1129,6 @@ export default function ChatBrain() {
                   </button>
                 </div>
               ))}
-              {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
-                <Badge variant="secondary" className="h-16 px-3 text-xs flex items-center">
-                  +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
-                </Badge>
-              )}
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}

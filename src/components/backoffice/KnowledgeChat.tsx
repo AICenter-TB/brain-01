@@ -661,6 +661,8 @@ export function KnowledgeChat() {
                 type: 'image/jpeg',
                 size: 0,
                 imageDataUrl: page.dataUrl,
+                // PDF-derived samples are sent to the model but never shown in the UI.
+                hiddenPreview: true,
               });
             }
           } catch (err) {
