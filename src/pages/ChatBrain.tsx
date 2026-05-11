@@ -1125,7 +1125,7 @@ export default function ChatBrain() {
                 </div>
               ))}
               {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
-                <Badge variant="secondary" className="h-16 px-3 text-xs">
+                <Badge variant="secondary" className="h-16 px-3 text-xs flex items-center">
                   +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
                 </Badge>
               )}
