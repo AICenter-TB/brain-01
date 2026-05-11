@@ -76,7 +76,7 @@ const SUGGESTIONS = [
   { label: "Ask about tasks", icon: ListChecks, query: "What is the status of all tasks across deliverables?" },
 ];
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 // ──────────────────────────────────────
@@ -119,14 +119,30 @@ function isPlainTextFile(file: File): boolean {
   return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
 }
 
-function shouldExtractPdf(file: File): boolean {
+function isPdfFile(file: File): boolean {
   const name = file.name.toLowerCase();
   return file.type === 'application/pdf' || name.endsWith('.pdf');
 }
 
+function shouldExtractServerSide(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return (
+    isPdfFile(file) ||
+    name.endsWith('.docx') || name.endsWith('.doc') ||
+    name.endsWith('.xlsx') || name.endsWith('.xls') ||
+    name.endsWith('.pptx') || name.endsWith('.ppt')
+  );
+}
+
 function isAcceptedFileType(file: File): boolean {
   const name = file.name.toLowerCase();
-  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.md') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+  return (
+    name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') ||
+    name.endsWith('.md') || name.endsWith('.doc') || name.endsWith('.docx') ||
+    name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml') ||
+    name.endsWith('.xls') || name.endsWith('.xlsx') ||
+    name.endsWith('.ppt') || name.endsWith('.pptx')
+  );
 }
 
 // ──────────────────────────────────────
