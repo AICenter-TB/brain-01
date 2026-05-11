@@ -166,7 +166,7 @@ function MessageBubble({
           {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-1">
-              {message.attachments.map((file, idx) =>
+              {message.attachments.filter(file => !file.hiddenPreview).map((file, idx) =>
                 file.imageDataUrl ? (
                   <img
                     key={idx}
@@ -183,6 +183,12 @@ function MessageBubble({
                     </Badge>
                   </div>
                 )
+              )}
+              {message.attachments.filter(file => file.hiddenPreview).length > 0 && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/80 rounded-lg border border-border/60">
+                  <FileText className="h-3.5 w-3.5 text-primary" />
+                  <span className="text-xs font-medium">+{message.attachments.filter(file => file.hiddenPreview).length} visual samples sent</span>
+                </div>
               )}
             </div>
           )}
@@ -1425,7 +1431,7 @@ export function KnowledgeChat() {
           {/* Attached files preview */}
           {attachedFiles.length > 0 && (
             <div className="mx-auto max-w-3xl mb-3 flex flex-wrap gap-2 animate-fade-in">
-              {attachedFiles.map((file, idx) => (
+              {attachedFiles.filter(file => !file.hiddenPreview).map((file, idx) => (
                 <div
                   key={idx}
                   className="relative flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
@@ -1449,6 +1455,12 @@ export function KnowledgeChat() {
                   </Button>
                 </div>
               ))}
+              {attachedFiles.filter(file => file.hiddenPreview).length > 0 && (
+                <div className="flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60">
+                  <File className="h-4 w-4 text-primary flex-shrink-0" />
+                  <span className="text-xs font-medium">+{attachedFiles.filter(file => file.hiddenPreview).length} visual samples</span>
+                </div>
+              )}
             </div>
           )}
 
