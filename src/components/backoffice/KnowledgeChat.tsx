@@ -53,6 +53,7 @@ interface FileAttachment {
   size: number;
   content?: string;
   imageDataUrl?: string; // populated only for images, used for vision
+  hiddenPreview?: boolean;
 }
 
 interface ProjectFolder {
@@ -64,6 +65,7 @@ interface ProjectFolder {
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_IMAGES_PER_MESSAGE = 12;
+const MAX_VISIBLE_ATTACHMENT_IMAGES = 4;
 const CHAT_INPUT_MIN_HEIGHT = 112;
 const CHAT_INPUT_MAX_HEIGHT = 320;
 const ACCEPTED_FILE_TYPES =
