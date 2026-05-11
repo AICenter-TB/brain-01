@@ -48,7 +48,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 interface Message {
   role: "user" | "assistant";
   content: string;
-  attachments?: { name: string; type: string; imageDataUrl?: string }[];
+  attachments?: { name: string; type: string; imageDataUrl?: string; hiddenPreview?: boolean }[];
 }
 
 interface ChatSession {
@@ -80,6 +80,7 @@ const SUGGESTIONS = [
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,image/*";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGES_PER_MESSAGE = 12;
+const MAX_VISIBLE_ATTACHMENT_IMAGES = 4;
 
 function isImageFile(file: File): boolean {
   if (file.type.startsWith('image/')) return true;
