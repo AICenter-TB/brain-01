@@ -134,15 +134,32 @@ NO = general knowledge, creative tasks, code, historical facts, conversation`
  */
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, projectData, documentContext } = body;
-  
+  const { messages, projectData, documentContext, images } = body;
+
+  // If images are attached, transform last user message into multimodal content
+  let processedMessages = messages;
+  if (Array.isArray(images) && images.length > 0 && Array.isArray(messages) && messages.length > 0) {
+    const last = messages[messages.length - 1];
+    if (last?.role === 'user') {
+      const imgParts = images
+        .filter((u: any) => typeof u === 'string' && u.startsWith('data:image'))
+        .slice(0, 4)
+        .map((url: string) => ({ type: 'image_url', image_url: { url } }));
+      const textPart = { type: 'text', text: String(last.content || 'Analyze the attached image(s).') };
+      processedMessages = [
+        ...messages.slice(0, -1),
+        { role: 'user', content: [textPart, ...imgParts] },
+      ];
+    }
+  }
+
   const shouldSearch = await needsWebSearch(messages);
-  
-  if (shouldSearch) {
+
+  if (shouldSearch && (!images || images.length === 0)) {
     secureLog('Auto-routing to web search (OpenAI)');
     return await processWebSearch(messages, projectData);
   }
-  return await processChat(messages, projectData, documentContext);
+  return await processChat(processedMessages, projectData, documentContext);
 }
 
 /**
