@@ -543,14 +543,18 @@ export default function ChatBrain() {
       setUploadedFiles(prev => [...prev, ...docs]);
       processSelectedFiles(docs);
 
-      // Also render PDF pages as images so the model can SEE figures, diagrams,
-      // scanned content and other visual information that text extraction misses.
+          // Attach only a compact visual sample. Large PDFs stay usable in the UI
+          // while the model still receives representative rendered pages.
       const pdfs = docs.filter(isPdfFile);
       if (pdfs.length > 0) {
         (async () => {
           for (const pdf of pdfs) {
-            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+                const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
             if (pages.length === 0) continue;
+                const totalPages = pages[0]?.totalPages || pages.length;
+                if (totalPages > pages.length) {
+                  toast.info(`"${pdf.name}" has ${totalPages} pages. Using ${pages.length} visual samples plus extracted text.`);
+                }
             setImageAttachments(prev => {
               const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
               return [...prev, ...pages.slice(0, remaining)];
@@ -587,7 +591,12 @@ export default function ChatBrain() {
 
     const attachmentsList = [
       ...uploadedFiles.map(f => ({ name: f.name, type: f.type })),
-      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+      ...imagesToSend.map((img, index) => ({
+        name: img.name,
+        type: 'image',
+        imageDataUrl: img.dataUrl,
+        hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+      })),
     ];
 
     const userMsg: Message = {
