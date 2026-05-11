@@ -41,6 +41,7 @@ import {
 import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+import { renderPdfPagesToImages } from "@/lib/utils/pdfToImages";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
