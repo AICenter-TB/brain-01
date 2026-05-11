@@ -541,6 +541,22 @@ export default function ChatBrain() {
     if (docs.length > 0) {
       setUploadedFiles(prev => [...prev, ...docs]);
       processSelectedFiles(docs);
+
+      // Also render PDF pages as images so the model can SEE figures, diagrams,
+      // scanned content and other visual information that text extraction misses.
+      const pdfs = docs.filter(isPdfFile);
+      if (pdfs.length > 0) {
+        (async () => {
+          for (const pdf of pdfs) {
+            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+            if (pages.length === 0) continue;
+            setImageAttachments(prev => {
+              const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
+              return [...prev, ...pages.slice(0, remaining)];
+            });
+          }
+        })();
+      }
     }
   }, [imageAttachments.length, processSelectedFiles]);
 
