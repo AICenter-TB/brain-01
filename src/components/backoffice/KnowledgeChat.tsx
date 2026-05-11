@@ -53,6 +53,7 @@ interface FileAttachment {
   size: number;
   content?: string;
   imageDataUrl?: string; // populated only for images, used for vision
+  hiddenPreview?: boolean;
 }
 
 interface ProjectFolder {
@@ -64,6 +65,7 @@ interface ProjectFolder {
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_IMAGES_PER_MESSAGE = 12;
+const MAX_VISIBLE_ATTACHMENT_IMAGES = 4;
 const CHAT_INPUT_MIN_HEIGHT = 112;
 const CHAT_INPUT_MAX_HEIGHT = 320;
 const ACCEPTED_FILE_TYPES =
@@ -164,7 +166,7 @@ function MessageBubble({
           {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-1">
-              {message.attachments.map((file, idx) =>
+              {message.attachments.filter(file => !file.hiddenPreview).map((file, idx) =>
                 file.imageDataUrl ? (
                   <img
                     key={idx}
@@ -181,6 +183,12 @@ function MessageBubble({
                     </Badge>
                   </div>
                 )
+              )}
+              {message.attachments.filter(file => file.hiddenPreview).length > 0 && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/80 rounded-lg border border-border/60">
+                  <FileText className="h-3.5 w-3.5 text-primary" />
+                  <span className="text-xs font-medium">+{message.attachments.filter(file => file.hiddenPreview).length} visual samples sent</span>
+                </div>
               )}
             </div>
           )}
@@ -639,11 +647,14 @@ export function KnowledgeChat() {
           content: content.substring(0, 80000),
         });
 
-        // For PDFs, also render pages as images so the model can SEE figures,
-        // diagrams and scanned content. Pure text extraction misses visuals.
+        // Attach only a compact visual sample. Large PDFs stay usable in the UI
+        // while the model still receives representative rendered pages.
         if (isPdf) {
           try {
-            const pages = await renderPdfPagesToImages(file, { maxPages: 6 });
+            const pages = await renderPdfPagesToImages(file, { maxPages: 4 });
+            if (pages.length > 0 && pages[0].totalPages > pages.length) {
+              toast.info(`"${file.name}" has ${pages[0].totalPages} pages. Using ${pages.length} visual samples plus extracted text.`);
+            }
             for (const page of pages) {
               newAttachments.push({
                 name: page.name,
@@ -669,9 +680,21 @@ export function KnowledgeChat() {
       if (images.length > MAX_IMAGES_PER_MESSAGE) {
         toast.warning(`Only ${MAX_IMAGES_PER_MESSAGE} images allowed per message. Extra images discarded.`);
         const nonImages = merged.filter(a => !a.imageDataUrl);
-        return [...nonImages, ...images.slice(0, MAX_IMAGES_PER_MESSAGE)];
+        return [
+          ...nonImages,
+          ...images.slice(0, MAX_IMAGES_PER_MESSAGE).map((image, index) => ({
+            ...image,
+            hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+          })),
+        ];
       }
-      return merged;
+      let visibleImageIndex = 0;
+      return merged.map(attachment => {
+        if (!attachment.imageDataUrl) return attachment;
+        const hiddenPreview = visibleImageIndex >= MAX_VISIBLE_ATTACHMENT_IMAGES;
+        visibleImageIndex += 1;
+        return { ...attachment, hiddenPreview };
+      });
     });
     setIsProcessingFile(false);
     inputRef.current?.focus();
@@ -1408,9 +1431,9 @@ export function KnowledgeChat() {
           {/* Attached files preview */}
           {attachedFiles.length > 0 && (
             <div className="mx-auto max-w-3xl mb-3 flex flex-wrap gap-2 animate-fade-in">
-              {attachedFiles.map((file, idx) => (
+              {attachedFiles.map((file, originalIndex) => ({ file, originalIndex })).filter(({ file }) => !file.hiddenPreview).map(({ file, originalIndex }) => (
                 <div
-                  key={idx}
+                  key={originalIndex}
                   className="relative flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
                 >
                   {file.imageDataUrl ? (
@@ -1426,12 +1449,18 @@ export function KnowledgeChat() {
                     variant="ghost"
                     size="icon"
                     className="h-5 w-5 opacity-60 hover:opacity-100 text-muted-foreground"
-                    onClick={() => removeAttachment(idx)}
+                    onClick={() => removeAttachment(originalIndex)}
                   >
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
               ))}
+              {attachedFiles.filter(file => file.hiddenPreview).length > 0 && (
+                <div className="flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60">
+                  <File className="h-4 w-4 text-primary flex-shrink-0" />
+                  <span className="text-xs font-medium">+{attachedFiles.filter(file => file.hiddenPreview).length} visual samples</span>
+                </div>
+              )}
             </div>
           )}
 

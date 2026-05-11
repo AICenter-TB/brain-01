@@ -48,10 +48,11 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 interface Message {
   role: "user" | "assistant";
   content: string;
-  attachments?: { name: string; type: string; imageDataUrl?: string }[];
+  attachments?: { name: string; type: string; imageDataUrl?: string; hiddenPreview?: boolean }[];
 }
 
 const MAX_IMAGES_PER_MESSAGE = 12;
+const MAX_VISIBLE_ATTACHMENT_IMAGES = 4;
 
 interface ChatSession {
   id: string;
@@ -542,14 +543,18 @@ export default function ChatBrain() {
       setUploadedFiles(prev => [...prev, ...docs]);
       processSelectedFiles(docs);
 
-      // Also render PDF pages as images so the model can SEE figures, diagrams,
-      // scanned content and other visual information that text extraction misses.
+          // Attach only a compact visual sample. Large PDFs stay usable in the UI
+          // while the model still receives representative rendered pages.
       const pdfs = docs.filter(isPdfFile);
       if (pdfs.length > 0) {
         (async () => {
           for (const pdf of pdfs) {
-            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+                const pages = await renderPdfPagesToImages(pdf, { maxPages: 4 });
             if (pages.length === 0) continue;
+                const totalPages = pages[0]?.totalPages || pages.length;
+                if (totalPages > pages.length) {
+                  toast.info(`"${pdf.name}" has ${totalPages} pages. Using ${pages.length} visual samples plus extracted text.`);
+                }
             setImageAttachments(prev => {
               const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
               return [...prev, ...pages.slice(0, remaining)];
@@ -586,7 +591,12 @@ export default function ChatBrain() {
 
     const attachmentsList = [
       ...uploadedFiles.map(f => ({ name: f.name, type: f.type })),
-      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+      ...imagesToSend.map((img, index) => ({
+        name: img.name,
+        type: 'image',
+        imageDataUrl: img.dataUrl,
+        hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+      })),
     ];
 
     const userMsg: Message = {
@@ -1004,7 +1014,7 @@ export default function ChatBrain() {
                 }`}>
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
-                      {msg.attachments.map((a, i) => (
+                      {msg.attachments.filter(a => !a.hiddenPreview).map((a, i) => (
                         a.imageDataUrl ? (
                           <img
                             key={i}
@@ -1018,6 +1028,11 @@ export default function ChatBrain() {
                           </Badge>
                         )
                       ))}
+                      {msg.attachments.filter(a => a.hiddenPreview).length > 0 && (
+                        <Badge variant="secondary" className="text-[10px] gap-1">
+                          +{msg.attachments.filter(a => a.hiddenPreview).length} visual samples sent
+                        </Badge>
+                      )}
                     </div>
                   )}
                   {msg.role === 'assistant' ? (
@@ -1093,7 +1108,7 @@ export default function ChatBrain() {
           )}
           {(uploadedFiles.length > 0 || imageAttachments.length > 0) && (
             <div className="flex flex-wrap gap-1.5 mb-2">
-              {imageAttachments.map((img, i) => (
+              {imageAttachments.slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES).map((img, i) => (
                 <div key={`img-${i}`} className="relative group">
                   <img
                     src={img.dataUrl}
@@ -1109,12 +1124,18 @@ export default function ChatBrain() {
                   </button>
                 </div>
               ))}
+              {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
+                <Badge variant="secondary" className="h-16 px-3 text-xs flex items-center">
+                  +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
+                </Badge>
+              )}
               {uploadedFiles.map((f, i) => (
                 <Badge key={i} variant="secondary" className="text-xs gap-1 pr-1">
                   <FileText className="h-3 w-3" />{f.name}
                   <button onClick={() => {
                     const fileKey = getFileKey(f);
                     setUploadedFiles(prev => prev.filter((_, j) => j !== i));
+                    setImageAttachments(prev => prev.filter(img => !img.name.startsWith(`${f.name} — visual sample`)));
                     setUploadedFileContents(prev => {
                       const next = { ...prev };
                       delete next[fileKey];

@@ -48,7 +48,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 interface Message {
   role: "user" | "assistant";
   content: string;
-  attachments?: { name: string; type: string; imageDataUrl?: string }[];
+  attachments?: { name: string; type: string; imageDataUrl?: string; hiddenPreview?: boolean }[];
 }
 
 interface ChatSession {
@@ -80,6 +80,7 @@ const SUGGESTIONS = [
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,image/*";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGES_PER_MESSAGE = 12;
+const MAX_VISIBLE_ATTACHMENT_IMAGES = 4;
 
 function isImageFile(file: File): boolean {
   if (file.type.startsWith('image/')) return true;
@@ -956,14 +957,18 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     if (docs.length > 0) {
       setAttachedFiles(prev => [...prev, ...docs]);
 
-      // Render PDF pages as images so the model can SEE figures, charts and
-      // scanned content that text extraction alone cannot capture.
+      // Attach only a compact visual sample. Large PDFs stay usable in the UI
+      // while the model still receives representative rendered pages.
       const pdfs = docs.filter(isPdfFile);
       if (pdfs.length > 0) {
         (async () => {
           for (const pdf of pdfs) {
-            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+            const pages = await renderPdfPagesToImages(pdf, { maxPages: 4 });
             if (pages.length === 0) continue;
+            const totalPages = pages[0]?.totalPages || pages.length;
+            if (totalPages > pages.length) {
+              toast.info(`"${pdf.name}" has ${totalPages} pages. Using ${pages.length} visual samples plus extracted text.`);
+            }
             setImageAttachments(prev => {
               const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
               return [...prev, ...pages.slice(0, remaining)];
@@ -1005,6 +1010,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const file = prev[idx];
       if (file) {
         const fileKey = getFileKey(file);
+        setImageAttachments(prevImages => prevImages.filter(img => !img.name.startsWith(`${file.name} — visual sample`)));
         setUploadedFileContents(prevContents => {
           const next = { ...prevContents };
           delete next[fileKey];
@@ -1084,7 +1090,12 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     const imagesToSend = [...imageAttachments];
     const attachmentsMeta = [
       ...filesToProcess.map(f => ({ name: f.name, type: f.type || 'unknown' })),
-      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+      ...imagesToSend.map((img, index) => ({
+        name: img.name,
+        type: 'image',
+        imageDataUrl: img.dataUrl,
+        hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+      })),
     ];
 
     const userMessage: Message = {
@@ -1371,7 +1382,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   }`}>
                     {message.attachments && message.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-1 mb-1.5">
-                        {message.attachments.map((a, i) => (
+                        {message.attachments.filter(a => !a.hiddenPreview).map((a, i) => (
                           a.imageDataUrl ? (
                             <img key={i} src={a.imageDataUrl} alt={a.name} className="h-16 w-16 rounded object-cover border border-border/50" />
                           ) : (
@@ -1381,6 +1392,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                             </span>
                           )
                         ))}
+                        {message.attachments.filter(a => a.hiddenPreview).length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
+                            +{message.attachments.filter(a => a.hiddenPreview).length} visual samples sent
+                          </span>
+                        )}
                       </div>
                     )}
                     {message.role === "user" ? (
@@ -1458,7 +1474,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         {/* Attached files & images preview */}
         {(attachedFiles.length > 0 || imageAttachments.length > 0) && (
           <div className="flex flex-wrap gap-1.5 px-3 py-2 border-t border-border/50">
-            {imageAttachments.map((img, idx) => (
+            {imageAttachments.slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES).map((img, idx) => (
               <div key={`img-${idx}`} className="relative group">
                 <img src={img.dataUrl} alt={img.name} className="h-14 w-14 rounded-lg object-cover border border-border" />
                 <button
@@ -1469,6 +1485,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                 </button>
               </div>
             ))}
+            {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
+              <Badge variant="secondary" className="h-14 px-3 text-xs flex items-center">
+                +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
+              </Badge>
+            )}
             {attachedFiles.map((file, idx) => (
               <div key={idx} className="flex items-center gap-1.5 bg-muted rounded-lg px-2.5 py-1.5 text-xs group">
                 <FileIcon className="h-3 w-3 text-primary shrink-0" />
