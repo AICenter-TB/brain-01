@@ -1094,7 +1094,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         name: img.name,
         type: 'image',
         imageDataUrl: img.dataUrl,
-        hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+        // Hide all PDF-derived visual samples; only manually attached images stay visible.
+        hiddenPreview: /visual sample page/i.test(img.name) || index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
       })),
     ];
 
@@ -1472,24 +1473,23 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         )}
 
         {/* Attached files & images preview */}
-        {(attachedFiles.length > 0 || imageAttachments.length > 0) && (
+        {(attachedFiles.length > 0 || imageAttachments.some(img => !/visual sample page/i.test(img.name))) && (
           <div className="flex flex-wrap gap-1.5 px-3 py-2 border-t border-border/50">
-            {imageAttachments.slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES).map((img, idx) => (
-              <div key={`img-${idx}`} className="relative group">
+            {imageAttachments
+              .map((img, originalIdx) => ({ img, originalIdx }))
+              .filter(({ img }) => !/visual sample page/i.test(img.name))
+              .slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES)
+              .map(({ img, originalIdx }) => (
+              <div key={`img-${originalIdx}`} className="relative group">
                 <img src={img.dataUrl} alt={img.name} className="h-14 w-14 rounded-lg object-cover border border-border" />
                 <button
-                  onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== idx))}
+                  onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== originalIdx))}
                   className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
                 >
                   <X className="h-3 w-3" />
                 </button>
               </div>
             ))}
-            {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
-              <Badge variant="secondary" className="h-14 px-3 text-xs flex items-center">
-                +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
-              </Badge>
-            )}
             {attachedFiles.map((file, idx) => (
               <div key={idx} className="flex items-center gap-1.5 bg-muted rounded-lg px-2.5 py-1.5 text-xs group">
                 <FileIcon className="h-3 w-3 text-primary shrink-0" />

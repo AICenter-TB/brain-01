@@ -661,6 +661,8 @@ export function KnowledgeChat() {
                 type: 'image/jpeg',
                 size: 0,
                 imageDataUrl: page.dataUrl,
+                // PDF-derived samples are sent to the model but never shown in the UI.
+                hiddenPreview: true,
               });
             }
           } catch (err) {
@@ -684,13 +686,15 @@ export function KnowledgeChat() {
           ...nonImages,
           ...images.slice(0, MAX_IMAGES_PER_MESSAGE).map((image, index) => ({
             ...image,
-            hiddenPreview: index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
+            hiddenPreview: image.hiddenPreview || index >= MAX_VISIBLE_ATTACHMENT_IMAGES,
           })),
         ];
       }
       let visibleImageIndex = 0;
       return merged.map(attachment => {
         if (!attachment.imageDataUrl) return attachment;
+        // Preserve PDF-derived samples as hidden; they're sent to the model but never shown.
+        if (attachment.hiddenPreview) return attachment;
         const hiddenPreview = visibleImageIndex >= MAX_VISIBLE_ATTACHMENT_IMAGES;
         visibleImageIndex += 1;
         return { ...attachment, hiddenPreview };
