@@ -382,18 +382,11 @@ export default function ChatBrain() {
           content = await file.text();
           shouldVectorizeContent = content.trim().length > 20;
         } else if (shouldExtractServerSide(file)) {
-          toast.loading(`Reading "${file.name}" page by page...`, { id: `vectorize-${fileKey}` });
-          try {
-            content = await extractPdfTextInBrowser(file, (currentPage, totalPages) => {
-              if (currentPage === 1 || currentPage === totalPages || currentPage % 5 === 0) {
-                toast.loading(`Reading "${file.name}" — page ${currentPage}/${totalPages}`, { id: `vectorize-${fileKey}` });
-              }
-            });
-          } catch (pdfError) {
-            content = '';
-          }
+          toast.loading(`Reading "${file.name}"...`, { id: `vectorize-${fileKey}` });
 
-          if (!content || content.length < 50) {
+          // Send to backend FIRST: it does native PDF text + vision pass on
+          // embedded images/charts, and supports DOCX/XLSX/PPTX via OpenAI Files.
+          try {
             const { data: extracted, error: extractError } = await entityApi.call(
               'vectorize-uploaded-document',
               'extrair_texto',
@@ -405,6 +398,21 @@ export default function ChatBrain() {
               },
             );
             content = !extractError && extracted?.text ? extracted.text : '';
+          } catch {
+            content = '';
+          }
+
+          // Fallback: only PDFs can be parsed in-browser (text layer only)
+          if ((!content || content.length < 50) && isPdfFile(file)) {
+            try {
+              content = await extractPdfTextInBrowser(file, (currentPage, totalPages) => {
+                if (currentPage === 1 || currentPage === totalPages || currentPage % 5 === 0) {
+                  toast.loading(`Reading "${file.name}" — page ${currentPage}/${totalPages}`, { id: `vectorize-${fileKey}` });
+                }
+              });
+            } catch {
+              // keep content as-is
+            }
           }
 
           toast.dismiss(`vectorize-${fileKey}`);
