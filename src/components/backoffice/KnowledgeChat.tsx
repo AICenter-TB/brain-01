@@ -1431,9 +1431,9 @@ export function KnowledgeChat() {
           {/* Attached files preview */}
           {attachedFiles.length > 0 && (
             <div className="mx-auto max-w-3xl mb-3 flex flex-wrap gap-2 animate-fade-in">
-              {attachedFiles.filter(file => !file.hiddenPreview).map((file, idx) => (
+              {attachedFiles.map((file, originalIndex) => ({ file, originalIndex })).filter(({ file }) => !file.hiddenPreview).map(({ file, originalIndex }) => (
                 <div
-                  key={idx}
+                  key={originalIndex}
                   className="relative flex items-center gap-2 px-3 py-2 bg-muted/80 rounded-xl border border-border/60 group"
                 >
                   {file.imageDataUrl ? (
@@ -1449,7 +1449,7 @@ export function KnowledgeChat() {
                     variant="ghost"
                     size="icon"
                     className="h-5 w-5 opacity-60 hover:opacity-100 text-muted-foreground"
-                    onClick={() => removeAttachment(idx)}
+                    onClick={() => removeAttachment(originalIndex)}
                   >
                     <X className="h-3 w-3" />
                   </Button>
