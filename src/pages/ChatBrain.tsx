@@ -221,10 +221,7 @@ export default function ChatBrain() {
   const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
   const [imageAttachments, setImageAttachments] = useState<{ name: string; dataUrl: string }[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<string>(() => {
-    return localStorage.getItem('chatbrain.model') || 'openai/gpt-5.2';
-  });
-  useEffect(() => { localStorage.setItem('chatbrain.model', selectedModel); }, [selectedModel]);
+  // Model selection is handled automatically by the backend (multimodal-capable model).
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => localStorage.getItem('chatbrain.projectId'));
   useEffect(() => {
     if (selectedProjectId) localStorage.setItem('chatbrain.projectId', selectedProjectId);
