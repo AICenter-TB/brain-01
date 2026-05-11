@@ -78,7 +78,7 @@ const SUGGESTIONS = [
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,image/*";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_IMAGES_PER_MESSAGE = 4;
+const MAX_IMAGES_PER_MESSAGE = 12;
 
 function isImageFile(file: File): boolean {
   if (file.type.startsWith('image/')) return true;
