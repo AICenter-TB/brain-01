@@ -1135,6 +1135,7 @@ export default function ChatBrain() {
                   <button onClick={() => {
                     const fileKey = getFileKey(f);
                     setUploadedFiles(prev => prev.filter((_, j) => j !== i));
+                    setImageAttachments(prev => prev.filter(img => !img.name.startsWith(`${f.name} — visual sample`)));
                     setUploadedFileContents(prev => {
                       const next = { ...prev };
                       delete next[fileKey];
