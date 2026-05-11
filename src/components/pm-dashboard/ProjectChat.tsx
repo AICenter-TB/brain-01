@@ -47,7 +47,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 interface Message {
   role: "user" | "assistant";
   content: string;
-  attachments?: { name: string; type: string }[];
+  attachments?: { name: string; type: string; imageDataUrl?: string }[];
 }
 
 interface ChatSession {
@@ -76,8 +76,24 @@ const SUGGESTIONS = [
   { label: "Ask about tasks", icon: ListChecks, query: "What is the status of all tasks across deliverables?" },
 ];
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,image/*";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_IMAGES_PER_MESSAGE = 4;
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const n = file.name.toLowerCase();
+  return n.endsWith('.png') || n.endsWith('.jpg') || n.endsWith('.jpeg') || n.endsWith('.webp') || n.endsWith('.gif');
+}
+
+async function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 // ──────────────────────────────────────
 // File processing utilities
@@ -135,6 +151,7 @@ function shouldExtractServerSide(file: File): boolean {
 }
 
 function isAcceptedFileType(file: File): boolean {
+  if (isImageFile(file)) return true;
   const name = file.name.toLowerCase();
   return (
     name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') ||
@@ -543,6 +560,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [imageAttachments, setImageAttachments] = useState<{ name: string; dataUrl: string }[]>([]);
   const [uploadedFileContents, setUploadedFileContents] = useState<Record<string, string>>({});
   const [isProcessingUpload, setIsProcessingUpload] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -917,16 +935,51 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   }, [selectedDocumentIds, projectId]);
 
   // --- File handling ---
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const allFiles = Array.from(e.target.files || []);
-    const validFiles = allFiles.filter(f => isAcceptedFileType(f) && f.size <= MAX_FILE_SIZE);
-    const rejected = allFiles.length - validFiles.length;
+  const handleAttachFiles = useCallback(async (files: File[]) => {
+    const accepted = files.filter(f => isAcceptedFileType(f) && f.size <= MAX_FILE_SIZE);
+    const rejected = files.length - accepted.length;
     if (rejected > 0) {
       toast.warning(`${rejected} file(s) excluded (unsupported type or >10MB).`);
     }
-    setAttachedFiles(prev => [...prev, ...validFiles]);
+    const images: File[] = [];
+    const docs: File[] = [];
+    for (const f of accepted) (isImageFile(f) ? images : docs).push(f);
+
+    if (images.length > 0) {
+      const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - imageAttachments.length);
+      const toAdd = images.slice(0, remaining);
+      if (images.length > remaining) toast.warning(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
+      const newImages = await Promise.all(toAdd.map(async f => ({ name: f.name, dataUrl: await fileToDataUrl(f) })));
+      setImageAttachments(prev => [...prev, ...newImages]);
+    }
+    if (docs.length > 0) setAttachedFiles(prev => [...prev, ...docs]);
+  }, [imageAttachments.length]);
+
+  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const allFiles = Array.from(e.target.files || []);
+    handleAttachFiles(allFiles);
     if (fileInputRef.current) fileInputRef.current.value = "";
-  }, []);
+  }, [handleAttachFiles]);
+
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imgs: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) {
+          const ext = f.type.split('/')[1] || 'png';
+          imgs.push(new File([f], f.name && f.name !== 'image.png' ? f.name : `pasted-${Date.now()}.${ext}`, { type: f.type }));
+        }
+      }
+    }
+    if (imgs.length > 0) {
+      e.preventDefault();
+      handleAttachFiles(imgs);
+    }
+  }, [handleAttachFiles]);
 
   const removeFile = useCallback((idx: number) => {
     setAttachedFiles(prev => {
@@ -1005,11 +1058,15 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   // --- Send message ---
   const handleSend = useCallback(async (text?: string) => {
     const messageText = text || input.trim();
-    if ((!messageText && attachedFiles.length === 0) || isLoading) return;
+    if ((!messageText && attachedFiles.length === 0 && imageAttachments.length === 0) || isLoading) return;
     if (!user?.id) return;
 
     const filesToProcess = [...attachedFiles];
-    const attachmentsMeta = filesToProcess.map(f => ({ name: f.name, type: f.type || 'unknown' }));
+    const imagesToSend = [...imageAttachments];
+    const attachmentsMeta = [
+      ...filesToProcess.map(f => ({ name: f.name, type: f.type || 'unknown' })),
+      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+    ];
 
     const userMessage: Message = {
       role: "user",
@@ -1020,6 +1077,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setAttachedFiles([]);
+    setImageAttachments([]);
     setIsLoading(true);
     setStreamingContent("");
 
@@ -1066,7 +1124,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         projectData: enrichedProjectData,
         documentContext: combinedDocContext || undefined,
         agentId: selectedAgentId,
-        
+        images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
       });
 
       if (response.error) {
@@ -1113,7 +1171,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, attachedFiles, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, persistMessage]);
+  }, [input, attachedFiles, imageAttachments, isLoading, user?.id, activeSessionId, ensureSession, uploadedFileContents, getFileKey, processSelectedFiles, fetchDocumentContext, fetchUserDocContext, enrichedProjectData, selectedAgentId, persistMessage]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -1295,10 +1353,14 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                     {message.attachments && message.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-1 mb-1.5">
                         {message.attachments.map((a, i) => (
-                          <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
-                            <FileText className="h-2.5 w-2.5" />
-                            {a.name}
-                          </span>
+                          a.imageDataUrl ? (
+                            <img key={i} src={a.imageDataUrl} alt={a.name} className="h-16 w-16 rounded object-cover border border-border/50" />
+                          ) : (
+                            <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
+                              <FileText className="h-2.5 w-2.5" />
+                              {a.name}
+                            </span>
+                          )
                         ))}
                       </div>
                     )}
@@ -1374,9 +1436,20 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
           </div>
         )}
 
-        {/* Attached files preview */}
-        {attachedFiles.length > 0 && (
+        {/* Attached files & images preview */}
+        {(attachedFiles.length > 0 || imageAttachments.length > 0) && (
           <div className="flex flex-wrap gap-1.5 px-3 py-2 border-t border-border/50">
+            {imageAttachments.map((img, idx) => (
+              <div key={`img-${idx}`} className="relative group">
+                <img src={img.dataUrl} alt={img.name} className="h-14 w-14 rounded-lg object-cover border border-border" />
+                <button
+                  onClick={() => setImageAttachments(prev => prev.filter((_, j) => j !== idx))}
+                  className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
             {attachedFiles.map((file, idx) => (
               <div key={idx} className="flex items-center gap-1.5 bg-muted rounded-lg px-2.5 py-1.5 text-xs group">
                 <FileIcon className="h-3 w-3 text-primary shrink-0" />
@@ -1419,7 +1492,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   <Paperclip className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Attach file (PDF, TXT, DOCX...)</TooltipContent>
+              <TooltipContent>Attach file (PDF, DOCX, XLSX, PPTX, image...)</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -1449,7 +1522,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isRecording ? "🎙 Recording... click stop when done" : "Ask about the project, attach files..."}
+            onPaste={handlePaste}
+            placeholder={isRecording ? "🎙 Recording... click stop when done" : "Ask about the project, paste an image, attach files..."}
             disabled={isLoading || isRecording}
             className="min-h-[40px] max-h-[100px] resize-none text-sm py-2.5 flex-1"
             rows={1}
@@ -1457,7 +1531,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
           <Button
             onClick={() => handleSend()}
-            disabled={isLoading || (!input.trim() && attachedFiles.length === 0)}
+            disabled={isLoading || (!input.trim() && attachedFiles.length === 0 && imageAttachments.length === 0)}
             size="sm"
             className="h-9 w-9 p-0 shrink-0"
           >
