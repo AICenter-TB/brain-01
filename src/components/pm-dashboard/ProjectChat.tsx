@@ -953,7 +953,25 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const newImages = await Promise.all(toAdd.map(async f => ({ name: f.name, dataUrl: await fileToDataUrl(f) })));
       setImageAttachments(prev => [...prev, ...newImages]);
     }
-    if (docs.length > 0) setAttachedFiles(prev => [...prev, ...docs]);
+    if (docs.length > 0) {
+      setAttachedFiles(prev => [...prev, ...docs]);
+
+      // Render PDF pages as images so the model can SEE figures, charts and
+      // scanned content that text extraction alone cannot capture.
+      const pdfs = docs.filter(isPdfFile);
+      if (pdfs.length > 0) {
+        (async () => {
+          for (const pdf of pdfs) {
+            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+            if (pages.length === 0) continue;
+            setImageAttachments(prev => {
+              const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
+              return [...prev, ...pages.slice(0, remaining)];
+            });
+          }
+        })();
+      }
+    }
   }, [imageAttachments.length]);
 
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
