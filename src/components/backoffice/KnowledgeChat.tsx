@@ -1143,7 +1143,7 @@ export function KnowledgeChat() {
           'apikey': supabaseAnonKey,
           'Authorization': `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls, model: selectedModel }),
+        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls }),
         signal: controller.signal,
       });
 
