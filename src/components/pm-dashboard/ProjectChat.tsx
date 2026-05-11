@@ -1058,11 +1058,15 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   // --- Send message ---
   const handleSend = useCallback(async (text?: string) => {
     const messageText = text || input.trim();
-    if ((!messageText && attachedFiles.length === 0) || isLoading) return;
+    if ((!messageText && attachedFiles.length === 0 && imageAttachments.length === 0) || isLoading) return;
     if (!user?.id) return;
 
     const filesToProcess = [...attachedFiles];
-    const attachmentsMeta = filesToProcess.map(f => ({ name: f.name, type: f.type || 'unknown' }));
+    const imagesToSend = [...imageAttachments];
+    const attachmentsMeta = [
+      ...filesToProcess.map(f => ({ name: f.name, type: f.type || 'unknown' })),
+      ...imagesToSend.map(img => ({ name: img.name, type: 'image', imageDataUrl: img.dataUrl })),
+    ];
 
     const userMessage: Message = {
       role: "user",
@@ -1073,6 +1077,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
     setMessages(prev => [...prev, userMessage]);
     setInput("");
     setAttachedFiles([]);
+    setImageAttachments([]);
     setIsLoading(true);
     setStreamingContent("");
 
