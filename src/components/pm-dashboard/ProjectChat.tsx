@@ -47,7 +47,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 interface Message {
   role: "user" | "assistant";
   content: string;
-  attachments?: { name: string; type: string }[];
+  attachments?: { name: string; type: string; imageDataUrl?: string }[];
 }
 
 interface ChatSession {
