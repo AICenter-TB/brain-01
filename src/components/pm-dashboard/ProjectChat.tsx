@@ -76,8 +76,24 @@ const SUGGESTIONS = [
   { label: "Ask about tasks", icon: ListChecks, query: "What is the status of all tasks across deliverables?" },
 ];
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,image/*";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_IMAGES_PER_MESSAGE = 4;
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const n = file.name.toLowerCase();
+  return n.endsWith('.png') || n.endsWith('.jpg') || n.endsWith('.jpeg') || n.endsWith('.webp') || n.endsWith('.gif');
+}
+
+async function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 // ──────────────────────────────────────
 // File processing utilities
