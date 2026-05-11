@@ -127,6 +127,20 @@ function isPlainTextFile(file: File): boolean {
 
 function shouldExtractServerSide(file: File): boolean {
   const name = file.name.toLowerCase();
+  return (
+    file.type === 'application/pdf' ||
+    name.endsWith('.pdf') ||
+    name.endsWith('.docx') ||
+    name.endsWith('.doc') ||
+    name.endsWith('.xlsx') ||
+    name.endsWith('.xls') ||
+    name.endsWith('.pptx') ||
+    name.endsWith('.ppt')
+  );
+}
+
+function isPdfFile(file: File): boolean {
+  const name = file.name.toLowerCase();
   return file.type === 'application/pdf' || name.endsWith('.pdf');
 }
 
