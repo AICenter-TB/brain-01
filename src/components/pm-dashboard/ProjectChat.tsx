@@ -1353,10 +1353,14 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                     {message.attachments && message.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-1 mb-1.5">
                         {message.attachments.map((a, i) => (
-                          <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
-                            <FileText className="h-2.5 w-2.5" />
-                            {a.name}
-                          </span>
+                          a.imageDataUrl ? (
+                            <img key={i} src={a.imageDataUrl} alt={a.name} className="h-16 w-16 rounded object-cover border border-border/50" />
+                          ) : (
+                            <span key={i} className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
+                              <FileText className="h-2.5 w-2.5" />
+                              {a.name}
+                            </span>
+                          )
                         ))}
                       </div>
                     )}
