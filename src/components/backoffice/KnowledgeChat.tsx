@@ -1295,18 +1295,6 @@ export function KnowledgeChat() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Select value={selectedModel} onValueChange={setSelectedModel}>
-              <SelectTrigger className="w-40 h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="openai/gpt-5.2">GPT-5.2 · Fast</SelectItem>
-                <SelectItem value="openai/gpt-5">GPT-5 · Thinking</SelectItem>
-                <SelectItem value="openai/gpt-5-mini">GPT-5 Mini</SelectItem>
-                <SelectItem value="google/gemini-2.5-pro">Gemini 2.5 Pro</SelectItem>
-                <SelectItem value="google/gemini-2.5-flash">Gemini 2.5 Flash</SelectItem>
-              </SelectContent>
-            </Select>
             {selectedProjectName && (
               <Badge variant="secondary" className="text-xs shrink-0">
                 {selectedProjectName}
