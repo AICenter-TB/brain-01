@@ -689,6 +689,9 @@ export default function ChatBrain() {
       if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
     };
     const onPasteWindow = (e: ClipboardEvent) => {
+      // Skip when the textarea already received the paste — its onPaste handler
+      // will fire and we don't want to attach the same image twice.
+      if (document.activeElement === textareaRef.current) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (let i = 0; i < items.length; i++) {
