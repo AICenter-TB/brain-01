@@ -135,18 +135,13 @@ NO = general knowledge, creative tasks, code, historical facts, conversation`
 /**
  * Handler para envio de mensagem no chat standalone
  */
-const ALLOWED_MODELS = new Set([
-  'openai/gpt-5',
-  'openai/gpt-5.2',
-  'openai/gpt-5-mini',
-  'google/gemini-2.5-pro',
-  'google/gemini-2.5-flash',
-]);
-
+// Model is fixed server-side to a multimodal-capable model so users do not
+// need to pick one. The chat must always be able to "see" images embedded
+// in PDFs and pasted into the conversation.
 async function handleEnviar(context: RequestContext): Promise<Response> {
   const { body } = context;
-  const { messages, agentId, documentContext, images, model: requestedModel } = body;
-  const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
+  const { messages, agentId, documentContext, images } = body;
+  const model = DEFAULT_MODEL;
 
   const hasImages = Array.isArray(images) && images.length > 0;
 

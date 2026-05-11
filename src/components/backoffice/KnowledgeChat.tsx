@@ -30,6 +30,7 @@ import { KnowledgeChatSidebar } from './KnowledgeChatSidebar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useSecureAuth } from '@/hooks/useSecureAuth';
 import { cn } from '@/lib/utils';
+import { renderPdfPagesToImages } from '@/lib/utils/pdfToImages';
 
 // ─── Types ──────────────────────────────────────────────────────
 interface ChatMessage {
@@ -62,7 +63,7 @@ interface ProjectFolder {
 // ─── Constants ──────────────────────────────────────────────────
 const SESSION_STORAGE_KEY = 'bakery_chat_session';
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const MAX_IMAGES_PER_MESSAGE = 4;
+const MAX_IMAGES_PER_MESSAGE = 12;
 const CHAT_INPUT_MIN_HEIGHT = 112;
 const CHAT_INPUT_MAX_HEIGHT = 320;
 const ACCEPTED_FILE_TYPES =
@@ -374,8 +375,7 @@ export function KnowledgeChat() {
   const [catalogContext, setCatalogContext] = useState<string>('');
   const [selectedProjectName, setSelectedProjectName] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
-  const [selectedModel, setSelectedModel] = useState<string>(() => localStorage.getItem('knowledge-chat.model') || 'openai/gpt-5');
-  useEffect(() => { localStorage.setItem('knowledge-chat.model', selectedModel); }, [selectedModel]);
+  // Model is selected automatically by the backend (multimodal-capable model).
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -638,6 +638,24 @@ export function KnowledgeChat() {
           size: file.size,
           content: content.substring(0, 80000),
         });
+
+        // For PDFs, also render pages as images so the model can SEE figures,
+        // diagrams and scanned content. Pure text extraction misses visuals.
+        if (isPdf) {
+          try {
+            const pages = await renderPdfPagesToImages(file, { maxPages: 6 });
+            for (const page of pages) {
+              newAttachments.push({
+                name: page.name,
+                type: 'image/jpeg',
+                size: 0,
+                imageDataUrl: page.dataUrl,
+              });
+            }
+          } catch (err) {
+            console.warn('PDF page rendering failed:', err);
+          }
+        }
       } catch (err) {
         console.error('Error reading file:', err);
         toast.error(`Failed to read "${file.name}"`);
@@ -1144,7 +1162,7 @@ export function KnowledgeChat() {
           'apikey': supabaseAnonKey,
           'Authorization': `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls, model: selectedModel }),
+        body: JSON.stringify({ action: 'chat', messages: chatHistory, folderContext: currentContext, images: imageDataUrls }),
         signal: controller.signal,
       });
 
@@ -1295,18 +1313,6 @@ export function KnowledgeChat() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Select value={selectedModel} onValueChange={setSelectedModel}>
-              <SelectTrigger className="w-40 h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="openai/gpt-5.2">GPT-5.2 · Fast</SelectItem>
-                <SelectItem value="openai/gpt-5">GPT-5 · Thinking</SelectItem>
-                <SelectItem value="openai/gpt-5-mini">GPT-5 Mini</SelectItem>
-                <SelectItem value="google/gemini-2.5-pro">Gemini 2.5 Pro</SelectItem>
-                <SelectItem value="google/gemini-2.5-flash">Gemini 2.5 Flash</SelectItem>
-              </SelectContent>
-            </Select>
             {selectedProjectName && (
               <Badge variant="secondary" className="text-xs shrink-0">
                 {selectedProjectName}

@@ -41,6 +41,7 @@ import {
 import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+import { renderPdfPagesToImages } from "@/lib/utils/pdfToImages";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -78,7 +79,7 @@ const SUGGESTIONS = [
 
 const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,image/*";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_IMAGES_PER_MESSAGE = 4;
+const MAX_IMAGES_PER_MESSAGE = 12;
 
 function isImageFile(file: File): boolean {
   if (file.type.startsWith('image/')) return true;
@@ -952,7 +953,25 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const newImages = await Promise.all(toAdd.map(async f => ({ name: f.name, dataUrl: await fileToDataUrl(f) })));
       setImageAttachments(prev => [...prev, ...newImages]);
     }
-    if (docs.length > 0) setAttachedFiles(prev => [...prev, ...docs]);
+    if (docs.length > 0) {
+      setAttachedFiles(prev => [...prev, ...docs]);
+
+      // Render PDF pages as images so the model can SEE figures, charts and
+      // scanned content that text extraction alone cannot capture.
+      const pdfs = docs.filter(isPdfFile);
+      if (pdfs.length > 0) {
+        (async () => {
+          for (const pdf of pdfs) {
+            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+            if (pages.length === 0) continue;
+            setImageAttachments(prev => {
+              const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
+              return [...prev, ...pages.slice(0, remaining)];
+            });
+          }
+        })();
+      }
+    }
   }, [imageAttachments.length]);
 
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {

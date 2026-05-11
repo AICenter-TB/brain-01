@@ -41,6 +41,7 @@ import {
 import { UserDocumentSelectorModal } from "@/components/chat/UserDocumentSelectorModal";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
+import { renderPdfPagesToImages } from "@/lib/utils/pdfToImages";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -50,7 +51,7 @@ interface Message {
   attachments?: { name: string; type: string; imageDataUrl?: string }[];
 }
 
-const MAX_IMAGES_PER_MESSAGE = 4;
+const MAX_IMAGES_PER_MESSAGE = 12;
 
 interface ChatSession {
   id: string;
@@ -220,10 +221,7 @@ export default function ChatBrain() {
   const [selectedUserDocIds, setSelectedUserDocIds] = useState<string[]>([]);
   const [imageAttachments, setImageAttachments] = useState<{ name: string; dataUrl: string }[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<string>(() => {
-    return localStorage.getItem('chatbrain.model') || 'openai/gpt-5.2';
-  });
-  useEffect(() => { localStorage.setItem('chatbrain.model', selectedModel); }, [selectedModel]);
+  // Model selection is handled automatically by the backend (multimodal-capable model).
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => localStorage.getItem('chatbrain.projectId'));
   useEffect(() => {
     if (selectedProjectId) localStorage.setItem('chatbrain.projectId', selectedProjectId);
@@ -543,6 +541,22 @@ export default function ChatBrain() {
     if (docs.length > 0) {
       setUploadedFiles(prev => [...prev, ...docs]);
       processSelectedFiles(docs);
+
+      // Also render PDF pages as images so the model can SEE figures, diagrams,
+      // scanned content and other visual information that text extraction misses.
+      const pdfs = docs.filter(isPdfFile);
+      if (pdfs.length > 0) {
+        (async () => {
+          for (const pdf of pdfs) {
+            const pages = await renderPdfPagesToImages(pdf, { maxPages: 6 });
+            if (pages.length === 0) continue;
+            setImageAttachments(prev => {
+              const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - prev.length);
+              return [...prev, ...pages.slice(0, remaining)];
+            });
+          }
+        })();
+      }
     }
   }, [imageAttachments.length, processSelectedFiles]);
 
@@ -627,7 +641,6 @@ export default function ChatBrain() {
         agentId: selectedAgentId,
         documentContext: combinedContext,
         images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
-        model: selectedModel,
       });
 
       const aiContent = res.data?.content || res.data?.response || 'Unable to generate response.';
@@ -656,7 +669,7 @@ export default function ChatBrain() {
       setChatPhase('idle');
       setVectorizingFileName(null);
     }
-  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext, fetchProjectContext, selectedModel]);
+  }, [input, uploadedFiles, imageAttachments, activeSessionId, messages, selectedAgentId, user?.id, generateSmartTitle, uploadedFileContents, getFileKey, processSelectedFiles, fetchUserDocContext, fetchProjectContext]);
 
   // Paste handler — captures images from clipboard
   const handlePaste = useCallback(async (e: ClipboardEvent | React.ClipboardEvent) => {
@@ -914,19 +927,7 @@ export default function ChatBrain() {
             </SelectContent>
           </Select>
 
-          {/* Model selector */}
-          <Select value={selectedModel} onValueChange={setSelectedModel}>
-            <SelectTrigger className="w-40 h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="openai/gpt-5.2">GPT-5.2 · Fast</SelectItem>
-              <SelectItem value="openai/gpt-5">GPT-5 · Thinking</SelectItem>
-              <SelectItem value="openai/gpt-5-mini">GPT-5 Mini</SelectItem>
-              <SelectItem value="google/gemini-2.5-pro">Gemini 2.5 Pro</SelectItem>
-              <SelectItem value="google/gemini-2.5-flash">Gemini 2.5 Flash</SelectItem>
-            </SelectContent>
-          </Select>
+          {/* Model is selected automatically by the backend (multimodal). */}
 
           {/* Project context selector */}
           <Select
