@@ -22,9 +22,9 @@ function choosePdfVisionPages(totalPages: number, maxPages: number): number[] {
   }
 
   const visualBudget = totalPages > 24 ? Math.min(4, maxPages) : maxPages;
-  const anchors = totalPages > 24
-    ? [1, Math.ceil(totalPages * 0.25), Math.ceil(totalPages * 0.5), Math.ceil(totalPages * 0.75), totalPages]
-    : [1, 2, Math.ceil(totalPages * 0.5), totalPages];
+  const anchors = visualBudget <= 4
+    ? [1, Math.ceil(totalPages / 3), Math.ceil((totalPages * 2) / 3), totalPages]
+    : [1, 2, Math.ceil(totalPages * 0.4), Math.ceil(totalPages * 0.7), totalPages];
 
   return Array.from(new Set(anchors))
     .filter(page => page >= 1 && page <= totalPages)
