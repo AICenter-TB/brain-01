@@ -1518,7 +1518,8 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isRecording ? "🎙 Recording... click stop when done" : "Ask about the project, attach files..."}
+            onPaste={handlePaste}
+            placeholder={isRecording ? "🎙 Recording... click stop when done" : "Ask about the project, paste an image, attach files..."}
             disabled={isLoading || isRecording}
             className="min-h-[40px] max-h-[100px] resize-none text-sm py-2.5 flex-1"
             rows={1}
@@ -1526,7 +1527,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
 
           <Button
             onClick={() => handleSend()}
-            disabled={isLoading || (!input.trim() && attachedFiles.length === 0)}
+            disabled={isLoading || (!input.trim() && attachedFiles.length === 0 && imageAttachments.length === 0)}
             size="sm"
             className="h-9 w-9 p-0 shrink-0"
           >
