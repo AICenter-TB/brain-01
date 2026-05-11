@@ -1124,7 +1124,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         projectData: enrichedProjectData,
         documentContext: combinedDocContext || undefined,
         agentId: selectedAgentId,
-        
+        images: imagesToSend.length > 0 ? imagesToSend.map(i => i.dataUrl) : undefined,
       });
 
       if (response.error) {
