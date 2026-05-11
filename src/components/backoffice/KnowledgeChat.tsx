@@ -693,6 +693,8 @@ export function KnowledgeChat() {
       let visibleImageIndex = 0;
       return merged.map(attachment => {
         if (!attachment.imageDataUrl) return attachment;
+        // Preserve PDF-derived samples as hidden; they're sent to the model but never shown.
+        if (attachment.hiddenPreview) return attachment;
         const hiddenPreview = visibleImageIndex >= MAX_VISIBLE_ATTACHMENT_IMAGES;
         visibleImageIndex += 1;
         return { ...attachment, hiddenPreview };
