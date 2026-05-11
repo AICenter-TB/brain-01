@@ -935,16 +935,51 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
   }, [selectedDocumentIds, projectId]);
 
   // --- File handling ---
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const allFiles = Array.from(e.target.files || []);
-    const validFiles = allFiles.filter(f => isAcceptedFileType(f) && f.size <= MAX_FILE_SIZE);
-    const rejected = allFiles.length - validFiles.length;
+  const handleAttachFiles = useCallback(async (files: File[]) => {
+    const accepted = files.filter(f => isAcceptedFileType(f) && f.size <= MAX_FILE_SIZE);
+    const rejected = files.length - accepted.length;
     if (rejected > 0) {
       toast.warning(`${rejected} file(s) excluded (unsupported type or >10MB).`);
     }
-    setAttachedFiles(prev => [...prev, ...validFiles]);
+    const images: File[] = [];
+    const docs: File[] = [];
+    for (const f of accepted) (isImageFile(f) ? images : docs).push(f);
+
+    if (images.length > 0) {
+      const remaining = Math.max(0, MAX_IMAGES_PER_MESSAGE - imageAttachments.length);
+      const toAdd = images.slice(0, remaining);
+      if (images.length > remaining) toast.warning(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
+      const newImages = await Promise.all(toAdd.map(async f => ({ name: f.name, dataUrl: await fileToDataUrl(f) })));
+      setImageAttachments(prev => [...prev, ...newImages]);
+    }
+    if (docs.length > 0) setAttachedFiles(prev => [...prev, ...docs]);
+  }, [imageAttachments.length]);
+
+  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const allFiles = Array.from(e.target.files || []);
+    handleAttachFiles(allFiles);
     if (fileInputRef.current) fileInputRef.current.value = "";
-  }, []);
+  }, [handleAttachFiles]);
+
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imgs: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) {
+          const ext = f.type.split('/')[1] || 'png';
+          imgs.push(new File([f], f.name && f.name !== 'image.png' ? f.name : `pasted-${Date.now()}.${ext}`, { type: f.type }));
+        }
+      }
+    }
+    if (imgs.length > 0) {
+      e.preventDefault();
+      handleAttachFiles(imgs);
+    }
+  }, [handleAttachFiles]);
 
   const removeFile = useCallback((idx: number) => {
     setAttachedFiles(prev => {
