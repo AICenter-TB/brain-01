@@ -1010,6 +1010,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
       const file = prev[idx];
       if (file) {
         const fileKey = getFileKey(file);
+        setImageAttachments(prevImages => prevImages.filter(img => !img.name.startsWith(`${file.name} — visual sample`)));
         setUploadedFileContents(prevContents => {
           const next = { ...prevContents };
           delete next[fileKey];
