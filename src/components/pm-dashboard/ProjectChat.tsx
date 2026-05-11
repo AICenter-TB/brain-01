@@ -76,7 +76,7 @@ const SUGGESTIONS = [
   { label: "Ask about tasks", icon: ListChecks, query: "What is the status of all tasks across deliverables?" },
 ];
 
-const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.html,.htm,.md,.doc,.docx,.csv,.json,.xml,.xls,.xlsx,.ppt,.pptx";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 // ──────────────────────────────────────
@@ -119,14 +119,30 @@ function isPlainTextFile(file: File): boolean {
   return file.type.startsWith('text/') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.md') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
 }
 
-function shouldExtractPdf(file: File): boolean {
+function isPdfFile(file: File): boolean {
   const name = file.name.toLowerCase();
   return file.type === 'application/pdf' || name.endsWith('.pdf');
 }
 
+function shouldExtractServerSide(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return (
+    isPdfFile(file) ||
+    name.endsWith('.docx') || name.endsWith('.doc') ||
+    name.endsWith('.xlsx') || name.endsWith('.xls') ||
+    name.endsWith('.pptx') || name.endsWith('.ppt')
+  );
+}
+
 function isAcceptedFileType(file: File): boolean {
   const name = file.name.toLowerCase();
-  return name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.md') || name.endsWith('.doc') || name.endsWith('.docx') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml');
+  return (
+    name.endsWith('.pdf') || name.endsWith('.txt') || name.endsWith('.html') || name.endsWith('.htm') ||
+    name.endsWith('.md') || name.endsWith('.doc') || name.endsWith('.docx') ||
+    name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.xml') ||
+    name.endsWith('.xls') || name.endsWith('.xlsx') ||
+    name.endsWith('.ppt') || name.endsWith('.pptx')
+  );
 }
 
 // ──────────────────────────────────────
@@ -765,19 +781,12 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         if (isPlainTextFile(file)) {
           content = await file.text();
           shouldVectorizeContent = content.trim().length > 20;
-        } else if (shouldExtractPdf(file)) {
-          toast.loading(`Reading "${file.name}" page by page...`, { id: `vectorize-${fileKey}` });
-          try {
-            content = await extractPdfTextInBrowser(file, (currentPage, totalPages) => {
-              if (currentPage === 1 || currentPage === totalPages || currentPage % 5 === 0) {
-                toast.loading(`Reading "${file.name}" — page ${currentPage}/${totalPages}`, { id: `vectorize-${fileKey}` });
-              }
-            });
-          } catch (pdfError) {
-            content = '';
-          }
+        } else if (shouldExtractServerSide(file)) {
+          toast.loading(`Reading "${file.name}"...`, { id: `vectorize-${fileKey}` });
 
-          if (!content || content.length < 50) {
+          // Backend first: native PDF text + vision pass on embedded
+          // images/charts, plus DOCX/XLSX/PPTX support via OpenAI Files.
+          try {
             const { data: extracted, error: extractError } = await entityApi.call(
               'vectorize-uploaded-document',
               'extrair_texto',
@@ -789,6 +798,21 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
               },
             );
             content = !extractError && extracted?.text ? extracted.text : '';
+          } catch {
+            content = '';
+          }
+
+          // Fallback: only PDFs can be parsed in-browser (text layer only)
+          if ((!content || content.length < 50) && isPdfFile(file)) {
+            try {
+              content = await extractPdfTextInBrowser(file, (currentPage, totalPages) => {
+                if (currentPage === 1 || currentPage === totalPages || currentPage % 5 === 0) {
+                  toast.loading(`Reading "${file.name}" — page ${currentPage}/${totalPages}`, { id: `vectorize-${fileKey}` });
+                }
+              });
+            } catch {
+              // keep content as-is
+            }
           }
 
           toast.dismiss(`vectorize-${fileKey}`);
