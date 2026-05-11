@@ -1381,7 +1381,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                   }`}>
                     {message.attachments && message.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-1 mb-1.5">
-                        {message.attachments.map((a, i) => (
+                        {message.attachments.filter(a => !a.hiddenPreview).map((a, i) => (
                           a.imageDataUrl ? (
                             <img key={i} src={a.imageDataUrl} alt={a.name} className="h-16 w-16 rounded object-cover border border-border/50" />
                           ) : (
@@ -1391,6 +1391,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                             </span>
                           )
                         ))}
+                        {message.attachments.filter(a => a.hiddenPreview).length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-background/20 text-inherit opacity-80">
+                            +{message.attachments.filter(a => a.hiddenPreview).length} visual samples sent
+                          </span>
+                        )}
                       </div>
                     )}
                     {message.role === "user" ? (
@@ -1468,7 +1473,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
         {/* Attached files & images preview */}
         {(attachedFiles.length > 0 || imageAttachments.length > 0) && (
           <div className="flex flex-wrap gap-1.5 px-3 py-2 border-t border-border/50">
-            {imageAttachments.map((img, idx) => (
+            {imageAttachments.slice(0, MAX_VISIBLE_ATTACHMENT_IMAGES).map((img, idx) => (
               <div key={`img-${idx}`} className="relative group">
                 <img src={img.dataUrl} alt={img.name} className="h-14 w-14 rounded-lg object-cover border border-border" />
                 <button
@@ -1479,6 +1484,11 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
                 </button>
               </div>
             ))}
+            {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
+              <Badge variant="secondary" className="h-14 px-3 text-xs">
+                +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
+              </Badge>
+            )}
             {attachedFiles.map((file, idx) => (
               <div key={idx} className="flex items-center gap-1.5 bg-muted rounded-lg px-2.5 py-1.5 text-xs group">
                 <FileIcon className="h-3 w-3 text-primary shrink-0" />
