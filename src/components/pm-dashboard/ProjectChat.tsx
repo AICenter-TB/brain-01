@@ -1485,7 +1485,7 @@ export function ProjectChat({ projectData }: ProjectChatProps) {
               </div>
             ))}
             {imageAttachments.length > MAX_VISIBLE_ATTACHMENT_IMAGES && (
-              <Badge variant="secondary" className="h-14 px-3 text-xs">
+              <Badge variant="secondary" className="h-14 px-3 text-xs flex items-center">
                 +{imageAttachments.length - MAX_VISIBLE_ATTACHMENT_IMAGES} visual samples
               </Badge>
             )}
