@@ -30,8 +30,8 @@ async function needsWebSearch(messages: any[]): Promise<boolean> {
   if (!lastUserMsg) return false;
   const text = String(lastUserMsg.content || '').toLowerCase();
 
-  const hasOpenAI = !!Deno.env.get("OPENAI_API_KEY");
-  if (!hasOpenAI) return false;
+  const hasPerplexity = !!Deno.env.get("PERPLEXITY_API_KEY");
+  if (!hasPerplexity) return false;
 
   // Quick keyword-based detection
   const webKeywords = [
@@ -437,88 +437,88 @@ END OF DOCUMENT CONTEXT
 /**
  * Processa a conversa com pesquisa web via OpenAI gpt-5-search-api
  */
+/**
+ * Web search via Perplexity sonar-pro (mesma stack do standalone-chat).
+ * Substituiu o gpt-5-search-api da OpenAI, que vinha falhando consistentemente.
+ */
 async function processWebSearch(messages: any[], projectData: any): Promise<Response> {
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  if (!OPENAI_API_KEY) {
-    secureLog('No OPENAI_API_KEY, falling back to normal chat');
+  const PERPLEXITY_API_KEY = Deno.env.get("PERPLEXITY_API_KEY");
+  if (!PERPLEXITY_API_KEY) {
+    secureLog('No PERPLEXITY_API_KEY, falling back to normal chat');
     return await processChat(messages, projectData);
   }
 
   const sanitizedMessages = (messages || []).map((m: any) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
-    content: String(m.content || ''),
+    content: typeof m.content === 'string' ? m.content : String(m.content || ''),
   })).filter((m: any) => m.content.trim().length > 0);
 
   if (sanitizedMessages.length === 0) {
     return createErrorResponse("No valid messages provided", 400);
   }
 
-  secureLog('Project web search request (OpenAI gpt-5-search-api)', { 
-    projectName: projectData?.nome, 
-    messagesCount: sanitizedMessages.length 
+  secureLog('Project web search request (Perplexity sonar-pro)', {
+    projectName: projectData?.nome,
+    messagesCount: sanitizedMessages.length,
   });
 
   const customPrompt = await getCustomSystemPrompt();
   const projectContext = buildProjectContext(projectData);
-  const systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + projectContext + `\n\nYou also have web search capabilities. When referencing web information, always include source URLs formatted as [Source Title](URL). Answer directly with real data.`;
+  const systemPrompt = (customPrompt ? customPrompt + '\n\n' : '') + projectContext + `
+
+You have LIVE web search capabilities in this call. Behavior rules:
+- ALWAYS answer directly with real data fetched from the web. Never say "I can't browse" or "I don't have real-time data".
+- Include specific numbers, prices, dates, names and facts from the live search.
+- Always cite sources as [Source Title](URL).
+- Use **bold** for key terms, bullets for lists, ### headers for long sections, short paragraphs.
+- Respond in the same language the user writes in.`;
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.perplexity.ai/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        Authorization: `Bearer ${PERPLEXITY_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-5-search-api",
-        web_search_options: {},
+        model: "sonar-pro",
         messages: [
           { role: "system", content: systemPrompt },
           ...sanitizedMessages,
         ],
+        temperature: 0.2,
+        return_related_questions: false,
       }),
     });
 
     if (!response.ok) {
       const errorBody = await response.text();
-      secureLog("OpenAI Web Search error", { status: response.status, body: errorBody.substring(0, 300) });
-      if (response.status === 429) {
-        return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
-      }
-      // Fallback to normal chat on error
-      secureLog('OpenAI search failed, falling back to normal chat');
+      secureLog("Perplexity Web Search error", { status: response.status, body: errorBody.substring(0, 300) });
+      if (response.status === 429) return createErrorResponse("Rate limit exceeded. Please try again later.", 429);
+      // Any other failure: fallback to normal chat
       return await processChat(messages, projectData);
     }
 
     const data = await response.json();
-    const choice = data.choices?.[0]?.message;
-    const content = choice?.content || 'Unable to generate response.';
-    
-    // Extract url_citation annotations from OpenAI response
-    const annotations = choice?.annotations || [];
+    const content: string = data.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const citations: string[] = Array.isArray(data.citations) ? data.citations : [];
+
     let finalContent = content;
-    
-    if (annotations.length > 0) {
-      const uniqueSources = new Map<string, string>();
-      for (const ann of annotations) {
-        if (ann.type === 'url_citation' && ann.url) {
-          uniqueSources.set(ann.url, ann.title || ann.url);
+    if (citations.length > 0) {
+      finalContent += '\n\n---\n**Sources:**\n';
+      citations.forEach((url, i) => {
+        try {
+          const host = new URL(url).hostname.replace(/^www\./, '');
+          finalContent += `${i + 1}. [${host}](${url})\n`;
+        } catch {
+          finalContent += `${i + 1}. ${url}\n`;
         }
-      }
-      if (uniqueSources.size > 0) {
-        finalContent += '\n\n---\n**Sources:**\n';
-        let i = 1;
-        for (const [url, title] of uniqueSources) {
-          finalContent += `${i}. [${title}](${url})\n`;
-          i++;
-        }
-      }
+      });
     }
-    
+
     return createSuccessResponse({ content: finalContent, response: finalContent });
   } catch (error) {
     secureLog("Web search error", { error: error instanceof Error ? error.message : "Unknown" });
-    // Fallback to normal chat
     return await processChat(messages, projectData);
   }
 }
